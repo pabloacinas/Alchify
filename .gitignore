@@ -1,0 +1,45 @@
+__pycache__/
+*.pyc
+
+.vscode/settings.json
+
+vector_db/
+database/
+NucleoAlchi/database/alchi_restaurante.db
+
+Recursos/Vídeo_Demo_ConversacionBot.mp4
+prueba_gemini.py
+prueba_gemini2
+
+
+# Secretos locales
+private_secrets.py
+TFG-Asistente(tokenLMStudio).txt
+analisis_indice_tfg.md
+
+Logs
+llamar-ia.js
+package-lock.json
+package.json
+node_modules
+Tests/diseno_pruebas_e2e.md
+Tests/guion_pruebas_e2e.md
+
+MemoriaLATEX/
+
+# Virtual Environments
+venv/
+.venv/
+env/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Testing and Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
