@@ -66,43 +66,77 @@ class MicrofonoStream:
 class ReproductorPCM:
     """Reproductor en hilo: consume bytes LINEAR16 mono a TTS_SAMPLE_RATE."""
 
-    def __init__(self, sample_rate=None):
+    def __init__(self, sample_rate=None, device=None):
         self.sample_rate = sample_rate or Config.TTS_SAMPLE_RATE
+        self.device = self._normalizar_device(
+            Config.AUDIO_OUTPUT_DEVICE if device is None else device
+        )
         self._cola = queue.Queue()
         self._cancel = threading.Event()
+        self._ready = threading.Event()
+        self._cerrado = False
+        self._error = None
+        self._stream = None
         self.t_inicio = None
         self.t_primer_audio = None
         self._hilo = threading.Thread(target=self._worker, daemon=True)
         self._hilo.start()
+        if not self._ready.wait(timeout=5):
+            raise RuntimeError("El dispositivo de salida de audio no respondió")
+        self._comprobar_error()
+
+    @staticmethod
+    def _normalizar_device(device):
+        if device is None or device == "":
+            return None
+        if isinstance(device, str) and device.isdigit():
+            return int(device)
+        return device
+
+    def _comprobar_error(self):
+        if self._error is not None:
+            raise RuntimeError(f"Error de salida de audio: {self._error}") from self._error
+
+    @property
+    def nombre_dispositivo(self):
+        info = sd.query_devices(self.device, "output")
+        return info["name"]
 
     def _worker(self):
-        stream = sd.RawOutputStream(
-            samplerate=self.sample_rate,
-            dtype="int16",
-            channels=1,
-        )
-        stream.start()
         try:
+            self._stream = sd.RawOutputStream(
+                samplerate=self.sample_rate,
+                dtype="int16",
+                channels=1,
+                device=self.device,
+            )
+            self._stream.start()
+            self._ready.set()
             while True:
                 item = self._cola.get()
                 if item is None:
                     break
                 if self._cancel.is_set():
                     continue
-                try:
-                    stream.write(item)
-                except Exception:
-                    pass
+                self._stream.write(item)
+        except Exception as exc:
+            self._error = exc
+            self._ready.set()
         finally:
             try:
-                stream.stop()
-                stream.close()
+                if self._stream is not None:
+                    self._stream.stop()
+                    self._stream.close()
             except Exception:
                 pass
+            self._stream = None
 
     def reproducir(self, pcm_bytes):
         if not pcm_bytes:
             return
+        self._comprobar_error()
+        if self._cerrado:
+            raise RuntimeError("El reproductor de audio está cerrado")
         self._cola.put(pcm_bytes)
 
     def cancelar(self):
@@ -133,7 +167,12 @@ class ReproductorPCM:
         return True
 
     def cerrar(self):
+        if self._cerrado:
+            return
+        self._cerrado = True
         self._cola.put(None)
+        self._hilo.join(timeout=5)
+        self._comprobar_error()
 
 
 def calcular_rms(pcm_bytes):

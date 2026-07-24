@@ -36,6 +36,8 @@ if NUCLEO_PATH not in sys.path:
 from config import Config
 from llm_provider import obtener_cliente
 from db_manager import DBManager
+from main import crear_system_prompt
+from reservas import GestorReservas
 from message.mensajeria import enviar_confirmacion_final_async, enviar_cancelacion_async
 from message.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 import unicodedata
@@ -77,16 +79,19 @@ def _log(msg):
 
 # Pre-calentar LLM y cachear saludo al arrancar
 def _precalentar_llm():
-    """Envía un request dummy al LLM para evitar cold-start en la primera llamada."""
+    """Prepara el prefijo real de carta y horario usado en conversación."""
     try:
         from llm_chat import generar_respuesta_stream
         _log("Pre-calentando LLM (streaming)...")
         for _ in generar_respuesta_stream(
             CLIENTE,
-            [{"role": "user", "content": "Hola"}],
+            [
+                {"role": "system", "content": crear_system_prompt(CARTA_MD, HORARIO_MD)},
+                {"role": "user", "content": "¿Qué ofertas tenéis?"},
+            ],
             model=Config.GEMINI_MODEL,
             temperature=0,
-            max_tokens=5,
+            max_tokens=40,
         ):
             pass
         _log("LLM (streaming) pre-calentado.")
@@ -95,16 +100,14 @@ def _precalentar_llm():
 
 
 def _precalentar_llm_extractor():
-    """Pre-calienta la ruta no-streaming del LLM usada por el extractor de reservas."""
+    """Prepara el prompt estructurado real usado por el extractor de reservas."""
     try:
-        from llm_chat import generar_respuesta
         _log("Pre-calentando LLM (extractor, no-streaming)...")
-        generar_respuesta(
-            CLIENTE,
-            [{"role": "user", "content": "Hola"}],
-            model=Config.GEMINI_MODEL,
-            temperature=0,
-            max_tokens=5,
+        gestor = GestorReservas(llm_client=CLIENTE)
+        gestor._extraer_datos_con_llm(
+            "Quiero reservar mañana a las 21:00 para 4 personas, "
+            "a nombre de Prueba, teléfono 600000000",
+            "INACTIVO",
         )
         _log("LLM (extractor) pre-calentado.")
     except Exception as e:
@@ -156,8 +159,11 @@ def _pregenerar_saludo():
 
 _precalentar_llm()
 _precalentar_llm_extractor()
-_precalentar_tts_streaming()
-SALUDO_MULAW = _pregenerar_saludo()
+if Config.VOICE_BACKEND == "legacy":
+    _precalentar_tts_streaming()
+    SALUDO_MULAW = _pregenerar_saludo()
+else:
+    SALUDO_MULAW = None
 
 
 # La lógica de la llamada se ha movido a telefonia.py
@@ -291,6 +297,31 @@ async def voice(request: Request):
 async def media(ws: WebSocket):
     """Canal de audio en tiempo real con Twilio (Media Streams)."""
     await ws.accept()
+
+    if Config.VOICE_BACKEND == "gemini_live":
+        try:
+            from .telefonia_live import gestionar_media_live
+        except ImportError:
+            from telefonia_live import gestionar_media_live
+        try:
+            await gestionar_media_live(
+                ws,
+                CLIENTE,
+                CARTA_MD,
+                HORARIO_MD,
+                logger=_log,
+            )
+        except WebSocketDisconnect:
+            _log("WebSocket Live desconectado.")
+        except Exception:
+            _log("Error en el WebSocket Live:\n" + traceback.format_exc())
+        finally:
+            try:
+                await ws.close()
+            except Exception:
+                pass
+        return
+
     loop = asyncio.get_event_loop()
 
     inbound = TwilioInboundStream()

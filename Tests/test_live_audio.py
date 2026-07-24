@@ -1,0 +1,48 @@
+import unittest
+
+from NucleoAlchi.config import Config
+from NucleoAlchi.voice.live.audio import crear_blob_pcm, iterar_frames_pcm, tamano_frame_pcm
+from NucleoAlchi.voice.live.client import crear_configuracion_live
+from NucleoAlchi.voice.live.orchestrator import crear_herramienta_procesar_turno
+
+
+class TestLiveAudio(unittest.TestCase):
+    def test_frame_entrada_20_ms(self):
+        self.assertEqual(tamano_frame_pcm(Config.LIVE_INPUT_SAMPLE_RATE, 20), 640)
+
+    def test_divide_frames_y_conserva_parcial(self):
+        frames = list(iterar_frames_pcm(b"\0" * 1300, 16000, 20))
+        self.assertEqual([len(frame) for frame in frames], [640, 640, 20])
+
+    def test_puede_descartar_frame_parcial(self):
+        frames = list(iterar_frames_pcm(b"\0" * 700, 16000, 20, incluir_parcial=False))
+        self.assertEqual([len(frame) for frame in frames], [640])
+
+    def test_blob_pcm_incluye_sample_rate(self):
+        blob = crear_blob_pcm(b"\0" * 640, 16000)
+        self.assertEqual(blob.mime_type, "audio/pcm;rate=16000")
+        self.assertEqual(blob.data, b"\0" * 640)
+
+    def test_blob_pcm_rechaza_muestra_incompleta(self):
+        with self.assertRaises(ValueError):
+            crear_blob_pcm(b"\0", 16000)
+
+    def test_configuracion_live_solo_responde_audio(self):
+        herramienta = crear_herramienta_procesar_turno()
+        config = crear_configuracion_live("Eres Alchi.", tools=[herramienta])
+
+        self.assertEqual(config.response_modalities, ["AUDIO"])
+        self.assertEqual(config.speech_config.language_code, Config.LIVE_LANGUAGE)
+        self.assertEqual(
+            config.speech_config.voice_config.prebuilt_voice_config.voice_name,
+            Config.LIVE_VOICE_NAME,
+        )
+        self.assertEqual(
+            config.tools[0].function_declarations[0].name,
+            "procesar_turno_alchi",
+        )
+        self.assertTrue(config.session_resumption.transparent)
+
+
+if __name__ == "__main__":
+    unittest.main()

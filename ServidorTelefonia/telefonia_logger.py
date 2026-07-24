@@ -45,3 +45,13 @@ def get_call_logger(telefono, call_suffix=None):
     logger.propagate = False
     
     return logger
+
+
+def close_call_logger(logger):
+    """Vacía y cierra los handlers del logger al terminar una llamada."""
+    for handler in list(logger.handlers):
+        try:
+            handler.flush()
+            handler.close()
+        finally:
+            logger.removeHandler(handler)

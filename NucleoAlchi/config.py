@@ -37,7 +37,12 @@ class Config:
     # =========================
     GCP_PROJECT_ID = _GCP_PROJECT_ID
     GCP_LOCATION = _GCP_LOCATION
-    GEMINI_MODEL = "gemini-2.5-flash"
+    GEMINI_TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
+    GEMINI_LIVE_MODEL = os.getenv(
+        "GEMINI_LIVE_MODEL",
+        "gemini-live-2.5-flash-native-audio",
+    )
+    GEMINI_MODEL = GEMINI_TEXT_MODEL
 
 
     # =========================
@@ -65,10 +70,23 @@ class Config:
     # =========================
     # VOZ GLOBAL (STT + TTS)
     # =========================
+    # Backend "legacy": STT -> Gemini textual -> TTS.
+    # Backend "gemini_live": audio bidireccional nativo (opt-in).
+    VOICE_BACKEND = os.getenv("VOICE_BACKEND", "legacy").strip().lower()
+
     # Speech-to-Text
     STT_LANGUAGE = "es-ES"
     STT_MODEL = "latest_long"            # alternativa: "chirp_2" para baja latencia
     STT_SAMPLE_RATE = 16000              # Hz, mono int16 desde el micro
+
+    # Gemini Live usa PCM16 mono: entrada a 16 kHz y salida a 24 kHz.
+    LIVE_LANGUAGE = os.getenv("GEMINI_LIVE_LANGUAGE", "es-ES")
+    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Orus")
+    LIVE_INPUT_SAMPLE_RATE = 16000
+    LIVE_OUTPUT_SAMPLE_RATE = 24000
+    LIVE_INPUT_CHUNK_MS = 20
+    # Índice o nombre aceptado por sounddevice. Vacío usa el predeterminado del SO.
+    AUDIO_OUTPUT_DEVICE = os.getenv("AUDIO_OUTPUT_DEVICE", "").strip()
 
     # Text-to-Speech (Global para Terminal, Servidor y Telefonía)
     TTS_ENGINE = "google"                # Opciones: "google" o "edge-tts"

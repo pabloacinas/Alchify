@@ -88,10 +88,9 @@ def enviar_solicitud_confirmacion_async(nombre, fecha, hora, personas, telefono)
         print(f"[WhatsApp] Teléfono no válido para envío: {telefono!r}")
         return
 
-    mensaje = _construir_mensaje_pendiente(nombre, fecha, hora, personas)
     hilo = threading.Thread(
         target=_enviar,
-        args=(destino, mensaje),
+        args=(destino, _construir_mensaje_pendiente(nombre, fecha, hora, personas)),
         daemon=True,
     )
     hilo.start()
@@ -108,10 +107,9 @@ def enviar_confirmacion_final_async(nombre, fecha, hora, personas, telefono, cod
         print(f"[WhatsApp] Teléfono no válido para envío: {telefono!r}")
         return
 
-    mensaje = _construir_mensaje_confirmada(nombre, fecha, hora, personas, codigo_confirmacion)
     hilo = threading.Thread(
         target=_enviar,
-        args=(destino, mensaje),
+        args=(destino, _construir_mensaje_confirmada(nombre, fecha, hora, personas, codigo_confirmacion)),
         daemon=True,
     )
     hilo.start()
@@ -128,10 +126,9 @@ def enviar_cancelacion_async(telefono):
         print(f"[WhatsApp] Teléfono no válido para envío: {telefono!r}")
         return
 
-    mensaje = _construir_mensaje_cancelada()
     hilo = threading.Thread(
         target=_enviar,
-        args=(destino, mensaje),
+        args=(destino, _construir_mensaje_cancelada()),
         daemon=True,
     )
     hilo.start()

@@ -1,0 +1,147 @@
+"""Adaptador asíncrono sobre una sesión del SDK de Gemini Live."""
+
+import inspect
+
+from .audio import crear_blob_pcm
+
+
+async def _invocar(callback, *args):
+    if callback is None:
+        return None
+    resultado = callback(*args)
+    if inspect.isawaitable(resultado):
+        return await resultado
+    return resultado
+
+
+class GeminiLiveSession:
+    """Traduce mensajes del SDK a eventos simples del dominio de voz."""
+
+    def __init__(
+        self,
+        cliente,
+        model,
+        config,
+        orchestrator=None,
+        require_tool_before_audio=False,
+    ):
+        self.cliente = cliente
+        self.model = model
+        self.config = config
+        self.orchestrator = orchestrator
+        self.session_handle = None
+        self.require_tool_before_audio = require_tool_before_audio
+        self._audio_authorized = not require_tool_before_audio
+
+    def conectar(self):
+        return self.cliente.aio.live.connect(model=self.model, config=self.config)
+
+    async def enviar_audio(self, session, fuente_audio, sample_rate):
+        """Envía un iterador asíncrono de PCM16 a la sesión abierta."""
+        async for pcm_bytes in fuente_audio:
+            if pcm_bytes:
+                await session.send_realtime_input(
+                    audio=crear_blob_pcm(pcm_bytes, sample_rate),
+                )
+
+    async def procesar_mensaje(
+        self,
+        session,
+        mensaje,
+        on_audio=None,
+        on_interrupted=None,
+        on_input_transcription=None,
+        on_output_transcription=None,
+        on_turn_complete=None,
+        on_tool_response=None,
+    ):
+        """Procesa un mensaje del servidor respetando interrupciones y tool calls."""
+        actividad = mensaje.voice_activity
+        if actividad is not None:
+            tipo_actividad = getattr(actividad.voice_activity_type, "value", actividad.voice_activity_type)
+            if tipo_actividad == "ACTIVITY_START":
+                self._audio_authorized = not self.require_tool_before_audio
+
+        senal_vad = mensaje.voice_activity_detection_signal
+        if senal_vad is not None:
+            tipo_senal = getattr(senal_vad.vad_signal_type, "value", senal_vad.vad_signal_type)
+            if tipo_senal == "VAD_SIGNAL_TYPE_SOS":
+                self._audio_authorized = not self.require_tool_before_audio
+
+        contenido = mensaje.server_content
+        if contenido is not None:
+            if contenido.interrupted:
+                self._audio_authorized = not self.require_tool_before_audio
+                await _invocar(on_interrupted)
+
+            if contenido.input_transcription is not None:
+                transcripcion = contenido.input_transcription
+                if transcripcion.text:
+                    self._audio_authorized = not self.require_tool_before_audio
+                await _invocar(
+                    on_input_transcription,
+                    transcripcion.text or "",
+                    bool(transcripcion.finished),
+                )
+
+            if contenido.output_transcription is not None:
+                transcripcion = contenido.output_transcription
+                await _invocar(
+                    on_output_transcription,
+                    transcripcion.text or "",
+                    bool(transcripcion.finished),
+                )
+
+            if contenido.model_turn is not None:
+                for parte in contenido.model_turn.parts or []:
+                    inline_data = parte.inline_data
+                    if (
+                        inline_data is not None
+                        and inline_data.data
+                        and self._audio_authorized
+                    ):
+                        await _invocar(on_audio, inline_data.data)
+
+            if contenido.turn_complete:
+                await _invocar(on_turn_complete)
+
+        if mensaje.tool_call is not None:
+            if self.orchestrator is None:
+                raise RuntimeError("La sesión recibió una tool call sin orquestador")
+            for function_call in mensaje.tool_call.function_calls or []:
+                respuesta = await self.orchestrator.procesar_function_call(function_call)
+                await session.send_tool_response(function_responses=respuesta)
+                self._audio_authorized = True
+                await _invocar(on_tool_response, function_call, respuesta)
+
+        actualizacion = mensaje.session_resumption_update
+        if actualizacion is not None and actualizacion.new_handle:
+            self.session_handle = actualizacion.new_handle
+
+    async def recibir(
+        self,
+        session,
+        on_audio=None,
+        on_interrupted=None,
+        on_input_transcription=None,
+        on_output_transcription=None,
+        on_turn_complete=None,
+        on_tool_response=None,
+    ):
+        """Consume todos los turnos hasta que el SDK cierre la conexión."""
+        while True:
+            recibio_mensaje = False
+            async for mensaje in session.receive():
+                recibio_mensaje = True
+                await self.procesar_mensaje(
+                    session,
+                    mensaje,
+                    on_audio=on_audio,
+                    on_interrupted=on_interrupted,
+                    on_input_transcription=on_input_transcription,
+                    on_output_transcription=on_output_transcription,
+                    on_turn_complete=on_turn_complete,
+                    on_tool_response=on_tool_response,
+                )
+            if not recibio_mensaje:
+                return

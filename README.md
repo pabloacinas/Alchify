@@ -76,6 +76,39 @@ Ideal para pruebas rápidas directamente en la consola.
   python NucleoAlchi/main.py --voz
   ```
 
+  Por defecto se mantiene el pipeline legacy `STT -> Gemini textual -> TTS`.
+  Para usar Gemini Live Native Audio en PowerShell:
+
+  ```powershell
+  $env:VOICE_BACKEND = "gemini_live"
+  python NucleoAlchi/main.py --voz
+  ```
+
+  Gemini Live requiere credenciales ADC de Google Cloud, el modelo
+  `gemini-live-2.5-flash-native-audio` disponible en la región configurada y
+  `google-genai>=1.72`. El backend Live local envía PCM16 a 16 kHz y reproduce
+  PCM16 a 24 kHz. Cada turno se delega a la máquina de estados existente antes
+  de autorizar la respuesta de audio, por lo que reservas, SQLite y mensajería
+  conservan su comportamiento actual.
+
+  Variables opcionales:
+
+  ```powershell
+  $env:GEMINI_TEXT_MODEL = "gemini-2.5-flash"
+  $env:GEMINI_LIVE_MODEL = "gemini-live-2.5-flash-native-audio"
+  $env:GEMINI_LIVE_LANGUAGE = "es-ES"
+  $env:GEMINI_LIVE_VOICE = "Aoede"
+  $env:GEMINI_LIVE_GREETING = "Hola, soy Alchi. ¿En qué puedo ayudarte?"
+  $env:AUDIO_OUTPUT_DEVICE = "4"
+  ```
+
+  `AUDIO_OUTPUT_DEVICE` acepta el índice o nombre reconocido por `sounddevice`.
+  Si se omite se usa la salida predeterminada del sistema. Para listar salidas:
+
+  ```powershell
+  python -c "import sounddevice as sd; print(sd.query_devices())"
+  ```
+
 #### 2. Modo Servidor Centralita
 Levanta una interfaz web (panel) para interactuar o monitorizar.
 
@@ -90,6 +123,27 @@ Levanta una interfaz web (panel) para interactuar o monitorizar.
 
 #### 3. Modo Telefonía (Llamadas Reales con Twilio)
 Permite recibir llamadas a través del número configurado.
+
+La telefonía usa el mismo selector global. Con `VOICE_BACKEND=legacy` conserva
+el pipeline STT/LLM/TTS. Con `VOICE_BACKEND=gemini_live`, `/media` crea una
+sesión Live por llamada, convierte mu-law 8 kHz a PCM16 16 kHz y devuelve la
+salida PCM16 24 kHz como frames mu-law. Las interrupciones envían el evento
+`clear` de Twilio y descartan el audio pendiente.
+
+En Live, el saludo se genera con la voz nativa configurada y no usa el audio
+TTS precalculado de legacy. El servidor lo genera una vez al arrancar y lo
+cachea en mu-law para enviarlo en cuanto Twilio abre el stream, mientras la
+sesión conversacional Live se conecta en paralelo. Si la generación inicial
+falla, se conserva como fallback el saludo dinámico dentro de la sesión.
+
+El arranque también precalienta el prompt real de carta/horario y el extractor
+estructurado de reservas. Esto hace que el inicio del proceso tarde algunos
+segundos más, pero evita trasladar ese coste a la primera llamada. Cada llamada
+escribe usuario, respuesta del núcleo, voz pronunciada, eventos de cierre y
+métricas de primer audio en un archivo propio dentro de `Logs/`.
+Tras confirmar, cancelar o modificar una reserva, el servidor envía un `mark`
+después del último frame y cierra el WebSocket cuando Twilio confirma que el
+audio final se ha reproducido.
 
 1. **Levantar servidor de telefonía (FastAPI):**
    ```bash
