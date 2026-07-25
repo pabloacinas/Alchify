@@ -157,9 +157,9 @@ def _pregenerar_saludo():
         return None
 
 
-_precalentar_llm()
-_precalentar_llm_extractor()
 if Config.VOICE_BACKEND == "legacy":
+    _precalentar_llm()
+    _precalentar_llm_extractor()
     _precalentar_tts_streaming()
     SALUDO_MULAW = _pregenerar_saludo()
 else:
@@ -310,6 +310,7 @@ async def media(ws: WebSocket):
                 CARTA_MD,
                 HORARIO_MD,
                 logger=_log,
+                saludo_cache=None,
             )
         except WebSocketDisconnect:
             _log("WebSocket Live desconectado.")

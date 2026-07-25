@@ -8,6 +8,7 @@ import re
 import sys
 import time
 import unicodedata
+from datetime import datetime
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
@@ -15,12 +16,12 @@ if NUCLEO_PATH not in sys.path:
     sys.path.insert(0, NUCLEO_PATH)
 
 from config import Config
-from main import crear_system_prompt, procesar_turno
+from main import crear_system_prompt
 from reservas import GestorReservas
 from voice.live.client import crear_configuracion_live, obtener_cliente_live
-from voice.live.local_loop import INSTRUCCIONES_PUENTE
-from voice.live.orchestrator import LiveTurnOrchestrator, crear_herramienta_procesar_turno
+from voice.live.orchestrator import LiveTurnOrchestrator
 from voice.live.session import GeminiLiveSession
+from voice.live.tools import obtener_herramientas_live
 
 try:
     from .telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, trocear_frames
@@ -32,27 +33,12 @@ except ImportError:
 
 _FIN = object()
 _MARCA_FIN = object()
-ACCIONES_TERMINALES = {
-    "RESERVA_CONFIRMADA",
-    "CANCELACION_CONFIRMADA",
-    "MODIFICACION_CONFIRMADA",
-    "RESERVA_PENDIENTE_WHATSAPP",
-}
 
 
 class ControladorTelefoniaLive:
-    """Mantiene una sesión Gemini Live y el audio bidireccional de una llamada."""
+    """Controlador que puentea el audio en streaming entre Twilio Voice y Gemini Live."""
 
-    def __init__(
-        self,
-        ws,
-        stream_sid,
-        telefono,
-        cliente_texto,
-        carta_md,
-        horario_md,
-        logger=print,
-    ):
+    def __init__(self, ws, stream_sid, telefono, cliente_texto, carta_md, horario_md, logger=print):
         self.ws = ws
         self.stream_sid = stream_sid
         self.telefono = telefono
@@ -73,33 +59,50 @@ class ControladorTelefoniaLive:
         self._generacion_audio = 0
         self._transcripcion_salida = []
         self._cuelgue_pendiente = False
+        self._esperando_despedida = False
         self._audio_terminal_iniciado = False
+        self._saludo_completado = False
         self._mark_enviado = False
         self._mark_nombre = f"alchi-fin-{stream_sid}"
         self._timeout_cuelgue_task = None
 
         self.gestor = GestorReservas(llm_client=cliente_texto)
-        self.historial = []
         self.orchestrator = LiveTurnOrchestrator(
-            cliente_texto,
-            carta_md,
-            horario_md,
-            self.gestor,
-            self.historial,
+            gestor=self.gestor,
             logger=logger,
-            procesador_turno=procesar_turno,
         )
-        system_instruction = crear_system_prompt(carta_md, horario_md) + INSTRUCCIONES_PUENTE
+        
+        system_instruction = crear_system_prompt(carta_md, horario_md)
+        es_whatsapp = Config.MESSAGE_MODEL.lower() == "whatsapp"
+        
+        instrucciones_agente = f"""{system_instruction}
+
+REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
+1. Pide al cliente la fecha, hora y número de personas. ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
+2. Obligatorio para reservar: usa la herramienta 'comprobar_disponibilidad', pero ÚNICAMENTE cuando el usuario haya dicho con claridad y explícitamente los tres datos concretos (fecha, hora y personas). Si falta alguno o el usuario está hablando de otra cosa, ESTÁ TOTALMENTE PROHIBIDO LLAMAR A LA HERRAMIENTA CON DATOS INVENTADOS O DE EJEMPLO.
+3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
+4. Si hay disponibilidad, pide el nombre a quien hacer la reserva y el teléfono de contacto (9 dígitos). ¡ESPERA SU RESPUESTA!
+5. Usa la herramienta 'crear_reserva_pendiente'.
+"""
+        if es_whatsapp:
+            instrucciones_agente += """6. Tras usar 'crear_reserva_pendiente', dile al cliente literalmente: "Te he enviado un WhatsApp con los detalles. Para confirmar la reserva, debes responder CONFIRMAR a ese WhatsApp. ¡Muchas gracias y hasta pronto!". Despídete."""
+        else:
+            instrucciones_agente += """6. Tras usar 'crear_reserva_pendiente', le llegará un SMS al cliente con un código de 4 dígitos.
+7. Pídele al cliente que te dicte el código de 4 dígitos que le acaba de llegar por SMS para confirmar la reserva.
+8. Una vez te dicte el código, usa la herramienta 'confirmar_codigo_reserva'. Si el código es correcto, despídete."""
+
+        system_instruction = instrucciones_agente
+        
         config = crear_configuracion_live(
             system_instruction,
-            tools=[crear_herramienta_procesar_turno()],
+            tools=obtener_herramientas_live(),
         )
         self.live = GeminiLiveSession(
             obtener_cliente_live(),
             Config.GEMINI_LIVE_MODEL,
             config,
             orchestrator=self.orchestrator,
-            require_tool_before_audio=True,
+            require_tool_before_audio=False,
         )
 
     def recibir_mulaw(self, datos_mulaw):
@@ -120,6 +123,9 @@ class ControladorTelefoniaLive:
             item = await self._entrada.get()
             if item is _FIN:
                 return
+            if not self._saludo_completado:
+                # Bloquear audio del usuario/ruido hacia Gemini hasta que termine su saludo inicial
+                continue
             yield item
 
     async def _enviar_json(self, datos):
@@ -130,6 +136,9 @@ class ControladorTelefoniaLive:
         self._salida.put_nowait((self._generacion_audio, frame))
 
     async def _on_audio(self, pcm_24k):
+        if self._esperando_despedida:
+            self._esperando_despedida = False
+            
         if self._tool_response_at is not None:
             latencia = time.monotonic() - self._tool_response_at
             self.log(f"[LATENCIA] LIVE tool response -> primer audio: {latencia:.2f}s")
@@ -140,6 +149,9 @@ class ControladorTelefoniaLive:
             self._encolar_frame(frame)
 
     async def _on_interrupted(self):
+        if not self._saludo_completado:
+            self.log("[LIVE] Intento de barge-in ignorado durante el saludo inicial.")
+            return
         self._generacion_audio += 1
         self._codec_salida.reset()
         while True:
@@ -152,6 +164,9 @@ class ControladorTelefoniaLive:
             "streamSid": self.stream_sid,
         })
         self.log(f"[LIVE] Barge-in: audio pendiente descartado ({self.telefono}).")
+        if self._cuelgue_pendiente and not self._mark_enviado:
+            self.log("[LIVE] Barge-in durante despedida. Colgando inmediatamente.")
+            await self._colgar()
 
     def _on_input_transcription(self, texto, final):
         if final and texto.strip():
@@ -161,36 +176,41 @@ class ControladorTelefoniaLive:
         if texto:
             self._transcripcion_salida.append(texto)
         if final:
-            self._registrar_transcripcion_salida()
+            frase = "".join(self._transcripcion_salida).strip()
+            if frase:
+                self.log(f"[LIVE] Alchi: {frase!r}")
+            self._transcripcion_salida.clear()
 
-    def _registrar_transcripcion_salida(self):
-        if not self._transcripcion_salida:
-            return
-        texto = "".join(self._transcripcion_salida)
-        self._transcripcion_salida.clear()
-        texto = re.sub(r"<ctrl\d+>", "", texto).strip()
-        if texto:
-            self.log(f"[LIVE] Alchi: {texto!r}")
+    def _on_turn_complete(self):
+        if not self._saludo_completado:
+            self._saludo_completado = True
+            self.log("[LIVE] Saludo inicial por LLM completado. Habilitando micrófono e interrupciones.")
+        if self._cuelgue_pendiente and not self._esperando_despedida and not self._mark_enviado:
+            self._enviar_mark_cuelgue()
 
     def _on_tool_response(self, function_call, function_response):
         resultado = function_response.response or {}
-        texto = str(resultado.get("texto") or "").strip()
-        accion = resultado.get("accion")
-        self.log(f"[LIVE] Núcleo ({accion or 'SIN_ACCION'}): {texto!r}")
+        self.log(f"[LIVE] Herramienta {function_call.name} ejecutada. Resultado: {resultado}")
         self._tool_response_at = time.monotonic()
-        if accion in ACCIONES_TERMINALES:
+        
+        es_whatsapp = Config.MESSAGE_MODEL.lower() == "whatsapp"
+        
+        if function_call.name == "confirmar_codigo_reserva" and resultado.get("exito"):
             self._cuelgue_pendiente = True
-            self._audio_terminal_iniciado = False
+            self._esperando_despedida = True
+        elif function_call.name == "crear_reserva_pendiente" and es_whatsapp and resultado.get("exito"):
+            self._cuelgue_pendiente = True
+            self._esperando_despedida = True
 
-    def _on_turn_complete(self):
-        self._registrar_transcripcion_salida()
-        if (
-            self._cuelgue_pendiente
-            and self._audio_terminal_iniciado
-            and not self._mark_enviado
-        ):
-            self._mark_enviado = True
-            self._salida.put_nowait((self._generacion_audio, _MARCA_FIN))
+    def _enviar_mark_cuelgue(self):
+        self._mark_enviado = True
+        self._encolar_frame(_MARCA_FIN)
+
+    async def _colgar(self):
+        self.activo = False
+        self.log(f"[LIVE] Cerrando llamada de {self.telefono}.")
+        await self._enviar_json({"event": "clear", "streamSid": self.stream_sid})
+        self.ws.application_state.cuelgue_requerido = True
 
     async def _forzar_cuelgue(self):
         await asyncio.sleep(8)
@@ -198,70 +218,55 @@ class ControladorTelefoniaLive:
             self.log("[LIVE] Timeout esperando mark de Twilio; cerrando llamada.")
             await self._colgar()
 
-    async def _colgar(self):
-        if not self.activo:
-            return
-        self.log(f"[LIVE] Cerrando llamada de {self.telefono}.")
-        self.detener()
-        try:
-            await self.ws.close(code=1000)
-        except Exception:
-            pass
-
-    async def confirmar_mark(self, nombre):
-        if nombre != self._mark_nombre or not self._cuelgue_pendiente:
-            return False
-        self.log("[LIVE] Twilio confirmó la reproducción del audio final.")
-        if self._timeout_cuelgue_task is not None:
-            self._timeout_cuelgue_task.cancel()
-        await self._colgar()
-        return True
-
     async def _enviar_audio_twilio(self):
-        siguiente_frame = time.monotonic()
         while self.activo:
-            generacion, frame = await self._salida.get()
-            if generacion != self._generacion_audio:
-                continue
+            try:
+                item = await asyncio.wait_for(self._salida.get(), timeout=0.1)
+                gen, frame = item
+                if gen != self._generacion_audio:
+                    continue
 
-            if frame is _MARCA_FIN:
-                await self._enviar_json({
-                    "event": "mark",
+                if frame is _MARCA_FIN:
+                    await self._enviar_json({
+                        "event": "mark",
+                        "streamSid": self.stream_sid,
+                        "mark": {"name": self._mark_nombre}
+                    })
+                    if not self._timeout_cuelgue_task:
+                        self._timeout_cuelgue_task = asyncio.create_task(self._forzar_cuelgue())
+                    continue
+
+                payload = base64.b64encode(frame).decode("utf-8")
+                msg = {
+                    "event": "media",
                     "streamSid": self.stream_sid,
-                    "mark": {"name": self._mark_nombre},
-                })
-                self._timeout_cuelgue_task = asyncio.create_task(self._forzar_cuelgue())
-                continue
+                    "media": {"payload": payload}
+                }
+                await self._enviar_json(msg)
 
-            await self._enviar_json({
-                "event": "media",
-                "streamSid": self.stream_sid,
-                "media": {"payload": base64.b64encode(frame).decode("ascii")},
-            })
-            if not self._primer_frame_enviado:
-                self._primer_frame_enviado = True
-                latencia = time.monotonic() - self._inicio_llamada
-                self.log(f"[LATENCIA] L0 (primer audio a Twilio): {latencia:.2f}s")
-            siguiente_frame += 0.02
-            espera = siguiente_frame - time.monotonic()
-            if espera > 0:
-                await asyncio.sleep(espera)
-            elif espera < -0.1:
-                siguiente_frame = time.monotonic()
+                if not self._primer_frame_enviado:
+                    self._primer_frame_enviado = True
+                    latencia = time.monotonic() - self._inicio_llamada
+                    self.log(f"[LATENCIA] L0 (primer audio a Twilio): {latencia:.2f}s")
+            except asyncio.TimeoutError:
+                continue
+            except Exception as e:
+                self.log(f"[LIVE] Error en envío a Twilio: {e}")
+                break
 
     async def ejecutar(self):
         self.log(f"[LIVE] Iniciando sesión para {self.telefono}.")
-        sender_task = asyncio.create_task(self._enviar_audio_twilio())
-        try:
-            async with self.live.conectar() as session:
-                send_task = asyncio.create_task(
-                    self.live.enviar_audio(
-                        session,
-                        self._fuente_audio(),
-                        Config.LIVE_INPUT_SAMPLE_RATE,
-                    )
-                )
-                receive_task = asyncio.create_task(
+        
+        async with self.live.conectar() as session:
+            self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
+            await session.send_realtime_input(
+                text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{Config.VOZ_SALUDO_INICIAL}'"
+            )
+            
+            task_twilio = asyncio.create_task(self._enviar_audio_twilio())
+            try:
+                await asyncio.gather(
+                    self.live.enviar_audio(session, self._fuente_audio(), 16000),
                     self.live.recibir(
                         session,
                         on_audio=self._on_audio,
@@ -270,123 +275,79 @@ class ControladorTelefoniaLive:
                         on_output_transcription=self._on_output_transcription,
                         on_turn_complete=self._on_turn_complete,
                         on_tool_response=self._on_tool_response,
-                    )
+                    ),
                 )
-                done, pending = await asyncio.wait(
-                    {send_task, receive_task},
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                for task in pending:
-                    task.cancel()
-                for task in done:
-                    task.result()
-        finally:
-            self.activo = False
-            sender_task.cancel()
-            await asyncio.gather(sender_task, return_exceptions=True)
-            if self._timeout_cuelgue_task is not None:
-                self._timeout_cuelgue_task.cancel()
-            self.log(f"[LIVE] Sesión finalizada para {self.telefono}.")
+            except Exception as e:
+                self.log(f"[LIVE] Excepción en bucle principal: {e}")
+            finally:
+                self.detener()
+                task_twilio.cancel()
+
+        self.log(f"[LIVE] Sesión finalizada para {self.telefono}.")
+
+    async def procesar_evento_twilio(self, msg_json):
+        evento = msg_json.get("event")
+        if evento == "media":
+            payload = msg_json["media"]["payload"]
+            self.recibir_mulaw(base64.b64decode(payload))
+        elif evento == "mark":
+            nombre_mark = msg_json["mark"]["name"]
+            if nombre_mark == self._mark_nombre:
+                self.log("[LIVE] Twilio confirmó la reproducción del audio final.")
+                await self._colgar()
+        elif evento == "stop":
+            self.log("[LIVE] Stream detenido por Twilio.")
+            self.detener()
 
 
-async def gestionar_media_live(
-    ws,
-    cliente_texto,
-    carta_md,
-    horario_md,
-    logger=print,
-):
-    """Procesa eventos Twilio y garantiza un único controlador por WebSocket."""
+async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=print, saludo_cache=None):
+    logger("[LIVE] Conexión WebSocket de Twilio aceptada.")
+    stream_sid = None
+    telefono = None
     controlador = None
-    controller_task = None
-    monitor_task = None
     call_logger = None
 
-    async def vigilar_controlador(task, call_log):
-        try:
-            await task
-        except asyncio.CancelledError:
-            return
-        except Exception as exc:
-            call_log.exception(f"[LIVE] El controlador terminó con error: {exc}")
-        finally:
-            try:
-                await ws.close(code=1000)
-            except Exception:
-                pass
     try:
         while True:
-            try:
-                mensaje = await ws.receive_text()
-            except RuntimeError:
-                if controller_task is not None:
-                    break
-                raise
-            datos = json.loads(mensaje)
+            msg = await ws.receive_text()
+            datos = json.loads(msg)
             evento = datos.get("event")
-
+            
+            if evento == "connected":
+                logger("[LIVE] Twilio 'connected' event recibido, esperando 'start'...")
+                continue
+                
             if evento == "start":
-                if controlador is not None:
-                    if call_logger is not None:
-                        call_logger.info("[LIVE] Evento start duplicado ignorado.")
-                    else:
-                        logger("[LIVE] Evento start duplicado ignorado.")
-                    continue
                 start = datos.get("start", {})
                 stream_sid = start.get("streamSid") or datos.get("streamSid")
                 params = start.get("customParameters", {}) or {}
                 telefono = params.get("From") or params.get("telefono") or "desconocido"
-                sid_seguro = re.sub(r"[^A-Za-z0-9]", "", stream_sid or "")[-8:]
-                call_suffix = time.strftime("%Y-%m-%d_%H-%M-%S")
-                if sid_seguro:
-                    call_suffix = f"{call_suffix}_{sid_seguro}"
-                call_logger = get_call_logger(telefono, call_suffix)
+                
+                call_logger = get_call_logger(telefono)
+                logger = lambda msg: call_logger.info(msg)
+                
+                logger(f"[LIVE] Start recibido: streamSid={stream_sid}, telefono={telefono}")
+                
                 controlador = ControladorTelefoniaLive(
-                    ws,
-                    stream_sid,
-                    telefono,
-                    cliente_texto,
-                    carta_md,
-                    horario_md,
-                    logger=call_logger.info,
+                    ws, stream_sid, telefono, cliente_texto, carta_md, horario_md, logger=logger
                 )
-                controller_task = asyncio.create_task(controlador.ejecutar())
-                monitor_task = asyncio.create_task(
-                    vigilar_controlador(controller_task, call_logger)
-                )
-                call_logger.info(
-                    f"[LIVE] Stream iniciado (streamSid={stream_sid}) | telefono={telefono}"
-                )
-
-            elif evento == "media" and controlador is not None:
-                payload = datos.get("media", {}).get("payload")
-                if payload:
-                    controlador.recibir_mulaw(base64.b64decode(payload))
-
-            elif evento == "stop":
-                if call_logger is not None:
-                    call_logger.info("[LIVE] Stream detenido por Twilio.")
-                else:
-                    logger("[LIVE] Stream detenido por Twilio.")
+                
+                tarea_ejecucion = asyncio.create_task(controlador.ejecutar())
                 break
-
-            elif evento == "mark" and controlador is not None:
-                nombre = datos.get("mark", {}).get("name")
-                if await controlador.confirmar_mark(nombre):
-                    break
-    finally:
-        if controlador is not None:
-            controlador.detener()
-        if controller_task is not None:
+            else:
+                logger(f"[LIVE] Evento inesperado esperando inicio: {evento}")
+                return
+        
+        while controlador.activo:
             try:
-                await asyncio.wait_for(controller_task, timeout=5)
-            except (asyncio.TimeoutError, asyncio.CancelledError):
-                controller_task.cancel()
-                await asyncio.gather(controller_task, return_exceptions=True)
-            except Exception:
-                pass
-        if monitor_task is not None:
-            monitor_task.cancel()
-            await asyncio.gather(monitor_task, return_exceptions=True)
-        if call_logger is not None:
+                mensaje = await asyncio.wait_for(ws.receive_text(), timeout=1.0)
+                await controlador.procesar_evento_twilio(json.loads(mensaje))
+            except asyncio.TimeoutError:
+                continue
+    except Exception as e:
+        logger(f"[LIVE] Error en bucle de WebSocket: {e}")
+    finally:
+        if controlador:
+            controlador.detener()
+        if call_logger:
             close_call_logger(call_logger)

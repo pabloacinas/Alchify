@@ -12,18 +12,9 @@ except ImportError:
     from voice.audio_io import MicrofonoStream, ReproductorPCM
 
 from .client import crear_configuracion_live, obtener_cliente_live
-from .orchestrator import LiveTurnOrchestrator, crear_herramienta_procesar_turno
+from .orchestrator import LiveTurnOrchestrator
 from .session import GeminiLiveSession
-
-
-INSTRUCCIONES_PUENTE = """
-
-Reglas obligatorias de ejecución:
-- Para CADA turno del usuario llama a procesar_turno_alchi con su transcripción literal.
-- No respondas usando conocimiento propio ni anticipes una respuesta antes de la herramienta.
-- Cuando la herramienta responda, pronuncia exactamente el campo 'texto', sin resumirlo,
-  reformularlo, añadir comentarios ni mencionar herramientas o datos internos.
-"""
+from .tools import obtener_herramientas_live
 
 
 def _siguiente_chunk(iterador):
@@ -50,29 +41,27 @@ async def _ejecutar_bucle_live(
     system_instruction,
 ):
     gestor = GestorReservas(llm_client=cliente_texto)
-    historial = []
     reproductor = ReproductorPCM(sample_rate=Config.LIVE_OUTPUT_SAMPLE_RATE)
     print(f"[Salida de audio: {reproductor.nombre_dispositivo}]", flush=True)
+    
     cliente_live = obtener_cliente_live()
-    herramienta = crear_herramienta_procesar_turno()
+    
     config = crear_configuracion_live(
-        system_instruction + INSTRUCCIONES_PUENTE,
-        tools=[herramienta],
+        system_instruction,
+        tools=obtener_herramientas_live(),
     )
+    
     orchestrator = LiveTurnOrchestrator(
-        cliente_texto,
-        carta_md,
-        horario_md,
-        gestor,
-        historial,
-        procesador_turno=procesar_turno,
+        gestor=gestor,
+        logger=print
     )
+    
     adaptador = GeminiLiveSession(
         cliente_live,
         Config.GEMINI_LIVE_MODEL,
         config,
         orchestrator=orchestrator,
-        require_tool_before_audio=True,
+        require_tool_before_audio=False, # Now Gemini speaks directly
     )
 
     def on_interrupted():
@@ -98,6 +87,10 @@ async def _ejecutar_bucle_live(
         ) as microfono:
             async with adaptador.conectar() as session:
                 print("[Gemini Live conectado. Escuchando...]", flush=True)
+                
+                # Opcional: Mandamos un estímulo inicial en texto para que salude
+                await session.send_realtime_input(text="El usuario acaba de conectarse a la llamada. Salúdale brevemente.")
+                
                 await asyncio.gather(
                     adaptador.enviar_audio(
                         session,

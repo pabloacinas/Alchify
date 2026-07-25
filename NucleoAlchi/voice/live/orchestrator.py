@@ -2,113 +2,51 @@
 
 import asyncio
 from collections import OrderedDict
-
 from google.genai import types
 
-
-NOMBRE_HERRAMIENTA = "procesar_turno_alchi"
-
-
-def crear_herramienta_procesar_turno():
-    """Declara la única herramienta que puede ejecutar lógica de negocio."""
-    declaracion = types.FunctionDeclaration(
-        name=NOMBRE_HERRAMIENTA,
-        description=(
-            "Procesa el mensaje del cliente con el sistema oficial de Alchi Burger. "
-            "Debe usarse exactamente una vez en cada turno antes de responder."
-        ),
-        parameters_json_schema={
-            "type": "object",
-            "properties": {
-                "mensaje": {
-                    "type": "string",
-                    "description": "Transcripción literal del último turno del cliente.",
-                },
-            },
-            "required": ["mensaje"],
-            "additionalProperties": False,
-        },
-    )
-    return types.Tool(function_declarations=[declaracion])
-
+try:
+    from NucleoAlchi.voice.live.tools import ejecutar_herramienta_live
+except ImportError:
+    from voice.live.tools import ejecutar_herramienta_live
 
 class LiveTurnOrchestrator:
-    """Ejecuta el núcleo existente y evita repetir efectos ante tool calls duplicadas."""
+    """Ejecuta las herramientas nativas de Gemini Live de forma segura."""
 
     def __init__(
         self,
-        cliente_texto,
-        carta_md,
-        horario_md,
         gestor,
-        historial,
         logger=None,
-        procesador_turno=None,
         max_resultados=256,
-        mensajes_internos=None,
+        **kwargs
     ):
-        if procesador_turno is None:
-            try:
-                from NucleoAlchi.main import procesar_turno
-            except ImportError:
-                from main import procesar_turno
-            procesador_turno = procesar_turno
-
-        self.cliente_texto = cliente_texto
-        self.carta_md = carta_md
-        self.horario_md = horario_md
         self.gestor = gestor
-        self.historial = historial
         self.logger = logger
-        self.procesador_turno = procesador_turno
         self.max_resultados = max_resultados
-        self.mensajes_internos = mensajes_internos or {}
+        
         self._resultados = OrderedDict()
         self._en_curso = {}
         self._cache_lock = asyncio.Lock()
         self._turno_lock = asyncio.Lock()
 
-    def _procesar_sincrono(self, mensaje):
-        if mensaje in self.mensajes_internos:
-            return {
-                "texto": self.mensajes_internos[mensaje],
-                "estado": str(getattr(self.gestor, "estado", "INACTIVO")),
-                "accion": "SALUDO_INICIAL",
-                "flujo_reserva_activo": False,
-                "finalizado": False,
-            }
+    def _procesar_sincrono(self, nombre, argumentos):
+        if self.logger:
+            self.logger(f"[LIVE] Ejecutando herramienta nativa: {nombre}({argumentos})")
+        
+        resultado = ejecutar_herramienta_live(nombre, argumentos, self.gestor)
+        
+        if self.logger:
+            self.logger(f"[LIVE] Resultado herramienta {nombre}: {resultado}")
+            
+        return resultado
 
-        chunks = self.procesador_turno(
-            mensaje,
-            self.cliente_texto,
-            self.carta_md,
-            self.horario_md,
-            self.gestor,
-            self.historial,
-            logger=self.logger,
-        )
-        texto = "".join(str(chunk) for chunk in chunks)
-        estado = str(getattr(self.gestor, "estado", "INACTIVO"))
-        accion = getattr(self.gestor, "ultima_accion", None)
-        flujo_activo = bool(self.gestor.hay_flujo_reserva_activo())
-        return {
-            "texto": texto,
-            "estado": estado,
-            "accion": accion,
-            "flujo_reserva_activo": flujo_activo,
-            "finalizado": not flujo_activo,
-        }
-
-    async def _ejecutar_turno(self, mensaje):
+    async def _ejecutar_turno(self, nombre, argumentos):
         async with self._turno_lock:
-            return await asyncio.to_thread(self._procesar_sincrono, mensaje)
+            return await asyncio.to_thread(self._procesar_sincrono, nombre, argumentos)
 
-    async def procesar(self, tool_call_id, mensaje):
+    async def procesar(self, tool_call_id, nombre, argumentos):
         """Procesa una llamada exactamente una vez por identificador de Gemini."""
         if not tool_call_id:
             raise ValueError("tool_call_id no puede estar vacío")
-        if not isinstance(mensaje, str) or not mensaje.strip():
-            raise ValueError("mensaje no puede estar vacío")
 
         async with self._cache_lock:
             if tool_call_id in self._resultados:
@@ -117,7 +55,7 @@ class LiveTurnOrchestrator:
 
             tarea = self._en_curso.get(tool_call_id)
             if tarea is None:
-                tarea = asyncio.create_task(self._ejecutar_turno(mensaje.strip()))
+                tarea = asyncio.create_task(self._ejecutar_turno(nombre, argumentos))
                 self._en_curso[tool_call_id] = tarea
 
         try:
@@ -139,13 +77,13 @@ class LiveTurnOrchestrator:
 
     async def procesar_function_call(self, function_call):
         """Convierte una FunctionCall del SDK en su FunctionResponse correlacionada."""
-        if function_call.name != NOMBRE_HERRAMIENTA:
-            raise ValueError(f"Herramienta Live no soportada: {function_call.name}")
-
+        nombre = function_call.name
         argumentos = function_call.args or {}
-        resultado = await self.procesar(function_call.id, argumentos.get("mensaje"))
+        
+        resultado = await self.procesar(function_call.id, nombre, argumentos)
+        
         return types.FunctionResponse(
             id=function_call.id,
-            name=NOMBRE_HERRAMIENTA,
+            name=nombre,
             response=resultado,
         )
