@@ -3,7 +3,7 @@ import unittest
 from NucleoAlchi.config import Config
 from NucleoAlchi.voice.live.audio import crear_blob_pcm, iterar_frames_pcm, tamano_frame_pcm
 from NucleoAlchi.voice.live.client import crear_configuracion_live
-from NucleoAlchi.voice.live.orchestrator import crear_herramienta_procesar_turno
+from NucleoAlchi.voice.live.tools import obtener_herramientas_live
 
 
 class TestLiveAudio(unittest.TestCase):
@@ -28,8 +28,8 @@ class TestLiveAudio(unittest.TestCase):
             crear_blob_pcm(b"\0", 16000)
 
     def test_configuracion_live_solo_responde_audio(self):
-        herramienta = crear_herramienta_procesar_turno()
-        config = crear_configuracion_live("Eres Alchi.", tools=[herramienta])
+        herramientas = obtener_herramientas_live()
+        config = crear_configuracion_live("Eres Alchi.", tools=herramientas)
 
         self.assertEqual(config.response_modalities, ["AUDIO"])
         self.assertEqual(config.speech_config.language_code, Config.LIVE_LANGUAGE)
@@ -39,7 +39,7 @@ class TestLiveAudio(unittest.TestCase):
         )
         self.assertEqual(
             config.tools[0].function_declarations[0].name,
-            "procesar_turno_alchi",
+            "comprobar_disponibilidad",
         )
         self.assertTrue(config.session_resumption.transparent)
 

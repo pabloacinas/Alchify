@@ -233,8 +233,7 @@ def chatear(cliente, carta_md, markdown_horario):
 
 def main():
     parser = argparse.ArgumentParser(description="Asistente Alchi")
-    parser.add_argument("--server", action="store_true", help="Modo servidor HTTP multi-hilo (Centralita Local)")
-    parser.add_argument("--voz", action="store_true", help="Modo conversación por voz (STT + TTS para terminal, o habilita simulación por voz en el servidor)")
+    parser.add_argument("--voz", action="store_true", help="Modo conversación en tiempo real por voz (Gemini Live para terminal)")
     parser.add_argument("--texto", action="store_true", help="Modo terminal por texto (por defecto)")
     
     parser.add_argument("--port", type=int, default=8000, help="Puerto para el servidor HTTP (por defecto: 8000)")
@@ -268,23 +267,14 @@ def main():
         from ServidorCentralita.server import iniciar_servidor
         iniciar_servidor(cliente, carta_md, horario_md, host=args.host, port=args.port, voz_enabled=args.voz)
     elif args.voz:
-        if Config.VOICE_BACKEND == "gemini_live":
-            from voice.live.local_loop import iniciar_bucle_voz_live
-            iniciar_bucle_voz_live(
-                cliente,
-                carta_md,
-                horario_md,
-                procesar_turno,
-                crear_system_prompt(carta_md, horario_md),
-            )
-        elif Config.VOICE_BACKEND == "legacy":
-            from voice import iniciar_bucle_voz
-            iniciar_bucle_voz(cliente, carta_md, horario_md, procesar_turno)
-        else:
-            print(
-                f"VOICE_BACKEND no válido: {Config.VOICE_BACKEND}. "
-                "Usa 'legacy' o 'gemini_live'."
-            )
+        from voice.live.local_loop import iniciar_bucle_voz_live
+        iniciar_bucle_voz_live(
+            cliente,
+            carta_md,
+            horario_md,
+            procesar_turno,
+            crear_system_prompt(carta_md, horario_md),
+        )
     else:
         chatear(cliente, carta_md, horario_md)
 

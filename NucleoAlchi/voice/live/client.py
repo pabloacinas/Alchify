@@ -13,7 +13,7 @@ _cliente_live = None
 
 
 def obtener_cliente_live():
-    """Crea el cliente Live bajo demanda para no afectar al backend legacy."""
+    """Crea o devuelve el cliente Live para Vertex AI Gemini Live."""
     global _cliente_live
     if _cliente_live is None:
         if not Config.GCP_PROJECT_ID:

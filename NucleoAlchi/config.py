@@ -68,36 +68,18 @@ class Config:
 
 
     # =========================
-    # VOZ GLOBAL (STT + TTS)
+    # VOZ GLOBAL (Gemini Live)
     # =========================
-    # Backend "legacy": STT -> Gemini textual -> TTS.
-    # Backend "gemini_live": audio bidireccional nativo (opt-in).
-    VOICE_BACKEND = os.getenv("VOICE_BACKEND", "legacy").strip().lower()
-
-    # Speech-to-Text
-    STT_LANGUAGE = "es-ES"
-    STT_MODEL = "latest_long"            # alternativa: "chirp_2" para baja latencia
-    STT_SAMPLE_RATE = 16000              # Hz, mono int16 desde el micro
-
     # Gemini Live usa PCM16 mono: entrada a 16 kHz y salida a 24 kHz.
     LIVE_LANGUAGE = os.getenv("GEMINI_LIVE_LANGUAGE", "es-ES")
-    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Orus")
+    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Leda")
     LIVE_INPUT_SAMPLE_RATE = 16000
     LIVE_OUTPUT_SAMPLE_RATE = 24000
     LIVE_INPUT_CHUNK_MS = 20
     # Índice o nombre aceptado por sounddevice. Vacío usa el predeterminado del SO.
     AUDIO_OUTPUT_DEVICE = os.getenv("AUDIO_OUTPUT_DEVICE", "").strip()
 
-    # Text-to-Speech (Global para Terminal, Servidor y Telefonía)
-    TTS_ENGINE = "google"                # Opciones: "google" o "edge-tts"
-    VOZ_GOOGLE_CLOUD_TTS = "es-ES-Chirp3-HD-Charon" # Nombre completo de la voz de Google Cloud
-    VOZ_EDGE_TTS = "es-ES-AlvaroNeural"
-    
-    TTS_LANGUAGE = "es-ES"
-    TTS_SAMPLE_RATE = 24000              # Sample rate de reproducción local (altavoz de tu PC)
-
     # Comportamiento conversacional global
-    VOZ_FRASE_MIN_CHARS = 40             # tamaño mínimo de buffer para flushear frase sin puntuación
     VOZ_SALUDO_INICIAL = "¡Hola! Bienvenido a Alchi Burger, ¿En qué puedo ayudarle?"
 
     # =========================

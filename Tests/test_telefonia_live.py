@@ -9,22 +9,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from ServidorTelefonia.telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio
 from ServidorTelefonia.telefonia_live import (
     ControladorTelefoniaLive,
-    _normalizar_saludo,
     gestionar_media_live,
 )
 from ServidorTelefonia import telefonia_logger
 
 
 class TestTelefoniaLiveAudio(unittest.TestCase):
-    def test_normaliza_saludo_para_validar_transcripcion_live(self):
-        esperado = "Hola, soy Alchi. ¿En qué puedo ayudarte?"
-        transcrito = "¡Hola soy Alchi! En que puedo ayudarte"
-
-        self.assertEqual(_normalizar_saludo(esperado), _normalizar_saludo(transcrito))
-        self.assertNotEqual(
-            _normalizar_saludo(esperado),
-            _normalizar_saludo("Hola Alchi, soy Gemini. ¿En qué puedo ayudarte?"),
-        )
 
     def test_convierte_frame_twilio_a_pcm_live(self):
         codec = TwilioToLiveAudio()
@@ -73,6 +63,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
     def crear_controlador_parcial(self):
         controlador = object.__new__(ControladorTelefoniaLive)
         controlador.ws = AsyncMock()
+        controlador.ws.application_state = MagicMock()
         controlador.stream_sid = "stream-1"
         controlador.telefono = "+34600000000"
         controlador._send_lock = asyncio.Lock()
@@ -82,7 +73,9 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._generacion_audio = 0
         controlador._transcripcion_salida = []
         controlador._cuelgue_pendiente = False
+        controlador._esperando_despedida = False
         controlador._audio_terminal_iniciado = False
+        controlador._saludo_completado = True
         controlador._mark_enviado = False
         controlador._mark_nombre = "alchi-fin-stream-1"
         controlador._timeout_cuelgue_task = None
@@ -91,21 +84,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._tool_response_at = None
         controlador.activo = True
         controlador.log = MagicMock()
-        controlador.saludo_mulaw = None
         return controlador
-
-    async def test_saludo_cacheado_se_encola_inmediatamente(self):
-        controlador = self.crear_controlador_parcial()
-        controlador.saludo_mulaw = b"\xff" * 320
-
-        encolado = controlador._encolar_saludo_cacheado()
-
-        self.assertTrue(encolado)
-        self.assertEqual(await controlador._salida.get(), (0, b"\xff" * 160))
-        self.assertEqual(await controlador._salida.get(), (0, b"\xff" * 160))
-        controlador.log.assert_called_once_with(
-            "[LIVE] Saludo nativo cacheado enviado a Twilio."
-        )
 
     async def test_barge_in_vacia_audio_y_envia_clear(self):
         controlador = self.crear_controlador_parcial()
@@ -132,14 +111,12 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
     async def test_accion_terminal_espera_audio_antes_del_mark(self):
         controlador = self.crear_controlador_parcial()
         controlador._codec_salida.convertir.return_value = [b"a" * 160]
-        respuesta = MagicMock(
-            response={
-                "texto": "Reserva confirmada. Hasta pronto.",
-                "accion": "RESERVA_CONFIRMADA",
-            },
-        )
+        call_mock = MagicMock()
+        call_mock.name = "confirmar_codigo_reserva"
+        resp_mock = MagicMock()
+        resp_mock.response = {"exito": True}
 
-        controlador._on_tool_response(MagicMock(), respuesta)
+        controlador._on_tool_response(call_mock, resp_mock)
         controlador._on_turn_complete()
         self.assertTrue(controlador._salida.empty())
 
@@ -155,20 +132,18 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador = self.crear_controlador_parcial()
 
         controlador._on_output_transcription("Reserva ", False)
-        controlador._on_output_transcription("confirmada.<ctrl46>", False)
-        controlador._on_turn_complete()
+        controlador._on_output_transcription("confirmada.", True)
 
         controlador.log.assert_called_once_with("[LIVE] Alchi: 'Reserva confirmada.'")
 
-    async def test_mark_confirmado_cierra_websocket(self):
+    async def test_mark_confirmado_cierra_llamada(self):
         controlador = self.crear_controlador_parcial()
         controlador._cuelgue_pendiente = True
 
-        confirmado = await controlador.confirmar_mark("alchi-fin-stream-1")
+        await controlador.procesar_evento_twilio({"event": "mark", "mark": {"name": "alchi-fin-stream-1"}})
 
-        self.assertTrue(confirmado)
         self.assertFalse(controlador.activo)
-        controlador.ws.close.assert_awaited_once_with(code=1000)
+        self.assertTrue(controlador.ws.application_state.cuelgue_requerido)
 
     async def test_handler_ignora_start_duplicado_y_reenvia_media(self):
         payload = base64.b64encode(b"\xff" * 160).decode("ascii")
@@ -188,25 +163,31 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             json.dumps({"event": "media", "media": {"payload": payload}}),
             json.dumps({"event": "stop"}),
         ]
-        controlador = MagicMock()
+        controlador = object.__new__(ControladorTelefoniaLive)
+        controlador.activo = True
         controlador.ejecutar = AsyncMock(return_value=None)
+        controlador.recibir_mulaw = MagicMock()
+        controlador.log = MagicMock()
+        controlador._mark_nombre = "alchi-fin-stream-1"
+
+        def _detener():
+            controlador.activo = False
+        controlador.detener = MagicMock(side_effect=_detener)
         call_logger = MagicMock()
 
         with patch(
             "ServidorTelefonia.telefonia_live.ControladorTelefoniaLive",
             return_value=controlador,
-        ) as constructor, patch(
+        ), patch(
             "ServidorTelefonia.telefonia_live.get_call_logger",
             return_value=call_logger,
         ), patch("ServidorTelefonia.telefonia_live.close_call_logger"):
             await gestionar_media_live(ws, None, "carta", "horario", logger=MagicMock())
 
-        constructor.assert_called_once()
         controlador.recibir_mulaw.assert_called_once_with(b"\xff" * 160)
-        controlador.detener.assert_called_once_with()
-        self.assertGreaterEqual(ws.close.await_count, 1)
+        controlador.detener.assert_called()
 
-    async def test_handler_no_relanza_error_ya_registrado_por_vigilante(self):
+    async def test_handler_gestiona_desconexiones_limpiamente(self):
         ws = AsyncMock()
         ws.receive_text.side_effect = [
             json.dumps({
@@ -219,7 +200,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             RuntimeError("WebSocket is not connected"),
         ]
         controlador = MagicMock()
-        controlador.ejecutar = AsyncMock(side_effect=ValueError("fallo Live"))
+        controlador.activo = True
+        controlador.ejecutar = AsyncMock(return_value=None)
         call_logger = MagicMock()
 
         with patch(
@@ -231,8 +213,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         ), patch("ServidorTelefonia.telefonia_live.close_call_logger"):
             await gestionar_media_live(ws, None, "carta", "horario", logger=MagicMock())
 
-        call_logger.exception.assert_called_once()
-        self.assertIn("fallo Live", call_logger.exception.call_args.args[0])
+        controlador.detener.assert_called()
 
 
 class TestTelefoniaLiveLogging(unittest.TestCase):

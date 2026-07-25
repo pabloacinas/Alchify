@@ -27,11 +27,10 @@ Es el componente central responsable de procesar la entrada del usuario y genera
 
 Este módulo permite exponer el asistente a llamadas telefónicas reales usando **Twilio Voice** y WebSockets (`Media Streams`).
 
-- **Funcionamiento**: 
-  - Cuando un usuario llama al número de Twilio, Twilio hace una petición webhook (`/voice`) a este servidor.
-  - Se abre una conexión WebSocket bidireccional (`/media`) para enviar y recibir audio en formato mu-law a 8kHz.
-  - Se utiliza el **STT** (Speech-to-Text) de Google Cloud para transcribir el audio en tiempo real y el **TTS** (Text-to-Speech) de Google Cloud para sintetizar la respuesta del asistente.
-  - Todo este flujo de audio se procesa y pasa por la función `procesar_turno` de `NucleoAlchi`, permitiendo que la misma lógica y el mismo flujo de reservas funcione perfectamente por voz en una llamada telefónica.
+- **Funcionamiento (Modo Exclusivo Gemini Live)**: 
+  - Cuando un usuario llama al número de Twilio, el servidor responde un TwiML con un stream al endpoint `/media`.
+  - Se abre una conexión WebSocket bidireccional (`/media`) gestionada en tiempo real por `gestionar_media_live`. El audio mu-law (8kHz) de Twilio se convierte al vuelo y se conecta con una sesión de **Gemini Live Native Audio** sin intermediarios ni latencias innecesarias.
+  - Todo el razonamiento y control de herramientas (como la consulta de mesas disponibles y creación de reservas) es gestionado directamente de manera asíncrona por Gemini Live, permitiendo interrupciones inmediatas y una voz fluida e hiper-realista.
 - **WhatsApp Webhook**: Este servidor también gestiona las respuestas de los usuarios a través de WhatsApp (`/whatsapp/reply`), procesando comandos como "CONFIRMAR" o "CANCELAR" para reservas pendientes.
 
 ---
@@ -71,25 +70,17 @@ Ideal para pruebas rápidas directamente en la consola.
   ```bash
   python NucleoAlchi/main.py
   ```
-- **Modo voz (Hablarle al ordenador):**
+- **Modo voz en tiempo real con Gemini Live (Hablarle al ordenador):**
   ```bash
   python NucleoAlchi/main.py --voz
   ```
 
-  Por defecto se mantiene el pipeline legacy `STT -> Gemini textual -> TTS`.
-  Para usar Gemini Live Native Audio en PowerShell:
-
-  ```powershell
-  $env:VOICE_BACKEND = "gemini_live"
-  python NucleoAlchi/main.py --voz
-  ```
+  Alchi usa exclusivamente **Gemini Live Native Audio** para todas las interacciones de voz en tiempo real. Esto ofrece una conversación bidireccional natural, con baja latencia e interrupción fluida sin depender de pipelines STT/TTS intermedios.
 
   Gemini Live requiere credenciales ADC de Google Cloud, el modelo
   `gemini-live-2.5-flash-native-audio` disponible en la región configurada y
   `google-genai>=1.72`. El backend Live local envía PCM16 a 16 kHz y reproduce
-  PCM16 a 24 kHz. Cada turno se delega a la máquina de estados existente antes
-  de autorizar la respuesta de audio, por lo que reservas, SQLite y mensajería
-  conservan su comportamiento actual.
+  PCM16 a 24 kHz. Las herramientas conversacionales de Alchi (reservas, SQLite y mensajería) se integran de forma nativa en la sesión Live mediante tool calling.
 
   Variables opcionales:
 
@@ -97,8 +88,7 @@ Ideal para pruebas rápidas directamente en la consola.
   $env:GEMINI_TEXT_MODEL = "gemini-2.5-flash"
   $env:GEMINI_LIVE_MODEL = "gemini-live-2.5-flash-native-audio"
   $env:GEMINI_LIVE_LANGUAGE = "es-ES"
-  $env:GEMINI_LIVE_VOICE = "Aoede"
-  $env:GEMINI_LIVE_GREETING = "Hola, soy Alchi. ¿En qué puedo ayudarte?"
+  $env:GEMINI_LIVE_VOICE = "Orus"
   $env:AUDIO_OUTPUT_DEVICE = "4"
   ```
 
@@ -121,29 +111,13 @@ Levanta una interfaz web (panel) para interactuar o monitorizar.
   python NucleoAlchi/main.py --server --voz
   ```
 
-#### 3. Modo Telefonía (Llamadas Reales con Twilio)
-Permite recibir llamadas a través del número configurado.
+#### 3. Modo Telefonía (Llamadas Reales con Twilio y Gemini Live)
+Permite recibir llamadas telefónicas reales a través del número configurado en Twilio.
 
-La telefonía usa el mismo selector global. Con `VOICE_BACKEND=legacy` conserva
-el pipeline STT/LLM/TTS. Con `VOICE_BACKEND=gemini_live`, `/media` crea una
-sesión Live por llamada, convierte mu-law 8 kHz a PCM16 16 kHz y devuelve la
-salida PCM16 24 kHz como frames mu-law. Las interrupciones envían el evento
-`clear` de Twilio y descartan el audio pendiente.
+La telefonía funciona de forma nativa sobre **Gemini Live**: cuando entra una llamada, el endpoint `/media` crea una sesión Live dedicada, convierte audio mu-law 8 kHz de Twilio a PCM16 16 kHz para Gemini y transforma las respuestas PCM16 24 kHz de nuevo en frames mu-law hacia el usuario. Si el usuario interrumpe al asistente hablando, se envía el evento `clear` a Twilio descartando el audio en cola.
 
-En Live, el saludo se genera con la voz nativa configurada y no usa el audio
-TTS precalculado de legacy. El servidor lo genera una vez al arrancar y lo
-cachea en mu-law para enviarlo en cuanto Twilio abre el stream, mientras la
-sesión conversacional Live se conecta en paralelo. Si la generación inicial
-falla, se conserva como fallback el saludo dinámico dentro de la sesión.
-
-El arranque también precalienta el prompt real de carta/horario y el extractor
-estructurado de reservas. Esto hace que el inicio del proceso tarde algunos
-segundos más, pero evita trasladar ese coste a la primera llamada. Cada llamada
-escribe usuario, respuesta del núcleo, voz pronunciada, eventos de cierre y
-métricas de primer audio en un archivo propio dentro de `Logs/`.
-Tras confirmar, cancelar o modificar una reserva, el servidor envía un `mark`
-después del último frame y cierra el WebSocket cuando Twilio confirma que el
-audio final se ha reproducido.
+El saludo inicial es pronunciado directamente por la voz nativa del LLM al abrirse la sesión WebSocket. Cada llamada genera un registro completo y detallado con trazas, herramientas ejecutadas y eventos de cierre dentro del directorio `Logs/`.
+Tras finalizar una acción decisiva como confirmar o cancelar una reserva, el servidor gestiona el final del flujo de audio y finaliza limpiamente el WebSocket con Twilio.
 
 1. **Levantar servidor de telefonía (FastAPI):**
    ```bash

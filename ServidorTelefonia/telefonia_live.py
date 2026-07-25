@@ -300,7 +300,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             self.detener()
 
 
-async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=print, saludo_cache=None):
+async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=print):
     logger("[LIVE] Conexión WebSocket de Twilio aceptada.")
     stream_sid = None
     telefono = None

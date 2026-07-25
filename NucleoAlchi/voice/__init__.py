@@ -1,4 +1,4 @@
-"""Módulo de voz: STT + TTS en streaming sobre Google Cloud."""
-from .voice_loop import iniciar_bucle_voz
+"""Módulo de voz de Alchi Burger: interacción en tiempo real mediante Gemini Live."""
+from .live.local_loop import iniciar_bucle_voz_live
 
-__all__ = ["iniciar_bucle_voz"]
+__all__ = ["iniciar_bucle_voz_live"]

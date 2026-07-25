@@ -9,10 +9,10 @@ from config import Config
 
 
 class MicrofonoStream:
-    """Captura mono int16 a STT_SAMPLE_RATE; expone una cola de chunks bytes."""
+    """Captura mono int16 a 16 kHz; expone una cola de chunks bytes."""
 
     def __init__(self, sample_rate=None, blocksize=1600):
-        self.sample_rate = sample_rate or Config.STT_SAMPLE_RATE
+        self.sample_rate = sample_rate or Config.LIVE_INPUT_SAMPLE_RATE
         self.blocksize = blocksize  # ~100 ms a 16 kHz
         self._cola = queue.Queue()
         self._stream = None
@@ -64,10 +64,10 @@ class MicrofonoStream:
 
 
 class ReproductorPCM:
-    """Reproductor en hilo: consume bytes LINEAR16 mono a TTS_SAMPLE_RATE."""
+    """Reproductor en hilo: consume bytes LINEAR16 mono a 24 kHz de Live."""
 
     def __init__(self, sample_rate=None, device=None):
-        self.sample_rate = sample_rate or Config.TTS_SAMPLE_RATE
+        self.sample_rate = sample_rate or Config.LIVE_OUTPUT_SAMPLE_RATE
         self.device = self._normalizar_device(
             Config.AUDIO_OUTPUT_DEVICE if device is None else device
         )

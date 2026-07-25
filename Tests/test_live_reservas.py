@@ -14,7 +14,6 @@ if NUCLEO_PATH not in sys.path:
 
 from config import Config
 from db_manager import DBManager
-from main import procesar_turno
 from reservas import GestorReservas
 from NucleoAlchi.voice.live.orchestrator import LiveTurnOrchestrator
 
@@ -39,13 +38,8 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
         self.gestor.servicio.db = self.db
         self.logs = []
         self.orchestrator = LiveTurnOrchestrator(
-            cliente_texto=None,
-            carta_md="carta",
-            horario_md="horario",
             gestor=self.gestor,
-            historial=[],
             logger=self.logs.append,
-            procesador_turno=procesar_turno,
         )
         self.fecha_abierta = self._proximo_dia_abierto()
 
@@ -62,43 +56,42 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
         for dias in range(1, 15):
             fecha = datetime.now() + timedelta(days=dias)
             if fecha.weekday() not in (0, 1):
-                return fecha.strftime("%d/%m/%Y")
+                return fecha.strftime("%Y-%m-%d")
         raise RuntimeError("No se encontró un día abierto")
 
-    async def test_reserva_completa_conserva_estado_entre_tool_calls(self):
-        mensajes = [
-            "quiero reservar",
-            self.fecha_abierta,
-            "a las 14:00",
-            "para 2 personas",
-            "Pablo",
-            "600123456",
-        ]
-
-        with patch("reservas.enviar_solicitud_confirmacion_async"), patch(
-            "reservas.enviar_confirmacion_final_async"
+    async def test_flujo_reserva_live_tool_calling(self):
+        with patch("NucleoAlchi.message.mensajeria.enviar_solicitud_confirmacion_async"), patch(
+            "NucleoAlchi.message.mensajeria.enviar_confirmacion_final_async"
         ):
-            resultados = []
-            for indice, mensaje in enumerate(mensajes):
-                resultados.append(
-                    await self.orchestrator.procesar(f"call-{indice}", mensaje)
-                )
-
-            self.assertEqual(resultados[0]["accion"], "PEDIR_FECHA")
-            self.assertEqual(resultados[-1]["accion"], "ESPERAR_CODIGO")
-            self.assertEqual(self.gestor.estado, "ESPERANDO_CODIGO")
-            codigo = self.gestor.datos["codigo_confirmacion"]
-
-            confirmado = await self.orchestrator.procesar(
-                "call-confirmacion",
-                f"confirmo {codigo}",
+            # 1. Comprobar disponibilidad
+            res_disp = await self.orchestrator.procesar(
+                "call-1",
+                "comprobar_disponibilidad",
+                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2}
             )
+            self.assertTrue(res_disp.get("disponible", False), f"Disponibilidad falló: {res_disp}")
 
-        self.assertEqual(confirmado["accion"], "RESERVA_CONFIRMADA")
-        self.assertEqual(confirmado["estado"], "INACTIVO")
-        self.assertTrue(confirmado["finalizado"])
-        self.assertIn("reserva confirmada", confirmado["texto"].lower())
-        self.assertTrue(any("[LATENCIA]" in mensaje for mensaje in self.logs))
+            # 2. Crear reserva pendiente
+            res_crear = await self.orchestrator.procesar(
+                "call-2",
+                "crear_reserva_pendiente",
+                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2, "nombre": "Pablo", "telefono": "600123456"}
+            )
+            self.assertTrue(res_crear.get("exito", False), f"Crear reserva falló: {res_crear}")
+
+            # Extraer código de la base de datos para confirmar
+            with self.db._get_connection() as conn:
+                fila = conn.execute("SELECT codigo_confirmacion FROM reservas WHERE telefono = '600123456' AND estado = 'pendiente'").fetchone()
+            self.assertIsNotNone(fila)
+            codigo = fila[0]
+
+            # 3. Confirmar reserva
+            res_conf = await self.orchestrator.procesar(
+                "call-3",
+                "confirmar_codigo_reserva",
+                {"codigo": codigo}
+            )
+            self.assertTrue(res_conf.get("exito", False), f"Confirmar reserva falló: {res_conf}")
 
 
 if __name__ == "__main__":
