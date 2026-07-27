@@ -84,13 +84,17 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 4. Si hay disponibilidad, pide el nombre a quien hacer la reserva y el teléfono de contacto (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva_pendiente' con valores 'null', vacíos o inventados; debes contar explícitamente tanto con el nombre completo como con un número de teléfono de 9 dígitos facilitado por el cliente.
 5. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva_pendiente'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
 6. Cuando tengas TODOS los datos reales validados (fecha, hora, personas, nombre y teléfono real de 9 dígitos), usa la herramienta 'crear_reserva_pendiente'.
+7. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
+   - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
+   - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídela si no la ha dicho) o localízalo primero con 'consultar_reserva', pidiéndole siempre confirmación final verbal antes de ejecutar la herramienta 'cancelar_reserva'.
+   - Para MODIFICAR: solicita el código actual y los nuevos datos de fecha, hora y comensales que desea cambiar. Luego invoca 'modificar_reserva'.
 """
         if es_whatsapp:
-            instrucciones_agente += """7. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, dile al cliente literalmente: "Te he enviado un WhatsApp con los detalles. Para confirmar la reserva, debes responder CONFIRMAR a ese WhatsApp. ¡Muchas gracias y hasta pronto!". Despídete."""
+            instrucciones_agente += """8. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, dile al cliente literalmente: "Te he enviado un WhatsApp con los detalles. Para confirmar la reserva, debes responder CONFIRMAR a ese WhatsApp. ¡Muchas gracias y hasta pronto!". Despídete."""
         else:
-            instrucciones_agente += """7. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, le llegará un SMS al cliente con un código de 4 dígitos.
-8. Pídele al cliente que te dicte el código de 4 dígitos que le acaba de llegar por SMS para confirmar la reserva.
-9. Una vez te dicte el código, usa la herramienta 'confirmar_codigo_reserva'. Si el código es correcto, despídete."""
+            instrucciones_agente += """8. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, le llegará un SMS al cliente con un código de 4 dígitos.
+9. Pídele al cliente que te dicte el código de 4 dígitos que le acaba de llegar por SMS para confirmar la reserva.
+10. Una vez te dicte el código, usa la herramienta 'confirmar_codigo_reserva'. Si el código es correcto, despídete."""
 
         system_instruction = instrucciones_agente
         

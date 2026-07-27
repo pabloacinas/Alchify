@@ -44,11 +44,16 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.gestor.servicio.db = MagicMock()
         self.gestor.servicio.db.encontrar_combinacion_mesas_disponibles.return_value = [1, 2]
         
-        # Sábado 2026-07-25 es un día hábil (no es lunes ni martes) a las 14:00 (hora de comida)
+        # Generar una fecha futura que sea miércoles a domingo (días hábiles)
+        from datetime import datetime, timedelta
+        fecha_test = datetime.now() + timedelta(days=1)
+        while fecha_test.weekday() in (0, 1):
+            fecha_test += timedelta(days=1)
+        
         resultado = await self.orchestrator.procesar(
             "call-real", 
             "comprobar_disponibilidad", 
-            {"fecha": "2026-07-25", "hora": "14:00", "personas": 2}
+            {"fecha": fecha_test.strftime("%Y-%m-%d"), "hora": "14:00", "personas": 2}
         )
         self.assertTrue(resultado["disponible"])
 
