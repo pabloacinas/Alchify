@@ -26,21 +26,13 @@ def _quitar_acentos(texto):
     return ''.join(c for c in unicodedata.normalize('NFD', str(texto)) if unicodedata.category(c) != 'Mn')
 
 
-def _construir_mensaje_pendiente(nombre, fecha, hora, personas):
+def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
     nombre_limpio = _quitar_acentos(nombre)
     return (
-        f"🍔 ¡Hola {nombre_limpio}! Hemos recibido tu solicitud en Alchi Burger para "
-        f"{personas} personas el {fecha} a las {hora}.\n\n"
-        f"Responde *CONFIRMAR* para aceptar o *CANCELAR* para anular."
-    )
-
-
-def _construir_mensaje_confirmada(nombre, fecha, hora, personas, codigo_confirmacion):
-    nombre_limpio = _quitar_acentos(nombre)
-    return (
-        f"🔥 ¡Mesa confirmada, {nombre_limpio}! La parrilla ya te está esperando el "
+        f"🔥 ¡Reserva confirmada en Alchi Burger, {nombre_limpio}! Hemos reservado tu mesa para el "
         f"{fecha} a las {hora} ({personas} pax).\n\n"
         f"Tu código de reserva es: *{codigo_confirmacion}*.\n\n"
+        f"Si en algún momento necesitas anular tu reserva, simplemente responde *CANCELAR* a este mensaje.\n\n"
         f"¡Nos vemos en Alchi Burger!"
     )
 
@@ -77,10 +69,10 @@ def _enviar(numero_destino, mensaje):
         print(f"[WhatsApp] Error enviando a {numero_destino}: {e}")
 
 
-def enviar_solicitud_confirmacion_async(nombre, fecha, hora, personas, telefono):
-    """Envía un WhatsApp pidiendo al usuario que responda CONFIRMAR o CANCELAR."""
+def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
+    """Envía el WhatsApp con el resguardo confirmando la reserva y el código (incluyendo instrucción para CANCELAR si es necesario)."""
     if not Config.SMS_ENABLED:
-        print(f"\n[TEST/WhatsApp DESACTIVADO] Solicitud de confirmación enviada a {nombre}\n")
+        print(f"\n[TEST/WhatsApp DESACTIVADO] Comprobante de reserva enviado a {nombre} para el {fecha} a las {hora}, código: {codigo_confirmacion}\n")
         return
 
     destino = _normalizar_telefono(telefono)
@@ -90,26 +82,7 @@ def enviar_solicitud_confirmacion_async(nombre, fecha, hora, personas, telefono)
 
     hilo = threading.Thread(
         target=_enviar,
-        args=(destino, _construir_mensaje_pendiente(nombre, fecha, hora, personas)),
-        daemon=True,
-    )
-    hilo.start()
-
-
-def enviar_confirmacion_final_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
-    """Envía el WhatsApp final cuando la reserva ya está confirmada (incluye código)."""
-    if not Config.SMS_ENABLED:
-        print(f"\n[TEST/WhatsApp DESACTIVADO] Confirmación de reserva enviada a {nombre} para el {fecha} a las {hora}\n")
-        return
-
-    destino = _normalizar_telefono(telefono)
-    if not destino:
-        print(f"[WhatsApp] Teléfono no válido para envío: {telefono!r}")
-        return
-
-    hilo = threading.Thread(
-        target=_enviar,
-        args=(destino, _construir_mensaje_confirmada(nombre, fecha, hora, personas, codigo_confirmacion)),
+        args=(destino, _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion)),
         daemon=True,
     )
     hilo.start()

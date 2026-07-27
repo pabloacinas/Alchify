@@ -25,21 +25,13 @@ def _quitar_acentos(texto):
         return ""
     return ''.join(c for c in unicodedata.normalize('NFD', str(texto)) if unicodedata.category(c) != 'Mn')
 
-def _construir_mensaje_pendiente(nombre, fecha, hora, personas, codigo_confirmacion):
+
+def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
     nombre_limpio = _quitar_acentos(nombre)
     return (
-        f"Solicitud de reserva de {nombre_limpio}. "
-        f"{fecha} {hora}, {personas} personas. "
-        f"Codigo de confirmacion: {codigo_confirmacion}."
-    )
-
-
-def _construir_mensaje_confirmada(nombre, fecha, hora, personas):
-    nombre_limpio = _quitar_acentos(nombre)
-    return (
-        f"Reserva confirmada de {nombre_limpio}. "
-        f"{fecha} {hora}, {personas} personas. "
-        f"Te esperamos en Alchi Burger!"
+        f"Reserva confirmada en Alchi Burger. "
+        f"{fecha} a las {hora}, {personas} pers. "
+        f"Titular: {nombre_limpio}. Codigo: {codigo_confirmacion}."
     )
 
 
@@ -66,10 +58,10 @@ def _enviar(numero_destino, mensaje):
         print(f"[SMS] Error enviando a {numero_destino}: {e}")
 
 
-def enviar_solicitud_confirmacion_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
-    """Envía un SMS pidiendo confirmación explícita de la reserva."""
+def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
+    """Envía un resguardo por SMS indicando los datos confirmados y el código de reserva."""
     if not Config.SMS_ENABLED:
-        print(f"\n[TEST/SMS DESACTIVADO] Código de confirmación para {nombre}: {codigo_confirmacion}\n")
+        print(f"\n[TEST/SMS DESACTIVADO] Comprobante para {nombre} ({fecha} a las {hora}), Código: {codigo_confirmacion}\n")
         return
 
     destino = _normalizar_telefono(telefono)
@@ -77,7 +69,7 @@ def enviar_solicitud_confirmacion_async(nombre, fecha, hora, personas, telefono,
         print(f"[SMS] Teléfono no válido para envío: {telefono!r}")
         return
 
-    mensaje = _construir_mensaje_pendiente(nombre, fecha, hora, personas, codigo_confirmacion)
+    mensaje = _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion)
     hilo = threading.Thread(
         target=_enviar,
         args=(destino, mensaje),
@@ -85,22 +77,3 @@ def enviar_solicitud_confirmacion_async(nombre, fecha, hora, personas, telefono,
     )
     hilo.start()
 
-
-def enviar_confirmacion_final_async(nombre, fecha, hora, personas, telefono):
-    """Envía el SMS final cuando la reserva ya está confirmada."""
-    if not Config.SMS_ENABLED:
-        print(f"\n[TEST/SMS DESACTIVADO] Confirmación de reserva enviada a {nombre} para el {fecha} a las {hora}\n")
-        return
-
-    destino = _normalizar_telefono(telefono)
-    if not destino:
-        print(f"[SMS] Teléfono no válido para envío: {telefono!r}")
-        return
-
-    mensaje = _construir_mensaje_confirmada(nombre, fecha, hora, personas)
-    hilo = threading.Thread(
-        target=_enviar,
-        args=(destino, mensaje),
-        daemon=True,
-    )
-    hilo.start()

@@ -79,22 +79,17 @@ class ControladorTelefoniaLive:
 
 REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 1. Pide al cliente la fecha, hora y número de personas. ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
-2. Obligatorio para reservar: usa la herramienta 'comprobar_disponibilidad', pero ÚNICAMENTE cuando el usuario haya dicho con claridad y explícitamente los tres datos concretos (fecha, hora y personas). Si falta alguno o el usuario está hablando de otra cosa, ESTÁ TOTALMENTE PROHIBIDO LLAMAR A LA HERRAMIENTA CON DATOS INVENTADOS O DE EJEMPLO.
+2. Obligatorio para reservar: usa la herramienta 'comprobar_disponibilidad', pero ÚNICAMENTE cuando el usuario haya dicho con clarity y explícitamente los tres datos concretos (fecha, hora y personas). Si falta alguno o el usuario está hablando de otra cosa, ESTÁ TOTALMENTE PROHIBIDO LLAMAR A LA HERRAMIENTA CON DATOS INVENTADOS O DE EJEMPLO.
 3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
-4. Si hay disponibilidad, pide el nombre a quien hacer la reserva y el teléfono de contacto (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva_pendiente' con valores 'null', vacíos o inventados; debes contar explícitamente tanto con el nombre completo como con un número de teléfono de 9 dígitos facilitado por el cliente.
-5. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva_pendiente'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
-6. Cuando tengas TODOS los datos reales validados (fecha, hora, personas, nombre y teléfono real de 9 dígitos), usa la herramienta 'crear_reserva_pendiente'.
-7. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
+4. Si hay disponibilidad, pide el nombre a quien hacer la reserva y el teléfono de contacto (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva' con valores 'null', vacíos o inventados; debes contar explícitamente tanto con el nombre completo como con un número de teléfono de 9 dígitos facilitado por el cliente.
+5. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
+6. PASO OBLIGATORIO DE CONFIRMACIÓN DE DATOS: Cuando tengas TODOS los datos reales validados (fecha, hora, personas, nombre y teléfono real de 9 dígitos), ANTES de llamar a 'crear_reserva', DEBES REPETIR AL USUARIO TODOS LOS DATOS para ver si son correctos. Por ejemplo: "Para confirmar, tengo una reserva para [personas] personas el día [fecha] a las [hora], a nombre de [nombre] y con teléfono [telefono]. ¿Son correctos los datos o deseas modificar alguno?". ¡ESPERA LA CONFIRMACIÓN AFIRMATIVA DEL CLIENTE!
+7. Cuando el cliente confirme verbalmente que todos los datos son correctos, invoca la herramienta 'crear_reserva'. Tras llamarla y si devuelve éxito, infórmale: "Estupendo, tu reserva queda confirmada. Te acabamos de enviar un resguardo y el código de reserva a tu teléfono. ¡Muchas gracias por elegir Alchi Burger y hasta pronto!". Y despídete para colgar.
+8. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
    - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
-   - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídela si no la ha dicho) o localízalo primero con 'consultar_reserva', pidiéndole siempre confirmación final verbal antes de ejecutar la herramienta 'cancelar_reserva'.
-   - Para MODIFICAR: solicita el código actual y los nuevos datos de fecha, hora y comensales que desea cambiar. Luego invoca 'modificar_reserva'.
+   - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídelo si no lo ha dicho) o localízalo primero con 'consultar_reserva', pidiéndole siempre confirmación final verbal antes de ejecutar la herramienta 'cancelar_reserva'. Tras cancelar con éxito, despídete.
+   - Para MODIFICAR: solicita el código actual y los nuevos datos de fecha, hora y comensales. ANTES de ejecutar 'modificar_reserva', repítele al cliente los nuevos datos para que te confirme que son correctos. Cuando confirme afirmativamente, invoca 'modificar_reserva', indícale que recibirá su nuevo resguardo al móvil y despídete.
 """
-        if es_whatsapp:
-            instrucciones_agente += """8. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, dile al cliente literalmente: "Te he enviado un WhatsApp con los detalles. Para confirmar la reserva, debes responder CONFIRMAR a ese WhatsApp. ¡Muchas gracias y hasta pronto!". Despídete."""
-        else:
-            instrucciones_agente += """8. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, le llegará un SMS al cliente con un código de 4 dígitos.
-9. Pídele al cliente que te dicte el código de 4 dígitos que le acaba de llegar por SMS para confirmar la reserva.
-10. Una vez te dicte el código, usa la herramienta 'confirmar_codigo_reserva'. Si el código es correcto, despídete."""
 
         system_instruction = instrucciones_agente
         
@@ -198,12 +193,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         self.log(f"[LIVE] Herramienta {function_call.name} ejecutada. Resultado: {resultado}")
         self._tool_response_at = time.monotonic()
         
-        es_whatsapp = Config.MESSAGE_MODEL.lower() == "whatsapp"
-        
-        if function_call.name == "confirmar_codigo_reserva" and resultado.get("exito"):
-            self._cuelgue_pendiente = True
-            self._esperando_despedida = True
-        elif function_call.name == "crear_reserva_pendiente" and es_whatsapp and resultado.get("exito"):
+        if function_call.name in ("crear_reserva", "modificar_reserva", "cancelar_reserva") and resultado.get("exito"):
             self._cuelgue_pendiente = True
             self._esperando_despedida = True
 

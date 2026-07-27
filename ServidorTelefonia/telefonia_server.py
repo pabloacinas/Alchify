@@ -31,7 +31,7 @@ if NUCLEO_PATH not in sys.path:
 from config import Config
 from llm_provider import obtener_cliente
 from db_manager import DBManager
-from message.mensajeria import enviar_confirmacion_final_async, enviar_cancelacion_async
+from message.mensajeria import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from message.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 import unicodedata
 from datetime import datetime
@@ -87,59 +87,26 @@ def _normalizar_texto(texto):
 async def whatsapp_reply(request: Request):
     """Webhook que Twilio invoca cuando el usuario responde al WhatsApp de reserva.
     
-    Procesa respuestas CONFIRMAR / CANCELAR para gestionar reservas pendientes.
+    Procesa la palabra CANCELAR para anular una reserva activa directamente en la base de datos.
     Configurar en Twilio: Messaging > WhatsApp Sandbox > "When a message comes in" → https://<ngrok>/whatsapp/reply
     """
     form = await request.form()
     numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
     body = (form.get("Body") or "").strip()
-    respuesta_texto = _normalizar_texto(body)    # ej: "CONFIRMAR", "CANCELAR"
+    respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR"
     
     _log(f"[WhatsApp Reply] De: {numero_raw} | Texto: {body!r} | Normalizado: {respuesta_texto}")
 
-    # Buscar reserva pendiente por teléfono
-    reserva = DB_WHATSAPP.obtener_reserva_pendiente_por_telefono(numero_raw)
+    # Buscar reserva activa/confirmada por teléfono
+    reserva = DB_WHATSAPP.obtener_reserva_activa_por_telefono(numero_raw)
     
     # Extraer número destino para respuestas
     destino = numero_raw  # ya viene en formato "whatsapp:+34..."
     
-    if respuesta_texto == "CONFIRMAR":
+    if respuesta_texto == "CANCELAR":
         if not reserva:
-            _log("[WhatsApp Reply] No hay reserva pendiente para este número.")
-            whatsapp_enviar_directo(destino, "No tienes ninguna reserva pendiente de confirmar.")
-            return PlainTextResponse("")
-        
-        resultado = DB_WHATSAPP.confirmar_reserva_pendiente(reserva["codigo_confirmacion"])
-        
-        if resultado.get("ok"):
-            fecha_mostrar = datetime.strptime(resultado["fecha"], "%Y-%m-%d").strftime("%d/%m/%Y")
-            _log(f"[WhatsApp Reply] Reserva confirmada: {resultado['nombre']} el {fecha_mostrar}")
-            enviar_confirmacion_final_async(
-                nombre=resultado["nombre"],
-                fecha=fecha_mostrar,
-                hora=resultado["hora"],
-                personas=resultado["personas"],
-                telefono=resultado["telefono"],
-                codigo_confirmacion=reserva["codigo_confirmacion"],
-            )
-        else:
-            reason = resultado.get("reason", "error")
-            if reason == "sin_disponibilidad":
-                whatsapp_enviar_directo(destino,
-                    "Lo sentimos, justo ahora ya no queda disponibilidad para esa hora. "
-                    "Llámanos para buscar una alternativa. ¡Disculpa las molestias!"
-                )
-            else:
-                whatsapp_enviar_directo(destino,
-                    "Ha ocurrido un error al confirmar tu reserva. "
-                    "Por favor, llámanos para solucionarlo."
-                )
-            _log(f"[WhatsApp Reply] Error al confirmar: {reason}")
-    
-    elif respuesta_texto == "CANCELAR":
-        if not reserva:
-            _log("[WhatsApp Reply] No hay reserva pendiente para cancelar.")
-            whatsapp_enviar_directo(destino, "No tienes ninguna reserva pendiente de confirmar.")
+            _log("[WhatsApp Reply] No hay reserva activa para cancelar.")
+            whatsapp_enviar_directo(destino, "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")
             return PlainTextResponse("")
         
         exito = DB_WHATSAPP.cancelar_reserva(reserva["id"])
@@ -151,14 +118,19 @@ async def whatsapp_reply(request: Request):
                 "Ha ocurrido un error al cancelar tu reserva. Llámanos para solucionarlo."
             )
             _log("[WhatsApp Reply] Error al cancelar reserva.")
-    
     else:
         _log(f"[WhatsApp Reply] Texto no reconocido: {body!r}")
-        whatsapp_enviar_directo(destino,
-            "No he entendido tu respuesta. Responde CONFIRMAR o CANCELAR."
-        )
+        if reserva:
+            whatsapp_enviar_directo(destino,
+                "Tu reserva ya está confirmada. Si deseas anularla, responde CANCELAR. Para otras gestiones, llámanos por teléfono."
+            )
+        else:
+            whatsapp_enviar_directo(destino,
+                "No hemos entendido tu mensaje y no encontramos una reserva activa para tu teléfono. Para realizar una reserva, llámanos."
+            )
     
     return PlainTextResponse("")
+
 
 
 def _twiml_stream(host, telefono):

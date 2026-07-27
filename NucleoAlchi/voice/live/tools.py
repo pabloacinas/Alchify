@@ -66,8 +66,8 @@ def obtener_herramientas_live():
             }
         ),
         types.FunctionDeclaration(
-            name="crear_reserva_pendiente",
-            description="Crea una reserva pendiente en el sistema y envía un código de confirmación al cliente. ESTRICTAMENTE PROHIBIDO: Nunca inventes datos ni uses valores 'null', vacíos o números de teléfono falsos o de ejemplo (ej. 600000000). Si el cliente declara no tener teléfono/móvil, no tener WhatsApp/SMS o se niega a facilitarlos, ESTÁ PROHIBIDO LLAMAR A ESTA HERRAMIENTA; debes informarle de que sin teléfono/móvil es imposible tramitar la reserva y dar por finalizado el intento.",
+            name="crear_reserva",
+            description="Crea y confirma directamente una reserva en el sistema tras haber REPETIDO los datos recopilados al cliente y haber recibido su confirmación de que son correctos. Al ejecutarse, se asignan las mesas libres y se envía un comprobante o resguardo al móvil del cliente. ESTRICTAMENTE PROHIBIDO: Nunca inventes datos ni uses valores 'null', vacíos o números de teléfono falsos o de ejemplo (ej. 600000000). Solo invocar tras la confirmación afirmativa del usuario a los datos presentados.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -78,17 +78,6 @@ def obtener_herramientas_live():
                     "telefono": {"type": "string", "description": "Teléfono de contacto de 9 dígitos sin spaces"}
                 },
                 "required": ["fecha", "hora", "personas", "nombre", "telefono"]
-            }
-        ),
-        types.FunctionDeclaration(
-            name="confirmar_codigo_reserva",
-            description="Confirma una reserva pendiente usando el código de 4 dígitos que el cliente ha recibido por mensaje de confirmación.",
-            parameters_json_schema={
-                "type": "object",
-                "properties": {
-                    "codigo": {"type": "string", "description": "Código de 4 dígitos"}
-                },
-                "required": ["codigo"]
             }
         ),
         types.FunctionDeclaration(
@@ -116,7 +105,7 @@ def obtener_herramientas_live():
         ),
         types.FunctionDeclaration(
             name="modificar_reserva",
-            description="Modifica una reserva existente (cambia fecha, hora o número de personas). Al ejecutarse, se comprueba la nueva disponibilidad, se libera la mesa anterior y se envía un nuevo mensaje al cliente con un nuevo código de confirmación.",
+            description="Modifica una reserva existente (cambia fecha, hora o número de personas) tras confirmar los nuevos datos con el cliente. Al ejecutarse, se actualiza la reserva y se envía el comprobante modificado con su código al teléfono del cliente.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -161,7 +150,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         except Exception as e:
             return {"error": str(e)}
 
-    elif nombre == "crear_reserva_pendiente":
+    elif nombre == "crear_reserva":
         fecha_iso = args.get("fecha")
         hora = args.get("hora")
         personas = args.get("personas")
@@ -209,51 +198,28 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             }
         
         try:
-            mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers)
-            if not mesas:
-                return {"exito": False, "razon": "Disponibilidad agotada en el último momento."}
-            
             import secrets, string
             codigo = "".join(secrets.choice(string.digits) for _ in range(4))
             
-            exito = db.crear_reserva_pendiente(
+            resultado = db.crear_reserva_confirmada(
                 fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo
             )
             
-            if exito:
-                fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-                from NucleoAlchi.message.mensajeria import enviar_solicitud_confirmacion_async
-                enviar_solicitud_confirmacion_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo)
-                es_wa = Config.MESSAGE_MODEL.lower() == "whatsapp"
-                msg_envio = "WhatsApp con instrucciones de confirmación" if es_wa else "SMS con código de 4 dígitos"
-                return {"exito": True, "mensaje": f"Reserva pendiente creada. Se ha enviado un {msg_envio} al cliente."}
-            else:
-                return {"exito": False, "razon": "Error al guardar en base de datos."}
-        except Exception as e:
-            return {"error": str(e)}
-
-    elif nombre == "confirmar_codigo_reserva":
-        codigo = args.get("codigo")
-        try:
-            resultado = db.confirmar_reserva_pendiente(codigo)
             if resultado.get("ok"):
-                fecha_mostrar = datetime.strptime(resultado["fecha"], "%Y-%m-%d").strftime("%d/%m/%Y")
-                from NucleoAlchi.message.mensajeria import enviar_confirmacion_final_async
-                enviar_confirmacion_final_async(
-                    nombre=resultado["nombre"],
-                    fecha=fecha_mostrar,
-                    hora=resultado["hora"],
-                    personas=resultado["personas"],
-                    telefono=resultado["telefono"],
-                )
-                return {
-                    "exito": True, 
-                    "mensaje": "Reserva confirmada.",
-                    "detalles": resultado
-                }
+                fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
+                try:
+                    from NucleoAlchi.message.mensajeria import enviar_comprobante_reserva_async
+                except ImportError:
+                    from message.mensajeria import enviar_comprobante_reserva_async
+                enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo)
+                es_wa = Config.MESSAGE_MODEL.lower() == "whatsapp"
+                msg_envio = "WhatsApp" if es_wa else "SMS"
+                return {"exito": True, "mensaje": f"Reserva confirmada y registrada con éxito. Se ha enviado un comprobante por {msg_envio} al cliente con el código {codigo}.", "codigo": codigo}
             else:
-                razon = resultado.get("reason")
-                return {"exito": False, "razon": razon}
+                reason = resultado.get("reason", "Error")
+                if reason == "sin_disponibilidad":
+                    return {"exito": False, "razon": "Disponibilidad agotada en el último momento.", "alternativas": resultado.get("alternativas", [])}
+                return {"exito": False, "razon": f"Error al guardar en base de datos: {reason}"}
         except Exception as e:
             return {"error": str(e)}
 
@@ -331,14 +297,17 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             import secrets, string
             nuevo_codigo = "".join(secrets.choice(string.digits) for _ in range(4))
             
-            exito_mod = db.preparar_modificacion_reserva(reserva_id, fecha_iso, hora, val_pers, nuevo_codigo)
+            exito_mod = db.modificar_reserva_confirmada(reserva_id, fecha_iso, hora, val_pers, nuevo_codigo)
             if exito_mod:
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-                from NucleoAlchi.message.mensajeria import enviar_solicitud_confirmacion_async
-                enviar_solicitud_confirmacion_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo)
+                try:
+                    from NucleoAlchi.message.mensajeria import enviar_comprobante_reserva_async
+                except ImportError:
+                    from message.mensajeria import enviar_comprobante_reserva_async
+                enviar_comprobante_reserva_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo)
                 es_wa = Config.MESSAGE_MODEL.lower() == "whatsapp"
-                msg_envio = "WhatsApp" if es_wa else "SMS con un nuevo código de 4 dígitos para confirmar el cambio"
-                return {"exito": True, "mensaje": f"Reserva modificada a estado pendiente con nueva franja. Se ha enviado un {msg_envio} al cliente."}
+                msg_envio = "WhatsApp" if es_wa else "SMS"
+                return {"exito": True, "mensaje": f"Reserva modificada a nueva franja y confirmada con éxito. Se ha enviado un resguardo por {msg_envio} al cliente.", "nuevo_codigo": nuevo_codigo}
             return {"exito": False, "mensaje": "Error al procesar la modificación en el sistema."}
         except Exception as e:
             return {"error": str(e)}

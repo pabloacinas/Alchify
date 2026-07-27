@@ -165,56 +165,31 @@ class DBManager:
             print(f"[DB] Error al grabar reserva con mesas: {e}")
             return False
 
-    def crear_reserva_pendiente(self, fecha_iso, hora_inicio, personas, nombre, telefono, codigo_confirmacion):
-        """Inserta una reserva en estado pendiente a la espera de confirmación por SMS."""
-        try:
-            with self._get_connection() as conn:
-                cursor = conn.execute(
-                    """
-                    INSERT INTO reservas (fecha, hora, personas, nombre, telefono, estado, codigo_confirmacion, creado_en)
-                    VALUES (?, ?, ?, ?, ?, 'pendiente', ?, datetime('now', 'localtime'))
-                    """,
-                    (fecha_iso, hora_inicio, personas, nombre, telefono, codigo_confirmacion)
-                )
-                conn.commit()
-                return cursor.lastrowid
-        except Exception as e:
-            print(f"[DB] Error al crear reserva pendiente: {e}")
-            return None
-
-    def confirmar_reserva_pendiente(self, codigo_confirmacion):
-        """Confirma una reserva pendiente, asigna mesas y la marca como confirmada."""
-        codigo = (codigo_confirmacion or "").strip().upper()
-        if not codigo:
-            return {"ok": False, "reason": "codigo_invalido"}
-
+    def crear_reserva_confirmada(self, fecha_iso, hora_inicio, personas, nombre, telefono, codigo_confirmacion):
+        """Crea directamente una reserva confirmada con asignación automática de mesas y código."""
         with self._write_lock:
             try:
+                mesas = self.encontrar_combinacion_mesas_disponibles(fecha_iso, hora_inicio, personas)
+                if not mesas:
+                    alternativas = self.buscar_huecos_alternativos(fecha_iso, hora_inicio, personas)
+                    return {
+                        "ok": False,
+                        "reason": "sin_disponibilidad",
+                        "alternativas": alternativas,
+                    }
+
+                hora_fin = self.calcular_hora_fin(hora_inicio)
+                mesa_ids = [mesa["id"] for mesa in mesas]
+
                 with self._get_connection() as conn:
-                    fila = conn.execute(
+                    cursor = conn.execute(
                         """
-                        SELECT id, fecha, hora, personas, nombre, telefono
-                        FROM reservas
-                        WHERE codigo_confirmacion = ? AND estado = 'pendiente'
+                        INSERT INTO reservas (fecha, hora, personas, nombre, telefono, estado, codigo_confirmacion, confirmado_en, creado_en)
+                        VALUES (?, ?, ?, ?, ?, 'confirmada', ?, datetime('now', 'localtime'), datetime('now', 'localtime'))
                         """,
-                        (codigo,)
-                    ).fetchone()
-
-                    if not fila:
-                        return {"ok": False, "reason": "no_encontrada"}
-
-                    reserva_id, fecha_iso, hora_inicio, personas, nombre, telefono = fila
-                    mesas = self.encontrar_combinacion_mesas_disponibles(fecha_iso, hora_inicio, personas)
-                    if not mesas:
-                        alternativas = self.buscar_huecos_alternativos(fecha_iso, hora_inicio, personas)
-                        return {
-                            "ok": False,
-                            "reason": "sin_disponibilidad",
-                            "alternativas": alternativas,
-                        }
-
-                    hora_fin = self.calcular_hora_fin(hora_inicio)
-                    mesa_ids = [mesa["id"] for mesa in mesas]
+                        (fecha_iso, hora_inicio, personas, nombre, telefono, codigo_confirmacion)
+                    )
+                    reserva_id = cursor.lastrowid
 
                     for mesa_id in mesa_ids:
                         conn.execute(
@@ -222,20 +197,9 @@ class DBManager:
                             (reserva_id, mesa_id, fecha_iso, hora_inicio, hora_fin)
                         )
 
-                    cursor = conn.execute(
-                        """
-                        UPDATE reservas
-                        SET estado = 'confirmada', confirmado_en = datetime('now', 'localtime')
-                        WHERE id = ? AND estado = 'pendiente'
-                        """,
-                        (reserva_id,)
-                    )
-
-                    if cursor.rowcount == 0:
-                        conn.rollback()
-                        return {"ok": False, "reason": "ya_confirmada"}
-
                     conn.commit()
+                    mesas_txt = ", ".join(str(mid) for mid in mesa_ids)
+                    print(f"[DB] Reserva {reserva_id} confirmada con mesas [{mesas_txt}] para {nombre} a las {hora_inicio} (código {codigo_confirmacion})")
                     return {
                         "ok": True,
                         "reserva_id": reserva_id,
@@ -247,8 +211,8 @@ class DBManager:
                         "mesa_ids": mesa_ids,
                     }
             except Exception as e:
-                print(f"[DB] Error al confirmar reserva pendiente: {e}")
-                return {"ok": False, "reason": "error"}
+                print(f"[DB] Error al crear reserva confirmada: {e}")
+                return {"ok": False, "reason": str(e)}
 
     def buscar_huecos_alternativos(self, fecha_iso, hora_original, personas):
         """Busca huecos donde haya combinación de mesas disponible."""
@@ -315,30 +279,42 @@ class DBManager:
             print(f"[DB] Error al cancelar reserva: {e}")
             return False
 
-    def preparar_modificacion_reserva(self, reserva_id, nueva_fecha, nueva_hora, nuevas_personas, nuevo_codigo):
+    def modificar_reserva_confirmada(self, reserva_id, nueva_fecha, nueva_hora, nuevas_personas, nuevo_codigo):
         """
-        Pasa la reserva a 'pendiente' con los nuevos datos y el nuevo código.
-        Libera las mesas antiguas para que se puedan reasignar después al confirmar.
+        Modifica directamente una reserva existente con nuevos datos, reasigna mesas y la mantiene confirmada.
         """
-        try:
-            with self._get_connection() as conn:
-                conn.execute(
-                    """
-                    UPDATE reservas 
-                    SET fecha = ?, hora = ?, personas = ?, estado = 'pendiente', codigo_confirmacion = ?
-                    WHERE id = ?
-                    """,
-                    (nueva_fecha, nueva_hora, nuevas_personas, nuevo_codigo, reserva_id)
-                )
-                conn.execute("DELETE FROM reservas_mesas WHERE reserva_id = ?", (reserva_id,))
-                conn.commit()
-                return True
-        except Exception as e:
-            print(f"[DB] Error al preparar modificacion: {e}")
-            return False
+        with self._write_lock:
+            try:
+                mesas = self.encontrar_combinacion_mesas_disponibles(nueva_fecha, nueva_hora, nuevas_personas, exclude_reserva_id=reserva_id)
+                if not mesas:
+                    return False
+                hora_fin = self.calcular_hora_fin(nueva_hora)
+                mesa_ids = [m["id"] for m in mesas]
 
-    def obtener_reserva_pendiente_por_telefono(self, telefono):
-        """Devuelve la reserva pendiente más reciente para un número de teléfono.
+                with self._get_connection() as conn:
+                    conn.execute(
+                        """
+                        UPDATE reservas 
+                        SET fecha = ?, hora = ?, personas = ?, estado = 'confirmada', codigo_confirmacion = ?, confirmado_en = datetime('now', 'localtime')
+                        WHERE id = ?
+                        """,
+                        (nueva_fecha, nueva_hora, nuevas_personas, nuevo_codigo, reserva_id)
+                    )
+                    conn.execute("DELETE FROM reservas_mesas WHERE reserva_id = ?", (reserva_id,))
+                    for mesa_id in mesa_ids:
+                        conn.execute(
+                            "INSERT INTO reservas_mesas (reserva_id, mesa_id, fecha, hora_inicio, hora_fin) VALUES (?, ?, ?, ?, ?)",
+                            (reserva_id, mesa_id, nueva_fecha, nueva_hora, hora_fin)
+                        )
+                    conn.commit()
+                    print(f"[DB] Reserva {reserva_id} modificada y confirmada con nuevas mesas {mesa_ids}")
+                    return True
+            except Exception as e:
+                print(f"[DB] Error al modificar reserva confirmada: {e}")
+                return False
+
+    def obtener_reserva_activa_por_telefono(self, telefono):
+        """Devuelve la reserva confirmada más reciente para un número de teléfono.
         
         Acepta el teléfono en cualquier formato (con/sin prefijo, con/sin 'whatsapp:').
         Busca coincidencias flexibles: si la BD tiene '612345678' y se busca '+34612345678',
@@ -355,7 +331,7 @@ class DBManager:
             sufijo = limpio[-9:]
         else:
             sufijo = limpio
-        
+
         try:
             with self._get_connection() as conn:
                 prev_row_factory = conn.row_factory
@@ -365,11 +341,11 @@ class DBManager:
                     filas = conn.execute(
                         """
                         SELECT * FROM reservas
-                        WHERE estado = 'pendiente'
+                        WHERE estado = 'confirmada'
                         ORDER BY id DESC
                         """
                     ).fetchall()
-                    
+
                     for fila in filas:
                         tel_db = re.sub(r"[\s\-\(\)\+]", "", str(fila["telefono"] or ""))
                         if len(tel_db) >= 9:
@@ -382,5 +358,5 @@ class DBManager:
                 finally:
                     conn.row_factory = prev_row_factory
         except Exception as e:
-            print(f"[DB] Error al obtener reserva pendiente por teléfono: {e}")
+            print(f"[DB] Error al obtener reserva activa por teléfono: {e}")
             return None

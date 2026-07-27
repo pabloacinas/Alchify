@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from db_manager import DBManager
 from config import Config
 from llm_chat import generar_respuesta
-from message.mensajeria import enviar_solicitud_confirmacion_async, enviar_confirmacion_final_async
+from message.mensajeria import enviar_comprobante_reserva_async, enviar_cancelacion_async
 
 
 class ServicioReservasReal:
@@ -44,6 +44,7 @@ class GestorReservas:
             "mesa_ids": [],
             "codigo_confirmacion": None
         }
+        self.datos_confirmados_por_usuario = False
         self.disponibilidad_comprobada = False
         self.alternativas = []
         self.ultima_respuesta_sistema = ""
@@ -142,61 +143,16 @@ class GestorReservas:
             self.ultima_respuesta_sistema = respuesta_mc
             return respuesta_mc
 
-        if self.estado == "ESPERANDO_CODIGO":
-            codigo = self._extraer_codigo_4_digitos(mensaje)
-            if codigo:
-                resultado = self.servicio.db.confirmar_reserva_pendiente(codigo)
-                if resultado.get("ok"):
-                    fecha_iso = resultado["fecha"]
-                    fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-                    respuesta = (
-                        f"Reserva confirmada para {resultado['personas']} personas el {fecha_mostrar} "
-                        f"a las {resultado['hora']}, a nombre de {resultado['nombre']}. "
-                        "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"
-                    )
-                    self.reset()
-                    self.ultima_mesas_asignadas = resultado.get("mesa_ids", [])
-                    self.ultima_respuesta_sistema = respuesta
-                    self.ultima_accion = "RESERVA_CONFIRMADA"
-                    enviar_confirmacion_final_async(
-                        nombre=resultado["nombre"],
-                        fecha=fecha_mostrar,
-                        hora=resultado["hora"],
-                        personas=resultado["personas"],
-                        telefono=resultado["telefono"],
-                    )
-                    return respuesta
-                else:
-                    reason = resultado.get("reason")
-                    if reason == "sin_disponibilidad":
-                        alternativas = resultado.get("alternativas") or []
-                        self.reset()
-                        if alternativas:
-                            return (
-                                "El código es correcto, pero justo ahora ya no queda hueco en esa hora. "
-                                f"Puedo ofrecerte estas alternativas: {', '.join(alternativas)}."
-                            )
-                        return (
-                            "El código es correcto, pero ahora mismo ya no hay disponibilidad. "
-                            "¿Quieres que busquemos otra hora?"
-                        )
-                    elif reason == "no_encontrada":
-                        tipo_msg = "WhatsApp" if Config.MESSAGE_MODEL.lower() == "whatsapp" else "SMS"
-                        self.ultima_respuesta_sistema = f"El código introducido no es correcto. Por favor, indícame el código de 4 dígitos que te ha llegado por {tipo_msg}."
-                        return self.ultima_respuesta_sistema
-                    elif reason == "ya_confirmada":
-                        self.reset()
-                        return "Esa reserva ya está confirmada."
+        if self.estado == "CONFIRMANDO_DATOS":
+            msg_l = (mensaje or "").lower().strip()
+            palabras_confirmacion = ["si", "sí", "vale", "correcto", "perfecto", "ok", "confirmar", "confirmo", "de acuerdo", "estupendo", "eso es", "exacto", "genial", "bien"]
+            palabras_negacion = ["no", "cambiar", "cambio", "modificar", "otra", "mal", "equivocad", "cancelar"]
+            if any(p in msg_l for p in palabras_confirmacion) and not any(n in msg_l for n in palabras_negacion):
+                self.datos_confirmados_por_usuario = True
+                self.actualizar_estado()
             else:
-                tipo_msg = "WhatsApp" if Config.MESSAGE_MODEL.lower() == "whatsapp" else "SMS"
-                self.ultima_respuesta_sistema = f"Por favor, indícame el código de 4 dígitos que has recibido por {tipo_msg} para confirmar la reserva."
-                return self.ultima_respuesta_sistema
-
-        respuesta_confirmacion = self._procesar_confirmacion_por_codigo(mensaje)
-        if respuesta_confirmacion:
-            self.ultima_respuesta_sistema = respuesta_confirmacion
-            self.ultima_accion = "CONFIRMACION_MENSAJE"
-            return respuesta_confirmacion
+                if any(n in msg_l for n in ["no", "incorrecto", "mal", "equivocado"]) and len(msg_l.split()) <= 3:
+                    return "¿Qué dato te gustaría modificar? (fecha, hora, personas, nombre o teléfono)"
 
         # Guardar snapshot de datos antes de extraer para detectar cambios
         datos_antes = self.datos.copy()
@@ -255,7 +211,8 @@ class GestorReservas:
         if self.estado == "LISTO":
             fecha_iso = self.servicio.normalizar_fecha(self.datos["fecha"])
             codigo_confirmacion = self._generar_codigo_confirmacion()
-            reserva_id = self.servicio.db.crear_reserva_pendiente(
+            
+            resultado = self.servicio.db.crear_reserva_confirmada(
                 fecha_iso,
                 self.datos["hora"],
                 self.datos["personas"],
@@ -264,52 +221,47 @@ class GestorReservas:
                 codigo_confirmacion,
             )
 
-            if reserva_id:
+            if resultado.get("ok"):
                 self.datos["codigo_confirmacion"] = codigo_confirmacion
+                fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
+                
+                enviar_comprobante_reserva_async(
+                    nombre=self.datos["nombre"],
+                    fecha=fecha_mostrar,
+                    hora=self.datos["hora"],
+                    personas=self.datos["personas"],
+                    telefono=self.datos["telefono"],
+                    codigo_confirmacion=codigo_confirmacion,
+                )
+                
+                respuesta = (
+                    f"Reserva confirmada con éxito para {self.datos['personas']} personas el {self.datos['fecha']} "
+                    f"a las {self.datos['hora']}, a nombre de {self.datos['nombre']}. "
+                    f"Te hemos enviado un comprobante a tu teléfono con el código {codigo_confirmacion}. "
+                    "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"
+                )
+                self.reset()
+                self.ultima_mesas_asignadas = resultado.get("mesa_ids", [])
+                self.ultima_respuesta_sistema = respuesta
+                self.ultima_accion = "RESERVA_CONFIRMADA"
+                return respuesta
 
-                if Config.MESSAGE_MODEL.lower() == "whatsapp":
-                    # WhatsApp: el usuario confirma respondiendo al mensaje (puede colgar)
-                    enviar_solicitud_confirmacion_async(
-                        nombre=self.datos["nombre"],
-                        fecha=self.datos["fecha"],
-                        hora=self.datos["hora"],
-                        personas=self.datos["personas"],
-                        telefono=self.datos["telefono"],
-                        codigo_confirmacion=codigo_confirmacion,
+            reason = resultado.get("reason", "")
+            if reason == "sin_disponibilidad":
+                alternativas = resultado.get("alternativas") or []
+                self.ultima_accion = "SIN_DISPONIBILIDAD"
+                self._reset_disponibilidad()
+                self.actualizar_estado()
+                if alternativas:
+                    return (
+                        "Lo sentimos, pero justo en este momento se ha agotado la disponibilidad para esa hora. "
+                        f"Puedo ofrecerte estas alternativas: {', '.join(alternativas)}."
                     )
-                    respuesta = (
-                        f"He dejado tu reserva en estado pendiente\n\n"
-                        f"Te he enviado un WhatsApp con los detalles de la reserva. Para aceptar la reserva responde CONFIRMAR, si no lo haces, la reserva no será válida, ¡así que no te olvides!"
-                        f"¡Muchas gracias por confiar en nosotros! Hasta pronto!"
-                    )
-                    self.reset()
-                    self.ultima_respuesta_sistema = respuesta
-                    self.ultima_accion = "RESERVA_PENDIENTE_WHATSAPP"
-                    self.ultima_mesas_asignadas = []
-                    return respuesta
-                else:
-                    # SMS: flujo original con código de confirmación por voz
-                    respuesta = (
-                        f"He dejado tu reserva en estado pendiente para {self.datos['personas']} personas "
-                        f"el {self.datos['fecha']} a las {self.datos['hora']}, a nombre de {self.datos['nombre']}. "
-                        f"En breve recibirás un SMS con un código de 4 dígitos. Por favor, no cuelgues y dímelo cuando lo tengas para confirmar la reserva."
-                    )
-                    enviar_solicitud_confirmacion_async(
-                        nombre=self.datos["nombre"],
-                        fecha=self.datos["fecha"],
-                        hora=self.datos["hora"],
-                        personas=self.datos["personas"],
-                        telefono=self.datos["telefono"],
-                        codigo_confirmacion=codigo_confirmacion,
-                    )
-                    self.estado = "ESPERANDO_CODIGO"
-                    self.ultima_accion = "ESPERAR_CODIGO"
-                    self.ultima_respuesta_sistema = respuesta
-                    return respuesta
+                return "Lo sentimos, pero justo en este momento se ha agotado la disponibilidad para esa hora. ¿Quieres probar otra hora?"
 
             self.ultima_respuesta_sistema = (
                 "Ha ocurrido un problema al guardar la reserva. "
-                "Por favor, indíqueme de nuevo la hora y el número de personas."
+                "Por favor, indícable de nuevo la hora y el número de personas."
             )
             self.ultima_accion = "ERROR_GUARDADO"
             self._reset_disponibilidad()
@@ -323,54 +275,6 @@ class GestorReservas:
         self.ultima_respuesta_sistema = respuesta
         print("DEBUG FECHA:", self.datos["fecha"])
         return respuesta
-
-    def _procesar_confirmacion_por_codigo(self, mensaje):
-        msg = (mensaje or "").strip()
-        patron = re.search(r"\b(?:confirmar|confirmo)\s+(\d{4})\b", msg, re.IGNORECASE)
-        if not patron:
-            return None
-
-        codigo = patron.group(1).upper()
-        resultado = self.servicio.db.confirmar_reserva_pendiente(codigo)
-
-        if resultado.get("ok"):
-            fecha_iso = resultado["fecha"]
-            fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-            respuesta = (
-                f"Reserva confirmada para {resultado['personas']} personas el {fecha_mostrar} "
-                f"a las {resultado['hora']}, a nombre de {resultado['nombre']}. "
-                "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"
-            )
-            enviar_confirmacion_final_async(
-                nombre=resultado["nombre"],
-                fecha=fecha_mostrar,
-                hora=resultado["hora"],
-                personas=resultado["personas"],
-                telefono=resultado["telefono"],
-            )
-            return respuesta
-
-        reason = resultado.get("reason")
-        if reason == "sin_disponibilidad":
-            alternativas = resultado.get("alternativas") or []
-            if alternativas:
-                return (
-                    "He recibido tu confirmación, pero justo ahora ya no queda hueco en esa hora. "
-                    f"Puedo ofrecerte estas alternativas: {', '.join(alternativas)}."
-                )
-            return (
-                "He recibido tu confirmación, pero ahora mismo ya no hay disponibilidad. "
-                "¿Quieres que busquemos otra hora?"
-            )
-
-        if reason == "no_encontrada":
-            tipo_msg = "WhatsApp" if Config.MESSAGE_MODEL.lower() == "whatsapp" else "SMS"
-            return f"No he encontrado ninguna reserva pendiente con ese código. Revisa el {tipo_msg} y vuelve a intentarlo."
-
-        if reason == "ya_confirmada":
-            return "Esa reserva ya está confirmada."
-
-        return "No he podido confirmar la reserva en este momento. Inténtalo de nuevo en unos minutos."
 
     def _iniciar_flujo_mc(self):
         fecha_mostrar = datetime.strptime(self.reserva_mc['fecha'], "%Y-%m-%d").strftime("%d/%m/%Y")
@@ -513,36 +417,48 @@ class GestorReservas:
             )
 
             if mesas:
-                nuevo_codigo = self._generar_codigo_confirmacion()
-                exito = self.servicio.db.preparar_modificacion_reserva(
-                    self.reserva_mc["id"], f_iso, h_actual, p_actual, nuevo_codigo
-                )
-                if exito:
-                    self.datos["codigo_confirmacion"] = nuevo_codigo
-                    self.reserva_mc["codigo_confirmacion"] = nuevo_codigo
-                    self.estado = "ESPERANDO_CODIGO_MODIFICACION"
-                    tipo_msg = "WhatsApp" if Config.MESSAGE_MODEL.lower() == "whatsapp" else "SMS"
-                    return f"Perfecto, hay disponibilidad. He modificado tu reserva para el {f_actual} a las {h_actual} para {p_actual} personas. En breve recibirás un {tipo_msg} con el nuevo código. Dímelo cuando lo tengas para confirmarla definitivamente."
-                else:
-                    self.reset()
-                    return "Ha ocurrido un error al modificar la reserva. Por favor inténtalo más tarde."
+                self.estado = "CONFIRMANDO_MODIFICACION"
+                return f"Perfecto, hay disponibilidad. ¿Confirmas cambiar la reserva al día {f_actual} a las {h_actual} para {p_actual} personas?"
             else:
                 self.estado = "RECOPILANDO_DATOS_MODIFICACION"
                 self.nuevos_datos_mc["hora"] = None
                 return f"Lo siento, no hay disponibilidad para el {f_actual} a las {h_actual}. ¿Te vendría bien otra hora?"
 
-        elif self.estado == "ESPERANDO_CODIGO_MODIFICACION":
-            codigo = self._extraer_codigo_4_digitos(mensaje)
-            if codigo:
-                resultado = self.servicio.db.confirmar_reserva_pendiente(codigo)
-                if resultado.get("ok"):
+        elif self.estado == "CONFIRMANDO_MODIFICACION":
+            msg_l = (mensaje or "").lower().strip()
+            palabras_negacion = ["no", "cambiar", "cancelar", "otra", "volver", "mal"]
+            if any(p in msg_l for p in palabras_negacion):
+                self.estado = "RECOPILANDO_DATOS_MODIFICACION"
+                return "¿Qué datos prefieres modificar entonces?"
+            else:
+                f_actual = self.nuevos_datos_mc["fecha"] or datetime.strptime(self.reserva_mc['fecha'], "%Y-%m-%d").strftime("%d/%m/%Y")
+                h_actual = self.nuevos_datos_mc["hora"] or self.reserva_mc["hora"]
+                p_actual = self.nuevos_datos_mc["personas"] or self.reserva_mc["personas"]
+                f_iso = self.servicio.normalizar_fecha(f_actual)
+                nuevo_codigo = self._generar_codigo_confirmacion()
+                
+                exito = self.servicio.db.modificar_reserva_confirmada(
+                    self.reserva_mc["id"], f_iso, h_actual, p_actual, nuevo_codigo
+                )
+                if exito:
+                    try:
+                        from message.mensajeria import enviar_comprobante_reserva_async
+                    except ImportError:
+                        from NucleoAlchi.message.mensajeria import enviar_comprobante_reserva_async
+                    enviar_comprobante_reserva_async(
+                        nombre=self.reserva_mc["nombre"],
+                        fecha=f_actual,
+                        hora=h_actual,
+                        personas=p_actual,
+                        telefono=self.reserva_mc["telefono"],
+                        codigo_confirmacion=nuevo_codigo,
+                    )
                     self.reset()
                     self.ultima_accion = "MODIFICACION_CONFIRMADA"
-                    return f"Modificación confirmada con éxito. Te esperamos el {datetime.strptime(resultado['fecha'], '%Y-%m-%d').strftime('%d/%m/%Y')} a las {resultado['hora']}. ¡Hasta pronto!"
+                    return f"Modificación confirmada con éxito. Te hemos enviado un resguardo con el nuevo código {nuevo_codigo}. Te esperamos el {f_actual} a las {h_actual}. ¡Hasta pronto!"
                 else:
-                    return f"El código no es correcto o hubo un problema. Por favor, dime el código {self.reserva_mc['codigo_confirmacion']} para confirmar."
-            else:
-                return f"Por favor, dime el código {self.reserva_mc['codigo_confirmacion']} para confirmar la modificación."
+                    self.reset()
+                    return "Ha ocurrido un error al modificar la reserva. Por favor inténtalo más tarde."
 
         return None
 
@@ -1326,6 +1242,9 @@ Mensaje del cliente:
         elif not self.datos["telefono"]:
             self.estado = "PIDIENDO_TELEFONO"
             self.ultima_accion = "PEDIR_TELEFONO"
+        elif not getattr(self, "datos_confirmados_por_usuario", False):
+            self.estado = "CONFIRMANDO_DATOS"
+            self.ultima_accion = "PEDIR_CONFIRMACION_DATOS"
         else:
             self.estado = "LISTO"
             self.ultima_accion = "GUARDAR_RESERVA"
@@ -1370,6 +1289,17 @@ Mensaje del cliente:
 
         if self.estado == "PIDIENDO_TELEFONO":
             return "¿Me facilitas un teléfono de contacto?"
+
+        if self.estado == "CONFIRMANDO_DATOS":
+            return (
+                f"Por favor, revisa tus datos:\n"
+                f"- Fecha: {self.datos['fecha']}\n"
+                f"- Hora: {self.datos['hora']}\n"
+                f"- Personas: {self.datos['personas']}\n"
+                f"- Nombre: {self.datos['nombre']}\n"
+                f"- Teléfono: {self.datos['telefono']}\n\n"
+                "¿Son correctos o deseas cambiar alguno? Responde SÍ para confirmar o dime qué deseas modificar."
+            )
 
         if self.estado == "OFRECIENDO_ALTERNATIVAS":
             if self.alternativas:
