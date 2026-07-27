@@ -113,8 +113,10 @@ class TestAsignacionMultiMesas(unittest.TestCase):
         gestor.procesar_turno("para 9")
         gestor.procesar_turno("Pablo")
         respuesta = gestor.procesar_turno("612345678")
+        self.assertIn("revisa tus datos", respuesta.lower())
 
-        self.assertIn("estado pendiente", respuesta)
+        respuesta_conf = gestor.procesar_turno("sí, son correctos")
+        self.assertIn("confirmada", respuesta_conf.lower())
 
 
 if __name__ == "__main__":

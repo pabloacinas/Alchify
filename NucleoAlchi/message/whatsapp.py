@@ -2,6 +2,7 @@
 import re
 import threading
 import unicodedata
+import json
 
 from config import Config
 
@@ -44,7 +45,7 @@ def _construir_mensaje_cancelada():
     )
 
 
-def _enviar(numero_destino, mensaje):
+def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=None):
     sid = Config.TWILIO_ACCOUNT_SID
     token = Config.TWILIO_AUTH_TOKEN
     remitente = Config.TWILIO_WHATSAPP_FROM_NUMBER
@@ -63,14 +64,23 @@ def _enviar(numero_destino, mensaje):
         client = Client(sid, token)
         from_whatsapp = remitente if remitente.startswith('whatsapp:') else f"whatsapp:{remitente}"
         to_whatsapp = numero_destino if numero_destino.startswith('whatsapp:') else f"whatsapp:{numero_destino}"
-        msg = client.messages.create(body=mensaje, from_=from_whatsapp, to=to_whatsapp)
-        print(f"[WhatsApp] Enviado a {numero_destino} (sid={msg.sid})")
+        if content_sid:
+            msg = client.messages.create(
+                content_sid=content_sid,
+                content_variables=content_variables,
+                from_=from_whatsapp,
+                to=to_whatsapp
+            )
+            print(f"[WhatsApp Template] Enviado a {numero_destino} (sid={msg.sid}, content_sid={content_sid})")
+        else:
+            msg = client.messages.create(body=mensaje, from_=from_whatsapp, to=to_whatsapp)
+            print(f"[WhatsApp] Enviado a {numero_destino} (sid={msg.sid})")
     except Exception as e:
         print(f"[WhatsApp] Error enviando a {numero_destino}: {e}")
 
 
 def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
-    """Envía el WhatsApp con el resguardo confirmando la reserva y el código (incluyendo instrucción para CANCELAR si es necesario)."""
+    """Envía el WhatsApp con el resguardo confirmando la reserva y el código (utilizando Twilio Content Template si está configurado)."""
     if not Config.SMS_ENABLED:
         print(f"\n[TEST/WhatsApp DESACTIVADO] Comprobante de reserva enviado a {nombre} para el {fecha} a las {hora}, código: {codigo_confirmacion}\n")
         return
@@ -80,11 +90,27 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
         print(f"[WhatsApp] Teléfono no válido para envío: {telefono!r}")
         return
 
-    hilo = threading.Thread(
-        target=_enviar,
-        args=(destino, _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion)),
-        daemon=True,
-    )
+    content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
+    if content_sid:
+        nombre_limpio = _quitar_acentos(nombre)
+        variables = json.dumps({
+            "1": str(nombre_limpio),
+            "2": str(fecha),
+            "3": str(hora),
+            "4": str(personas),
+            "5": str(codigo_confirmacion)
+        })
+        hilo = threading.Thread(
+            target=_enviar,
+            args=(destino, None, content_sid, variables),
+            daemon=True,
+        )
+    else:
+        hilo = threading.Thread(
+            target=_enviar,
+            args=(destino, _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion)),
+            daemon=True,
+        )
     hilo.start()
 
 

@@ -106,8 +106,8 @@ class TestReservasUnitarias(unittest.TestCase):
         self.gestor.procesar_turno("2")
         self.gestor.procesar_turno(nombre)
         self.gestor.procesar_turno("600123456")
-        codigo = self.gestor.datos["codigo_confirmacion"]
-        self.gestor.procesar_turno(f"confirmo {codigo}")
+        self.gestor.procesar_turno("sí, son correctos")
+        codigo = getattr(self.gestor, "ultimo_codigo_confirmacion", None)
         return codigo
 
     def test_pu_07_cancelacion(self):
@@ -129,10 +129,9 @@ class TestReservasUnitarias(unittest.TestCase):
         self.assertEqual(self.gestor.estado, "RECOPILANDO_DATOS_MODIFICACION")
         
         self.gestor.procesar_turno("quiero cambiarlo a las 15:00")
-        self.assertEqual(self.gestor.estado, "ESPERANDO_CODIGO_MODIFICACION")
+        self.assertEqual(self.gestor.estado, "CONFIRMANDO_MODIFICACION")
         
-        nuevo_codigo = self.gestor.datos["codigo_confirmacion"]
-        respuesta = self.gestor.procesar_turno(nuevo_codigo)
+        respuesta = self.gestor.procesar_turno("sí, confirmo")
         self.assertIn("confirmada", respuesta.lower())
 
     # PU-08: Context Switching (Interrupción)

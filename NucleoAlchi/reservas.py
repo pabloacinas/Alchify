@@ -241,6 +241,7 @@ class GestorReservas:
                     "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"
                 )
                 self.reset()
+                self.ultimo_codigo_confirmacion = codigo_confirmacion
                 self.ultima_mesas_asignadas = resultado.get("mesa_ids", [])
                 self.ultima_respuesta_sistema = respuesta
                 self.ultima_accion = "RESERVA_CONFIRMADA"
@@ -454,6 +455,7 @@ class GestorReservas:
                         codigo_confirmacion=nuevo_codigo,
                     )
                     self.reset()
+                    self.ultimo_codigo_confirmacion = nuevo_codigo
                     self.ultima_accion = "MODIFICACION_CONFIRMADA"
                     return f"Modificación confirmada con éxito. Te hemos enviado un resguardo con el nuevo código {nuevo_codigo}. Te esperamos el {f_actual} a las {h_actual}. ¡Hasta pronto!"
                 else:

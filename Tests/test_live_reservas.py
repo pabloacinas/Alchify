@@ -60,9 +60,7 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
         raise RuntimeError("No se encontró un día abierto")
 
     async def test_flujo_reserva_live_tool_calling(self):
-        with patch("NucleoAlchi.message.mensajeria.enviar_solicitud_confirmacion_async"), patch(
-            "NucleoAlchi.message.mensajeria.enviar_confirmacion_final_async"
-        ):
+        with patch("NucleoAlchi.message.mensajeria.enviar_comprobante_reserva_async") as mock_envio:
             # 1. Comprobar disponibilidad
             res_disp = await self.orchestrator.procesar(
                 "call-1",
@@ -71,27 +69,20 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
             )
             self.assertTrue(res_disp.get("disponible", False), f"Disponibilidad falló: {res_disp}")
 
-            # 2. Crear reserva pendiente
+            # 2. Crear reserva confirmada directamente (el usuario confirmó por voz en la llamada)
             res_crear = await self.orchestrator.procesar(
                 "call-2",
-                "crear_reserva_pendiente",
+                "crear_reserva",
                 {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2, "nombre": "Pablo", "telefono": "600123456"}
             )
-            self.assertTrue(res_crear.get("exito", False), f"Crear reserva falló: {res_crear}")
+            self.assertTrue(res_crear.get("ok", False) or res_crear.get("exito", False), f"Crear reserva falló: {res_crear}")
 
-            # Extraer código de la base de datos para confirmar
+            # Verificar que la reserva en DB está confirmada
             with self.db._get_connection() as conn:
-                fila = conn.execute("SELECT codigo_confirmacion FROM reservas WHERE telefono = '600123456' AND estado = 'pendiente'").fetchone()
+                fila = conn.execute("SELECT codigo_confirmacion, estado FROM reservas WHERE telefono = '600123456' AND estado = 'confirmada'").fetchone()
             self.assertIsNotNone(fila)
-            codigo = fila[0]
-
-            # 3. Confirmar reserva
-            res_conf = await self.orchestrator.procesar(
-                "call-3",
-                "confirmar_codigo_reserva",
-                {"codigo": codigo}
-            )
-            self.assertTrue(res_conf.get("exito", False), f"Confirmar reserva falló: {res_conf}")
+            self.assertEqual(fila[1], "confirmada")
+            mock_envio.assert_called_once()
 
 
 if __name__ == "__main__":

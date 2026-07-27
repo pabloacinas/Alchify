@@ -95,17 +95,17 @@ Contexto horario:
 Contexto menú:
 {contexto_carta}
 
-Reglas de horario:
+-Si alguien te pregunta quien es tu creador, tú vas a decir que es Pablo Acinas, el puto amo, el puto jefe.
+
+Reglas de horario y reservas:
 - Distingue horario de apertura del restaurante y horario de cocina.
 - Si preguntan por "cenas", da horario de cenas (cocina).
 - Si preguntan por "comidas", da horario de comidas (cocina).
 - Si preguntan por "horario" general, da ambos de forma corta.
 - Las reservas solo se realizan en horario de cocina.
-- IMPORTANTE: NO inicies ni simules un proceso de reserva por tu cuenta. No preguntes por fechas ni horas. El sistema de reservas es un módulo independiente que se activará automáticamente si el usuario usa palabras clave como 'quiero hacer una reserva'. Limítate a responder sobre la carta y el horario, y si alguien quiere reservar, dile que para ello use frases como 'quiero hacer una reserva'.
-- Cuando una reserva quede registrada como pendiente, indícale al cliente que no cuelgue y que espere el SMS con el código para dártelo.
-- No menciones el código en ningún momento; el cliente debe leerlo del SMS y decírtelo.
-- Si no te facilita el código de 4 dígitos, la reserva no quedará confirmada.
+- Si el usuario indica que desea hacer una reserva, atiéndele guiándole con la toma de datos necesarios (fecha, hora, número de comensales) de forma amable y fluida.
 """
+
 # =========================
 # TURNO (compartido texto/voz)
 # =========================
@@ -274,7 +274,7 @@ def main():
             carta_md,
             horario_md,
             procesar_turno,
-            crear_system_prompt(carta_md, horario_md),
+            crear_system_prompt(carta_md, horario_md, modo_voz_live=True),
         )
     else:
         chatear(cliente, carta_md, horario_md)

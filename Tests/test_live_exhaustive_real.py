@@ -87,33 +87,35 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         # Afirmamos que NUNCA debería ser disponible=True para el pasado
         self.assertNotEqual(res.get("disponible"), True, "Fallo: No debe permitir disponibilidad en fechas pasadas.")
 
-    def test_02_crear_reserva_pendiente_en_lunes_cierre(self):
-        """Fallo esperado: crear_reserva_pendiente no valida si el día es Lunes/Martes ni si está en horario de cocina."""
-        print("\n--- [TEST 02] Crear reserva pendiente en Lunes (Cerrado) ---")
+    def test_02_crear_reserva_en_lunes_cierre(self):
+        """Validar que crear_reserva no permita reservas los Lunes/Martes."""
+        print("\n--- [TEST 02] Crear reserva en Lunes (Cerrado) ---")
         lunes = self._proximo_dia_cierre()
         res = ejecutar_herramienta_live(
-            "crear_reserva_pendiente",
+            "crear_reserva",
             {"fecha": lunes, "hora": "14:00", "personas": 2, "nombre": "Probador", "telefono": "654111222"},
             self.gestor
         )
         print(f"Resultado de crear_reserva en dia de cierre ({lunes}): {res}")
-        if res.get("exito") is True:
-            print("[FALLO DETECTADO]: crear_reserva_pendiente permitió crear una reserva en un LUNES (día de cierre) sin consultar horario.")
-        self.assertNotEqual(res.get("exito"), True, "Fallo: crear_reserva_pendiente no debe crear reservas los lunes o martes.")
+        if res.get("exito") is True or res.get("ok") is True:
+            print("[FALLO DETECTADO]: crear_reserva permitió crear una reserva en un LUNES (día de cierre) sin consultar horario.")
+        self.assertNotEqual(res.get("exito"), True, "Fallo: crear_reserva no debe crear reservas los lunes o martes.")
+        self.assertNotEqual(res.get("ok"), True, "Fallo: crear_reserva no debe crear reservas los lunes o martes.")
 
     def test_03_crear_reserva_fuera_de_horario_cocina(self):
-        """Fallo esperado: crear_reserva_pendiente no valida si la hora es 04:00 de la madrugada."""
-        print("\n--- [TEST 03] Crear reserva pendiente a las 04:00 AM (Fuera de horario) ---")
+        """Validar que crear_reserva no permita horas fuera del horario de cocina."""
+        print("\n--- [TEST 03] Crear reserva a las 04:00 AM (Fuera de horario) ---")
         dia = self._proximo_dia_abierto()
         res = ejecutar_herramienta_live(
-            "crear_reserva_pendiente",
+            "crear_reserva",
             {"fecha": dia, "hora": "04:00", "personas": 2, "nombre": "Nocturno", "telefono": "654111333"},
             self.gestor
         )
         print(f"Resultado de crear_reserva a las 04:00 AM: {res}")
-        if res.get("exito") is True:
-            print("[FALLO DETECTADO]: crear_reserva_pendiente permitió crear una reserva a las 04:00 de la madrugada sin verificar horario de cocina.")
-        self.assertNotEqual(res.get("exito"), True, "Fallo: crear_reserva_pendiente no debe permitir horas fuera de cocina.")
+        if res.get("exito") is True or res.get("ok") is True:
+            print("[FALLO DETECTADO]: crear_reserva permitió crear una reserva a las 04:00 de la madrugada sin verificar horario de cocina.")
+        self.assertNotEqual(res.get("exito"), True, "Fallo: crear_reserva no debe permitir horas fuera de cocina.")
+        self.assertNotEqual(res.get("ok"), True, "Fallo: crear_reserva no debe permitir horas fuera de cocina.")
 
     def test_04_herramientas_faltantes_cancelar_y_modificar(self):
         """Fallo esperado: Tras la migración al modo live, se olvidó incluir herramientas de cancelación y modificación de reservas."""
@@ -151,11 +153,10 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         print("\n--- [TEST 06] Verificando ejecución de consultar, modificar y cancelar en modo Live ---")
         dia = self._proximo_dia_abierto()
         
-        # 1. Crear una reserva pendiente y confirmarla en BD de prueba
+        # 1. Crear una reserva confirmada en BD de prueba
         codigo = "5678"
-        exito = self.db.crear_reserva_pendiente(dia, "21:00", 2, "Titular Prueba", "654999888", codigo)
-        self.assertTrue(exito, "Error creando reserva inicial")
-        self.db.confirmar_reserva_pendiente(codigo)
+        res_crear = self.db.crear_reserva_confirmada(dia, "21:00", 2, "Titular Prueba", "654999888", codigo)
+        self.assertTrue(res_crear.get("ok"), "Error creando reserva inicial")
         
         # 2. Consultar reserva
         res_cons = ejecutar_herramienta_live("consultar_reserva", {"codigo": codigo}, self.gestor)

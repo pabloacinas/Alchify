@@ -48,8 +48,8 @@ class TestIntegracion(unittest.TestCase):
         self.patch_enviar_solicitud = patch('ServidorTelefonia.telefonia_server.whatsapp_enviar_directo')
         self.mock_whatsapp_directo = self.patch_enviar_solicitud.start()
         
-        self.patch_confirmacion_final = patch('ServidorTelefonia.telefonia_server.enviar_confirmacion_final_async')
-        self.mock_confirmacion_final = self.patch_confirmacion_final.start()
+        self.patch_confirmacion_final = patch('ServidorTelefonia.telefonia_server.enviar_comprobante_reserva_async')
+        self.mock_comprobante = self.patch_confirmacion_final.start()
         
         self.patch_cancelacion = patch('ServidorTelefonia.telefonia_server.enviar_cancelacion_async')
         self.mock_cancelacion = self.patch_cancelacion.start()
@@ -89,11 +89,11 @@ class TestIntegracion(unittest.TestCase):
                 return futuro.strftime("%d/%m/%Y")
         raise RuntimeError("No se encontró día abierto")
         
-    def _forzar_reserva_pendiente(self, telefono="whatsapp:+34600111222"):
+    def _forzar_reserva_confirmada(self, telefono="whatsapp:+34600111222"):
         fecha_iso = self.gestor.servicio.normalizar_fecha(self.fecha_abierta)
         codigo = "1234"
-        res_id = self.db.crear_reserva_pendiente(fecha_iso, "14:00", 2, "TestUser", telefono, codigo)
-        return res_id
+        res = self.db.crear_reserva_confirmada(fecha_iso, "14:00", 2, "TestUser", telefono, codigo)
+        return res["reserva_id"]
         
     def _get_reserva(self, reserva_id):
         with self.db._get_connection() as conn:
@@ -111,7 +111,7 @@ class TestIntegracion(unittest.TestCase):
         respuesta = self.gestor.procesar_turno(f"Hola, buenas. Quería reservar una mesa para cenar el {self.fecha_abierta} a las 21:00. Somos 4 personas, me llamo Carlos y mi teléfono es el 600123456.")
         
         # Enviar confirmación manual si el LLM extrajo bien pero el sistema pide validar
-        if self.gestor.estado == "CONFIRMANDO_CREACION":
+        if self.gestor.estado in ["CONFIRMANDO_CREACION", "CONFIRMANDO_DATOS"]:
             self.gestor.procesar_turno("sí, confirma")
             
         fecha_iso = self.gestor.servicio.normalizar_fecha(self.fecha_abierta)
@@ -122,15 +122,14 @@ class TestIntegracion(unittest.TestCase):
         
         self.assertTrue(len(reservas) >= 1)
         reserva = reservas[-1]
-        self.assertEqual(reserva["estado"], "pendiente")
+        self.assertEqual(reserva["estado"], "confirmada")
         self.assertIn("CARLOS", reserva["nombre"].upper())
         self.assertEqual(reserva["personas"], 4)
 
     @unittest.skipIf(not HAS_GEMINI, "Falta GCP_PROJECT_ID en secrets")
     def test_int_02_cancelacion_llm(self):
-        res_id = self._forzar_reserva_pendiente("600111222")
+        res_id = self._forzar_reserva_confirmada("600111222")
         reserva = self._get_reserva(res_id)
-        self.db.confirmar_reserva_pendiente(reserva["codigo_confirmacion"])
         
         self.gestor.procesar_turno("Tengo un imprevisto, quiero cancelar mi reserva.")
         self.assertEqual(self.gestor.estado, "PIDIENDO_CODIGO_MC")
@@ -142,9 +141,8 @@ class TestIntegracion(unittest.TestCase):
 
     @unittest.skipIf(not HAS_GEMINI, "Falta GCP_PROJECT_ID en secrets")
     def test_int_03_modificacion_llm(self):
-        res_id = self._forzar_reserva_pendiente("600111222")
+        res_id = self._forzar_reserva_confirmada("600111222")
         reserva = self._get_reserva(res_id)
-        self.db.confirmar_reserva_pendiente(reserva["codigo_confirmacion"])
         
         self.gestor.procesar_turno("Quiero modificar mi reserva")
         self.assertEqual(self.gestor.estado, "PIDIENDO_CODIGO_MC")
@@ -153,11 +151,9 @@ class TestIntegracion(unittest.TestCase):
         self.assertEqual(self.gestor.estado, "RECOPILANDO_DATOS_MODIFICACION")
         
         self.gestor.procesar_turno("finalmente seremos 4 personas")
-        self.assertEqual(self.gestor.estado, "ESPERANDO_CODIGO_MODIFICACION")
+        self.assertEqual(self.gestor.estado, "CONFIRMANDO_MODIFICACION")
         
-        # Al modificarse se genera un nuevo código
-        nuevo_codigo = self.gestor.datos["codigo_confirmacion"]
-        self.gestor.procesar_turno(nuevo_codigo)
+        self.gestor.procesar_turno("sí, confirmo")
         
         r_db = self._get_reserva(res_id)
         self.assertEqual(r_db["personas"], 4)
@@ -182,21 +178,22 @@ class TestIntegracion(unittest.TestCase):
     # ==========================
     # WEBHOOK FASTAPI TESTS
     # ==========================
-    def test_int_05_webhook_confirmar(self):
-        reserva_id = self._forzar_reserva_pendiente("whatsapp:+34600111222")
+    def test_int_05_webhook_texto_generico_con_reserva_activa(self):
+        reserva_id = self._forzar_reserva_confirmada("whatsapp:+34600111222")
         
         response = self.client.post("/whatsapp/reply", data={
             "From": "whatsapp:+34600111222",
-            "Body": "CONFIRMAR"
+            "Body": "hola qué tal"
         })
         self.assertEqual(response.status_code, 200)
         
         res_db = self._get_reserva(reserva_id)
         self.assertEqual(res_db["estado"], "confirmada")
-        self.mock_confirmacion_final.assert_called_once()
+        args = self.mock_whatsapp_directo.call_args[0]
+        self.assertIn("Tu reserva ya está confirmada", args[1])
 
     def test_int_06_webhook_cancelar(self):
-        reserva_id = self._forzar_reserva_pendiente("whatsapp:+34600111222")
+        reserva_id = self._forzar_reserva_confirmada("whatsapp:+34600111222")
         
         response = self.client.post("/whatsapp/reply", data={
             "From": "whatsapp:+34600111222",
@@ -211,22 +208,20 @@ class TestIntegracion(unittest.TestCase):
     def test_int_07_webhook_desconocido(self):
         response = self.client.post("/whatsapp/reply", data={
             "From": "whatsapp:+34999999999",
-            "Body": "CONFIRMAR"
+            "Body": "CANCELAR"
         })
         self.assertEqual(response.status_code, 200)
-        self.mock_whatsapp_directo.assert_called_with("whatsapp:+34999999999", "No tienes ninguna reserva pendiente de confirmar.")
+        self.mock_whatsapp_directo.assert_called_with("whatsapp:+34999999999", "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")
 
     def test_int_08_webhook_basura(self):
-        self._forzar_reserva_pendiente("whatsapp:+34600111222")
-        
         response = self.client.post("/whatsapp/reply", data={
-            "From": "whatsapp:+34600111222",
+            "From": "whatsapp:+34999999999",
             "Body": "jajajaja patatas"
         })
         self.assertEqual(response.status_code, 200)
         
         args = self.mock_whatsapp_directo.call_args[0]
-        self.assertIn("No he entendido", args[1])
+        self.assertIn("No hemos entendido tu mensaje", args[1])
 
     # ==========================
     # CONCURRENCY TEST
@@ -240,29 +235,20 @@ class TestIntegracion(unittest.TestCase):
             
         fecha_iso = self.gestor.servicio.normalizar_fecha(self.fecha_abierta)
         
-        # Crear 5 reservas pendientes distintas, todas buscando aforo para 2
-        # Tienen distintos teléfonos para simular a 5 usuarios
-        reservas = []
-        for i in range(5):
-            codigo = f"RACE{i}"
-            res_id = self.db.crear_reserva_pendiente(fecha_iso, "14:00", 2, f"Usuario{i}", f"60000000{i}", codigo)
-            reservas.append(codigo)
-            
+        reservas_cods = [f"RACE{i}" for i in range(5)]
         resultados_exito = []
         
-        def intentar_confirmar(codigo):
+        def intentar_confirmar(idx, codigo):
             try:
-                # Usamos la misma self.db ya que ahora es thread safe mediante _write_lock
-                res = self.db.confirmar_reserva_pendiente(codigo)
+                res = self.db.crear_reserva_confirmada(fecha_iso, "14:00", 2, f"Usuario{idx}", f"60000000{idx}", codigo)
                 if res.get("ok"):
                     resultados_exito.append(codigo)
             except Exception:
                 pass
                 
-        # Pasamos db en vez de recrearla, el lock maneja hilos
         hilos = []
-        for r in reservas:
-            t = threading.Thread(target=intentar_confirmar, args=(r,))
+        for i, r in enumerate(reservas_cods):
+            t = threading.Thread(target=intentar_confirmar, args=(i, r))
             hilos.append(t)
             
         for t in hilos: t.start()

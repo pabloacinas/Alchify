@@ -12,6 +12,7 @@ try:
     _TWILIO_AUTH_TOKEN = getattr(private_secrets, "TWILIO_AUTH_TOKEN", "")
     _TWILIO_SMS_FROM_NUMBER = getattr(private_secrets, "TWILIO_SMS_FROM_NUMBER", "")
     _TWILIO_WHATSAPP_FROM_NUMBER = getattr(private_secrets, "TWILIO_WHATSAPP_FROM_NUMBER", "")
+    _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = getattr(private_secrets, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
 except ImportError:
     _GCP_PROJECT_ID = ""
     _GCP_LOCATION = "us-central1"
@@ -19,6 +20,7 @@ except ImportError:
     _TWILIO_AUTH_TOKEN = ""
     _TWILIO_SMS_FROM_NUMBER = ""
     _TWILIO_WHATSAPP_FROM_NUMBER = ""
+    _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = ""
 
 """
 Configuración del Asistente Alchi
@@ -72,7 +74,7 @@ class Config:
     # =========================
     # Gemini Live usa PCM16 mono: entrada a 16 kHz y salida a 24 kHz.
     LIVE_LANGUAGE = os.getenv("GEMINI_LIVE_LANGUAGE", "es-ES")
-    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Leda")
+    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Umbriel")
     LIVE_INPUT_SAMPLE_RATE = 16000
     LIVE_OUTPUT_SAMPLE_RATE = 24000
     LIVE_INPUT_CHUNK_MS = 20
@@ -93,6 +95,7 @@ class Config:
     TWILIO_AUTH_TOKEN = _TWILIO_AUTH_TOKEN
     TWILIO_SMS_FROM_NUMBER = _TWILIO_SMS_FROM_NUMBER
     TWILIO_WHATSAPP_FROM_NUMBER = _TWILIO_WHATSAPP_FROM_NUMBER
+    TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE
     
     SMS_ENABLED = True
     SMS_DEFAULT_COUNTRY_CODE = "+34"
