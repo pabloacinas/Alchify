@@ -81,15 +81,16 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 1. Pide al cliente la fecha, hora y número de personas. ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
 2. Obligatorio para reservar: usa la herramienta 'comprobar_disponibilidad', pero ÚNICAMENTE cuando el usuario haya dicho con claridad y explícitamente los tres datos concretos (fecha, hora y personas). Si falta alguno o el usuario está hablando de otra cosa, ESTÁ TOTALMENTE PROHIBIDO LLAMAR A LA HERRAMIENTA CON DATOS INVENTADOS O DE EJEMPLO.
 3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
-4. Si hay disponibilidad, pide el nombre a quien hacer la reserva y el teléfono de contacto (9 dígitos). ¡ESPERA SU RESPUESTA!
-5. Usa la herramienta 'crear_reserva_pendiente'.
+4. Si hay disponibilidad, pide el nombre a quien hacer la reserva y el teléfono de contacto (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva_pendiente' con valores 'null', vacíos o inventados; debes contar explícitamente tanto con el nombre completo como con un número de teléfono de 9 dígitos facilitado por el cliente.
+5. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva_pendiente'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
+6. Cuando tengas TODOS los datos reales validados (fecha, hora, personas, nombre y teléfono real de 9 dígitos), usa la herramienta 'crear_reserva_pendiente'.
 """
         if es_whatsapp:
-            instrucciones_agente += """6. Tras usar 'crear_reserva_pendiente', dile al cliente literalmente: "Te he enviado un WhatsApp con los detalles. Para confirmar la reserva, debes responder CONFIRMAR a ese WhatsApp. ¡Muchas gracias y hasta pronto!". Despídete."""
+            instrucciones_agente += """7. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, dile al cliente literalmente: "Te he enviado un WhatsApp con los detalles. Para confirmar la reserva, debes responder CONFIRMAR a ese WhatsApp. ¡Muchas gracias y hasta pronto!". Despídete."""
         else:
-            instrucciones_agente += """6. Tras usar 'crear_reserva_pendiente', le llegará un SMS al cliente con un código de 4 dígitos.
-7. Pídele al cliente que te dicte el código de 4 dígitos que le acaba de llegar por SMS para confirmar la reserva.
-8. Una vez te dicte el código, usa la herramienta 'confirmar_codigo_reserva'. Si el código es correcto, despídete."""
+            instrucciones_agente += """7. Tras usar 'crear_reserva_pendiente' y SOLO SI DEVUELVE ÉXITO, le llegará un SMS al cliente con un código de 4 dígitos.
+8. Pídele al cliente que te dicte el código de 4 dígitos que le acaba de llegar por SMS para confirmar la reserva.
+9. Una vez te dicte el código, usa la herramienta 'confirmar_codigo_reserva'. Si el código es correcto, despídete."""
 
         system_instruction = instrucciones_agente
         

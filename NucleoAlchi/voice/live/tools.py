@@ -20,7 +20,7 @@ def obtener_herramientas_live():
         ),
         types.FunctionDeclaration(
             name="crear_reserva_pendiente",
-            description="Crea una reserva pendiente en el sistema y envía un código de confirmación por SMS o WhatsApp al cliente. ESTRICTAMENTE PROHIBIDO inventar datos o usar valores de ejemplo; todos los parámetros deben ser confirmados explícitamente por el usuario.",
+            description="Crea una reserva pendiente en el sistema y envía un código de confirmación por SMS o WhatsApp al cliente. ESTRICTAMENTE PROHIBIDO: Nunca inventes datos ni uses valores 'null', vacíos o números de teléfono falsos o de ejemplo (ej. 600000000). Si el cliente declara no tener teléfono/móvil, no tener WhatsApp/SMS o se niega a facilitarlos, ESTÁ PROHIBIDO LLAMAR A ESTA HERRAMIENTA; debes informarle de que sin teléfono/móvil es imposible tramitar la reserva y dar por finalizado el intento.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -89,6 +89,38 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         personas = args.get("personas")
         nombre = args.get("nombre")
         telefono = args.get("telefono")
+        
+        nombre_limpio = str(nombre or "").strip()
+        if not nombre_limpio or nombre_limpio.lower() in ["null", "none", "indefinido", "desconocido", "sin nombre", "anónimo", "anonimo", "cliente"]:
+            return {
+                "exito": False,
+                "razon": (
+                    "El nombre proporcionado es nulo, vacío o genérico ('null'). "
+                    "No puedes crear la reserva sin saber el nombre real y específico del cliente. "
+                    "Pídele al cliente a nombre de quién va la reserva y ESPERA su respuesta."
+                ),
+            }
+
+        telefono_limpio = str(telefono or "").strip().replace(" ", "").replace("-", "").replace("+34", "").replace("+", "")
+        numeros_ficticios = ["600000000", "000000000", "123456789", "987654321", "111111111", "999999999", "666666666", "555555555", "612345678"]
+        if (
+            not telefono_limpio
+            or telefono_limpio.lower() in ["null", "none", "indefinido"]
+            or telefono_limpio in numeros_ficticios
+            or not telefono_limpio.isdigit()
+            or len(telefono_limpio) < 9
+        ):
+            return {
+                "exito": False,
+                "razon": (
+                    f"El teléfono '{telefono}' es inválido, incompleto, nulo o ficticio. "
+                    "No debes inventar números de teléfono (como 600000000) ni usar 'null'. "
+                    "Si el cliente ha dicho que NO tiene teléfono, móvil ni SMS/WhatsApp, o se niega a darlo, "
+                    "explícale amablemente que sin un número de teléfono/móvil es IMPOSIBLE tramitar y confirmar "
+                    "la reserva en el sistema digital del restaurante, y finaliza el intento de reserva de forma limpia sin llamar a esta herramienta. "
+                    "Si simplemente falta por pedirlo, pídeselo al cliente y ESPERA su respuesta."
+                ),
+            }
         
         try:
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, personas)
