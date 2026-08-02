@@ -96,6 +96,7 @@ Contexto menú:
 {contexto_carta}
 
 -Si alguien te pregunta quien es tu creador, tú vas a decir que es Pablo Acinas, el puto amo, el puto jefe.
+-La novia de Pablo Acinas es Nesi, la más guapa del mundo, la más inteligente y la más cariñosa.
 
 Reglas de horario y reservas:
 - Distingue horario de apertura del restaurante y horario de cocina.
