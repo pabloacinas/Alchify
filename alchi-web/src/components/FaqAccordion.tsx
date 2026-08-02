@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, HelpCircle, Sparkles } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 export default function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -10,32 +10,32 @@ export default function FaqAccordion() {
     {
       question: "¿Qué ocurre si un comensal pregunta por platos o detalles que están fuera de un guion estándar?",
       answer:
-        "Alchi no utiliza guiones cerrados de «árbol de decisión». Está impulsado por inteligencia conversacional que ha estudiado previamente tu carta completa, ingredientes, vinos, alérgenos y normas del local. Si el comensal hace una pregunta gastronómica espontánea (ej. «¿Lleva ajo la salsa del rosbif?»), Alchi le responderá de forma fluida basándose exactamente en la información verídica de tu cocina.",
+        "Alchi no utiliza guiones rígidos con opciones de teclado. El sistema asocia la información verídica de tu carta, vinos, horarios y alérgenos para conversar con naturalidad. Si el comensal hace una pregunta gastronómica o sobre los servicios del local (ej. «¿Lleva ajo la salsa del rosbif?» o «¿La terraza está climatizada?»), le responderá aportando con exactitud los datos reales de tu negocio.",
     },
     {
-      question: "¿Cómo gestiona Alchi las cancelaciones o retrasos de una reserva?",
+      question: "¿Cómo gestiona Alchi las cancelaciones o cambios de hora de una reserva?",
       answer:
-        "Si un cliente llama para avisar de que llegará 20 minutos tarde o para cancelar su mesa, Alchi atiende la petición al instante. En caso de retraso o cambio de hora, verifica en milisegundos si la nueva franja es compatible con tus turnos y actualiza el estado en la base de datos. En caso de cancelación definitiva, libera inmediatamente la mesa para que quede disponible para otros comensales y envía el justificante de cancelación al móvil del usuario.",
+        "Si un cliente llama para retrasar su hora de llegada, cambiar el número de comensales o cancelar una mesa, Alchi atiende la petición directamente por voz en la misma llamada. Verifica la nueva disponibilidad y actualiza el estado en la base de datos propia al instante. En caso de cancelación definitiva, libera inmediatamente la mesa en el sistema para que quede libre para otras solicitudes y manda la confirmación de la cancelación a su teléfono.",
     },
     {
-      question: "¿Cómo reaccionan al sistema los comensales mayores o las personas poco tecnológicas?",
+      question: "¿Cómo reaccionan al sistema las personas mayores o poco acostumbradas al uso de tecnología?",
       answer:
-        "De manera sobresaliente. A diferencia de los sistemas online o apps donde las personas mayores se sienten desorientadas, Alchi funciona en el teléfono de toda la vida y habla con voz completamente humana, amable y cálida. El cliente simplemente descuelga su teléfono y habla en voz alta de forma natural, sin tener que pulsar botones numéricos en la pantalla ni navegar por menús web.",
+        "De forma sobresaliente. A diferencia de los motores de reserva online o aplicaciones web que pueden desorientar a ciertos usuarios, Alchi funciona en el teléfono de toda la vida y dialoga con voz completamente humana, amable y cálida. El cliente simplemente habla por teléfono de manera natural, sin tener que pulsar números en una pantalla ni navegar por menús.",
     },
     {
-      question: "¿Cómo funciona exactamente la notificación y gestión mediante WhatsApp y SMS?",
+      question: "¿Cómo funcionan las notificaciones y la gestión a través de WhatsApp y SMS?",
       answer:
-        "Una vez terminada la reserva por teléfono, Alchi manda un mensaje oficial y profesional con el resumen (fecha, hora, número de comensales y normas del local) al móvil que ha llamado. Además, a través de ese mismo chat, el cliente puede responder fácilmente en cualquier momento para confirmar su asistencia o cancelar solicitudes pendientes, manteniendo el libro digital de sala siempre sincronizado.",
+        "Una vez terminada la reserva por teléfono, Alchi envía al móvil del cliente un mensaje con el resumen de su mesa (día, hora, número de comensales y ubicación en sala). A través de ese mismo chat de WhatsApp o SMS, los comensales pueden responder con comodidad para confirmar o cancelar sus solicitudes pendientes, manteniendo el libro de reservas debidamente actualizado.",
     },
     {
-      question: "¿Qué ventajas económicas ofrece frente a contratar una recepcionista telefónica dedicada?",
+      question: "¿Qué ventajas operativas aporta en comparación con depender exclusivamente de atención telefónica manual?",
       answer:
-        "Un empleado dedicado en exclusiva al teléfono supone una carga laboral elevada, tiene horarios de trabajo limitados y solo puede atender una llamada a la vez (comunicando cuando llaman varios a la vez a las 20:30h). Alchi funciona las 24 horas del día, los 365 días del año (incluidos festivos y madrugada), puede atender múltiples llamadas de forma simultánea sin comunicar nunca, y permite que todo tu personal laboral se dedique al 100% a facturar y cuidar al cliente sentado en mesa.",
+        "La atención manual tiene horarios limitados, interrumpe constantemente a los camareros durante el turno de cenas y solo permite contestar a un cliente cada vez (comunicando la línea si llaman varios al mismo tiempo). Alchi permanece en funcionamiento las 24 horas del día los 365 días del año (incluyendo madrugadas y festivos), puede responder a múltiples llamadas a la vez sin comunicar nunca y permite que tu equipo de sala dedique el 100% de su atención a cuidar al comensal sentado en mesa.",
     },
     {
-      question: "Mi restaurante ya utiliza un software de reservas. ¿Puede integrarse con Alchi?",
+      question: "Mi restaurante ya utiliza un software digital de reservas. ¿Es posible conectarlo con Alchi?",
       answer:
-        "Las conexiones e integraciones con aplicaciones gastronómicas, libros digitales de reservas o calendarios se estudian y desarrollan de forma personalizada según la arquitectura y el acceso técnico que permita cada proveedor. En nuestro primer estudio gratuito analizaremos la viabilidad de conectar con tu software preexistente.",
+        "Las conexiones e integraciones con aplicaciones gastronómicas, libros digitales o calendarios de terceros se estudian y desarrollan de forma personalizada según la arquitectura y el acceso técnico que permita cada proveedor preexistente. En la presentación evaluaremos la viabilidad de conectar el asistente con el software específico que utilices en tu local.",
     },
   ];
 
@@ -47,16 +47,13 @@ export default function FaqAccordion() {
     <section id="faq" className="py-24 sm:py-32 bg-[#ebe5dc] text-[#1c1b18] border-b border-stone-300/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-20">
-          <span className="text-xs font-bold uppercase tracking-widest text-amber-900 bg-amber-600/15 px-3.5 py-1.5 rounded-full border border-amber-900/20">
-            Resolución de Dudas
-          </span>
+        {/* Header (No kicker above title) */}
+        <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
           <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Preguntas Frecuentes de <span className="text-amber-900">Directores y Propietarios</span>
+            Preguntas frecuentes de <span className="text-amber-900">directores y propietarios</span>
           </h2>
           <p className="text-stone-700 text-base sm:text-lg leading-relaxed pt-2">
-            Transparencia total en el funcionamiento operativo de nuestra inteligencia de recepción.
+            Respuestas claras y directas para conocer el funcionamiento operativo y técnico del sistema de recepción.
           </p>
         </div>
 
@@ -102,15 +99,15 @@ export default function FaqAccordion() {
           })}
         </div>
 
-        {/* Still have questions banner */}
+        {/* Support Link */}
         <div className="mt-16 text-center">
           <p className="text-sm text-stone-600 font-medium">
-            ¿Tienes alguna duda específica sobre el aforo o sistema de tu local?{" "}
+            ¿Tienes alguna consulta particular sobre la distribución de turnos de tu local?{" "}
             <a
               href="#contacto"
               className="text-amber-900 font-extrabold underline hover:text-amber-800 ml-1"
             >
-              Hablemos directamente con tu equipo →
+              Hablemos con tu equipo →
             </a>
           </p>
         </div>

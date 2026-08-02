@@ -7,12 +7,12 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { name: "El Problema", href: "#problema" },
-    { name: "Funcionalidades", href: "#funcionalidades" },
+    { name: "El problema", href: "#problema" },
+    { name: "Cómo funciona", href: "#como-funciona" },
     { name: "Demostración", href: "#demostracion" },
-    { name: "Personalización", href: "#personalizacion" },
+    { name: "Adaptabilidad", href: "#personalizacion" },
     { name: "Integraciones", href: "#integraciones" },
-    { name: "FAQ", href: "#faq" },
+    { name: "Preguntas frecuentes", href: "#faq" },
   ];
 
   return (
@@ -20,17 +20,12 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         {/* Brand Logo */}
         <a href="#" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center shadow-lg shadow-amber-900/30 group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center shadow-lg shadow-amber-900/30">
             <PhoneCall className="w-5 h-5 text-stone-100" />
           </div>
-          <div>
-            <span className="font-['Outfit'] font-bold text-2xl tracking-tight text-stone-100">
-              Alchi
-            </span>
-            <span className="block text-[10px] uppercase tracking-widest text-amber-500/80 font-medium">
-              Inteligencia Hostelera
-            </span>
-          </div>
+          <span className="font-['Outfit'] font-bold text-2xl tracking-tight text-stone-100">
+            Alchi
+          </span>
         </a>
 
         {/* Desktop Navigation */}
@@ -47,16 +42,16 @@ export default function Navbar() {
         </nav>
 
         {/* Action CTA */}
-        <div className="hidden sm:flex items-center gap-4">
+        <div className="hidden sm:flex items-center gap-5">
           <a
             href="#demostracion"
-            className="text-xs font-semibold uppercase tracking-wider text-amber-500 hover:text-amber-400 px-3 py-2 transition-colors"
+            className="text-sm font-semibold text-stone-300 hover:text-amber-400 transition-colors"
           >
             Escuchar demo
           </a>
           <a
             href="#contacto"
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-stone-950 font-semibold px-5 py-2.5 rounded-full shadow-md shadow-amber-900/20 text-sm transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0"
+            className="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-500 text-stone-950 font-semibold px-5 py-2.5 rounded-full shadow-md text-sm transition-colors duration-200"
           >
             <span>Solicitar propuesta</span>
             <ArrowRight className="w-4 h-4 text-stone-950" />
@@ -88,7 +83,7 @@ export default function Navbar() {
               </a>
             ))}
           </nav>
-          <div className="pt-4 border-t border-stone-800/80 flex flex-col gap-3">
+          <div className="pt-4 border-t border-stone-800 flex flex-col gap-3">
             <a
               href="#contacto"
               onClick={() => setMobileMenuOpen(false)}
