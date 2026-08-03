@@ -9,8 +9,8 @@ export default function Navbar() {
   const navLinks = [
     { name: "El problema", href: "#problema" },
     { name: "Cómo funciona", href: "#como-funciona" },
+    { name: "Voz", href: "#voces" },
     { name: "Demostración", href: "#demostracion" },
-    { name: "Adaptabilidad", href: "#personalizacion" },
     { name: "Integraciones", href: "#integraciones" },
     { name: "Preguntas frecuentes", href: "#faq" },
   ];
@@ -24,7 +24,7 @@ export default function Navbar() {
             <PhoneCall className="w-5 h-5 text-stone-100" />
           </div>
           <span className="font-['Outfit'] font-bold text-2xl tracking-tight text-stone-100">
-            Alchi
+            Alchify
           </span>
         </a>
 
@@ -42,19 +42,13 @@ export default function Navbar() {
         </nav>
 
         {/* Action CTA */}
-        <div className="hidden sm:flex items-center gap-5">
-          <a
-            href="#demostracion"
-            className="text-sm font-semibold text-stone-300 hover:text-amber-400 transition-colors"
-          >
-            Escuchar demo
-          </a>
+        <div className="hidden sm:flex items-center">
           <a
             href="#contacto"
-            className="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-500 text-stone-950 font-semibold px-5 py-2.5 rounded-full shadow-md text-sm transition-colors duration-200"
+            className="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-500 text-amber-950 font-semibold px-5 py-2.5 rounded-full shadow-md text-sm transition-colors duration-200"
           >
             <span>Solicitar propuesta</span>
-            <ArrowRight className="w-4 h-4 text-stone-950" />
+            <ArrowRight className="w-4 h-4 text-amber-950" />
           </a>
         </div>
 
@@ -87,7 +81,7 @@ export default function Navbar() {
             <a
               href="#contacto"
               onClick={() => setMobileMenuOpen(false)}
-              className="w-full text-center bg-amber-600 hover:bg-amber-500 text-stone-950 font-semibold px-5 py-3 rounded-xl shadow-md transition-colors"
+              className="w-full text-center bg-amber-600 hover:bg-amber-500 text-amber-950 font-semibold px-5 py-3 rounded-xl shadow-md transition-colors"
             >
               Solicitar propuesta y demostración
             </a>

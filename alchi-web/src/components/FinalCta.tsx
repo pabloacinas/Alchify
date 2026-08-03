@@ -47,9 +47,9 @@ export default function FinalCta() {
           
           {/* Brand Info */}
           <div className="flex items-center gap-3">
-            <span className="font-['Outfit'] font-bold text-stone-200 text-lg tracking-tight">Alchi</span>
+            <span className="font-['Outfit'] font-bold text-stone-200 text-lg tracking-tight">Alchify</span>
             <span className="text-stone-600">|</span>
-            <span>Inteligencia de Recepción y Reservas para Hostelería</span>
+            <span>Asistencia Telefónica Inteligente</span>
           </div>
 
           {/* Nav Links */}
@@ -57,14 +57,13 @@ export default function FinalCta() {
             <a href="#problema" className="hover:text-amber-400 transition-colors">El problema</a>
             <a href="#como-funciona" className="hover:text-amber-400 transition-colors">Cómo funciona</a>
             <a href="#demostracion" className="hover:text-amber-400 transition-colors">Demostración</a>
-            <a href="#personalizacion" className="hover:text-amber-400 transition-colors">Adaptabilidad</a>
             <a href="#integraciones" className="hover:text-amber-400 transition-colors">Integraciones</a>
             <a href="#faq" className="hover:text-amber-400 transition-colors">Preguntas frecuentes</a>
           </div>
 
           {/* Copyright */}
           <div className="flex items-center gap-1.5 text-stone-500">
-            <span>© 2026 Alchi. Todos los derechos reservados.</span>
+            <span>© 2026 Alchify. Todos los derechos reservados.</span>
           </div>
 
         </div>

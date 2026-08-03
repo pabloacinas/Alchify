@@ -33,7 +33,7 @@ export default function FaqAccordion() {
         "La atención manual tiene horarios limitados, interrumpe constantemente a los camareros durante el turno de cenas y solo permite contestar a un cliente cada vez (comunicando la línea si llaman varios al mismo tiempo). Alchi permanece en funcionamiento las 24 horas del día los 365 días del año (incluyendo madrugadas y festivos), puede responder a múltiples llamadas a la vez sin comunicar nunca y permite que tu equipo de sala dedique el 100% de su atención a cuidar al comensal sentado en mesa.",
     },
     {
-      question: "Mi restaurante ya utiliza un software digital de reservas. ¿Es posible conectarlo con Alchi?",
+      question: "Mi restaurante ya utiliza un software digital de reservas. ¿Es posible conectarlo con Alchify?",
       answer:
         "Las conexiones e integraciones con aplicaciones gastronómicas, libros digitales o calendarios de terceros se estudian y desarrollan de forma personalizada según la arquitectura y el acceso técnico que permita cada proveedor preexistente. En la presentación evaluaremos la viabilidad de conectar el asistente con el software específico que utilices en tu local.",
     },

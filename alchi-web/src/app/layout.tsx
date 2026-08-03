@@ -19,11 +19,11 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Alchi | Asistente Telefónico e Inteligencia de Reservas para Restaurantes",
+  title: "Alchify - Asistencia Telefónica Inteligente",
   description:
     "Atención telefónica 24/7 con conversación natural humana, gestión de reservas en tiempo real en base de datos propia y confirmaciones automáticas por WhatsApp y SMS para restaurantes.",
   openGraph: {
-    title: "Alchi | Asistente Telefónico para Restaurantes",
+    title: "Alchify - Asistencia Telefónica Inteligente",
     description: "Nunca vuelvas a perder una llamada en hora punta. Automatización de reservas y atención al cliente por voz para hostelería.",
     type: "website",
   },
@@ -35,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const impeccableContract = `<!--
-THESIS: Alchi eliminates missed restaurant phone calls and automates reservations with natural voice AI and real-time database logic, replacing rigid IVR menus with hospitality calm.
+THESIS: Alchify eliminates missed restaurant phone calls and automates reservations with natural voice AI and real-time database logic, replacing rigid IVR menus with hospitality calm.
 OWN-WORLD: Obsidian night dining atmosphere and warm ivory informational spaces, accented with hospitality copper (#b45309) and ambient amber. Zero cyber-AI clichés.
 STORY: Restaurant decision-makers witness an interactive voice-to-table demo, verify logical table constraints and custom integrations, and request a personalized proposal.
 FIRST VIEWPORT: Dark obsidian hero featuring a real-time conversational acoustic wave alongside an automated WhatsApp reservation confirmation badge and direct demo CTA.

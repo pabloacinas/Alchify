@@ -100,7 +100,7 @@ export default function ReservationEngine() {
             Gestión de reservas en <span className="text-amber-800">base de datos propia</span>
           </h2>
           <p className="text-stone-600 text-base sm:text-lg leading-relaxed pt-2">
-            Alchi incluye de serie una base de datos propia para organizar y centralizar en tiempo real todas las solicitudes recibidas tanto de día como de noche.
+            Alchify incluye de serie una base de datos propia para organizar y centralizar en tiempo real todas las solicitudes recibidas tanto de día como de noche.
           </p>
 
           {/* Mandatory exact honesty pledge */}

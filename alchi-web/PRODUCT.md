@@ -16,19 +16,19 @@ Primary users are restaurant owners, general managers, and operations directors 
 
 ## Product Purpose
 
-Alchi is an AI-powered conversational phone assistant and intelligent reservation manager tailored for restaurants. The website (`alchi-web`) serves as the primary B2B commercial platform: educating restaurant decision-makers, demonstrating real-time call-to-reservation automation, building trust, and converting visitors into qualified demo requests.
+Alchify is an AI-powered conversational phone assistant and intelligent reservation manager tailored for restaurants. The website (`alchi-web`) serves as the primary B2B commercial platform: educating restaurant decision-makers, demonstrating real-time call-to-reservation automation, building trust, and converting visitors into qualified demo requests.
 
 ## Positioning
 
-Unlike rigid IVR phone trees, generic chatbot widgets, or complex legacy software, Alchi provides natural, human-like voice conversations via phone (powered by real-time voice AI), handles complex reservation logic (multi-table allocation, alternative time suggestions, WhatsApp/SMS confirmations), and fully adapts to any restaurant's specific menu, hours, and table rules.
+Unlike rigid IVR phone trees, generic chatbot widgets, or complex legacy software, Alchify provides natural, human-like voice conversations via phone (powered by real-time voice AI), handles complex reservation logic (multi-table allocation, alternative time suggestions, WhatsApp/SMS confirmations), and fully adapts to any restaurant's specific menu, hours, and table rules.
 
 ## Operating Context
 
-Restaurant decision-makers evaluating Alchi on mobile or desktop during or outside operational hours. They require immediate proof of voice quality, clear explanation of custom implementation paths, and a direct method to request a personalized proposal or demo.
+Restaurant decision-makers evaluating Alchify on mobile or desktop during or outside operational hours. They require immediate proof of voice quality, clear explanation of custom implementation paths, and a direct method to request a personalized proposal or demo.
 
 ## Capabilities and Constraints
 
-- **Core Engine & Database**: Alchi currently features its own real database to manage table availability, reservation status, and table assignments. Connections with external software, apps, calendars, or third-party systems are offered as tailored custom integrations studied per project, NOT automatic compatibility.
+- **Core Engine & Database**: Alchify currently features its own real database to manage table availability, reservation status, and table assignments. Connections with external software, apps, calendars, or third-party systems are offered as tailored custom integrations studied per project, NOT automatic compatibility.
 - **Live Interactive Call Demo**: A single, comprehensive, highly convincing interactive demo scenario showing a voice call turning into a confirmed reservation in real time (component architected to support adding more scenarios later).
 - **Key Feature Showcase**:
   1. Natural voice interaction without rigid IVR menus.
@@ -51,7 +51,7 @@ Restaurant decision-makers evaluating Alchi on mobile or desktop during or outsi
 
 ## Brand Commitments
 
-- **Brand Name**: Alchi (AI Conversational Assistant for Restaurants).
+- **Brand Name**: **Alchify - Asistencia Telefónica Inteligente** is the company and overarching B2B service/platform name. **Alchi** is the name of the AI conversational voice assistant persona that actually communicates with diners over the phone.
 - **Tone & Identity**: Warm, hospitable, professional, reliable, and premium.
 - **Visual Language & Studio Pacing**:
   - *Hybrid Background Rhythm*: Light, warm, and inviting hospitality background for informational sections (features, process, FAQ). Deep obsidian/charcoal dark background reserved strictly for high-impact experiences: Hero, Interactive Demo, and Final CTA banner.

@@ -6,7 +6,7 @@ import HowItWorks from "@/components/HowItWorks";
 import FeaturesGrid from "@/components/FeaturesGrid";
 import ReservationEngine from "@/components/ReservationEngine";
 import InteractiveDemo from "@/components/InteractiveDemo";
-import Personalization from "@/components/Personalization";
+import VoiceAudition from "@/components/VoiceAudition";
 import IntegrationsSection from "@/components/IntegrationsSection";
 import ProcessTimeline from "@/components/ProcessTimeline";
 import FaqAccordion from "@/components/FaqAccordion";
@@ -27,10 +27,10 @@ export default function Home() {
       <HowItWorks />
       <FeaturesGrid />
       <ReservationEngine />
+      <VoiceAudition />
       <InteractiveDemo />
 
-      {/* Acto III: Adaptabilidad a cada Local y Confianza */}
-      <Personalization />
+      {/* Acto III: Integraciones, Proceso y Confianza */}
       <IntegrationsSection />
       <ProcessTimeline />
 

@@ -66,7 +66,7 @@ export default function ProblemSection() {
             </div>
           </div>
 
-          {/* Right Column: Alchi Managed Reception */}
+          {/* Right Column: Alchify Managed Reception */}
           <div className="bg-white rounded-2xl p-8 sm:p-10 border-2 border-amber-800/40 shadow-xl flex flex-col justify-between">
             <div className="space-y-6">
               <div className="flex items-center justify-between pb-5 border-b border-stone-200">
@@ -75,7 +75,7 @@ export default function ProblemSection() {
                     ✓
                   </div>
                   <h3 className="font-['Outfit'] text-xl font-bold text-stone-900">
-                    Recepción gestionada con Alchi
+                    Recepción gestionada con Alchify
                   </h3>
                 </div>
                 <span className="text-xs font-semibold uppercase text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200/80">

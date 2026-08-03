@@ -15,7 +15,7 @@ export default function ProcessTimeline() {
       step: "02",
       icon: <BookOpen className="w-5 h-5 text-amber-800" />,
       title: "Carga de carta, alérgenos y normas",
-      description: "Introducimos el contenido verídico de tu carta, vinos, precios, platos adaptados y políticas operativas en el sistema, asegurando que Alchi conozca con exactitud la oferta gastronómica y normas de tu establecimiento.",
+      description: "Introducimos el contenido verídico de tu carta, vinos, precios, platos adaptados y políticas operativas en el sistema, asegurando que el asistente Alchi conozca con exactitud la oferta gastronómica y normas de tu establecimiento.",
     },
     {
       step: "03",
@@ -38,7 +38,7 @@ export default function ProcessTimeline() {
         {/* Section Header (No kicker above title) */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-20">
           <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Cómo implantamos Alchi en <span className="text-amber-800">tu restaurante</span>
+            Cómo implantamos Alchify en <span className="text-amber-800">tu restaurante</span>
           </h2>
           <p className="text-stone-700 text-base sm:text-lg leading-relaxed pt-2">
             Un proceso riguroso para asegurar que el sistema comprende cada detalle operativo de tu comedor antes de responder a la primera llamada real.
