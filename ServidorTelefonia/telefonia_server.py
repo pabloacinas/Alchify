@@ -92,7 +92,7 @@ async def whatsapp_reply(request: Request):
     """
     form = await request.form()
     numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
-    body = (form.get("Body") or "").strip()
+    body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
     respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR"
     
     _log(f"[WhatsApp Reply] De: {numero_raw} | Texto: {body!r} | Normalizado: {respuesta_texto}")
@@ -103,7 +103,7 @@ async def whatsapp_reply(request: Request):
     # Extraer número destino para respuestas
     destino = numero_raw  # ya viene en formato "whatsapp:+34..."
     
-    if respuesta_texto == "CANCELAR":
+    if any(palabra in respuesta_texto for palabra in ["CANCELAR", "ANULAR"]):
         if not reserva:
             _log("[WhatsApp Reply] No hay reserva activa para cancelar.")
             whatsapp_enviar_directo(destino, "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")

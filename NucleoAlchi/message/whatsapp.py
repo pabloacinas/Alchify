@@ -91,7 +91,11 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
         return
 
     content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
-    if content_sid:
+    remitente = getattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "")
+    es_sandbox = "4155238886" in str(remitente)
+
+    # En Twilio Sandbox no se soportan Content Templates; en dicho modo enviamos el texto directo
+    if content_sid and not es_sandbox:
         nombre_limpio = _quitar_acentos(nombre)
         variables = json.dumps({
             "1": str(nombre_limpio),
