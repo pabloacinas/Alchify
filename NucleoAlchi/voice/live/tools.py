@@ -54,15 +54,14 @@ def obtener_herramientas_live():
     declaraciones = [
         types.FunctionDeclaration(
             name="comprobar_disponibilidad",
-            description="Comprueba si hay mesas libres en el restaurante para una fecha, hora y número de personas. ESTRICTAMENTE PROHIBIDO: Nunca invoques esta herramienta con fechas, horas o número de personas inventadas o de ejemplo. Solo debes llamarla si el usuario te ha dicho explícitamente esos tres datos concretos.",
+            description="Comprueba si hay mesas libres en el restaurante para una fecha, hora y número de personas. ESTRICTAMENTE PROHIBIDO: Nunca invoques esta herramienta con fechas, horas o número de personas inventadas o de ejemplo (como 21:00 o 2 personas). Si el cliente no ha dicho explícitamente la fecha, la hora o el número de comensales, deja esos campos en null o vacíos en lugar de inventarlos.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
-                    "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD (debe ser dicha por el cliente)"},
-                    "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30) (debe ser dicha por el cliente)"},
-                    "personas": {"type": "integer", "description": "Número de personas (debe ser dicho por el cliente)"}
-                },
-                "required": ["fecha", "hora", "personas"]
+                    "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD (si el cliente la dijo explícitamente; null si falta)"},
+                    "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30) (si el cliente la dijo explícitamente; null si falta)"},
+                    "personas": {"type": "integer", "description": "Número de personas (si el cliente lo dijo explícitamente; null si falta)"}
+                }
             }
         ),
         types.FunctionDeclaration(
@@ -128,9 +127,32 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
     db = gestor.servicio.db
     
     if nombre == "comprobar_disponibilidad":
-        fecha_iso = args.get("fecha")
-        hora = args.get("hora")
+        fecha_iso = str(args.get("fecha") or "").strip()
+        hora = str(args.get("hora") or "").strip()
         personas = args.get("personas")
+        
+        faltantes = []
+        if not fecha_iso or fecha_iso.lower() in ["null", "none", "indefinida", "desconocida", "0000-00-00", "empty"]:
+            faltantes.append("la fecha")
+            fecha_iso = None
+        if not hora or hora.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
+            faltantes.append("la hora")
+            hora = None
+        if personas is None or str(personas).strip().lower() in ["null", "none", "empty", "0", ""]:
+            faltantes.append("el número de comensales")
+            personas = None
+            
+        if faltantes:
+            str_falta = " y ".join(faltantes) if len(faltantes) <= 2 else ", ".join(faltantes[:-1]) + f" y {faltantes[-1]}"
+            return {
+                "disponible": False,
+                "exito": False,
+                "razon": (
+                    f"No puedes comprobar disponibilidad porque falta por concretar {str_falta}. "
+                    "ESTÁ ESTRICTAMENTE PROHIBIDO asumir o inventar valores por defecto (como 21:00 o 2 personas) cuando el cliente no los ha pronunciado explícitamente en voz. "
+                    f"Pídele amablemente en voz al cliente que te indique {str_falta} y ESPERA su respuesta verbal antes de volver a llamar a esta herramienta."
+                )
+            }
         
         ok_pers, val_pers = _validar_personas(personas)
         if not ok_pers:

@@ -84,6 +84,17 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(fila[1], "confirmada")
             mock_envio.assert_called_once()
 
+    async def test_comprobar_disponibilidad_guardrail(self):
+        # Verificar rechazo cuando faltan datos como la hora y el número de comensales
+        res_disp = await self.orchestrator.procesar(
+            "call-g",
+            "comprobar_disponibilidad",
+            {"fecha": self.fecha_abierta, "hora": None, "personas": None}
+        )
+        self.assertFalse(res_disp.get("disponible", True))
+        self.assertIn("la hora y el número de comensales", res_disp.get("razon", ""))
+        self.assertIn("ESTÁ ESTRICTAMENTE PROHIBIDO", res_disp.get("razon", ""))
+
 
 if __name__ == "__main__":
     unittest.main()
