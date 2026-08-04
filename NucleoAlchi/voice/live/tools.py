@@ -34,20 +34,36 @@ def _validar_fecha_y_hora(fecha_iso, hora):
         h, m = map(int, str(hora).split(":"))
     except Exception:
         return False, "El formato de hora no es válido (debe ser HH:MM)."
-        
+
+    # Autocorrección AM → PM: si la hora está en rango 1-11 (AM) y cae fuera
+    # del horario de cocina, comprobar si su equivalente PM (h+12) sí encaja.
+    # Esto cubre casos como "a las 9" → 21:00 o "a las 2" → 14:00.
     total_minutos = h * 60 + m
+    comida = (13 * 60 <= total_minutos <= 15 * 60 + 30)
+    cena = (20 * 60 + 30 <= total_minutos <= 23 * 60)
+    if not (comida or cena) and 1 <= h <= 11:
+        h_pm = h + 12
+        total_pm = h_pm * 60 + m
+        comida_pm = (13 * 60 <= total_pm <= 15 * 60 + 30)
+        cena_pm = (20 * 60 + 30 <= total_pm <= 23 * 60)
+        if comida_pm or cena_pm:
+            h = h_pm
+            total_minutos = total_pm
+            comida = comida_pm
+            cena = cena_pm
+
     if dt.date() == ahora.date() and total_minutos <= (ahora.hour * 60 + ahora.minute):
         return False, "La hora indicada para hoy ya ha transcurrido."
         
     if dt.weekday() in [0, 1]:  # Lunes y Martes cerrado
         return False, "El restaurante cierra los lunes y martes. Abierto de miércoles a domingo."
         
-    comida = (13 * 60 <= total_minutos <= 15 * 60 + 30)
-    cena = (20 * 60 + 30 <= total_minutos <= 23 * 60)
     if not (comida or cena):
         return False, "Fuera del horario de cocina para reservas (13:00-15:30 en comidas y 20:30-23:00 en cenas)."
         
-    return True, None
+    # Devolver la hora corregida para que el resto del flujo use el valor PM correcto
+    hora_corregida = f"{h:02d}:{m:02d}"
+    return True, hora_corregida
 
 def obtener_herramientas_live():
     """Devuelve las herramientas nativas para Gemini Live."""
@@ -154,9 +170,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if not ok_pers:
             return {"disponible": False, "razon": val_pers}
         
-        ok_fh, val_fh_err = _validar_fecha_y_hora(fecha_iso, hora)
+        ok_fh, val_fh = _validar_fecha_y_hora(fecha_iso, hora)
         if not ok_fh:
-            return {"disponible": False, "razon": val_fh_err}
+            return {"disponible": False, "razon": val_fh}
+        hora = val_fh  # Hora corregida AM→PM si aplica
         
         try:
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers)
@@ -179,9 +196,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if not ok_pers:
             return {"exito": False, "razon": val_pers}
         
-        ok_fh, val_fh_err = _validar_fecha_y_hora(fecha_iso, hora)
+        ok_fh, val_fh = _validar_fecha_y_hora(fecha_iso, hora)
         if not ok_fh:
-            return {"exito": False, "razon": val_fh_err}
+            return {"exito": False, "razon": val_fh}
+        hora = val_fh  # Hora corregida AM→PM si aplica
         
         nombre_limpio = str(nombre or "").strip()
         if not nombre_limpio or nombre_limpio.lower() in ["null", "none", "indefinido", "desconocido", "sin nombre", "anónimo", "anonimo", "cliente"]:
@@ -302,9 +320,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             if not ok_pers:
                 return {"exito": False, "razon": val_pers}
             
-            ok_fh, val_fh_err = _validar_fecha_y_hora(fecha_iso, hora)
+            ok_fh, val_fh = _validar_fecha_y_hora(fecha_iso, hora)
             if not ok_fh:
-                return {"exito": False, "razon": val_fh_err}
+                return {"exito": False, "razon": val_fh}
+            hora = val_fh  # Hora corregida AM→PM si aplica
             
             reserva_id = res["id"]
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, exclude_reserva_id=reserva_id)
