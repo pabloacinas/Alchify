@@ -44,6 +44,9 @@ def crear_configuracion_live(system_instruction, tools=None, session_handle=None
                 ),
             ),
         ),
+        realtime_input_config=types.RealtimeInputConfig(
+            activity_handling=types.ActivityHandling.NO_INTERRUPTION,
+        ),
         tools=tools or None,
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),

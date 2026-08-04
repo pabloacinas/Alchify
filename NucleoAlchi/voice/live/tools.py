@@ -147,11 +147,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {
                 "disponible": False,
                 "exito": False,
-                "razon": (
-                    f"No puedes comprobar disponibilidad porque falta por concretar {str_falta}. "
-                    "ESTÁ ESTRICTAMENTE PROHIBIDO asumir o inventar valores por defecto (como 21:00 o 2 personas) cuando el cliente no los ha pronunciado explícitamente en voz. "
-                    f"Pídele amablemente en voz al cliente que te indique {str_falta} y ESPERA su respuesta verbal antes de volver a llamar a esta herramienta."
-                )
+                "razon": f"No se puede comprobar la disponibilidad porque falta por concretar {str_falta}."
             }
         
         ok_pers, val_pers = _validar_personas(personas)

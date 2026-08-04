@@ -93,7 +93,6 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
         )
         self.assertFalse(res_disp.get("disponible", True))
         self.assertIn("la hora y el número de comensales", res_disp.get("razon", ""))
-        self.assertIn("ESTÁ ESTRICTAMENTE PROHIBIDO", res_disp.get("razon", ""))
 
 
 if __name__ == "__main__":
