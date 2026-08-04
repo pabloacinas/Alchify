@@ -2,14 +2,13 @@ import React from "react";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import ProblemSection from "@/components/ProblemSection";
+import RoiCalculator from "@/components/RoiCalculator";
 import HowItWorks from "@/components/HowItWorks";
 import FeaturesGrid from "@/components/FeaturesGrid";
 import ReservationEngine from "@/components/ReservationEngine";
 import InteractiveDemo from "@/components/InteractiveDemo";
 import VoiceAudition from "@/components/VoiceAudition";
-import IntegrationsSection from "@/components/IntegrationsSection";
 import ProcessTimeline from "@/components/ProcessTimeline";
-import FaqAccordion from "@/components/FaqAccordion";
 import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
 
@@ -22,6 +21,7 @@ export default function Home() {
       {/* Acto I: Enganche y Promesa de Valor */}
       <Hero />
       <ProblemSection />
+      <RoiCalculator />
 
       {/* Acto II: El Mecanismo y la Demostración Tangible */}
       <HowItWorks />
@@ -31,11 +31,9 @@ export default function Home() {
       <InteractiveDemo />
 
       {/* Acto III: Integraciones, Proceso y Confianza */}
-      <IntegrationsSection />
       <ProcessTimeline />
 
       {/* Acto IV: Eliminación de Dudas y Acción Comercial */}
-      <FaqAccordion />
       <ContactForm />
       <FinalCta />
     </main>

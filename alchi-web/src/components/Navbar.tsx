@@ -8,11 +8,10 @@ export default function Navbar() {
 
   const navLinks = [
     { name: "El problema", href: "#problema" },
+    { name: "Calculadora", href: "#calculadora-roi" },
     { name: "Cómo funciona", href: "#como-funciona" },
     { name: "Voz", href: "#voces" },
     { name: "Demostración", href: "#demostracion" },
-    { name: "Integraciones", href: "#integraciones" },
-    { name: "Preguntas frecuentes", href: "#faq" },
   ];
 
   return (

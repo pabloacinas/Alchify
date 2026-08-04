@@ -24,10 +24,10 @@ export default function FinalCta() {
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
             <a
               href="#contacto"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-3 bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold px-9 py-4 rounded-full shadow-xl shadow-amber-900/20 text-base transition-colors duration-200"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-3 bg-amber-500 hover:bg-amber-400 text-amber-950 font-extrabold px-9 py-4 rounded-full shadow-xl shadow-amber-950/30 text-base transition-all duration-200 hover:scale-[1.02]"
             >
               <span>Solicitar propuesta y demostración</span>
-              <ArrowRight className="w-5 h-5 text-stone-950" />
+              <ArrowRight className="w-5 h-5 text-amber-950" />
             </a>
 
             <a
@@ -57,8 +57,6 @@ export default function FinalCta() {
             <a href="#problema" className="hover:text-amber-400 transition-colors">El problema</a>
             <a href="#como-funciona" className="hover:text-amber-400 transition-colors">Cómo funciona</a>
             <a href="#demostracion" className="hover:text-amber-400 transition-colors">Demostración</a>
-            <a href="#integraciones" className="hover:text-amber-400 transition-colors">Integraciones</a>
-            <a href="#faq" className="hover:text-amber-400 transition-colors">Preguntas frecuentes</a>
           </div>
 
           {/* Copyright */}
