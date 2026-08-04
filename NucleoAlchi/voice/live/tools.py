@@ -82,7 +82,7 @@ def obtener_herramientas_live():
         ),
         types.FunctionDeclaration(
             name="consultar_reserva",
-            description="Consulta y busca una reserva existente a partir del código de confirmación o el nombre del cliente para comprobar sus detalles o preparar una modificación/cancelación.",
+            description="Consulta y busca una reserva activa o futura existente a partir del código de confirmación o el nombre del cliente para comprobar sus detalles o preparar una modificación/cancelación. Las reservas pasadas y canceladas se omiten automáticamente del sistema y nunca se mostrarán.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -236,7 +236,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 res_lista = db.obtener_reservas_por_nombre(nombre_buscar)
                 if res_lista:
                     return {"exito": True, "encontrada": True, "cantidad": len(res_lista), "reservas": res_lista}
-                return {"exito": False, "encontrada": False, "mensaje": f"No consta ninguna reserva registrada a nombre de {nombre_buscar}."}
+                return {"exito": False, "encontrada": False, "mensaje": f"No consta ninguna reserva activa ni futura registrada a nombre de {nombre_buscar} (las reservas pasadas o canceladas están automáticamente omitidas)."}
             else:
                 return {"exito": False, "mensaje": "Se requiere proporcionar código de confirmación o nombre para consultar una reserva."}
         except Exception as e:
@@ -256,7 +256,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             elif nombre_buscar:
                 res_lista = db.obtener_reservas_por_nombre(nombre_buscar)
                 if not res_lista:
-                    return {"exito": False, "mensaje": f"No se encontró ninguna reserva a nombre de {nombre_buscar}."}
+                    return {"exito": False, "mensaje": f"No se encontró ninguna reserva activa a nombre de {nombre_buscar}."}
                 if len(res_lista) > 1:
                     return {"exito": False, "mensaje": f"Hay {len(res_lista)} reservas diferentes a nombre de {nombre_buscar}. Es imprescindible indicar el código para cancelar la correcta."}
                 reserva_id = res_lista[0]["id"]

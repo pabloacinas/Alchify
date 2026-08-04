@@ -231,6 +231,22 @@ class DBManager:
                 
         return huecos_disponibles
 
+    def _es_reserva_vigente(self, reserva):
+        """Comprueba si la reserva no ha transcurrido aún en fecha/hora."""
+        if not reserva:
+            return False
+        fecha_str = str(reserva.get("fecha") or "")
+        hora_str = str(reserva.get("hora") or "00:00")
+        try:
+            dt = datetime.strptime(f"{fecha_str} {hora_str}", "%Y-%m-%d %H:%M")
+            return dt >= datetime.now()
+        except Exception:
+            try:
+                dt = datetime.strptime(fecha_str, "%Y-%m-%d")
+                return dt.date() >= datetime.now().date()
+            except Exception:
+                return False
+
     def obtener_reserva_por_codigo(self, codigo_confirmacion):
         codigo = (codigo_confirmacion or "").strip().upper()
         if not codigo: return None
@@ -243,7 +259,11 @@ class DBManager:
                         "SELECT * FROM reservas WHERE codigo_confirmacion = ? AND estado IN ('confirmada', 'pendiente')",
                         (codigo,)
                     ).fetchone()
-                    return dict(fila) if fila else None
+                    if fila:
+                        res = dict(fila)
+                        if self._es_reserva_vigente(res):
+                            return res
+                    return None
                 finally:
                     conn.row_factory = prev_row_factory
         except Exception as e:
@@ -261,7 +281,8 @@ class DBManager:
                         "SELECT * FROM reservas WHERE nombre LIKE ? AND estado IN ('confirmada', 'pendiente') ORDER BY fecha ASC, hora ASC",
                         (f"%{nombre.strip()}%",)
                     ).fetchall()
-                    return [dict(f) for f in filas]
+                    reservas = [dict(f) for f in filas]
+                    return [r for r in reservas if self._es_reserva_vigente(r)]
                 finally:
                     conn.row_factory = prev_row_factory
         except Exception as e:
@@ -347,13 +368,16 @@ class DBManager:
                     ).fetchall()
 
                     for fila in filas:
-                        tel_db = re.sub(r"[\s\-\(\)\+]", "", str(fila["telefono"] or ""))
+                        res_dict = dict(fila)
+                        if not self._es_reserva_vigente(res_dict):
+                            continue
+                        tel_db = re.sub(r"[\s\-\(\)\+]", "", str(res_dict["telefono"] or ""))
                         if len(tel_db) >= 9:
                             tel_db_sufijo = tel_db[-9:]
                         else:
                             tel_db_sufijo = tel_db
                         if tel_db_sufijo == sufijo:
-                            return dict(fila)
+                            return res_dict
                     return None
                 finally:
                     conn.row_factory = prev_row_factory

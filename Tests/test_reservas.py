@@ -169,5 +169,20 @@ class TestReservasUnitarias(unittest.TestCase):
         self.assertEqual(self.gestor.datos["nombre"], "Pablo")
         self.assertIn(self.gestor.estado, ["PIDIENDO_TELEFONO"])
 
+    def test_pu_09_omision_reservas_pasadas(self):
+        fecha_pasada = (datetime.now() - timedelta(days=5)).strftime("%Y-%m-%d")
+        with self.db._get_connection() as conn:
+            conn.execute(
+                "INSERT INTO reservas (fecha, hora, personas, nombre, telefono, estado, codigo_confirmacion) VALUES (?, ?, ?, ?, ?, 'confirmada', '9999')",
+                (fecha_pasada, "14:00", 2, "Usuario Pasado", "600999999")
+            )
+            conn.commit()
+
+        res_nombre = self.db.obtener_reservas_por_nombre("Usuario Pasado")
+        self.assertEqual(len(res_nombre), 0, "No debe devolver reservas pasadas al buscar por nombre.")
+
+        res_codigo = self.db.obtener_reserva_por_codigo("9999")
+        self.assertIsNone(res_codigo, "No debe devolver reservas pasadas al buscar por código.")
+
 if __name__ == "__main__":
     unittest.main()
