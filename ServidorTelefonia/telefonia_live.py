@@ -24,10 +24,10 @@ from voice.live.session import GeminiLiveSession
 from voice.live.tools import obtener_herramientas_live
 
 try:
-    from .telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, trocear_frames
+    from .telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, cargar_saludo_mulaw, trocear_frames
     from .telefonia_logger import close_call_logger, get_call_logger
 except ImportError:
-    from telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, trocear_frames
+    from telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, cargar_saludo_mulaw, trocear_frames
     from telefonia_logger import close_call_logger, get_call_logger
 
 
@@ -74,8 +74,13 @@ class ControladorTelefoniaLive:
         
         system_instruction = crear_system_prompt(carta_md, horario_md)
         es_whatsapp = Config.MESSAGE_MODEL.lower() == "whatsapp"
-        
+
         instrucciones_agente = f"""{system_instruction}
+
+REGLAS ESTRICTAS DE SALUDO INICIAL Y NATURALIDAD CONVERSACIONAL (TELEFONÍA EN VIVO):
+- SALUDO YA EMITIDO POR EL SISTEMA: Al iniciar esta llamada, el sistema telefónico ya le ha reproducido mecánicamente al cliente tu saludo oficial de bienvenida: "{Config.VOZ_SALUDO_INICIAL}". ESA FRASE YA ESTÁ DICHA Y EL CLIENTE LA ACABA DE ESCUCHAR.
+- PROHIBIDO REPETIR LA BIENVENIDA: ESTÁ TOTALMENTE PROHIBIDO volver a decir "bienvenido a Alchi Burger" o repetir introducciones largas en tus respuestas. Ni siquiera al principio de la llamada ni si el cliente saluda varias veces.
+- NATURALIDAD ANTE SALUDOS O INTERRUPCIONES: Si al empezar a hablar el cliente dice simplemente "Hola", "Buenas", o si repite un saludo por un corte en la comunicación, contéstale siempre de forma directa, fresca, cercana y muy breve, sin discursos enlatados (por ejemplo: "¡Hola! Dime, ¿qué necesitabas?", "¡Buenas! ¿En qué te puedo ayudar?" o "¡Hola, dime! Aquí estoy, cuéntame"). Sé conciso y al grano.
 
 REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 1. Pide al cliente la fecha, hora y número de personas. ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
@@ -249,17 +254,40 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 self.log(f"[LIVE] Error en envío a Twilio: {e}")
                 break
 
+    async def _desbloquear_saludo(self, duracion_s):
+        await asyncio.sleep(duracion_s)
+        if not self._saludo_completado and self.activo:
+            self._saludo_completado = True
+            self.log("[LIVE] Reproducción del saludo pregrabado completada. Habilitando micrófono e interrupciones.")
+
     async def ejecutar(self):
         self.log(f"[LIVE] Iniciando sesión para {self.telefono}.")
-        
-        async with self.live.conectar() as session:
-            self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
-            await session.send_realtime_input(
-                text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{Config.VOZ_SALUDO_INICIAL}'"
-            )
-            
-            task_twilio = asyncio.create_task(self._enviar_audio_twilio())
-            try:
+
+        task_twilio = asyncio.create_task(self._enviar_audio_twilio())
+        try:
+            frames_saludo = cargar_saludo_mulaw(Config.LIVE_VOICE_NAME)
+            if frames_saludo:
+                duracion_ms = len(frames_saludo) * 20
+                duracion_s = duracion_ms / 1000.0
+                self.log(f"[LIVE] Emitiendo saludo inicial pregrabado a Twilio ({duracion_ms}ms)...")
+                for frame in frames_saludo:
+                    self._encolar_frame(frame)
+                asyncio.create_task(self._desbloquear_saludo(duracion_s))
+                # Esperar a que la cola de salida se vacíe para garantizar que Twilio reciba TODOS
+                # los frames antes de que conectar() con Google pueda bloquear el event loop
+                while not self._salida.empty() and self.activo:
+                    await asyncio.sleep(0.01)
+                await asyncio.sleep(0.05)
+
+            async with self.live.conectar() as session:
+                if frames_saludo:
+                    self.log("[LIVE] Sesión de Gemini Live conectada. Escuchando flujo de audio del usuario...")
+                else:
+                    self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
+                    await session.send_realtime_input(
+                        text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{Config.VOZ_SALUDO_INICIAL}'"
+                    )
+                
                 await asyncio.gather(
                     self.live.enviar_audio(session, self._fuente_audio(), 16000),
                     self.live.recibir(
@@ -272,11 +300,11 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                         on_tool_response=self._on_tool_response,
                     ),
                 )
-            except Exception as e:
-                self.log(f"[LIVE] Excepción en bucle principal: {e}")
-            finally:
-                self.detener()
-                task_twilio.cancel()
+        except Exception as e:
+            self.log(f"[LIVE] Excepción en bucle principal: {e}")
+        finally:
+            self.detener()
+            task_twilio.cancel()
 
         self.log(f"[LIVE] Sesión finalizada para {self.telefono}.")
 

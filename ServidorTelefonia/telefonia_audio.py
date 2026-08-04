@@ -6,6 +6,8 @@ Twilio envía y espera audio mu-law (PCMU) mono a 8 kHz, troceado en frames de
 Este módulo ofrece helpers para trocear y convertir audio entre mu-law 8 kHz y PCM16 para Gemini Live.
 """
 import audioop
+import os
+import wave
 
 try:
     from NucleoAlchi.config import Config
@@ -24,6 +26,49 @@ def trocear_frames(datos_mulaw, tam_frame=None):
         if len(frame) < tam:
             frame = frame + b"\xff" * (tam - len(frame))
         yield frame
+
+
+_CACHE_SALUDO_MULAW = {}
+
+
+def cargar_saludo_mulaw(nombre_voz=None):
+    """Carga el audio pregrabado del saludo inicial, lo convierte a mu-law 8kHz y devuelve una lista de frames."""
+    if not nombre_voz:
+        nombre_voz = Config.LIVE_VOICE_NAME
+    voz_key = nombre_voz.lower()
+    if voz_key in _CACHE_SALUDO_MULAW:
+        return _CACHE_SALUDO_MULAW[voz_key]
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ruta_wav = os.path.join(base_dir, "alchi-web", "public", "demo", "crear-reserva", f"{voz_key}_1.wav")
+
+    if not os.path.exists(ruta_wav):
+        return []
+
+    try:
+        with wave.open(ruta_wav, "rb") as wf:
+            framerate = wf.getframerate()
+            nchannels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            frames = wf.readframes(wf.getnframes())
+
+        if nchannels == 2:
+            frames = audioop.tomono(frames, sampwidth, 0.5, 0.5)
+
+        if sampwidth != 2:
+            frames = audioop.lin2lin(frames, sampwidth, 2)
+
+        if framerate != Config.TELEFONIA_SAMPLE_RATE:
+            frames, _ = audioop.ratecv(frames, 2, 1, framerate, Config.TELEFONIA_SAMPLE_RATE, None)
+
+        mulaw_data = audioop.lin2ulaw(frames, 2)
+
+        lista_frames = list(trocear_frames(mulaw_data))
+        _CACHE_SALUDO_MULAW[voz_key] = lista_frames
+        return lista_frames
+    except Exception as e:
+        print(f"[TELEFONIA AUDIO] Error cargando saludo pregrabado: {e}")
+        return []
 
 
 class TwilioToLiveAudio:
