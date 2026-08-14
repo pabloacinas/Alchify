@@ -594,7 +594,7 @@ export default function InteractiveDemo() {
 
                 {currentLineIndex === -1 ? (
                   <div className="py-14 text-center text-stone-400 text-sm">
-                    Pulsa <strong className="text-amber-400 font-semibold">&ldquo;Reproducir llamada en directo&rdquo;</strong> para escuchar al asistente con la voz <strong className="text-white">{currentVoiceObj.name}</strong>...
+                    Pulsa <strong className="text-amber-400 font-semibold">Reproducir llamada en directo</strong> para escuchar al asistente con la voz <strong className="text-white">{currentVoiceObj.name}</strong>...
                   </div>
                 ) : (
                   <div className="space-y-3.5">

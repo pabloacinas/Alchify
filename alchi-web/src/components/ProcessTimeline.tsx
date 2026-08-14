@@ -36,11 +36,11 @@ export default function ProcessTimeline() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header (No kicker above title) */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-20">
+        <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
           <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Cómo implantamos Alchify en <span className="text-amber-800">tu restaurante</span>
+            Cómo implantamos <span className="font-['Outfit'] font-bold">Alchi<span className="text-amber-500">fy</span></span> en <span className="text-amber-500">tu restaurante</span>
           </h2>
-          <p className="text-stone-700 text-base sm:text-lg leading-relaxed pt-2">
+          <p className="text-stone-600 text-base sm:text-lg leading-relaxed pt-2">
             Un proceso riguroso para asegurar que el sistema comprende cada detalle operativo de tu comedor antes de responder a la primera llamada real.
           </p>
 

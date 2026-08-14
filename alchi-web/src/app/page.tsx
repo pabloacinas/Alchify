@@ -8,7 +8,6 @@ import FeaturesGrid from "@/components/FeaturesGrid";
 import ReservationEngine from "@/components/ReservationEngine";
 import InteractiveDemo from "@/components/InteractiveDemo";
 import VoiceAudition from "@/components/VoiceAudition";
-import ProcessTimeline from "@/components/ProcessTimeline";
 import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
 
@@ -30,10 +29,7 @@ export default function Home() {
       <VoiceAudition />
       <InteractiveDemo />
 
-      {/* Acto III: Integraciones, Proceso y Confianza */}
-      <ProcessTimeline />
-
-      {/* Acto IV: Eliminación de Dudas y Acción Comercial */}
+      {/* Acto III: Contacto y Cierre */}
       <ContactForm />
       <FinalCta />
     </main>

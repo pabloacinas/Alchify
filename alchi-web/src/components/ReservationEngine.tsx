@@ -97,16 +97,16 @@ export default function ReservationEngine() {
         {/* Header (No kicker above title) */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
           <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Gestión de reservas en <span className="text-amber-800">base de datos propia</span>
+            Gestión de reservas en <span className="text-amber-500">base de datos propia</span>
           </h2>
           <p className="text-stone-600 text-base sm:text-lg leading-relaxed pt-2">
-            Alchify incluye de serie una base de datos propia para organizar y centralizar en tiempo real todas las solicitudes recibidas tanto de día como de noche.
+            <span className="font-['Outfit'] font-bold">Alchi<span className="text-amber-500">fy</span></span> incluye de serie una base de datos propia para organizar y centralizar en tiempo real todas las solicitudes recibidas tanto de día como de noche.
           </p>
 
           {/* Mandatory exact honesty pledge */}
           <div className="pt-2">
             <p className="font-semibold text-stone-800 text-sm sm:text-base bg-[#faf8f5] py-3 px-5 rounded-xl border border-stone-300 inline-block">
-              &ldquo;Comprueba la disponibilidad y evita asignaciones incompatibles dentro del sistema.&rdquo;
+              Comprueba la disponibilidad y evita asignaciones incompatibles dentro del sistema.
             </p>
           </div>
         </div>

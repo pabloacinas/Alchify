@@ -11,7 +11,7 @@ export default function ProblemSection() {
         {/* Section Header (No eyebrow kicker per design rules) */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
           <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Cuando el teléfono suena en pleno turno de cenas, <span className="text-amber-800">alguien siempre pierde.</span>
+            Cuando el teléfono suena en pleno turno de cenas, <span className="text-amber-500">alguien siempre pierde.</span>
           </h2>
           <p className="text-stone-600 text-base sm:text-lg leading-relaxed pt-2">
             La atención telefónica manual genera fricción constante durante las horas de mayor actividad: obligar al equipo a abandonar el servicio en la sala deteriora la atención al cliente, pero no descuelgar el teléfono supone perder reservas reales.
@@ -74,8 +74,8 @@ export default function ProblemSection() {
                   <div className="w-9 h-9 rounded-full bg-amber-800 text-white flex items-center justify-center font-bold shrink-0">
                     ✓
                   </div>
-                  <h3 className="font-['Outfit'] text-xl font-bold text-stone-900">
-                    Recepción gestionada con Alchify
+                  <h3 className="text-lg font-bold text-stone-900 leading-snug">
+                    Recepción gestionada con <span className="font-['Outfit'] font-bold">Alchi<span className="text-amber-500">fy</span></span>
                   </h3>
                 </div>
                 <span className="text-xs font-semibold uppercase text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200/80">

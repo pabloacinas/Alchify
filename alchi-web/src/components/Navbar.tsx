@@ -19,11 +19,9 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         {/* Brand Logo */}
         <a href="#" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-600 to-amber-800 flex items-center justify-center shadow-lg shadow-amber-900/30">
-            <PhoneCall className="w-5 h-5 text-stone-100" />
-          </div>
+          <img src="/LogoCircular.png" alt="Alchify Logo" className="w-10 h-10 object-contain drop-shadow-lg" />
           <span className="font-['Outfit'] font-bold text-2xl tracking-tight text-stone-100">
-            Alchify
+            Alchi<span className="text-amber-500">fy</span>
           </span>
         </a>
 

@@ -46,6 +46,12 @@ def crear_configuracion_live(system_instruction, tools=None, session_handle=None
         ),
         realtime_input_config=types.RealtimeInputConfig(
             activity_handling=types.ActivityHandling.NO_INTERRUPTION,
+            automatic_activity_detection=types.AutomaticActivityDetection(
+                start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW,
+                end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW,
+                silence_duration_ms=1000,
+                prefix_padding_ms=200,
+            ),
         ),
         tools=tools or None,
         input_audio_transcription=types.AudioTranscriptionConfig(),

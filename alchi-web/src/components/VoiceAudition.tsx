@@ -202,7 +202,7 @@ export default function VoiceAudition() {
             </div>
 
             <p className="font-serif text-lg sm:text-2xl text-white italic tracking-wide leading-relaxed max-w-xl mx-auto">
-              &ldquo;¡Hola! Soy Alchi, el asistente virtual de Alchi Burger, ¿en qué puedo ayudarle?&rdquo;
+              ¡Hola! Soy Alchi, el asistente virtual de Alchi Burger, ¿en qué puedo ayudarle?
             </p>
 
             {/* Simulación Visual de Ondas Acústicas */}

@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   title: "Alchify - Asistencia Telefónica Inteligente",
   description:
     "Atención telefónica 24/7 con conversación natural humana, gestión de reservas en tiempo real en base de datos propia y confirmaciones automáticas por WhatsApp y SMS para restaurantes.",
+  icons: {
+    icon: "/LogoCircular.png",
+    shortcut: "/LogoCircular.png",
+    apple: "/LogoCircular.png",
+  },
   openGraph: {
     title: "Alchify - Asistencia Telefónica Inteligente",
     description: "Nunca vuelvas a perder una llamada en hora punta. Automatización de reservas y atención al cliente por voz para hostelería.",

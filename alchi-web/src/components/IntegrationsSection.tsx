@@ -11,7 +11,7 @@ export default function IntegrationsSection() {
         {/* Section Header (No kicker above title) */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-20">
           <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Integraciones y desarrollo según tu <span className="text-amber-800">sistema actual</span>
+            Integraciones y desarrollo según tu <span className="text-amber-500">sistema actual</span>
           </h2>
           <p className="text-stone-700 text-base sm:text-lg leading-relaxed pt-2">
             Tanto si trabajas con un software de gestión previo como si llevas el control de las mesas en una agenda de papel o Excel, definimos un plan de implantación adecuado y honesto.

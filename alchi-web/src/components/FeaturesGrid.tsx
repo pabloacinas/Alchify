@@ -54,7 +54,7 @@ export default function FeaturesGrid() {
         {/* Header (No eyebrow label) */}
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-20">
           <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Capacidades pensadas para la <span className="text-amber-800">operativa diaria del local</span>
+            Capacidades pensadas para la <span className="text-amber-500">operativa diaria del local</span>
           </h2>
           <p className="text-stone-600 text-base sm:text-lg leading-relaxed pt-2">
             Cada funcionalidad cubre una necesidad real del servicio en restaurante, sin añadidos innecesarios ni promesas técnicas ficticias.
