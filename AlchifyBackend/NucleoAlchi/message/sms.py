@@ -28,11 +28,10 @@ def _quitar_acentos(texto):
 
 def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
     nombre_limpio = _quitar_acentos(nombre)
-    return (
-        f"Reserva confirmada en Alchi Burger. "
-        f"{fecha} a las {hora}, {personas} pers. "
-        f"Titular: {nombre_limpio}. Codigo: {codigo_confirmacion}."
-    )
+    return f"Alchi Burger: Reserva ok. {fecha} {hora}, {personas}pax. Titular:{nombre_limpio} Cod:{codigo_confirmacion}"
+
+def _construir_mensaje_cancelada():
+    return "Alchi Burger: Reserva cancelada."
 
 
 def _enviar(numero_destino, mensaje):
@@ -77,3 +76,22 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
     )
     hilo.start()
 
+
+def enviar_cancelacion_async(telefono):
+    """Envía un SMS corto confirmando la cancelación."""
+    if not Config.SMS_ENABLED:
+        print(f"\n[TEST/SMS DESACTIVADO] Cancelacion para {telefono}\n")
+        return
+
+    destino = _normalizar_telefono(telefono)
+    if not destino:
+        print(f"[SMS] Teléfono no válido para envío: {telefono!r}")
+        return
+
+    mensaje = _construir_mensaje_cancelada()
+    hilo = threading.Thread(
+        target=_enviar,
+        args=(destino, mensaje),
+        daemon=True,
+    )
+    hilo.start()

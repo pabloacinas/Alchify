@@ -21,10 +21,23 @@ class TestAsignacionMultiMesas(unittest.TestCase):
         self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
         self.schema_path = os.path.join(os.path.dirname(__file__), "..", "NucleoAlchi", "database", "schema.sql")
 
+        # Redirigir la BD de producción a la temporal para que GestorReservas no la abra
+        from config import Config
+        self._orig_db_path = Config.DB_SQLITE_PATH
+        Config.DB_SQLITE_PATH = self.db_path
+        self._orig_schema_path = Config.SCHEMA_SQL_PATH
+        Config.SCHEMA_SQL_PATH = self.schema_path
+        self._orig_whatsapp = Config.WHATSAPP_ENABLED
+        Config.WHATSAPP_ENABLED = False
+
         self.db = DBManager(self.db_path, self.schema_path)
         self._seed_mesas()
 
     def tearDown(self):
+        from config import Config
+        Config.DB_SQLITE_PATH = self._orig_db_path
+        Config.SCHEMA_SQL_PATH = self._orig_schema_path
+        Config.WHATSAPP_ENABLED = self._orig_whatsapp
         self.db = None
         gc.collect()
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
@@ -39,15 +52,15 @@ class TestAsignacionMultiMesas(unittest.TestCase):
             
             conn.executemany(
                 "INSERT INTO ubicaciones (id, nombre) VALUES (?, ?)",
-                [("comedor", "Comedor"), ("terraza", "Terraza")]
+                [("1", "Comedor"), ("2", "Terraza")]
             )
             
             conn.executemany(
                 "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
                 [
-                    (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"),
-                    (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"),
-                    (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza")
+                    (4, "1"), (4, "1"), (4, "1"), (4, "1"), (4, "1"),
+                    (2, "1"), (2, "1"), (2, "1"), (2, "1"), (2, "1"),
+                    (4, "2"), (4, "2"), (4, "2"), (4, "2"), (4, "2")
                 ]
             )
             conn.commit()
@@ -62,7 +75,7 @@ class TestAsignacionMultiMesas(unittest.TestCase):
 
     def test_combinacion_9_personas(self):
         fecha_iso, _ = self._proximo_dia_abierto()
-        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 9, ubicacion_id="comedor")
+        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 9, ubicacion_id="1")
 
         self.assertTrue(combo)
         
@@ -80,7 +93,7 @@ class TestAsignacionMultiMesas(unittest.TestCase):
     def test_crear_reserva_con_varias_mesas_bloquea_franja(self):
         fecha_iso, _ = self._proximo_dia_abierto()
         # En comedor hay capacidad total 30. Reservamos 15
-        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 15, ubicacion_id="comedor")
+        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 15, ubicacion_id="1")
         mesa_ids = [m["id"] for m in combo]
 
         ok = self.db.crear_reserva_con_mesas(
@@ -96,12 +109,12 @@ class TestAsignacionMultiMesas(unittest.TestCase):
 
         # Ahora en comedor quedan 15 (de 30 iniciales). 
         # Intentar reservar para 16 personas en comedor debería fallar.
-        combo2 = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 16, ubicacion_id="comedor")
+        combo2 = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 16, ubicacion_id="1")
         self.assertEqual(combo2, [])
 
     def test_huecos_alternativos_con_multi_mesa(self):
         fecha_iso, _ = self._proximo_dia_abierto()
-        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 25, ubicacion_id="comedor")
+        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 25, ubicacion_id="1")
         mesa_ids = [m["id"] for m in combo]
 
         self.db.crear_reserva_con_mesas(
@@ -113,7 +126,7 @@ class TestAsignacionMultiMesas(unittest.TestCase):
             mesa_ids=mesa_ids,
         )
 
-        alternativas = self.db.buscar_huecos_alternativos(fecha_iso, "14:00", 15, ubicacion_id="comedor")
+        alternativas = self.db.buscar_huecos_alternativos(fecha_iso, "14:00", 15, ubicacion_id="1")
         self.assertIn("15:00", alternativas)
 
     def test_flujo_gestor_reservas_confirma_con_varias_mesas(self):

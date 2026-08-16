@@ -42,8 +42,6 @@ class DBManager:
             conn.execute("ALTER TABLE reservas ADD COLUMN estado TEXT NOT NULL DEFAULT 'confirmada'")
         if "codigo_confirmacion" not in columnas:
             conn.execute("ALTER TABLE reservas ADD COLUMN codigo_confirmacion TEXT")
-        if "confirmado_en" not in columnas:
-            conn.execute("ALTER TABLE reservas ADD COLUMN confirmado_en TIMESTAMP")
         if "ubicacion_id" not in columnas:
             conn.execute("ALTER TABLE reservas ADD COLUMN ubicacion_id TEXT")
 
@@ -54,8 +52,13 @@ class DBManager:
             "ON reservas(codigo_confirmacion) WHERE codigo_confirmacion IS NOT NULL"
         )
 
-    def calcular_hora_fin(self, hora_inicio_str, horas_duracion=1):
-        """Calcula el final del turno de reserva."""
+    def calcular_hora_fin(self, hora_inicio_str, horas_duracion=None):
+        if horas_duracion is None:
+            try:
+                from NucleoAlchi.config import Config
+            except ImportError:
+                from config import Config
+            horas_duracion = getattr(Config, "TIEMPO_RESERVA_HORAS", 1)
         inicio = datetime.strptime(hora_inicio_str, "%H:%M")
         fin = inicio + timedelta(hours=horas_duracion)
         return fin.strftime("%H:%M")
@@ -124,27 +127,7 @@ class DBManager:
 
         return mejor or []
 
-    def encontrar_mesa_disponible(self, fecha_iso, hora_inicio, personas, ubicacion_id=None):
-        """
-        Busca una mesa libre que quepa el número de personas.
-        Utiliza lógica de solapamiento de intervalos:
-        Una mesa está ocupada si (inicio_nueva < fin_existente) Y (fin_nueva > inicio_existente).
-        """
-        combinacion = self.encontrar_combinacion_mesas_disponibles(fecha_iso, hora_inicio, personas, ubicacion_id=ubicacion_id)
-        if len(combinacion) == 1:
-            return combinacion[0]
-        return None
 
-    def crear_reserva_con_mesa(self, fecha_iso, hora_inicio, personas, nombre, telefono, mesa_id):
-        """Compatibilidad: inserta reserva con una mesa."""
-        return self.crear_reserva_con_mesas(
-            fecha_iso,
-            hora_inicio,
-            personas,
-            nombre,
-            telefono,
-            [mesa_id],
-        )
 
     def crear_reserva_con_mesas(self, fecha_iso, hora_inicio, personas, nombre, telefono, mesa_ids):
         """Inserta la reserva y la asignación de una o más mesas en una transacción."""
@@ -194,8 +177,8 @@ class DBManager:
                 with self._get_connection() as conn:
                     cursor = conn.execute(
                         """
-                        INSERT INTO reservas (fecha, hora, personas, nombre, telefono, ubicacion_id, estado, codigo_confirmacion, confirmado_en, creado_en)
-                        VALUES (?, ?, ?, ?, ?, ?, 'confirmada', ?, datetime('now', 'localtime'), datetime('now', 'localtime'))
+                        INSERT INTO reservas (fecha, hora, personas, nombre, telefono, ubicacion_id, estado, codigo_confirmacion, creado_en)
+                        VALUES (?, ?, ?, ?, ?, ?, 'confirmada', ?, datetime('now', 'localtime'))
                         """,
                         (fecha_iso, hora_inicio, personas, nombre, telefono, ubicacion_id, codigo_confirmacion)
                     )
@@ -266,7 +249,7 @@ class DBManager:
                 conn.row_factory = sqlite3.Row
                 try:
                     fila = conn.execute(
-                        "SELECT * FROM reservas WHERE codigo_confirmacion = ? AND estado IN ('confirmada', 'pendiente')",
+                        "SELECT * FROM reservas WHERE codigo_confirmacion = ? AND estado = 'confirmada'",
                         (codigo,)
                     ).fetchone()
                     if fila:
@@ -288,7 +271,7 @@ class DBManager:
                 conn.row_factory = sqlite3.Row
                 try:
                     filas = conn.execute(
-                        "SELECT * FROM reservas WHERE nombre LIKE ? AND estado IN ('confirmada', 'pendiente') ORDER BY fecha ASC, hora ASC",
+                        "SELECT * FROM reservas WHERE nombre LIKE ? AND estado = 'confirmada' ORDER BY fecha ASC, hora ASC",
                         (f"%{nombre.strip()}%",)
                     ).fetchall()
                     reservas = [dict(f) for f in filas]
@@ -326,7 +309,7 @@ class DBManager:
                     conn.execute(
                         """
                         UPDATE reservas 
-                        SET fecha = ?, hora = ?, personas = ?, ubicacion_id = COALESCE(?, ubicacion_id), estado = 'confirmada', codigo_confirmacion = ?, confirmado_en = datetime('now', 'localtime')
+                        SET fecha = ?, hora = ?, personas = ?, ubicacion_id = COALESCE(?, ubicacion_id), estado = 'confirmada', codigo_confirmacion = ?
                         WHERE id = ?
                         """,
                         (nueva_fecha, nueva_hora, nuevas_personas, nueva_ubicacion, nuevo_codigo, reserva_id)

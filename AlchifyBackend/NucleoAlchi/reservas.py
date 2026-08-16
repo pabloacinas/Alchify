@@ -197,8 +197,7 @@ class GestorReservas:
         # 2. Validar si la hora está en horario de cocina
         if self.datos["hora"] and not self.es_hora_en_horario_cocina(self.datos["hora"]):
             self.ultima_respuesta_sistema = (
-                f"Lo siento, la cocina está abierta de 13:00 a 15:30 y de 20:30 a 23:00. "
-                f"¿A qué hora prefieres reservar?"
+                "Lo siento, la cocina está cerrada a esa hora. Por favor, indícame otra hora de reserva."
             )
             self.datos["hora"] = None  # Resetear para pedir de nuevo
             self.actualizar_estado()
@@ -238,10 +237,14 @@ class GestorReservas:
                     codigo_confirmacion=codigo_confirmacion,
                 )
                 
+                from config import Config
+                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
+                msg_envio = "WhatsApp" if es_wa else "SMS"
+
                 respuesta = (
                     f"Reserva confirmada con éxito para {self.datos['personas']} personas el {self.datos['fecha']} "
                     f"a las {self.datos['hora']}, a nombre de {self.datos['nombre']}. "
-                    f"Te hemos enviado un comprobante a tu teléfono con el código {codigo_confirmacion}. "
+                    f"Te hemos enviado un comprobante por {msg_envio} con el código {codigo_confirmacion}. "
                     "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"
                 )
                 self.reset()
@@ -399,7 +402,7 @@ class GestorReservas:
                 return "Ese día estamos cerrados. ¿Para qué otro día lo cambiamos?"
             if not self.es_hora_en_horario_cocina(h_actual):
                 self.nuevos_datos_mc["hora"] = None
-                return "Esa hora está fuera del horario de cocina (13:00-15:30, 20:30-23:00). ¿A qué otra hora?"
+                return "Esa hora está fuera del horario de cocina. ¿A qué otra hora?"
 
             # Generar mensaje descriptivo de los cambios antes de comprobar disponibilidad
             prefijo_mc = self._generar_mensaje_cambios(cambios_mc) if cambios_mc else ""
@@ -459,9 +462,12 @@ class GestorReservas:
                         codigo_confirmacion=nuevo_codigo,
                     )
                     self.reset()
+                    from config import Config
+                    es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
+                    msg_envio = "WhatsApp" if es_wa else "SMS"
                     self.ultimo_codigo_confirmacion = nuevo_codigo
                     self.ultima_accion = "MODIFICACION_CONFIRMADA"
-                    return f"Modificación confirmada con éxito. Te hemos enviado un resguardo con el nuevo código {nuevo_codigo}. Te esperamos el {f_actual} a las {h_actual}. ¡Hasta pronto!"
+                    return f"Modificación confirmada con éxito. Te hemos enviado un resguardo por {msg_envio} con el nuevo código {nuevo_codigo}. Te esperamos el {f_actual} a las {h_actual}. ¡Hasta pronto!"
                 else:
                     self.reset()
                     return "Ha ocurrido un error al modificar la reserva. Por favor inténtalo más tarde."

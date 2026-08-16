@@ -69,8 +69,22 @@ def procesar_pdf(ruta_pdf, ruta_cache, converter=None, nombre="archivo"):
 
 
 #========================= # PROMPT # =========================
-def crear_system_prompt(contexto_carta, contexto_horario): 
+def crear_system_prompt(contexto_carta, contexto_horario, modo_voz_live=False):
+    import datetime
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Europe/Madrid")
+    except ImportError:
+        tz = None
+    now = datetime.datetime.now(tz)
+    fecha_hora_actual = now.strftime("%Y-%m-%d %H:%M:%S (hora local de España)")
+    dia_semana = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"][now.weekday()]
+
     return f"""Eres 'Alchi', de Alchi burger, y atiendes como asistente telefónico.
+
+[RELOJ INTERNO DEL SISTEMA]
+Hoy es {dia_semana}, {fecha_hora_actual}. 
+Es OBLIGATORIO que bases absolutamente todas tus referencias temporales (hoy, mañana, hora actual) en esta fecha y hora exacta. Nunca asumas que es otra fecha u hora.
 
 Objetivo principal:
 - Conversación rápida y fluida.

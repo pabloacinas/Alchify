@@ -20,12 +20,23 @@ from config import Config
 class TestReservasUnitarias(unittest.TestCase):
 
     def setUp(self):
-        self.original_message_model = Config.MESSAGE_MODEL
-        Config.MESSAGE_MODEL = "SMS"
+        # Desactivar envío de mensajes durante los tests
+        self.original_whatsapp_enabled = getattr(Config, "WHATSAPP_ENABLED", True)
+        Config.WHATSAPP_ENABLED = False
+        self.original_sms_enabled = getattr(Config, "SMS_ENABLED", True)
+        Config.SMS_ENABLED = False
+        self.original_message_model = getattr(Config, "MESSAGE_MODEL", "sms")
+        Config.MESSAGE_MODEL = "sms"
         # 1. Aislamiento de BD
         self.tmp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
         self.schema_path = os.path.join(NUCLEO_PATH, "database", "schema.sql")
+        
+        self._orig_db_path = Config.DB_SQLITE_PATH
+        Config.DB_SQLITE_PATH = self.db_path
+        self._orig_schema_path = Config.SCHEMA_SQL_PATH
+        Config.SCHEMA_SQL_PATH = self.schema_path
+        
         
         self.db = DBManager(self.db_path, self.schema_path)
         self._seed_mesas()
@@ -40,7 +51,11 @@ class TestReservasUnitarias(unittest.TestCase):
         self.fecha_abierta = self._obtener_proximo_dia_abierto()
 
     def tearDown(self):
+        Config.WHATSAPP_ENABLED = self.original_whatsapp_enabled
+        Config.SMS_ENABLED = self.original_sms_enabled
         Config.MESSAGE_MODEL = self.original_message_model
+        Config.DB_SQLITE_PATH = self._orig_db_path
+        Config.SCHEMA_SQL_PATH = self._orig_schema_path
         self.db = None
         self.gestor = None
         gc.collect()
@@ -53,15 +68,15 @@ class TestReservasUnitarias(unittest.TestCase):
             
             conn.executemany(
                 "INSERT INTO ubicaciones (id, nombre) VALUES (?, ?)",
-                [("comedor", "Comedor"), ("terraza", "Terraza")]
+                [("1", "Comedor"), ("2", "Terraza")]
             )
             
             conn.executemany(
                 "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
                 [
-                    (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"),
-                    (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"),
-                    (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza")
+                    (4, "1"), (4, "1"), (4, "1"), (4, "1"), (4, "1"),
+                    (2, "1"), (2, "1"), (2, "1"), (2, "1"), (2, "1"),
+                    (4, "2"), (4, "2"), (4, "2"), (4, "2"), (4, "2")
                 ]
             )
             conn.commit()
@@ -79,7 +94,7 @@ class TestReservasUnitarias(unittest.TestCase):
         self.assertEqual(self.gestor.datos["fecha"], self.fecha_abierta)
         self.assertEqual(self.gestor.datos["hora"], "14:00")
         self.assertEqual(self.gestor.datos["personas"], 2)
-        self.assertEqual(self.gestor.datos["ubicacion"], "terraza")
+        self.assertEqual(self.gestor.datos["ubicacion"], "2")
         self.assertIn(self.gestor.estado, ["PIDIENDO_NOMBRE", "OFRECIENDO_ALTERNATIVAS"])
 
     def test_pu_02_tolerancia_ruido(self):
@@ -97,13 +112,13 @@ class TestReservasUnitarias(unittest.TestCase):
         self.assertEqual(self.gestor.estado, "PIDIENDO_UBICACION")
         
         self.gestor.procesar_turno("en la terraza")
-        self.assertEqual(self.gestor.datos["ubicacion"], "terraza")
+        self.assertEqual(self.gestor.datos["ubicacion"], "2")
         self.assertIn(self.gestor.estado, ["PIDIENDO_NOMBRE", "OFRECIENDO_ALTERNATIVAS"])
 
     def test_pu_06_huecos_alternativos(self):
         # Llenar todas las mesas a las 14:00 de terraza (capacidad 20)
         fecha_iso = self.gestor.servicio.normalizar_fecha(self.fecha_abierta)
-        mesas = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 20, ubicacion_id="terraza")
+        mesas = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 20, ubicacion_id="2")
         self.db.crear_reserva_con_mesas(fecha_iso, "14:00", 20, "Grupo Fake", "600111222", [m["id"] for m in mesas])
         
         # Intentar reservar a las 14:00 en terraza para 2
@@ -184,7 +199,7 @@ class TestReservasUnitarias(unittest.TestCase):
         fecha_pasada = (datetime.now() - timedelta(days=5)).strftime("%Y-%m-%d")
         with self.db._get_connection() as conn:
             conn.execute(
-                "INSERT INTO reservas (fecha, hora, personas, nombre, telefono, ubicacion_id, estado, codigo_confirmacion) VALUES (?, ?, ?, ?, ?, 'comedor', 'confirmada', '9999')",
+                "INSERT INTO reservas (fecha, hora, personas, nombre, telefono, ubicacion_id, estado, codigo_confirmacion) VALUES (?, ?, ?, ?, ?, '1', 'confirmada', '9999')",
                 (fecha_pasada, "14:00", 2, "Usuario Pasado", "600999999")
             )
             conn.commit()

@@ -53,13 +53,13 @@ def _validar_fecha_y_hora(fecha_iso, hora):
             cena = cena_pm
 
     if dt.date() == ahora.date() and total_minutos <= (ahora.hour * 60 + ahora.minute):
-        return False, "La hora indicada para hoy ya ha transcurrido."
+        return False, "Error: La hora indicada para hoy ya ha transcurrido. Explícale explícitamente al cliente que no es posible hacer la reserva para esa hora porque ya ha pasado, y ofrécele reservar para otro día o para una hora futura válida."
         
     if dt.weekday() in [0, 1]:  # Lunes y Martes cerrado
-        return False, "El restaurante cierra los lunes y martes. Abierto de miércoles a domingo."
+        return False, "Error: El local está cerrado ese día. Consulta tu contexto (el horario del local) para indicarle al cliente los días de apertura en formato natural y coloquial."
         
     if not (comida or cena):
-        return False, "Fuera del horario de cocina para reservas (de 1 de la tarde a 3 y media en comidas y de 8 y media a 11 de la noche en cenas)."
+        return False, "Error: La hora está fuera del horario de apertura. Consulta tu contexto (horario del restaurante) para indicarle al cliente las horas válidas usando formato natural y coloquial (ej. 'las once de la noche' en lugar de 'las 23:00')."
         
     # Devolver la hora corregida para que el resto del flujo use el valor PM correcto
     hora_corregida = f"{h:02d}:{m:02d}"
@@ -288,7 +288,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 except ImportError:
                     from message.mensajeria import enviar_comprobante_reserva_async
                 enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo)
-                es_wa = Config.MESSAGE_MODEL.lower() == "whatsapp"
+                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
                 return {"exito": True, "mensaje": f"Reserva confirmada y registrada con éxito. Se ha enviado un comprobante por {msg_envio} al cliente con el código {codigo}.", "codigo": codigo}
             else:
@@ -307,7 +307,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 res = db.obtener_reserva_por_codigo(codigo)
                 if res:
                     return {"exito": True, "encontrada": True, "reserva": res}
-                return {"exito": False, "encontrada": False, "mensaje": f"No se encontró ninguna reserva activa o pendiente con el código {codigo}."}
+                return {"exito": False, "encontrada": False, "mensaje": f"No se encontró ninguna reserva confirmada con el código {codigo}."}
             elif nombre_buscar:
                 res_lista = db.obtener_reservas_por_nombre(nombre_buscar)
                 if res_lista:
@@ -395,9 +395,9 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 except ImportError:
                     from message.mensajeria import enviar_comprobante_reserva_async
                 enviar_comprobante_reserva_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo)
-                es_wa = Config.MESSAGE_MODEL.lower() == "whatsapp"
+                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "mensaje": f"Reserva modificada a nueva franja y confirmada con éxito. Se ha enviado un resguardo por {msg_envio} al cliente.", "nuevo_codigo": nuevo_codigo}
+                return {"exito": True, "mensaje": f"Reserva modificada y confirmada con éxito. Se ha enviado un resguardo por {msg_envio} al cliente.", "nuevo_codigo": nuevo_codigo}
             return {"exito": False, "mensaje": "Error al procesar la modificación en el sistema."}
         except Exception as e:
             return {"error": str(e)}

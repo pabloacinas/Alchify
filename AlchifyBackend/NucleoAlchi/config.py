@@ -52,9 +52,14 @@ class Config:
     # =========================
     # Define las ubicaciones disponibles para el asistente de voz.
     UBICACIONES = [
-        {"id": "comedor", "nombre": "Comedor"},
-        {"id": "terraza", "nombre": "Terraza"},
+        {"id": "1", "nombre": "Comedor"},
+        {"id": "2", "nombre": "Terraza"},
     ]
+
+    # =========================
+    # CONFIGURACIÓN RESERVAS
+    # =========================
+    TIEMPO_RESERVA_HORAS = 1
 
     # =========================
     # CONFIGURACIÓN MODELO
@@ -83,7 +88,7 @@ class Config:
     # =========================
     # Gemini Live usa PCM16 mono: entrada a 16 kHz y salida a 24 kHz.
     LIVE_LANGUAGE = os.getenv("GEMINI_LIVE_LANGUAGE", "es-ES")
-    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Leda")
+    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Charon")
     LIVE_INPUT_SAMPLE_RATE = 16000
     LIVE_OUTPUT_SAMPLE_RATE = 24000
     LIVE_INPUT_CHUNK_MS = 20
@@ -108,6 +113,8 @@ class Config:
     
     SMS_ENABLED = True
     SMS_DEFAULT_COUNTRY_CODE = "+34"
+    WHATSAPP_ENABLED = True
+    WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
     DEBUG_RESERVAS = True
 
     # =========================

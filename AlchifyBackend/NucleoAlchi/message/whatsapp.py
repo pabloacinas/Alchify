@@ -17,7 +17,7 @@ def _normalizar_telefono(telefono):
     if limpio.startswith("00"):
         return "+" + limpio[2:]
     if len(limpio) == 9 and limpio[0] in "6789":
-        return Config.SMS_DEFAULT_COUNTRY_CODE + limpio
+        return Config.WHATSAPP_DEFAULT_COUNTRY_CODE + limpio
     return None
 
 
@@ -80,8 +80,8 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
 
 
 def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
-    """Envía el WhatsApp con el resguardo confirmando la reserva y el código (utilizando Twilio Content Template si está configurado)."""
-    if not Config.SMS_ENABLED:
+    """Envía el WhatsApp con el resguardo confirmando la reserva y el código."""
+    if not Config.WHATSAPP_ENABLED:
         print(f"\n[TEST/WhatsApp DESACTIVADO] Comprobante de reserva enviado a {nombre} para el {fecha} a las {hora}, código: {codigo_confirmacion}\n")
         return
 
@@ -120,7 +120,7 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
 
 def enviar_cancelacion_async(telefono):
     """Envía un WhatsApp confirmando la cancelación de la reserva."""
-    if not Config.SMS_ENABLED:
+    if not Config.WHATSAPP_ENABLED:
         print(f"\n[TEST/WhatsApp DESACTIVADO] Cancelación de reserva enviada\n")
         return
 
