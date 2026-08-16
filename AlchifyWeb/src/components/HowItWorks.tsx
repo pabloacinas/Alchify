@@ -6,69 +6,63 @@ import { PhoneCall, CalendarCheck, MessageSquare } from "lucide-react";
 export default function HowItWorks() {
   const steps = [
     {
-      number: "01",
-      icon: <PhoneCall className="w-6 h-6 text-amber-800" />,
-      title: "El comensal llama por teléfono",
-      description:
-        "El cliente marca al número habitual de tu restaurante. Alchi responde al instante dialogando con voz humana y comprensiva, identificando de manera fluida expresiones cotidianas, pausas e interrupciones sin requerir locuciones automáticas ni menús numéricos en el teclado.",
+      icon: <PhoneCall className="w-5 h-5" />,
+      title: "El cliente llama",
+      description: "Alchi responde al instante con voz natural.",
     },
     {
-      number: "02",
-      icon: <CalendarCheck className="w-6 h-6 text-amber-800" />,
-      title: "Alchi informa de la carta y busca mesa",
-      description:
-        "Si el comensal pregunta por vuestros horarios, terraza, opciones vegetarianas o alérgenos, Alchi le informa con exactitud basándose en la realidad de tu local. En milisegundos consulta tu base de datos nativa; si la hora elegida está llena, ofrece activamente los horarios alternativos que tengas disponibles en ese turno.",
+      icon: <CalendarCheck className="w-5 h-5" />,
+      title: "Alchi busca mesa",
+      description: "Consulta disponibilidad y asigna mesa en tiempo real.",
     },
     {
-      number: "03",
-      icon: <MessageSquare className="w-6 h-6 text-amber-800" />,
-      title: "Confirmación en el móvil por WhatsApp o SMS",
-      description:
-        "Al finalizar el diálogo por teléfono, Alchi registra la mesa en tu sistema y manda el resumen con la confirmación de la reserva directamente al WhatsApp o SMS del cliente. Desde ese mismo mensaje el comensal puede confirmar o cancelar las solicitudes pendientes sin requerir atención manual de los camareros.",
+      icon: <MessageSquare className="w-5 h-5" />,
+      title: "Confirmación al móvil",
+      description: "El comensal recibe su reserva por WhatsApp o SMS.",
     },
   ];
 
   return (
-    <section id="como-funciona" className="py-24 sm:py-32 bg-[#f3efe8] text-[#1c1b18] border-b border-stone-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-20">
-          <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Cómo funciona el recorrido de reserva en <span className="text-amber-500">tres pasos sencillos</span>
+    <section
+      id="como-funciona"
+      className="py-24 sm:py-32 bg-[#121216] text-stone-100 border-b border-stone-800/80 relative overflow-hidden"
+    >
+      {/* Ambient glow */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-amber-600/8 rounded-full blur-[140px] pointer-events-none" />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+
+        {/* Header */}
+        <div className="text-center max-w-3xl mx-auto mb-20">
+          <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-100 leading-tight">
+            Así funciona una reserva con{" "}
+            <span className="text-amber-500">Alchify</span>
           </h2>
-          <p className="text-stone-700 text-base sm:text-lg leading-relaxed pt-2">
-            Una experiencia tan cercana y natural para el comensal como hablar con el encargado del local, gestionada por completo en segundo plano.
-          </p>
         </div>
 
-        {/* Steps Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {steps.map((step) => (
-            <div
-              key={step.number}
-              className="bg-white rounded-2xl p-8 border border-stone-300 shadow-sm flex flex-col justify-between"
-            >
-              <div className="space-y-5">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-xl bg-[#faf8f5] border border-stone-200 flex items-center justify-center">
-                    {step.icon}
-                  </div>
-                  <span className="font-['Outfit'] font-extrabold text-2xl text-stone-300">
-                    {step.number}
-                  </span>
+        {/* Steps — horizontal flow with connecting line */}
+        <div className="max-w-5xl mx-auto relative">
+          {/* Connecting line (desktop only) */}
+          <div className="hidden md:block absolute top-10 left-[calc(16.66%+20px)] right-[calc(16.66%+20px)] h-px bg-gradient-to-r from-amber-500/60 via-amber-500/30 to-amber-500/60" />
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8">
+            {steps.map((step) => (
+              <div key={step.title} className="text-center space-y-5">
+                {/* Icon circle */}
+                <div className="mx-auto w-20 h-20 rounded-full bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400 relative">
+                  {step.icon}
                 </div>
 
-                <h3 className="font-['Outfit'] text-xl font-bold text-stone-900">
+                <h3 className="font-['Outfit'] text-xl font-bold text-stone-100">
                   {step.title}
                 </h3>
 
-                <p className="text-stone-600 text-sm sm:text-base leading-relaxed font-normal">
+                <p className="text-stone-400 text-sm leading-relaxed max-w-xs mx-auto">
                   {step.description}
                 </p>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
       </div>

@@ -7,7 +7,7 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { name: "El problema", href: "#problema" },
+    { name: "Producto", href: "#producto" },
     { name: "Calculadora", href: "#calculadora-roi" },
     { name: "Cómo funciona", href: "#como-funciona" },
     { name: "Voz", href: "#voces" },

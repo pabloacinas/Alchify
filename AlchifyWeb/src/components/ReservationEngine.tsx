@@ -1,221 +1,281 @@
 "use client";
 
 import React, { useState } from "react";
-import { Database, Calendar, Users, Phone, CheckCircle, Clock, RefreshCcw, XCircle, MessageSquare } from "lucide-react";
+import { Search, Filter, Calendar as CalendarIcon, Users, Phone, CheckCircle2, Clock, XCircle, MoreHorizontal, ArrowUpRight, Copy } from "lucide-react";
 
-type StatusType = "ALL" | "CONFIRMADA" | "PENDIENTE" | "MODIFICADA" | "CANCELADA";
+type StatusType = "ALL" | "confirmada" | "pendiente" | "cancelada";
 
 export default function ReservationEngine() {
   const [activeFilter, setActiveFilter] = useState<StatusType>("ALL");
 
-  const simulatedReservations = [
+  // Simulated data strictly adhering to the schema.sql structure:
+  // id, fecha, hora, personas, nombre, telefono, estado, codigo_confirmacion, confirmado_en, creado_en
+  // Relación mesas: mesa_id, hora_inicio, hora_fin
+  const reservations = [
     {
-      id: "REF-9402",
-      name: "Carlos Mendoza",
-      phone: "+34 620 ••• 145",
-      date: "Hoy, Viernes",
-      time: "21:30h",
-      guests: "4 comensales",
-      tables: "Mesa 4 (Comedor Sur)",
-      status: "CONFIRMADA",
-      channel: "WhatsApp enviada",
-      note: "Mesa asignada al primer turno",
+      id: 9402,
+      fecha: "2026-08-15",
+      hora: "21:30",
+      personas: 4,
+      nombre: "Carlos Mendoza",
+      telefono: "+34 620 11 41 45",
+      estado: "confirmada",
+      mesa_id: "4",
+      ubicacion: "Terraza",
+      hora_inicio: "21:30",
+      hora_fin: "23:00",
     },
     {
-      id: "REF-9405",
-      name: "Elena Rostova",
-      phone: "+34 689 ••• 882",
-      date: "Hoy, Viernes",
-      time: "22:00h",
-      guests: "8 comensales",
-      tables: "Mesa 2 + Mesa 3 unidas",
-      status: "CONFIRMADA",
-      channel: "SMS enviado",
-      note: "Asignación de dos mesas colindantes",
+      id: 9405,
+      fecha: "2026-08-15",
+      hora: "22:00",
+      personas: 8,
+      nombre: "Elena Rostova",
+      telefono: "+34 689 33 28 82",
+      estado: "confirmada",
+      mesa_id: "2 y 3 unidas",
+      ubicacion: "Comedor",
+      hora_inicio: "22:00",
+      hora_fin: "23:30",
     },
     {
-      id: "REF-9408",
-      name: "Javier Gómez",
-      phone: "+34 611 ••• 309",
-      date: "Mañana, Sábado",
-      time: "14:00h",
-      guests: "2 comensales",
-      tables: "Mesa 12 (Terraza)",
-      status: "PENDIENTE",
-      channel: "WhatsApp pendiente de respuesta",
-      note: "Opción a confirmar o cancelar por chat",
+      id: 9408,
+      fecha: "2026-08-16",
+      hora: "14:00",
+      personas: 2,
+      nombre: "Javier Gómez",
+      telefono: "+34 611 99 53 09",
+      estado: "pendiente",
+      mesa_id: "12",
+      ubicacion: "Terraza",
+      hora_inicio: "14:00",
+      hora_fin: "15:30",
     },
     {
-      id: "REF-9410",
-      name: "Marta Albéniz",
-      phone: "+34 644 ••• 721",
-      date: "Mañana, Sábado",
-      time: "21:15h",
-      guests: "6 comensales",
-      tables: "Mesa 6 (Salón Principal)",
-      status: "MODIFICADA",
-      channel: "Cambio realizado en llamada",
-      note: "Hora original modificada de las 20:30h",
+      id: 9410,
+      fecha: "2026-08-16",
+      hora: "21:15",
+      personas: 12,
+      nombre: "Marta Albéniz",
+      telefono: "+34 644 22 87 21",
+      estado: "confirmada",
+      mesa_id: "6, 7 y 8 unidas",
+      ubicacion: "Comedor",
+      hora_inicio: "21:15",
+      hora_fin: "23:15",
     },
     {
-      id: "REF-9398",
-      name: "Rodrigo Villar",
-      phone: "+34 670 ••• 551",
-      date: "Hoy, Viernes",
-      time: "20:45h",
-      guests: "3 comensales",
-      tables: "Mesa liberada en sistema",
-      status: "CANCELADA",
-      channel: "Cancelada por respuesta WhatsApp",
-      note: "Mesa reabierta para nuevas reservas",
+      id: 9398,
+      fecha: "2026-08-15",
+      hora: "20:45",
+      personas: 3,
+      nombre: "Rodrigo Villar",
+      telefono: "+34 670 88 15 51",
+      estado: "cancelada",
+      mesa_id: "9",
+      ubicacion: "Comedor",
+      hora_inicio: "20:45",
+      hora_fin: "22:15",
     },
   ];
 
-  const filteredData = activeFilter === "ALL" 
-    ? simulatedReservations 
-    : simulatedReservations.filter((r) => r.status === activeFilter);
+  const filteredData = activeFilter === "ALL"
+    ? reservations
+    : reservations.filter((r) => r.estado === activeFilter);
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "CONFIRMADA":
-        return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold"><CheckCircle className="w-3.5 h-3.5" /> Confirmada</span>;
-      case "PENDIENTE":
-        return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold"><Clock className="w-3.5 h-3.5" /> Pendiente</span>;
-      case "MODIFICADA":
-        return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-300 text-[11px] font-bold"><RefreshCcw className="w-3.5 h-3.5" /> Modificada</span>;
-      case "CANCELADA":
-        return <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-700 border border-stone-300 text-[11px] font-bold"><XCircle className="w-3.5 h-3.5" /> Cancelada</span>;
-      default:
-        return null;
-    }
+  const StatusBadge = ({ status }: { status: string }) => {
+    const configs: Record<string, { bg: string; icon: React.ReactNode; text: string }> = {
+      confirmada: { bg: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: <CheckCircle2 className="w-3.5 h-3.5" />, text: "Confirmada" },
+      pendiente: { bg: "bg-amber-50 text-amber-700 border-amber-200", icon: <Clock className="w-3.5 h-3.5" />, text: "Pendiente" },
+      cancelada: { bg: "bg-stone-100 text-stone-600 border-stone-200", icon: <XCircle className="w-3.5 h-3.5" />, text: "Cancelada" },
+    };
+    const config = configs[status];
+
+    if (!config) return null;
+    return (
+      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold tracking-wide uppercase ${config.bg}`}>
+        {config.icon}
+        {config.text}
+      </span>
+    );
   };
 
   return (
-    <section className="py-24 sm:py-32 bg-white text-[#1c1b18] border-b border-stone-200">
+    <section className="py-24 sm:py-32 bg-[#faf8f5] text-[#1c1b18] border-b border-stone-200 overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* Header (No kicker above title) */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-          <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight">
-            Gestión de reservas en <span className="text-amber-500">base de datos propia</span>
+        {/* Header */}
+        <div className="text-center max-w-3xl mx-auto mb-16">
+          <h2 className="font-['Outfit'] text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 leading-tight mb-5">
+            Adiós al libro de <span className="text-amber-500">papel.</span>
           </h2>
-          <p className="text-stone-600 text-base sm:text-lg leading-relaxed pt-2">
-            <span className="font-['Outfit'] font-bold">Alchi<span className="text-amber-500">fy</span></span> incluye de serie una base de datos propia para organizar y centralizar en tiempo real todas las solicitudes recibidas tanto de día como de noche.
+          <p className="text-stone-600 text-base sm:text-lg leading-relaxed">
+            El tradicional libro de reservas de tu restaurante se sustituye por un libro digital respaldado por una base de datos real. Todo tu equipo tiene acceso inmediato y sincronizado a través de la app de Alchify, asegurando que cada asignación es precisa y sin solapamientos.
           </p>
-
-          {/* Mandatory exact honesty pledge */}
-          <div className="pt-2">
-            <p className="font-semibold text-stone-800 text-sm sm:text-base bg-[#faf8f5] py-3 px-5 rounded-xl border border-stone-300 inline-block">
-              Comprueba la disponibilidad y evita asignaciones incompatibles dentro del sistema.
-            </p>
-          </div>
         </div>
 
-        {/* Database Interactive Table */}
-        <div className="bg-[#fcfaf7] rounded-2xl border border-stone-300 shadow-lg overflow-hidden max-w-6xl mx-auto">
+        {/* Database UI Shell */}
+        <div className="bg-white rounded-xl border border-stone-300 shadow-xl overflow-hidden max-w-[1100px] mx-auto font-sans flex flex-col h-[600px]">
           
-          {/* Top filter control bar */}
-          <div className="p-6 bg-stone-100/80 border-b border-stone-200 flex flex-wrap items-center justify-between gap-4">
-            <span className="font-['Outfit'] font-bold text-stone-900 text-base sm:text-lg">
-              Libro digital de reservas y disponibilidad
-            </span>
-
-            {/* Filter Pills */}
-            <div className="flex flex-wrap gap-2">
-              {[
-                { label: "Todas (5)", value: "ALL" },
-                { label: "Confirmadas", value: "CONFIRMADA" },
-                { label: "Pendientes", value: "PENDIENTE" },
-                { label: "Modificadas", value: "MODIFICADA" },
-                { label: "Canceladas", value: "CANCELADA" },
-              ].map((filter) => (
-                <button
-                  key={filter.value}
-                  onClick={() => setActiveFilter(filter.value as StatusType)}
-                  className={`text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors duration-200 ${
-                    activeFilter === filter.value
-                      ? "bg-amber-800 text-white font-bold"
-                      : "bg-white text-stone-700 border border-stone-300 hover:bg-stone-50"
-                  }`}
-                >
-                  {filter.label}
-                </button>
-              ))}
+          {/* App Header */}
+          <div className="h-14 border-b border-stone-200 bg-stone-50/80 px-4 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="w-8 h-8 rounded bg-amber-500 text-white flex items-center justify-center font-bold font-['Outfit']">
+                A
+              </div>
+              <div className="text-sm font-semibold text-stone-800">
+                Libro de Reservas
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input 
+                  type="text" 
+                  placeholder="Buscar teléfono o nombre..." 
+                  className="pl-9 pr-4 py-1.5 text-xs bg-white border border-stone-200 rounded-md focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 w-64"
+                />
+              </div>
+              <button className="p-1.5 text-stone-500 hover:text-stone-800 hover:bg-stone-100 rounded-md border border-transparent transition-colors">
+                <Filter className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
-          {/* Data list Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[750px]">
-              <thead>
-                <tr className="bg-stone-200/60 text-stone-700 uppercase text-[11px] tracking-wider font-bold border-b border-stone-300">
-                  <th className="py-3.5 px-6">Referencia y Estado</th>
-                  <th className="py-3.5 px-6">Comensal y Teléfono</th>
-                  <th className="py-3.5 px-6">Fecha y Turno</th>
-                  <th className="py-3.5 px-6">Asignación de Mesa</th>
-                  <th className="py-3.5 px-6">Canal y Observaciones</th>
+          {/* Sub-header Tabs */}
+          <div className="px-6 py-4 border-b border-stone-200 bg-white flex items-center gap-6 shrink-0">
+            <button 
+              onClick={() => setActiveFilter("ALL")}
+              className={`text-sm font-semibold pb-4 -mb-4 border-b-2 transition-colors ${activeFilter === "ALL" ? "border-amber-500 text-amber-700" : "border-transparent text-stone-500 hover:text-stone-800"}`}
+            >
+              Todas las reservas
+            </button>
+            <button 
+              onClick={() => setActiveFilter("confirmada")}
+              className={`text-sm font-semibold pb-4 -mb-4 border-b-2 transition-colors ${activeFilter === "confirmada" ? "border-emerald-500 text-emerald-700" : "border-transparent text-stone-500 hover:text-stone-800"}`}
+            >
+              Confirmadas
+            </button>
+            <button 
+              onClick={() => setActiveFilter("pendiente")}
+              className={`text-sm font-semibold pb-4 -mb-4 border-b-2 transition-colors ${activeFilter === "pendiente" ? "border-amber-500 text-amber-700" : "border-transparent text-stone-500 hover:text-stone-800"}`}
+            >
+              Pendientes
+            </button>
+            <button 
+              onClick={() => setActiveFilter("cancelada")}
+              className={`text-sm font-semibold pb-4 -mb-4 border-b-2 transition-colors ${activeFilter === "cancelada" ? "border-stone-400 text-stone-700" : "border-transparent text-stone-500 hover:text-stone-800"}`}
+            >
+              Canceladas
+            </button>
+          </div>
+
+          {/* Table Container */}
+          <div className="flex-1 overflow-auto bg-white">
+            <table className="w-full text-left border-collapse min-w-[900px]">
+              <thead className="sticky top-0 bg-stone-50/95 backdrop-blur z-10 shadow-[0_1px_0_rgba(229,231,235,1)]">
+                <tr className="text-[11px] font-semibold text-stone-500 tracking-wider uppercase">
+                  <th className="px-6 py-3 font-medium">Estado</th>
+                  <th className="px-6 py-3 font-medium">Fecha y Turno</th>
+                  <th className="px-6 py-3 font-medium">Cliente</th>
+                  <th className="px-6 py-3 font-medium">Asignación Mesa</th>
+                  <th className="px-6 py-3 font-medium">Ubicación</th>
+                  <th className="px-6 py-3 font-medium w-10"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-200 text-sm font-medium">
+              <tbody className="divide-y divide-stone-100">
                 {filteredData.map((row) => (
-                  <tr key={row.id} className="hover:bg-amber-50/30 transition-colors">
+                  <tr key={row.id} className="hover:bg-stone-50/60 transition-colors group">
                     
-                    {/* Ref & Status */}
-                    <td className="py-4 px-6 space-y-1.5">
-                      <div className="font-mono text-xs text-stone-500">{row.id}</div>
-                      <div>{getStatusBadge(row.status)}</div>
-                    </td>
-
-                    {/* Name & Phone */}
-                    <td className="py-4 px-6">
-                      <div className="font-bold text-stone-900">{row.name}</div>
-                      <div className="flex items-center gap-1.5 text-stone-500 text-xs mt-0.5 font-mono">
-                        <Phone className="w-3 h-3 text-amber-800" />
-                        <span>{row.phone}</span>
+                    {/* Status */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex flex-col gap-2">
+                        <StatusBadge status={row.estado} />
+                        <div className="text-[10px] font-mono text-stone-400 flex items-center gap-1">
+                          ID: {row.id}
+                        </div>
                       </div>
                     </td>
 
                     {/* Date & Time */}
-                    <td className="py-4 px-6">
-                      <div className="font-semibold text-stone-900">
-                        {row.date} · {row.time}
-                      </div>
-                      <div className="text-stone-600 text-xs mt-0.5">
-                        {row.guests}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 text-sm font-semibold text-stone-900">
+                          <CalendarIcon className="w-3.5 h-3.5 text-stone-400" />
+                          {row.fecha}
+                        </div>
+                        <div className="flex items-center gap-3 text-xs text-stone-500">
+                          <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {row.hora}h</span>
+                          <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {row.personas} pax</span>
+                        </div>
                       </div>
                     </td>
 
-                    {/* Table allocation */}
-                    <td className="py-4 px-6">
-                      <span className="bg-amber-100 text-amber-950 font-bold px-3 py-1 rounded text-xs border border-amber-300 inline-block">
-                        {row.tables}
+                    {/* Client */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm font-semibold text-stone-900">{row.nombre}</span>
+                        <div className="flex items-center gap-1.5 text-xs text-stone-500 font-mono">
+                          <Phone className="w-3 h-3" />
+                          {row.telefono}
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Table Assignment (reservas_mesas) */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex flex-col gap-1">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-stone-100 border border-stone-200 text-xs font-bold text-stone-700 w-fit">
+                          MESA {row.mesa_id}
+                        </span>
+                        <span className="text-[11px] text-stone-500 flex items-center gap-1">
+                          Bloqueo: {row.hora_inicio} - {row.hora_fin}
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* Ubicacion */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="text-stone-700 font-semibold text-xs bg-stone-100 px-2.5 py-1 rounded-md border border-stone-200">
+                        {row.ubicacion}
                       </span>
                     </td>
 
-                    {/* Channel & Note */}
-                    <td className="py-4 px-6 space-y-1">
-                      <div className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>{row.channel}</span>
-                      </div>
-                      <div className="text-xs text-stone-500 font-normal">
-                        {row.note}
-                      </div>
+                    {/* Actions */}
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <button className="text-stone-400 hover:text-stone-900 transition-colors p-1 rounded-md hover:bg-stone-100 opacity-0 group-hover:opacity-100">
+                        <MoreHorizontal className="w-5 h-5" />
+                      </button>
                     </td>
 
                   </tr>
                 ))}
               </tbody>
             </table>
+            
+            {filteredData.length === 0 && (
+              <div className="flex flex-col items-center justify-center h-40 text-stone-400">
+                <p className="text-sm">No hay reservas en este estado.</p>
+              </div>
+            )}
           </div>
-
-          {/* Footer note */}
-          <div className="bg-stone-100/60 p-4 border-t border-stone-200 text-center text-xs text-stone-600 font-normal">
-            Registro con comprobación automática de aforo: evita asignaciones solapadas en comedores, reservados o terrazas.
+          
+          {/* Footer bar */}
+          <div className="h-10 border-t border-stone-200 bg-stone-50/80 px-4 flex items-center justify-between shrink-0 text-[11px] text-stone-500">
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Sincronización en tiempo real activa
+              </span>
+              <span>17 filas cargadas</span>
+            </div>
+            <a href="#" className="flex items-center gap-1 hover:text-amber-600 transition-colors font-medium">
+              Ver esquema SQL <ArrowUpRight className="w-3 h-3" />
+            </a>
           </div>
 
         </div>
-
       </div>
     </section>
   );

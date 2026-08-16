@@ -1,7 +1,7 @@
 import React from "react";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
-import ProblemSection from "@/components/ProblemSection";
+import ProductOverview from "@/components/ProductOverview";
 import RoiCalculator from "@/components/RoiCalculator";
 import HowItWorks from "@/components/HowItWorks";
 import FeaturesGrid from "@/components/FeaturesGrid";
@@ -19,7 +19,7 @@ export default function Home() {
 
       {/* Acto I: Enganche y Promesa de Valor */}
       <Hero />
-      <ProblemSection />
+      <ProductOverview />
       <RoiCalculator />
 
       {/* Acto II: El Mecanismo y la Demostración Tangible */}
