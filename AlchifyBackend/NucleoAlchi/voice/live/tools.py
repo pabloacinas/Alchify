@@ -59,7 +59,7 @@ def _validar_fecha_y_hora(fecha_iso, hora):
         return False, "El restaurante cierra los lunes y martes. Abierto de miércoles a domingo."
         
     if not (comida or cena):
-        return False, "Fuera del horario de cocina para reservas (13:00-15:30 en comidas y 20:30-23:00 en cenas)."
+        return False, "Fuera del horario de cocina para reservas (de 1 de la tarde a 3 y media en comidas y de 8 y media a 11 de la noche en cenas)."
         
     # Devolver la hora corregida para que el resto del flujo use el valor PM correcto
     hora_corregida = f"{h:02d}:{m:02d}"
@@ -90,9 +90,10 @@ def obtener_herramientas_live():
                     "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30)"},
                     "personas": {"type": "integer", "description": "Número de personas"},
                     "nombre": {"type": "string", "description": "Nombre de la persona que reserva"},
-                    "telefono": {"type": "string", "description": "Teléfono de contacto de 9 dígitos sin spaces"}
+                    "telefono": {"type": "string", "description": "Teléfono de contacto de 9 dígitos sin spaces"},
+                    "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true. ¿Ha confirmado el cliente expresamente que todos los datos (incluido su teléfono) son correctos tras habérselos leído tú en voz alta?"}
                 },
-                "required": ["fecha", "hora", "personas", "nombre", "telefono"]
+                "required": ["fecha", "hora", "personas", "nombre", "telefono", "datos_confirmados"]
             }
         ),
         types.FunctionDeclaration(
@@ -163,7 +164,11 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {
                 "disponible": False,
                 "exito": False,
-                "razon": f"No se puede comprobar la disponibilidad porque falta por concretar {str_falta}."
+                "razon": (
+                    f"No puedes comprobar disponibilidad porque falta por concretar {str_falta}. "
+                    "ESTÁ ESTRICTAMENTE PROHIBIDO asumir o inventar valores por defecto (como 21:00 o 2 personas) cuando el cliente no los ha pronunciado explícitamente en voz. "
+                    f"Pídele amablemente en voz al cliente que te indique {str_falta} y ESPERA su respuesta verbal antes de volver a llamar a esta herramienta."
+                )
             }
         
         ok_pers, val_pers = _validar_personas(personas)
@@ -186,6 +191,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {"error": str(e)}
 
     elif nombre == "crear_reserva":
+        datos_confirmados = args.get("datos_confirmados")
+        if not datos_confirmados:
+            return {"exito": False, "razon": "PROHIBIDO CREAR RESERVA TODAVÍA. Falta pedir confirmación final. Lee los datos completos en voz alta (fecha, hora, personas, nombre y número de teléfono) y ESPERA a que el cliente confirme afirmativamente antes de volver a llamar a esta herramienta."}
+        
         fecha_iso = args.get("fecha")
         hora = args.get("hora")
         personas = args.get("personas")

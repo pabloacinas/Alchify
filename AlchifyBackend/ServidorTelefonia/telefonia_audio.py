@@ -40,7 +40,7 @@ def cargar_saludo_mulaw(nombre_voz=None):
         return _CACHE_SALUDO_MULAW[voz_key]
 
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    ruta_wav = os.path.join(base_dir, "alchi-web", "public", "demo", "crear-reserva", f"{voz_key}_1.wav")
+    ruta_wav = os.path.join(os.path.dirname(base_dir), "AlchifyWeb", "public", "demo", "crear-reserva", f"{voz_key}_1.wav")
 
     if not os.path.exists(ruta_wav):
         return []

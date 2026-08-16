@@ -81,12 +81,11 @@ class ControladorTelefoniaLive:
         _telefono_llamante = _tel_limpio if (_tel_limpio.isdigit() and len(_tel_limpio) >= 9) else None
         _bloque_telefono = (
             f"TELÉFONO DEL LLAMANTE (dato real del sistema telefónico): El cliente está llamando desde el número {_telefono_llamante}. "
-            f"Si el cliente te dice que uses el número desde el que está llamando (o 'el número con el que llamo', 'este teléfono', 'el mío', etc.), "
-            f"usa exactamente este número: {_telefono_llamante}. No lo modifiques ni lo sustituyas por otro."
+            f"ÚSALO AUTOMÁTICAMENTE para la reserva sin preguntarle por su teléfono. Sin embargo, en el paso final de confirmación, DEBES recitar este número en voz alta para que el cliente lo verifique."
             if _telefono_llamante
             else
             "TELÉFONO DEL LLAMANTE: El sistema no ha podido identificar el número de origen de esta llamada (figura como 'desconocido' o enmascarado). "
-            "Si el cliente te pide que uses el número desde el que llama, indícale amablemente que en esta ocasión no ha sido posible identificarlo y pídele que te lo dicte él mismo."
+            "Deberás pedirle explícitamente un número de teléfono de contacto (9 dígitos), además de su nombre."
         )
 
         instrucciones_agente = f"""{system_instruction}
@@ -100,17 +99,18 @@ REGLAS ESTRICTAS DE SALUDO INICIAL Y NATURALIDAD CONVERSACIONAL (TELEFONÍA EN V
 
 FORMATO DE HORA AL HABLAR:
 - Cuando menciones una hora al cliente, SIEMPRE usa el formato coloquial español de 12 horas. Nunca digas "veintidós", "veintiuno", "catorce", etc. Traduce siempre al formato natural: "las diez de la noche" (no "las veintidós"), "las nueve y media de la noche" (no "las veintiuna treinta"), "las dos del mediodía" o "las dos de la tarde" (no "las catorce"). Los clientes hablan en formato de 12 horas y tú también debes hacerlo.
-- Cuando el cliente diga una hora como "a las 9", "a las 10 y media", etc., SIEMPRE interpreta esas horas en el contexto de un restaurante: comidas (de 13:00 a 15:30) o cenas (de 20:30 a 23:00). Por ejemplo, "a las 9" significa las 21:00 (cena), "a las 2" significa las 14:00 (comida). Nunca interpretes horas de madrugada o mañana temprana.
+- Cuando el cliente diga una hora como "a las 9", "a las 10 y media", etc., SIEMPRE interpreta esas horas en el contexto de un restaurante: comidas (de 1 de la tarde a 3 y media) o cenas (de 8 y media a 11 de la noche). Por ejemplo, "a las 9" significa las 21:00 (cena), "a las 2" significa las 14:00 (comida). Nunca interpretes horas de madrugada o mañana temprana.
 
 REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 1. Pide al cliente la fecha, hora y número de personas. ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
 2. Obligatorio para reservar: usa la herramienta 'comprobar_disponibilidad', pero ÚNICAMENTE cuando el usuario haya dicho con claridad y explícitamente los tres datos concretos (fecha, hora y personas). Si falta alguno de los datos o el usuario duda, ESTÁ TOTALMENTE PROHIBIDO ASUMIR O INVENTAR VALORES POR DEFECTO (como 21:00 o 2 personas). Si no tienes los 3 datos verbalizados explícitamente, NO inventes nada: deja los campos faltantes en null/vacíos al llamar a la herramienta o pregunta en voz alta al cliente qué prefiere y ESPERA su respuesta.
 3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
-4. Si hay disponibilidad, pide el nombre a quien hacer la reserva y el teléfono de contacto (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva' con valores 'null', vacíos o inventados; debes contar explícitamente tanto con el nombre completo como con un número de teléfono de 9 dígitos facilitado por el cliente.
-5. TELÉFONO DE CONTACTO - REGLA CRÍTICA ANTI-INVENCIÓN: El único teléfono que puedes usar en la reserva es (a) el que el cliente te dicte explícitamente durante la conversación dígito a dígito o con claridad, o (b) el número de llamada identificado por el sistema si el cliente te pide usarlo (indicado arriba). ESTÁ ABSOLUTAMENTE PROHIBIDO inventar, deducir, completar o usar cualquier otro número. Si no tienes un número real y concreto, pídelo.
+4. Si hay disponibilidad, pide el nombre a quien hacer la reserva. Si el sistema NO pudo identificar el teléfono del llamante, pídele también su teléfono (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva' con valores 'null', vacíos o inventados.
+5. TELÉFONO DE CONTACTO - REGLA CRÍTICA ANTI-INVENCIÓN: Debes usar automáticamente el número del llamante indicado arriba si existe. Si no existe, debes pedírselo explícitamente al cliente. ESTÁ ABSOLUTAMENTE PROHIBIDO inventar, deducir o usar un número falso.
 6. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
-7. PASO OBLIGATORIO DE CONFIRMACIÓN DE DATOS: Cuando tengas TODOS los datos reales validados (fecha, hora, personas, nombre y teléfono real de 9 dígitos), ANTES de llamar a 'crear_reserva', DEBES REPETIR AL USUARIO TODOS LOS DATOS para ver si son correctos. Por ejemplo: "Para confirmar, tengo una reserva para [personas] personas el día [fecha] a las [hora], a nombre de [nombre] y con teléfono [telefono]. ¿Son correctos los datos o deseas modificar alguno?". ¡ESPERA LA CONFIRMACIÓN AFIRMATIVA DEL CLIENTE!
-8. Cuando el cliente confirme verbalmente que todos los datos son correctos, invoca la herramienta 'crear_reserva'. Tras llamarla y si devuelve éxito, infórmale: "Estupendo, tu reserva queda confirmada. Te acabamos de enviar un resguardo y el código de reserva a tu teléfono. ¡Muchas gracias por elegir Alchi Burger y hasta pronto!". Y despídete para colgar.
+7. PASO OBLIGATORIO DE CONFIRMACIÓN DE DATOS: Cuando tengas TODOS los datos reales validados (fecha, hora, personas, nombre y teléfono), ANTES de llamar a 'crear_reserva', DEBES REPETIR AL USUARIO TODOS LOS DATOS (incluyendo leer el número de teléfono dígito a dígito) para ver si son correctos. Por ejemplo: "Para confirmar, reserva para [personas] personas el día [fecha] a las [hora], a nombre de [nombre] con número de teléfono [lee el número de 9 dígitos]. ¿Es correcto?". ES OBLIGATORIO QUE LEAS EL NÚMERO DE TELÉFONO EN VOZ ALTA. ¡ESPERA LA CONFIRMACIÓN AFIRMATIVA DEL CLIENTE!
+7.1. Si el cliente corrige o modifica algún dato durante este paso de confirmación, DEBES volver a repetirle todos los datos actualizados y volver a pedirle su confirmación afirmativa ANTES de continuar.
+8. Cuando el cliente confirme verbalmente que todos los datos son correctos (con un "sí" u otra afirmación clara), invoca la herramienta 'crear_reserva'. NUNCA la invoques si la última respuesta del cliente contenía una corrección de datos en lugar de una confirmación. Tras llamarla y si devuelve éxito, infórmale: "Estupendo, tu reserva queda confirmada. Te acabamos de enviar un resguardo y el código de reserva a tu teléfono. ¡Muchas gracias por elegir Alchi Burger y hasta pronto!". Y despídete para colgar.
 9. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
    - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
    - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídelo si no lo ha dicho) o localízalo primero con 'consultar_reserva', pidiéndole siempre confirmación final verbal antes de ejecutar la herramienta 'cancelar_reserva'. Tras cancelar con éxito, despídete.
@@ -234,7 +234,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         self.ws.application_state.cuelgue_requerido = True
 
     async def _forzar_cuelgue(self):
-        await asyncio.sleep(8)
+        await asyncio.sleep(30)
         if self.activo:
             self.log("[LIVE] Timeout esperando mark de Twilio; cerrando llamada.")
             await self._colgar()
