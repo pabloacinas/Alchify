@@ -48,6 +48,15 @@ class Config:
 
 
     # =========================
+    # UBICACIONES DEL RESTAURANTE
+    # =========================
+    # Define las ubicaciones disponibles para el asistente de voz.
+    UBICACIONES = [
+        {"id": "comedor", "nombre": "Comedor"},
+        {"id": "terraza", "nombre": "Terraza"},
+    ]
+
+    # =========================
     # CONFIGURACIÓN MODELO
     # =========================
     TEMPERATURE = 0.7

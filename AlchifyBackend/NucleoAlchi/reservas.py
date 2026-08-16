@@ -39,6 +39,7 @@ class GestorReservas:
             "fecha": None,
             "hora": None,
             "personas": None,
+            "ubicacion": None,
             "nombre": None,
             "telefono": None,
             "mesa_ids": [],
@@ -112,6 +113,8 @@ class GestorReservas:
             partes.append(f"la hora a las {cambios['hora']}")
         if "personas" in cambios:
             partes.append(f"el número de personas a {cambios['personas']}")
+        if "ubicacion" in cambios:
+            partes.append(f"la ubicación a {cambios['ubicacion']}")
         if "nombre" in cambios:
             partes.append(f"el nombre a {cambios['nombre']}")
         if "telefono" in cambios:
@@ -152,7 +155,7 @@ class GestorReservas:
                 self.actualizar_estado()
             else:
                 if any(n in msg_l for n in ["no", "incorrecto", "mal", "equivocado"]) and len(msg_l.split()) <= 3:
-                    return "¿Qué dato te gustaría modificar? (fecha, hora, personas, nombre o teléfono)"
+                    return "¿Qué dato te gustaría modificar? (fecha, hora, personas, ubicación, nombre o teléfono)"
 
         # Guardar snapshot de datos antes de extraer para detectar cambios
         datos_antes = self.datos.copy()
@@ -170,12 +173,12 @@ class GestorReservas:
 
         # Detectar qué campos han cambiado (solo los que tenían un valor previo)
         cambios = {}
-        for campo in ["fecha", "hora", "personas", "nombre", "telefono"]:
+        for campo in ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono"]:
             if datos_antes[campo] is not None and self.datos[campo] != datos_antes[campo]:
                 cambios[campo] = self.datos[campo]
 
-        # Si hubo correcciones en fecha/hora/personas, forzar re-check de disponibilidad
-        if any(c in cambios for c in ["fecha", "hora", "personas"]):
+        # Si hubo correcciones en fecha/hora/personas/ubicacion, forzar re-check de disponibilidad
+        if any(c in cambios for c in ["fecha", "hora", "personas", "ubicacion"]):
             self._reset_disponibilidad()
 
         self.actualizar_estado()
@@ -219,6 +222,7 @@ class GestorReservas:
                 self.datos["nombre"],
                 self.datos["telefono"],
                 codigo_confirmacion,
+                ubicacion_id=self.datos["ubicacion"]
             )
 
             if resultado.get("ok"):
@@ -488,6 +492,7 @@ class GestorReservas:
         self._extraer_fecha_regex(msg, estado_actual)
         self._extraer_hora_regex(msg, estado_actual)
         self._extraer_personas_regex(msg, estado_actual)
+        self._extraer_ubicacion_regex(msg, estado_actual)
         self._extraer_telefono_regex(msg)
         self._extraer_nombre_regex(msg_original, estado_actual)
 
@@ -499,7 +504,7 @@ class GestorReservas:
             
             # Prioridad Regex: Si regex actualizó un campo en este turno, descartamos lo que diga el LLM
             if extraidos:
-                for campo in ["fecha", "hora", "personas", "nombre", "telefono"]:
+                for campo in ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono"]:
                     if self.datos.get(campo) != datos_previos.get(campo):
                         extraidos[campo] = None
                         
@@ -509,6 +514,7 @@ class GestorReservas:
             self.datos["fecha"]
             or self.datos["hora"]
             or self.datos["personas"]
+            or self.datos["ubicacion"]
             or self.datos["nombre"]
             or self.datos["telefono"]
         ):
@@ -531,7 +537,7 @@ class GestorReservas:
         if datos_previos is not None and self.estado == "INACTIVO":
             hay_datos_nuevos = any(
                 self.datos.get(c) != datos_previos.get(c)
-                for c in ["fecha", "hora", "personas", "nombre", "telefono"]
+                for c in ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono"]
             )
             if not hay_datos_nuevos:
                 return False
@@ -555,6 +561,7 @@ Devuelve SOLO un JSON válido con este esquema:
   "fecha": "dd/mm/yyyy" o null,
   "hora": "HH:MM" o null,
   "personas": numero o null,
+  "ubicacion": "comedor" o "terraza" o null,
   "nombre": "texto" o null,
   "telefono": "9 digitos" o null
 }}
@@ -576,6 +583,7 @@ Datos ya capturados:
 - fecha: {self.datos["fecha"]}
 - hora: {self.datos["hora"]}
 - personas: {self.datos["personas"]}
+- ubicacion: {self.datos["ubicacion"]}
 - nombre: {self.datos["nombre"]}
 - telefono: {self.datos["telefono"]}
 
@@ -608,12 +616,13 @@ Mensaje del cliente:
                 fecha = data.get("fecha")
                 hora = data.get("hora")
                 personas = data.get("personas")
+                ubicacion = data.get("ubicacion")
                 nombre = data.get("nombre")
                 telefono = data.get("telefono")
                 print(
                     f"  [EXTRACTOR] LLM -> intent={intencion} | "
                     f"fecha={fecha} hora={hora} personas={personas} "
-                    f"nombre={nombre} tel={telefono}"
+                    f"ubicacion={ubicacion} nombre={nombre} tel={telefono}"
                 )
 
             return data
@@ -649,6 +658,7 @@ Mensaje del cliente:
         nueva_fecha = self._normalizar_fecha_extraida(extraidos.get("fecha"))
         nueva_hora = self._normalizar_hora_extraida(extraidos.get("hora"))
         nuevas_personas = self._normalizar_personas_extraidas(extraidos.get("personas"))
+        nueva_ubicacion = self._normalizar_ubicacion_extraida(extraidos.get("ubicacion"))
         nuevo_nombre = self._normalizar_nombre_extraido(extraidos.get("nombre"))
         nuevo_telefono = self._normalizar_telefono_extraido(extraidos.get("telefono"))
 
@@ -662,6 +672,10 @@ Mensaje del cliente:
 
         if nuevas_personas and nuevas_personas != self.datos["personas"]:
             self.datos["personas"] = nuevas_personas
+            self._reset_disponibilidad()
+
+        if nueva_ubicacion and nueva_ubicacion != self.datos["ubicacion"]:
+            self.datos["ubicacion"] = nueva_ubicacion
             self._reset_disponibilidad()
 
         if nuevo_nombre and nuevo_nombre != self.datos["nombre"]:
@@ -1141,6 +1155,26 @@ Mensaje del cliente:
                     self.datos["personas"] = nuevas_personas
                     self._reset_disponibilidad()
 
+    def _normalizar_ubicacion_extraida(self, ubicacion):
+        if not ubicacion or not isinstance(ubicacion, str):
+            return None
+        
+        ubi_limpio = ubicacion.lower().strip()
+        for ub in Config.UBICACIONES:
+            if ub["id"] == ubi_limpio or ub["nombre"].lower() == ubi_limpio:
+                return ub["id"]
+        return None
+
+    def _extraer_ubicacion_regex(self, msg, estado_actual):
+        msg_lower = msg.lower()
+        for ub in Config.UBICACIONES:
+            nombre = ub["nombre"].lower()
+            if re.search(rf"\b{re.escape(nombre)}\b", msg_lower):
+                if self.datos["ubicacion"] != ub["id"]:
+                    self.datos["ubicacion"] = ub["id"]
+                    self._reset_disponibilidad()
+                return
+
     def _extraer_telefono_regex(self, msg):
         match_telefono = re.search(r"(?<!\d)(\d(?:[\s\-]?\d){8,})(?!\d)", msg)
         if not match_telefono:
@@ -1232,6 +1266,9 @@ Mensaje del cliente:
         elif not self.datos["personas"]:
             self.estado = "PIDIENDO_PERSONAS"
             self.ultima_accion = "PEDIR_PERSONAS"
+        elif not self.datos["ubicacion"]:
+            self.estado = "PIDIENDO_UBICACION"
+            self.ultima_accion = "PEDIR_UBICACION"
         elif not self.disponibilidad_comprobada:
             self.estado = "COMPROBANDO_DISPONIBILIDAD"
             self.ultima_accion = "COMPROBAR_DISPONIBILIDAD"
@@ -1252,13 +1289,14 @@ Mensaje del cliente:
             self.ultima_accion = "GUARDAR_RESERVA"
 
     def comprobar_disponibilidad(self):
-        if not self.datos["fecha"] or not self.datos["hora"] or not self.datos["personas"]:
+        if not self.datos["fecha"] or not self.datos["hora"] or not self.datos["personas"] or not self.datos["ubicacion"]:
             return
 
         mesas = self.servicio.db.encontrar_combinacion_mesas_disponibles(
             self.servicio.normalizar_fecha(self.datos["fecha"]),
             self.datos["hora"],
-            self.datos["personas"]
+            self.datos["personas"],
+            ubicacion_id=self.datos["ubicacion"]
         )
 
         self.disponibilidad_comprobada = True
@@ -1268,13 +1306,29 @@ Mensaje del cliente:
             self.alternativas = []
         else:
             self.datos["mesa_ids"] = []
-            raw_alternativas = self.servicio.db.buscar_huecos_alternativos(
-                self.servicio.normalizar_fecha(self.datos["fecha"]),
-                self.datos["hora"],
-                self.datos["personas"]
-            )
-            # Filtrar solo las que están en horario de cocina
-            self.alternativas = [h for h in raw_alternativas if self.es_hora_en_horario_cocina(h)]
+            
+            # Buscar alternativas cross-ubicacion primero
+            otras_mesas = []
+            otras_ubicaciones = [u for u in Config.UBICACIONES if u["id"] != self.datos["ubicacion"]]
+            for u in otras_ubicaciones:
+                otras_mesas_ub = self.servicio.db.encontrar_combinacion_mesas_disponibles(
+                    self.servicio.normalizar_fecha(self.datos["fecha"]),
+                    self.datos["hora"],
+                    self.datos["personas"],
+                    ubicacion_id=u["id"]
+                )
+                if otras_mesas_ub:
+                    self.alternativas.append(f"Misma hora en {u['nombre']}")
+            
+            if not self.alternativas:
+                raw_alternativas = self.servicio.db.buscar_huecos_alternativos(
+                    self.servicio.normalizar_fecha(self.datos["fecha"]),
+                    self.datos["hora"],
+                    self.datos["personas"],
+                    ubicacion_id=self.datos["ubicacion"]
+                )
+                # Filtrar solo las que están en horario de cocina
+                self.alternativas = [h for h in raw_alternativas if self.es_hora_en_horario_cocina(h)]
 
     def generar_respuesta_controlada(self):
         if self.estado == "PIDIENDO_FECHA":
@@ -1286,6 +1340,10 @@ Mensaje del cliente:
         if self.estado == "PIDIENDO_PERSONAS":
             return "¿Para cuántas personas sería la reserva?"
 
+        if self.estado == "PIDIENDO_UBICACION":
+            opciones = " o ".join([u["nombre"] for u in Config.UBICACIONES])
+            return f"¿Dónde prefieres sentarte? Tenemos {opciones}."
+
         if self.estado == "PIDIENDO_NOMBRE":
             return "¿A nombre de quién hacemos la reserva?"
 
@@ -1293,11 +1351,13 @@ Mensaje del cliente:
             return "¿Me facilitas un teléfono de contacto?"
 
         if self.estado == "CONFIRMANDO_DATOS":
+            nombre_ubicacion = next((u["nombre"] for u in Config.UBICACIONES if u["id"] == self.datos["ubicacion"]), self.datos["ubicacion"])
             return (
                 f"Por favor, revisa tus datos:\n"
                 f"- Fecha: {self.datos['fecha']}\n"
                 f"- Hora: {self.datos['hora']}\n"
                 f"- Personas: {self.datos['personas']}\n"
+                f"- Ubicación: {nombre_ubicacion}\n"
                 f"- Nombre: {self.datos['nombre']}\n"
                 f"- Teléfono: {self.datos['telefono']}\n\n"
                 "¿Son correctos o deseas cambiar alguno? Responde SÍ para confirmar o dime qué deseas modificar."

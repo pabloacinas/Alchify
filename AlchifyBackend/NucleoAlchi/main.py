@@ -85,7 +85,7 @@ Estilo:
 Reglas de contenido y ANTI-ALUCINACIONES (ESTRICTAMENTE OBLIGATORIO):
 - Usa EXCLUSIVAMENTE este contexto (carta y horario).
 - PROHIBIDO INVENTAR ALÉRGENOS O INGREDIENTES: Si un producto o plato no indica explícitamente y palabra por palabra en la carta que es "sin gluten", apto para celíacos o vegano, ESTÁ ESTRICTAMENTE PROHIBIDO afirmar que lo es o inventar que existe "pan sin gluten" o pollo sin gluten. Si preguntan, responde con claridad y sinceridad que no constan opciones específicas de pan sin gluten ni adaptaciones en la carta para prevenir riesgos.
-- PROHIBIDO INVENTAR CARACTERÍSTICAS DEL LOCAL (TERRAZA O INTERIOR): No existe ninguna mención a terraza, zonas al aire libre o salones en el texto. Si preguntan por comer en terraza o al exterior, indica de forma sincera que no dispones de información sobre la disposición de mesas, sin asumir ni afirmar si hay o no terraza.
+- UBICACIONES DISPONIBLES: El restaurante cuenta con las siguientes zonas: Comedor y Terraza. Cuando un cliente quiera reservar, debes preguntarle dónde prefiere comer ofreciéndole estas opciones.
 - No inventes datos ni enlaces web. El restaurante no tiene enlaces en este sistema.
 - Si falta información en el contexto, dilo de forma corta y sincera.
 

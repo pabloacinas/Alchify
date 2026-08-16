@@ -76,7 +76,8 @@ def obtener_herramientas_live():
                 "properties": {
                     "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD (si el cliente la dijo explícitamente; null si falta)"},
                     "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30) (si el cliente la dijo explícitamente; null si falta)"},
-                    "personas": {"type": "integer", "description": "Número de personas (si el cliente lo dijo explícitamente; null si falta)"}
+                    "personas": {"type": "integer", "description": "Número de personas (si el cliente lo dijo explícitamente; null si falta)"},
+                    "ubicacion": {"type": "string", "description": "Zona del restaurante elegida por el cliente (comedor o terraza) (si el cliente lo dijo explícitamente; null si falta)"}
                 }
             }
         ),
@@ -89,11 +90,12 @@ def obtener_herramientas_live():
                     "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD"},
                     "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30)"},
                     "personas": {"type": "integer", "description": "Número de personas"},
+                    "ubicacion": {"type": "string", "description": "Zona del restaurante (comedor o terraza)"},
                     "nombre": {"type": "string", "description": "Nombre de la persona que reserva"},
                     "telefono": {"type": "string", "description": "Teléfono de contacto de 9 dígitos sin spaces"},
                     "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true. ¿Ha confirmado el cliente expresamente que todos los datos (incluido su teléfono) son correctos tras habérselos leído tú en voz alta?"}
                 },
-                "required": ["fecha", "hora", "personas", "nombre", "telefono", "datos_confirmados"]
+                "required": ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono", "datos_confirmados"]
             }
         ),
         types.FunctionDeclaration(
@@ -128,7 +130,8 @@ def obtener_herramientas_live():
                     "codigo": {"type": "string", "description": "Código actual de la reserva que se va a modificar"},
                     "fecha": {"type": "string", "description": "Nueva fecha en formato YYYY-MM-DD"},
                     "hora": {"type": "string", "description": "Nueva hora en formato HH:MM"},
-                    "personas": {"type": "integer", "description": "Nuevo número de personas"}
+                    "personas": {"type": "integer", "description": "Nuevo número de personas"},
+                    "ubicacion": {"type": "string", "description": "Nueva zona del restaurante elegida por el cliente (comedor o terraza) opcional"}
                 },
                 "required": ["codigo", "fecha", "hora", "personas"]
             }
@@ -147,6 +150,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         fecha_iso = str(args.get("fecha") or "").strip()
         hora = str(args.get("hora") or "").strip()
         personas = args.get("personas")
+        ubicacion = args.get("ubicacion")
         
         faltantes = []
         if not fecha_iso or fecha_iso.lower() in ["null", "none", "indefinida", "desconocida", "0000-00-00", "empty"]:
@@ -158,6 +162,9 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if personas is None or str(personas).strip().lower() in ["null", "none", "empty", "0", ""]:
             faltantes.append("el número de comensales")
             personas = None
+        if not ubicacion or ubicacion.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
+            faltantes.append("la ubicación en el local (comedor o terraza)")
+            ubicacion = None
             
         if faltantes:
             str_falta = " y ".join(faltantes) if len(faltantes) <= 2 else ", ".join(faltantes[:-1]) + f" y {faltantes[-1]}"
@@ -181,12 +188,23 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         hora = val_fh  # Hora corregida AM→PM si aplica
         
         try:
-            mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers)
+            # Normalizar ubicacion
+            ubicacion_limpia = ubicacion.lower().strip()
+            ubi_id = None
+            for ub in Config.UBICACIONES:
+                if ub["id"] == ubicacion_limpia or ub["nombre"].lower() == ubicacion_limpia:
+                    ubi_id = ub["id"]
+                    break
+                    
+            if not ubi_id:
+                return {"disponible": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in Config.UBICACIONES)}
+
+            mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
             if mesas:
                 return {"disponible": True, "mensaje": "Hay disponibilidad."}
             
-            alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers)
-            return {"disponible": False, "razon": "No hay mesas a esa hora.", "alternativas": alternativas}
+            alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
+            return {"disponible": False, "razon": f"No hay mesas libres a esa hora en {ubicacion}.", "alternativas": alternativas}
         except Exception as e:
             return {"error": str(e)}
 
@@ -198,6 +216,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         fecha_iso = args.get("fecha")
         hora = args.get("hora")
         personas = args.get("personas")
+        ubicacion = args.get("ubicacion")
         nombre = args.get("nombre")
         telefono = args.get("telefono")
         
@@ -209,6 +228,18 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if not ok_fh:
             return {"exito": False, "razon": val_fh}
         hora = val_fh  # Hora corregida AM→PM si aplica
+        
+        # Normalizar ubicacion
+        ubi_id = None
+        if ubicacion:
+            ubicacion_limpia = str(ubicacion).lower().strip()
+            for ub in Config.UBICACIONES:
+                if ub["id"] == ubicacion_limpia or ub["nombre"].lower() == ubicacion_limpia:
+                    ubi_id = ub["id"]
+                    break
+                    
+        if not ubi_id:
+            return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida o no fue proporcionada. Las opciones son: " + ", ".join(u["nombre"] for u in Config.UBICACIONES)}
         
         nombre_limpio = str(nombre or "").strip()
         if not nombre_limpio or nombre_limpio.lower() in ["null", "none", "indefinido", "desconocido", "sin nombre", "anónimo", "anonimo", "cliente"]:
@@ -247,7 +278,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             codigo = "".join(secrets.choice(string.digits) for _ in range(4))
             
             resultado = db.crear_reserva_confirmada(
-                fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo
+                fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo, ubicacion_id=ubi_id
             )
             
             if resultado.get("ok"):
@@ -320,6 +351,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         fecha_iso = args.get("fecha")
         hora = args.get("hora")
         personas = args.get("personas")
+        ubicacion = args.get("ubicacion")
         try:
             res = db.obtener_reserva_por_codigo(codigo)
             if not res:
@@ -335,15 +367,27 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             hora = val_fh  # Hora corregida AM→PM si aplica
             
             reserva_id = res["id"]
-            mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, exclude_reserva_id=reserva_id)
+            
+            # Normalizar ubicacion si se provee
+            ubi_id = None
+            if ubicacion:
+                ubicacion_limpia = str(ubicacion).lower().strip()
+                for ub in Config.UBICACIONES:
+                    if ub["id"] == ubicacion_limpia or ub["nombre"].lower() == ubicacion_limpia:
+                        ubi_id = ub["id"]
+                        break
+                if not ubi_id:
+                    return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in Config.UBICACIONES)}
+            
+            mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, exclude_reserva_id=reserva_id, ubicacion_id=ubi_id)
             if not mesas:
-                alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers)
+                alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
                 return {"exito": False, "disponible": False, "mensaje": f"No hay mesas libres para esa modificación a las {hora}.", "alternativas": alternativas}
             
             import secrets, string
             nuevo_codigo = "".join(secrets.choice(string.digits) for _ in range(4))
             
-            exito_mod = db.modificar_reserva_confirmada(reserva_id, fecha_iso, hora, val_pers, nuevo_codigo)
+            exito_mod = db.modificar_reserva_confirmada(reserva_id, fecha_iso, hora, val_pers, nuevo_codigo, nueva_ubicacion=ubi_id)
             if exito_mod:
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 try:

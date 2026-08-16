@@ -35,9 +35,20 @@ class TestAsignacionMultiMesas(unittest.TestCase):
             conn.execute("DELETE FROM reservas_mesas")
             conn.execute("DELETE FROM reservas")
             conn.execute("DELETE FROM mesas")
+            conn.execute("DELETE FROM ubicaciones")
+            
             conn.executemany(
-                "INSERT INTO mesas (capacidad) VALUES (?)",
-                [(2,), (2,), (4,), (4,), (4,), (6,)],
+                "INSERT INTO ubicaciones (id, nombre) VALUES (?, ?)",
+                [("comedor", "Comedor"), ("terraza", "Terraza")]
+            )
+            
+            conn.executemany(
+                "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
+                [
+                    (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"),
+                    (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"),
+                    (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza")
+                ]
             )
             conn.commit()
 
@@ -51,22 +62,25 @@ class TestAsignacionMultiMesas(unittest.TestCase):
 
     def test_combinacion_9_personas(self):
         fecha_iso, _ = self._proximo_dia_abierto()
-        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 9)
+        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 9, ubicacion_id="comedor")
 
         self.assertTrue(combo)
-        self.assertEqual(len(combo), 2)
-
+        
+        # Necesita 3 mesas de comedor para llegar a 9 (ej: 4, 4, 2 -> 10, o 4, 4, 4 -> 12). 
+        # El algoritmo prioriza menor exceso, así que (4, 4, 2) suma 10.
         capacidades = sorted([m["capacidad"] for m in combo])
-        self.assertEqual(capacidades, [4, 6])
+        self.assertEqual(capacidades, [2, 4, 4])
 
     def test_sin_capacidad_devuelve_vacio(self):
         fecha_iso, _ = self._proximo_dia_abierto()
-        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 30)
+        # Capacidad total es 50, pedimos 100 para asegurar que falla
+        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 100)
         self.assertEqual(combo, [])
 
     def test_crear_reserva_con_varias_mesas_bloquea_franja(self):
         fecha_iso, _ = self._proximo_dia_abierto()
-        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 13)
+        # En comedor hay capacidad total 30. Reservamos 15
+        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 15, ubicacion_id="comedor")
         mesa_ids = [m["id"] for m in combo]
 
         ok = self.db.crear_reserva_con_mesas(
@@ -80,25 +94,26 @@ class TestAsignacionMultiMesas(unittest.TestCase):
 
         self.assertTrue(ok)
 
-        # A la misma hora ya no deberia haber capacidad para otro grupo de 13.
-        combo2 = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 13)
+        # Ahora en comedor quedan 15 (de 30 iniciales). 
+        # Intentar reservar para 16 personas en comedor debería fallar.
+        combo2 = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 16, ubicacion_id="comedor")
         self.assertEqual(combo2, [])
 
     def test_huecos_alternativos_con_multi_mesa(self):
         fecha_iso, _ = self._proximo_dia_abierto()
-        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 13)
+        combo = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 25, ubicacion_id="comedor")
         mesa_ids = [m["id"] for m in combo]
 
         self.db.crear_reserva_con_mesas(
             fecha_iso=fecha_iso,
             hora_inicio="14:00",
-            personas=13,
+            personas=25,
             nombre="Grupo Grande",
             telefono="600000002",
             mesa_ids=mesa_ids,
         )
 
-        alternativas = self.db.buscar_huecos_alternativos(fecha_iso, "14:00", 13)
+        alternativas = self.db.buscar_huecos_alternativos(fecha_iso, "14:00", 15, ubicacion_id="comedor")
         self.assertIn("15:00", alternativas)
 
     def test_flujo_gestor_reservas_confirma_con_varias_mesas(self):
@@ -111,6 +126,7 @@ class TestAsignacionMultiMesas(unittest.TestCase):
         gestor.procesar_turno(fecha_humano)
         gestor.procesar_turno("14:00")
         gestor.procesar_turno("para 9")
+        gestor.procesar_turno("en comedor")
         gestor.procesar_turno("Pablo")
         respuesta = gestor.procesar_turno("612345678")
         self.assertIn("revisa tus datos", respuesta.lower())

@@ -49,9 +49,20 @@ class TestReservasUnitarias(unittest.TestCase):
     def _seed_mesas(self):
         with self.db._get_connection() as conn:
             conn.execute("DELETE FROM mesas")
+            conn.execute("DELETE FROM ubicaciones")
+            
             conn.executemany(
-                "INSERT INTO mesas (capacidad) VALUES (?)",
-                [(2,), (2,), (4,), (4,), (6,)]
+                "INSERT INTO ubicaciones (id, nombre) VALUES (?, ?)",
+                [("comedor", "Comedor"), ("terraza", "Terraza")]
+            )
+            
+            conn.executemany(
+                "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
+                [
+                    (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"), (4, "comedor"),
+                    (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"), (2, "comedor"),
+                    (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza"), (4, "terraza")
+                ]
             )
             conn.commit()
 
@@ -63,15 +74,14 @@ class TestReservasUnitarias(unittest.TestCase):
                 return futuro.strftime("%d/%m/%Y")
         raise RuntimeError("No se encontró día abierto")
 
-    # PU-01: Extracción directa de datos
     def test_pu_01_extraccion_directa(self):
-        self.gestor.procesar_turno(f"Quiero reservar el {self.fecha_abierta} a las 14:00 para 2 personas")
+        self.gestor.procesar_turno(f"Quiero reservar el {self.fecha_abierta} a las 14:00 para 2 personas en la terraza")
         self.assertEqual(self.gestor.datos["fecha"], self.fecha_abierta)
         self.assertEqual(self.gestor.datos["hora"], "14:00")
         self.assertEqual(self.gestor.datos["personas"], 2)
+        self.assertEqual(self.gestor.datos["ubicacion"], "terraza")
         self.assertIn(self.gestor.estado, ["PIDIENDO_NOMBRE", "OFRECIENDO_ALTERNATIVAS"])
 
-    # PU-02: Tolerancia al desorden y ruido
     def test_pu_02_tolerancia_ruido(self):
         self.gestor.procesar_turno("Para 4 personas.")
         self.assertEqual(self.gestor.datos["personas"], 4)
@@ -84,26 +94,29 @@ class TestReservasUnitarias(unittest.TestCase):
         
         self.gestor.procesar_turno("mejor a las 21:00")
         self.assertEqual(self.gestor.datos["hora"], "21:00")
+        self.assertEqual(self.gestor.estado, "PIDIENDO_UBICACION")
+        
+        self.gestor.procesar_turno("en la terraza")
+        self.assertEqual(self.gestor.datos["ubicacion"], "terraza")
         self.assertIn(self.gestor.estado, ["PIDIENDO_NOMBRE", "OFRECIENDO_ALTERNATIVAS"])
 
-    # PU-06: Huecos Alternativos
     def test_pu_06_huecos_alternativos(self):
-        # Llenar todas las mesas a las 14:00 (capacidad = 2+2+4+4+6 = 18)
+        # Llenar todas las mesas a las 14:00 de terraza (capacidad 20)
         fecha_iso = self.gestor.servicio.normalizar_fecha(self.fecha_abierta)
-        mesas = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 18)
-        self.db.crear_reserva_con_mesas(fecha_iso, "14:00", 18, "Grupo Fake", "600111222", [m["id"] for m in mesas])
+        mesas = self.db.encontrar_combinacion_mesas_disponibles(fecha_iso, "14:00", 20, ubicacion_id="terraza")
+        self.db.crear_reserva_con_mesas(fecha_iso, "14:00", 20, "Grupo Fake", "600111222", [m["id"] for m in mesas])
         
-        # Intentar reservar a las 14:00
-        self.gestor.procesar_turno(f"Quiero reservar el {self.fecha_abierta} a las 14:00 para 2 personas")
+        # Intentar reservar a las 14:00 en terraza para 2
+        self.gestor.procesar_turno(f"Quiero reservar el {self.fecha_abierta} a las 14:00 para 2 personas en la terraza")
         
         self.assertIn(self.gestor.estado, ["OFRECIENDO_ALTERNATIVAS", "PIDIENDO_NOMBRE"])
 
-    # PU-07: Cancelación y Modificación
     def _preparar_reserva_confirmada(self, nombre="Juan", hora="14:00"):
         self.gestor.procesar_turno("quiero reservar")
         self.gestor.procesar_turno(self.fecha_abierta)
         self.gestor.procesar_turno(hora)
         self.gestor.procesar_turno("2")
+        self.gestor.procesar_turno("comedor")
         self.gestor.procesar_turno(nombre)
         self.gestor.procesar_turno("600123456")
         self.gestor.procesar_turno("sí, son correctos")
@@ -138,15 +151,14 @@ class TestReservasUnitarias(unittest.TestCase):
     @patch("reservas.generar_respuesta")
     def test_pu_08_context_switching(self, mock_llm):
         # 1. Pide hora y personas (Usará Regex por defecto)
-        self.gestor.procesar_turno(f"Quiero reservar el {self.fecha_abierta} a las 14:00 para 2 personas")
+        self.gestor.procesar_turno(f"Quiero reservar el {self.fecha_abierta} a las 14:00 para 2 personas en comedor")
         self.assertIn(self.gestor.estado, ["PIDIENDO_NOMBRE", "OFRECIENDO_ALTERNATIVAS"])
         
-        # 2. El usuario hace una pregunta random. Activamos el LLM para procesar esto.
         self.gestor.llm_client = MagicMock()
         mock_llm.return_value = json.dumps({
             "intencion_reserva": False,
             "fecha": None, "hora": None, "personas": None,
-            "nombre": None, "telefono": None
+            "ubicacion": None, "nombre": None, "telefono": None
         })
         
         respuesta = self.gestor.procesar_turno("¿Tenéis opciones celíacas?")
@@ -159,11 +171,10 @@ class TestReservasUnitarias(unittest.TestCase):
         self.assertEqual(self.gestor.datos["hora"], "14:00")
         self.assertEqual(self.gestor.datos["personas"], 2)
         
-        # 3. Continúa el flujo
         mock_llm.return_value = json.dumps({
             "intencion_reserva": True,
             "fecha": None, "hora": None, "personas": None,
-            "nombre": "Pablo", "telefono": None
+            "ubicacion": None, "nombre": "Pablo", "telefono": None
         })
         self.gestor.procesar_turno("Me llamo Pablo")
         self.assertEqual(self.gestor.datos["nombre"], "Pablo")
@@ -173,7 +184,7 @@ class TestReservasUnitarias(unittest.TestCase):
         fecha_pasada = (datetime.now() - timedelta(days=5)).strftime("%Y-%m-%d")
         with self.db._get_connection() as conn:
             conn.execute(
-                "INSERT INTO reservas (fecha, hora, personas, nombre, telefono, estado, codigo_confirmacion) VALUES (?, ?, ?, ?, ?, 'confirmada', '9999')",
+                "INSERT INTO reservas (fecha, hora, personas, nombre, telefono, ubicacion_id, estado, codigo_confirmacion) VALUES (?, ?, ?, ?, ?, 'comedor', 'confirmada', '9999')",
                 (fecha_pasada, "14:00", 2, "Usuario Pasado", "600999999")
             )
             conn.commit()

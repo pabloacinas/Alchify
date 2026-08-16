@@ -44,6 +44,8 @@ class DBManager:
             conn.execute("ALTER TABLE reservas ADD COLUMN codigo_confirmacion TEXT")
         if "confirmado_en" not in columnas:
             conn.execute("ALTER TABLE reservas ADD COLUMN confirmado_en TIMESTAMP")
+        if "ubicacion_id" not in columnas:
+            conn.execute("ALTER TABLE reservas ADD COLUMN ubicacion_id TEXT")
 
         conn.execute("UPDATE reservas SET estado = 'confirmada' WHERE estado IS NULL OR estado = ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_reservas_estado ON reservas(estado)")
@@ -58,7 +60,7 @@ class DBManager:
         fin = inicio + timedelta(hours=horas_duracion)
         return fin.strftime("%H:%M")
 
-    def _obtener_mesas_libres(self, fecha_iso, hora_inicio, exclude_reserva_id=None):
+    def _obtener_mesas_libres(self, fecha_iso, hora_inicio, exclude_reserva_id=None, ubicacion_id=None):
         """Devuelve todas las mesas libres para una franja horaria."""
         hora_fin = self.calcular_hora_fin(hora_inicio)
 
@@ -72,23 +74,31 @@ class DBManager:
                 AND (hora_inicio < ? AND hora_fin > ?)
                 {}
             )
-            ORDER BY capacidad DESC, id ASC
-        """.format("AND reserva_id != ?" if exclude_reserva_id else "")
-
+        """
+        
         params = [fecha_iso, hora_fin, hora_inicio]
         if exclude_reserva_id:
+            query = query.format("AND reserva_id != ?")
             params.append(exclude_reserva_id)
+        else:
+            query = query.format("")
+            
+        if ubicacion_id:
+            query += " AND mesas.ubicacion_id = ?"
+            params.append(ubicacion_id)
+            
+        query += " ORDER BY capacidad DESC, id ASC"
 
         with self._get_connection() as conn:
             cursor = conn.execute(query, tuple(params))
             return [{"id": fila[0], "capacidad": fila[1]} for fila in cursor.fetchall()]
 
-    def encontrar_combinacion_mesas_disponibles(self, fecha_iso, hora_inicio, personas, exclude_reserva_id=None):
+    def encontrar_combinacion_mesas_disponibles(self, fecha_iso, hora_inicio, personas, exclude_reserva_id=None, ubicacion_id=None):
         """
         Busca la mejor combinación de mesas libres que cubra el aforo solicitado.
         Criterio: menor exceso de capacidad y, a igualdad, menor número de mesas.
         """
-        mesas_libres = self._obtener_mesas_libres(fecha_iso, hora_inicio, exclude_reserva_id)
+        mesas_libres = self._obtener_mesas_libres(fecha_iso, hora_inicio, exclude_reserva_id, ubicacion_id)
         if not mesas_libres:
             return []
 
@@ -114,13 +124,13 @@ class DBManager:
 
         return mejor or []
 
-    def encontrar_mesa_disponible(self, fecha_iso, hora_inicio, personas):
+    def encontrar_mesa_disponible(self, fecha_iso, hora_inicio, personas, ubicacion_id=None):
         """
         Busca una mesa libre que quepa el número de personas.
         Utiliza lógica de solapamiento de intervalos:
         Una mesa está ocupada si (inicio_nueva < fin_existente) Y (fin_nueva > inicio_existente).
         """
-        combinacion = self.encontrar_combinacion_mesas_disponibles(fecha_iso, hora_inicio, personas)
+        combinacion = self.encontrar_combinacion_mesas_disponibles(fecha_iso, hora_inicio, personas, ubicacion_id=ubicacion_id)
         if len(combinacion) == 1:
             return combinacion[0]
         return None
@@ -165,13 +175,13 @@ class DBManager:
             print(f"[DB] Error al grabar reserva con mesas: {e}")
             return False
 
-    def crear_reserva_confirmada(self, fecha_iso, hora_inicio, personas, nombre, telefono, codigo_confirmacion):
+    def crear_reserva_confirmada(self, fecha_iso, hora_inicio, personas, nombre, telefono, codigo_confirmacion, ubicacion_id=None):
         """Crea directamente una reserva confirmada con asignación automática de mesas y código."""
         with self._write_lock:
             try:
-                mesas = self.encontrar_combinacion_mesas_disponibles(fecha_iso, hora_inicio, personas)
+                mesas = self.encontrar_combinacion_mesas_disponibles(fecha_iso, hora_inicio, personas, ubicacion_id=ubicacion_id)
                 if not mesas:
-                    alternativas = self.buscar_huecos_alternativos(fecha_iso, hora_inicio, personas)
+                    alternativas = self.buscar_huecos_alternativos(fecha_iso, hora_inicio, personas, ubicacion_id=ubicacion_id)
                     return {
                         "ok": False,
                         "reason": "sin_disponibilidad",
@@ -184,10 +194,10 @@ class DBManager:
                 with self._get_connection() as conn:
                     cursor = conn.execute(
                         """
-                        INSERT INTO reservas (fecha, hora, personas, nombre, telefono, estado, codigo_confirmacion, confirmado_en, creado_en)
-                        VALUES (?, ?, ?, ?, ?, 'confirmada', ?, datetime('now', 'localtime'), datetime('now', 'localtime'))
+                        INSERT INTO reservas (fecha, hora, personas, nombre, telefono, ubicacion_id, estado, codigo_confirmacion, confirmado_en, creado_en)
+                        VALUES (?, ?, ?, ?, ?, ?, 'confirmada', ?, datetime('now', 'localtime'), datetime('now', 'localtime'))
                         """,
-                        (fecha_iso, hora_inicio, personas, nombre, telefono, codigo_confirmacion)
+                        (fecha_iso, hora_inicio, personas, nombre, telefono, ubicacion_id, codigo_confirmacion)
                     )
                     reserva_id = cursor.lastrowid
 
@@ -214,7 +224,7 @@ class DBManager:
                 print(f"[DB] Error al crear reserva confirmada: {e}")
                 return {"ok": False, "reason": str(e)}
 
-    def buscar_huecos_alternativos(self, fecha_iso, hora_original, personas):
+    def buscar_huecos_alternativos(self, fecha_iso, hora_original, personas, ubicacion_id=None):
         """Busca huecos donde haya combinación de mesas disponible."""
         formato_hora = "%H:%M"
         hora_dt = datetime.strptime(hora_original, formato_hora)
@@ -224,7 +234,7 @@ class DBManager:
             nueva_hora_dt = hora_dt + timedelta(minutes=30 * i)
             nueva_hora = nueva_hora_dt.strftime(formato_hora)
 
-            if self.encontrar_combinacion_mesas_disponibles(fecha_iso, nueva_hora, personas):
+            if self.encontrar_combinacion_mesas_disponibles(fecha_iso, nueva_hora, personas, ubicacion_id=ubicacion_id):
                 huecos_disponibles.append(nueva_hora)
                 if len(huecos_disponibles) >= 3:
                     break
@@ -300,13 +310,13 @@ class DBManager:
             print(f"[DB] Error al cancelar reserva: {e}")
             return False
 
-    def modificar_reserva_confirmada(self, reserva_id, nueva_fecha, nueva_hora, nuevas_personas, nuevo_codigo):
+    def modificar_reserva_confirmada(self, reserva_id, nueva_fecha, nueva_hora, nuevas_personas, nuevo_codigo, nueva_ubicacion=None):
         """
         Modifica directamente una reserva existente con nuevos datos, reasigna mesas y la mantiene confirmada.
         """
         with self._write_lock:
             try:
-                mesas = self.encontrar_combinacion_mesas_disponibles(nueva_fecha, nueva_hora, nuevas_personas, exclude_reserva_id=reserva_id)
+                mesas = self.encontrar_combinacion_mesas_disponibles(nueva_fecha, nueva_hora, nuevas_personas, exclude_reserva_id=reserva_id, ubicacion_id=nueva_ubicacion)
                 if not mesas:
                     return False
                 hora_fin = self.calcular_hora_fin(nueva_hora)
@@ -316,10 +326,10 @@ class DBManager:
                     conn.execute(
                         """
                         UPDATE reservas 
-                        SET fecha = ?, hora = ?, personas = ?, estado = 'confirmada', codigo_confirmacion = ?, confirmado_en = datetime('now', 'localtime')
+                        SET fecha = ?, hora = ?, personas = ?, ubicacion_id = COALESCE(?, ubicacion_id), estado = 'confirmada', codigo_confirmacion = ?, confirmado_en = datetime('now', 'localtime')
                         WHERE id = ?
                         """,
-                        (nueva_fecha, nueva_hora, nuevas_personas, nuevo_codigo, reserva_id)
+                        (nueva_fecha, nueva_hora, nuevas_personas, nueva_ubicacion, nuevo_codigo, reserva_id)
                     )
                     conn.execute("DELETE FROM reservas_mesas WHERE reserva_id = ?", (reserva_id,))
                     for mesa_id in mesa_ids:
