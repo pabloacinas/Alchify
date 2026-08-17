@@ -16,5 +16,5 @@
 - [x] Hito 6 — Migración de tests a PostgreSQL.
   - [x] Fixtures seguras con `TEST_DATABASE_URL` y pruebas iniciales PostgreSQL.
   - [x] Migrar las suites SQLite restantes y completar pruebas de concurrencia, rollback y restricciones.
-- [ ] Hito 7 — Eliminación definitiva de SQLite.
+- [x] Hito 7 — Eliminación definitiva de SQLite.
 - [ ] Hitos 8 al 11 — Imagen de producción, stack completo, Cloud Run y cierre.

@@ -428,9 +428,7 @@ class GestorReservas:
                     exito = bool(resultado_modificacion.get("ok"))
                     nuevo_codigo = resultado_modificacion.get("codigo_confirmacion") or nuevo_codigo
                 else:
-                    # Compatibilidad temporal con el DBManager SQLite durante
-                    # la migración de las suites antiguas.
-                    exito = bool(resultado_modificacion)
+                    exito = False
                 if exito:
                     from alchify.messaging.service import enviar_comprobante_reserva_async
                     enviar_comprobante_reserva_async(

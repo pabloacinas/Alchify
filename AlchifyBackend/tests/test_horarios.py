@@ -7,7 +7,7 @@ class TestHorarios(unittest.TestCase):
 
     def setUp(self):
         # Estos casos solo validan reglas de calendario y cocina; no necesitan
-        # una base de datos ni un gestor SQLite auxiliar.
+        # una base de datos ni un gestor auxiliar.
         self.gestor = GestorReservas(llm_client=None)
 
     def obtener_proximo_dia(self, nombre_dia):

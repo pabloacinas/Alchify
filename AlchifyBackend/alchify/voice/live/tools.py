@@ -353,9 +353,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 exito_mod = bool(resultado_modificacion.get("ok"))
                 nuevo_codigo = resultado_modificacion.get("codigo_confirmacion") or nuevo_codigo
             else:
-                # Compatibilidad temporal con el DBManager SQLite durante la
-                # migración de los tests legacy.
-                exito_mod = bool(resultado_modificacion)
+                exito_mod = False
             if exito_mod:
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 from alchify.messaging.service import enviar_comprobante_reserva_async
