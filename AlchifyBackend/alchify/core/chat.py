@@ -3,7 +3,7 @@
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.llm.chat import generar_respuesta_stream
-from alchify.reservas import GestorReservas
+from alchify.reservations import GestorReservas
 
 
 def procesar_turno(msg, cliente, carta_md, markdown_horario, gestor, historial, logger=None):

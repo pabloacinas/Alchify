@@ -10,7 +10,7 @@ from datetime import datetime
 
 from alchify.config import Config
 from alchify.main import crear_system_prompt
-from alchify.reservas import GestorReservas
+from alchify.reservations import GestorReservas
 from alchify.voice.live.client import crear_configuracion_live, obtener_cliente_live
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 from alchify.voice.live.session import GeminiLiveSession

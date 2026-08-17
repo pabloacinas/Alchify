@@ -3,7 +3,7 @@
 import asyncio
 
 from alchify.config import Config
-from alchify.reservas import GestorReservas
+from alchify.reservations import GestorReservas
 from alchify.voice.local_audio import MicrofonoStream, ReproductorPCM
 
 from .client import crear_configuracion_live, obtener_cliente_live

@@ -1,37 +1,15 @@
 import json
-import os
 import re
 import secrets
 import string
 from datetime import datetime, timedelta
 
-from alchify.database.db_manager import DBManager
 from alchify.config import Config
 from alchify.llm.chat import generar_respuesta
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
-from restaurant.config import (
-    CLOSED_WEEKDAYS,
-    DINNER_END,
-    DINNER_START,
-    LOCATIONS,
-    LUNCH_END,
-    LUNCH_START,
-    RESERVATION_FAREWELL,
-)
-
-
-class ServicioReservasReal:
-    def __init__(self):
-        base_dir = os.path.dirname(__file__)
-        db_path = os.path.join(base_dir, Config.DB_SQLITE_PATH)
-        schema_path = os.path.join(base_dir, Config.SCHEMA_SQL_PATH)
-        self.db = DBManager(db_path, schema_path)
-
-    def normalizar_fecha(self, fecha_str):
-        try:
-            return datetime.strptime(fecha_str, "%d/%m/%Y").strftime("%Y-%m-%d")
-        except Exception:
-            return fecha_str
+from alchify.reservations.service import ServicioReservasReal
+from alchify.reservations.validators import fecha_es_abierta, hora_en_horario_cocina
+from restaurant.config import LOCATIONS, RESERVATION_FAREWELL
 
 
 class GestorReservas:
@@ -70,32 +48,13 @@ class GestorReservas:
         """
         Valida si una hora está dentro de los turnos configurados de comida o cena.
         """
-        try:
-            h, m = map(int, hora_str.split(":"))
-            total_minutos = h * 60 + m
-
-            inicio_comida = sum(int(valor) * factor for valor, factor in zip(LUNCH_START.split(":"), (60, 1)))
-            fin_comida = sum(int(valor) * factor for valor, factor in zip(LUNCH_END.split(":"), (60, 1)))
-            inicio_cena = sum(int(valor) * factor for valor, factor in zip(DINNER_START.split(":"), (60, 1)))
-            fin_cena = sum(int(valor) * factor for valor, factor in zip(DINNER_END.split(":"), (60, 1)))
-            comida = inicio_comida <= total_minutos <= fin_comida
-            cena = inicio_cena <= total_minutos <= fin_cena
-
-            return comida or cena
-        except Exception:
-            return False
+        return hora_en_horario_cocina(hora_str)
 
     def es_fecha_valida(self, fecha_str):
         """
         Comprueba si el restaurante está abierto ese día.
         """
-        try:
-            # fecha_str es "dd/mm/yyyy"
-            dt = datetime.strptime(fecha_str, "%d/%m/%Y")
-            # weekday(): Monday=0, Tuesday=1, ...
-            return dt.weekday() not in CLOSED_WEEKDAYS
-        except Exception:
-            return True
+        return fecha_es_abierta(fecha_str)
 
     def detectar_intencion(self, mensaje):
         msg = mensaje.lower().strip()
