@@ -67,7 +67,7 @@ class Config:
     # =========================
     # Gemini Live usa PCM16 mono: entrada a 16 kHz y salida a 24 kHz.
     LIVE_LANGUAGE = os.getenv("GEMINI_LIVE_LANGUAGE", "es-ES")
-    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Charon")
+    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Umbriel")
     LIVE_INPUT_SAMPLE_RATE = 16000
     LIVE_OUTPUT_SAMPLE_RATE = 24000
     LIVE_INPUT_CHUNK_MS = 20
