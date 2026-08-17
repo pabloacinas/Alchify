@@ -1,0 +1,183 @@
+"""Servidor de telefonía para Alchi (Twilio Voice + Media Streams con Gemini Live).
+
+Permite recibir una llamada telefónica real (a través de un número de Twilio) y
+conversar con el asistente Alchi en tiempo real mediante Gemini Live.
+
+Arquitectura:
+    Móvil → Twilio (número) → POST /voice (TwiML) → WebSocket /media
+    → Gemini Live (audio bidireccional en streaming) → Twilio → Móvil
+
+Este servidor se expone a internet con ngrok para la demo:
+
+    uvicorn alchify.telephony.server:app --port 5050
+    ngrok http 5050
+    # y se configura el webhook de Voz del número de Twilio a https://<ngrok>/voice
+"""
+import asyncio
+import json
+import time
+import traceback
+from pathlib import Path
+
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import PlainTextResponse
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+from alchify.config import Config
+from alchify.core.context import cargar_contexto_restaurante
+from alchify.llm.client import obtener_cliente
+from alchify.database.db_manager import DBManager
+from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
+from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
+import unicodedata
+from datetime import datetime
+
+
+# =========================
+# Carga el contexto actual de carta y horario desde los PDF del restaurante.
+# =========================
+
+CLIENTE = obtener_cliente()
+CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
+
+
+# Instancia de DBManager para el webhook de WhatsApp
+DB_WHATSAPP = DBManager(Config.DB_SQLITE_PATH, Config.SCHEMA_SQL_PATH)
+
+
+def _log(msg):
+    print(f"[{time.strftime('%H:%M:%S')}] [TELEFONIA SERVER] {msg}", flush=True)
+
+
+
+
+
+# =========================
+# FastAPI: webhook TwiML + WebSocket de audio + WhatsApp reply
+# =========================
+
+app = FastAPI()
+
+
+def _normalizar_texto(texto):
+    """Normaliza texto eliminando acentos y pasando a mayúsculas."""
+    if not texto:
+        return ""
+    nfkd = unicodedata.normalize('NFD', texto.strip())
+    sin_acentos = ''.join(c for c in nfkd if unicodedata.category(c) != 'Mn')
+    return sin_acentos.upper()
+
+
+@app.api_route("/whatsapp/reply", methods=["GET", "POST"])
+async def whatsapp_reply(request: Request):
+    """Webhook que Twilio invoca cuando el usuario responde al WhatsApp de reserva.
+    
+    Procesa la palabra CANCELAR para anular una reserva activa directamente en la base de datos.
+    Configurar en Twilio: Messaging > WhatsApp Sandbox > "When a message comes in" → https://<ngrok>/whatsapp/reply
+    """
+    form = await request.form()
+    numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
+    body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
+    respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR"
+    
+    _log(f"[WhatsApp Reply] De: {numero_raw} | Texto: {body!r} | Normalizado: {respuesta_texto}")
+
+    # Buscar reserva activa/confirmada por teléfono
+    reserva = DB_WHATSAPP.obtener_reserva_activa_por_telefono(numero_raw)
+    
+    # Extraer número destino para respuestas
+    destino = numero_raw  # ya viene en formato "whatsapp:+34..."
+    
+    if any(palabra in respuesta_texto for palabra in ["CANCELAR", "ANULAR"]):
+        if not reserva:
+            _log("[WhatsApp Reply] No hay reserva activa para cancelar.")
+            whatsapp_enviar_directo(destino, "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")
+            return PlainTextResponse("")
+        
+        exito = DB_WHATSAPP.cancelar_reserva(reserva["id"])
+        if exito:
+            _log(f"[WhatsApp Reply] Reserva cancelada: {reserva['nombre']}")
+            enviar_cancelacion_async(reserva["telefono"])
+        else:
+            whatsapp_enviar_directo(destino,
+                "Ha ocurrido un error al cancelar tu reserva. Llámanos para solucionarlo."
+            )
+            _log("[WhatsApp Reply] Error al cancelar reserva.")
+    else:
+        _log(f"[WhatsApp Reply] Texto no reconocido: {body!r}")
+        if reserva:
+            whatsapp_enviar_directo(destino,
+                "Tu reserva ya está confirmada. Si deseas anularla, responde CANCELAR. Para otras gestiones, llámanos por teléfono."
+            )
+        else:
+            whatsapp_enviar_directo(destino,
+                "No hemos entendido tu mensaje y no encontramos una reserva activa para tu teléfono. Para realizar una reserva, llámanos."
+            )
+    
+    return PlainTextResponse("")
+
+
+
+def _twiml_stream(host, telefono):
+    """Devuelve el TwiML que ordena a Twilio abrir el stream de audio bidireccional."""
+    wss_url = f"wss://{host}/media"
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<Response>"
+        f"<Connect><Stream url=\"{wss_url}\">"
+        f"<Parameter name=\"telefono\" value=\"{telefono}\" />"
+        "</Stream></Connect>"
+        "</Response>"
+    )
+
+
+@app.api_route("/voice", methods=["GET", "POST"])
+async def voice(request: Request):
+    """Webhook que Twilio invoca cuando entra una llamada."""
+    if request.method == "POST":
+        form = await request.form()
+        telefono = form.get("From") or form.get("Caller")
+    else:
+        telefono = request.query_params.get("From") or request.query_params.get("Caller")
+        
+    if not telefono:
+        telefono = "desconocido"
+    
+    host = Config.TELEFONIA_PUBLIC_HOST or request.url.hostname
+    _log(f"Llamada entrante de {telefono}; respondiendo TwiML con stream a wss://{host}/media")
+    return PlainTextResponse(_twiml_stream(host, telefono), media_type="application/xml")
+
+
+@app.websocket("/media")
+async def media(ws: WebSocket):
+    """Canal de audio en tiempo real con Twilio (Media Streams y Gemini Live)."""
+    await ws.accept()
+
+    try:
+        from .live import gestionar_media_live
+    except ImportError:
+        from .live import gestionar_media_live
+    try:
+        await gestionar_media_live(
+            ws,
+            CLIENTE,
+            CARTA_MD,
+            HORARIO_MD,
+            logger=_log,
+        )
+    except WebSocketDisconnect:
+        _log("WebSocket Live desconectado.")
+    except Exception:
+        _log("Error en el WebSocket Live:\n" + traceback.format_exc())
+    finally:
+        try:
+            await ws.close()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=Config.TELEFONIA_PORT)

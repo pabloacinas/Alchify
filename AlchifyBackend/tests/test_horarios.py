@@ -1,0 +1,149 @@
+import unittest
+import os
+import sys
+import gc
+import shutil
+import tempfile
+from datetime import datetime, timedelta
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from alchify.reservations import GestorReservas
+from alchify.database import DBManager
+
+class TestHorarios(unittest.TestCase):
+
+    def setUp(self):
+        # PU-03: Aislando DB
+        self.tmp_dir = tempfile.mkdtemp()
+        self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
+        self.schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
+        
+        self.db = DBManager(self.db_path, self.schema_path)
+        
+        self.gestor = GestorReservas()
+        self.gestor.servicio.db = self.db
+
+    def tearDown(self):
+        self.db = None
+        self.gestor = None
+        gc.collect()
+        shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
+    def obtener_proximo_dia(self, nombre_dia):
+        """
+        Auxiliar para obtener una fecha que caiga en un día específico de la semana.
+        Monday=0, Tuesday=1, Wednesday=2, Thursday=3, Friday=4, Saturday=5, Sunday=6
+        """
+        dias = {
+            "lunes": 0, "martes": 1, "miercoles": 2, "miércoles": 2,
+            "jueves": 3, "viernes": 4, "sabado": 5, "sábado": 5, "domingo": 6
+        }
+        objetivo = dias[nombre_dia.lower()]
+        hoy = datetime.now()
+        for i in range(0, 8):
+            futuro = hoy + timedelta(days=i)
+            if futuro.weekday() == objetivo:
+                return futuro.strftime("%d/%m/%Y")
+        return None
+
+    # -----------------------
+    # TEST HORARIOS COCINA
+    # -----------------------
+
+    def test_hora_comida_valida(self):
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno(f"quiero reservar el {fecha_ok}")
+        self.gestor.procesar_turno("a las 14:00")
+        self.assertEqual(self.gestor.datos["hora"], "14:00")
+        self.assertNotEqual(self.gestor.estado, "PIDIENDO_HORA")
+
+    def test_hora_comida_limite_inferior(self):
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 13:00")
+        self.assertEqual(self.gestor.datos["hora"], "13:00")
+
+    def test_hora_comida_limite_superior(self):
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 15:30")
+        self.assertEqual(self.gestor.datos["hora"], "15:30")
+
+    def test_hora_comida_invalida_tarde(self):
+        # 16:00 está fuera (cierra 15:30)
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        respuesta = self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 16:00")
+        self.assertIn("cocina está cerrada", respuesta)
+        self.assertIsNone(self.gestor.datos["hora"])
+
+    def test_hora_cena_valida(self):
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 21:00")
+        self.assertEqual(self.gestor.datos["hora"], "21:00")
+
+    def test_hora_cena_limite_inferior(self):
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 20:30")
+        self.assertEqual(self.gestor.datos["hora"], "20:30")
+
+    def test_hora_cena_limite_superior(self):
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 23:00")
+        self.assertEqual(self.gestor.datos["hora"], "23:00")
+
+    def test_hora_cena_invalida_noche(self):
+        # 23:30 está fuera (cierra 23:00)
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        respuesta = self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 23:30")
+        self.assertIn("cocina está cerrada", respuesta)
+        self.assertIsNone(self.gestor.datos["hora"])
+
+    def test_hora_invalida_entre_turnos(self):
+        # 18:00 está entre comida y cena
+        fecha_ok = self.obtener_proximo_dia("miercoles")
+        respuesta = self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 18:00")
+        self.assertIn("cocina está cerrada", respuesta)
+        self.assertIsNone(self.gestor.datos["hora"])
+
+    # -----------------------
+    # TEST DÍAS DE CIERRE
+    # -----------------------
+
+    def test_reserva_lunes_cerrado(self):
+        fecha_lunes = self.obtener_proximo_dia("lunes")
+        respuesta = self.gestor.procesar_turno(f"quiero reservar para el {fecha_lunes}")
+        self.assertIn("permanece cerrado los lunes y martes", respuesta)
+        self.assertIsNone(self.gestor.datos["fecha"])
+
+    def test_reserva_martes_cerrado(self):
+        fecha_martes = self.obtener_proximo_dia("martes")
+        respuesta = self.gestor.procesar_turno(f"quiero reservar para el {fecha_martes}")
+        self.assertIn("permanece cerrado los lunes y martes", respuesta)
+        self.assertIsNone(self.gestor.datos["fecha"])
+
+    def test_reserva_miercoles_abierto(self):
+        fecha_miercoles = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno(f"quiero reservar para el {fecha_miercoles}")
+        self.assertEqual(self.gestor.datos["fecha"], fecha_miercoles)
+
+    def test_detecta_dia_suelto_en_frase(self):
+        fecha_miercoles = self.obtener_proximo_dia("miercoles")
+        self.gestor.procesar_turno("quiero reservar para el miercoles")
+        self.assertEqual(self.gestor.datos["fecha"], fecha_miercoles)
+
+    def test_detecta_dia_suelto_como_respuesta(self):
+        fecha_jueves = self.obtener_proximo_dia("jueves")
+        self.gestor.procesar_turno("quiero reservar")
+        self.gestor.procesar_turno("jueves")
+        self.assertEqual(self.gestor.datos["fecha"], fecha_jueves)
+
+    # -----------------------
+    # TEST ALTERNATIVAS
+    # -----------------------
+
+    def test_alternativas_dentro_de_horario(self):
+        self.gestor.procesar_turno("mañana a las 15:15 para 100 personas")
+        
+        for alt in self.gestor.alternativas:
+            self.assertTrue(self.gestor.es_hora_en_horario_cocina(alt), f"Alternativa {alt} fuera de horario")
+
+if __name__ == "__main__":
+    unittest.main()
