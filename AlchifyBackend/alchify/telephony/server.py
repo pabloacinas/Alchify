@@ -15,7 +15,6 @@ Este servidor se expone a internet con ngrok para la demo:
 """
 import asyncio
 import json
-import os
 import time
 import traceback
 from pathlib import Path
@@ -26,29 +25,21 @@ from fastapi.responses import PlainTextResponse
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 from alchify.config import Config
+from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
 from alchify.database.db_manager import DBManager
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
-from restaurant.config import MENU_CACHE_PATH, SCHEDULE_CACHE_PATH
 import unicodedata
 from datetime import datetime
 
 
 # =========================
-# Carga de contexto (carta + horario) una sola vez al arrancar
+# Carga el contexto actual de carta y horario desde los PDF del restaurante.
 # =========================
 
-def _cargar_md(ruta_cache):
-    if os.path.exists(ruta_cache):
-        with open(ruta_cache, "r", encoding="utf-8") as f:
-            return f.read()
-    return ""
-
-
 CLIENTE = obtener_cliente()
-CARTA_MD = _cargar_md(str(MENU_CACHE_PATH))
-HORARIO_MD = _cargar_md(str(SCHEDULE_CACHE_PATH))
+CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
 
 
 # Instancia de DBManager para el webhook de WhatsApp

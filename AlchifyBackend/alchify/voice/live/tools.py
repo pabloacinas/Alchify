@@ -5,6 +5,7 @@ from google.genai import types
 from alchify.config import Config
 from alchify.reservations.validators import (
     normalizar_ubicacion,
+    validar_fecha_live as _validar_fecha,
     validar_fecha_hora_live as _validar_fecha_y_hora,
     validar_personas as _validar_personas,
 )
@@ -15,7 +16,7 @@ def obtener_herramientas_live():
     declaraciones = [
         types.FunctionDeclaration(
             name="comprobar_disponibilidad",
-            description="Comprueba si hay mesas libres en el restaurante para una fecha, hora y número de personas. ESTRICTAMENTE PROHIBIDO: Nunca invoques esta herramienta con fechas, horas o número de personas inventadas o de ejemplo (como 21:00 o 2 personas). Si el cliente no ha dicho explícitamente la fecha, la hora o el número de comensales, deja esos campos en null o vacíos en lugar de inventarlos.",
+            description="Comprueba si una fecha permite reservas y, si se indican también hora, personas y ubicación, si hay mesas libres. En cuanto el cliente diga una fecha, invócala aunque falten otros datos para descartar de inmediato días cerrados o pasados. ESTRICTAMENTE PROHIBIDO: Nunca inventes fechas, horas o número de personas; deja los campos no dichos en null o vacíos.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -56,19 +57,20 @@ def obtener_herramientas_live():
         ),
         types.FunctionDeclaration(
             name="cancelar_reserva",
-            description="Cancela de forma definitiva una reserva existente tras pedir confirmación al cliente. Debe identificarse mediante su código alfanumérico o habiéndose confirmado los datos de la reserva consultada previamente.",
+            description="Cancela de forma definitiva una reserva existente SOLO después de resumir sus datos y recibir una confirmación verbal explícita del cliente. Debe identificarse mediante su código alfanumérico o habiéndose confirmado los datos de la reserva consultada previamente.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
                     "codigo": {"type": "string", "description": "Código de confirmación de la reserva que se desea cancelar"},
-                    "nombre": {"type": "string", "description": "Nombre del titular si no dispone de código, pero solo tras haber verificado con consultar_reserva qué reserva concreta es"}
+                    "nombre": {"type": "string", "description": "Nombre del titular si no dispone de código, pero solo tras haber verificado con consultar_reserva qué reserva concreta es"},
+                    "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true únicamente después de que el cliente haya confirmado explícitamente la cancelación tras escuchar el resumen de la reserva."}
                 },
-                "required": ["codigo"]
+                "required": ["datos_confirmados"]
             }
         ),
         types.FunctionDeclaration(
             name="modificar_reserva",
-            description="Modifica una reserva existente (cambia fecha, hora o número de personas) tras confirmar los nuevos datos con el cliente. Al ejecutarse, se actualiza la reserva y se envía el comprobante modificado con su código al teléfono del cliente.",
+            description="Modifica una reserva existente SOLO después de comprobar disponibilidad, resumir los nuevos datos y recibir una confirmación verbal explícita del cliente. Al ejecutarse, se actualiza la reserva y se envía el comprobante modificado con su código al teléfono del cliente.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -76,9 +78,10 @@ def obtener_herramientas_live():
                     "fecha": {"type": "string", "description": "Nueva fecha en formato YYYY-MM-DD"},
                     "hora": {"type": "string", "description": "Nueva hora en formato HH:MM"},
                     "personas": {"type": "integer", "description": "Nuevo número de personas"},
-                    "ubicacion": {"type": "string", "description": "Nueva zona del restaurante elegida por el cliente (comedor o terraza) opcional"}
+                    "ubicacion": {"type": "string", "description": "Nueva zona del restaurante elegida por el cliente (comedor o terraza) opcional"},
+                    "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true únicamente después de que el cliente haya confirmado explícitamente los nuevos datos resumidos."}
                 },
-                "required": ["codigo", "fecha", "hora", "personas"]
+                "required": ["codigo", "fecha", "hora", "personas", "datos_confirmados"]
             }
         )
     ]
@@ -101,6 +104,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if not fecha_iso or fecha_iso.lower() in ["null", "none", "indefinida", "desconocida", "0000-00-00", "empty"]:
             faltantes.append("la fecha")
             fecha_iso = None
+        else:
+            ok_fecha, fecha_o_error = _validar_fecha(fecha_iso)
+            if not ok_fecha:
+                return {"disponible": False, "razon": fecha_o_error}
         if not hora or hora.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
             faltantes.append("la hora")
             hora = None
@@ -250,14 +257,22 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {"error": str(e)}
 
     elif nombre == "cancelar_reserva":
+        if not args.get("datos_confirmados"):
+            return {
+                "exito": False,
+                "razon": "PROHIBIDO CANCELAR TODAVÍA. Resume al cliente la reserva que se va a cancelar y pregunta si confirma la cancelación. Espera una respuesta afirmativa explícita antes de volver a llamar a esta herramienta con datos_confirmados=true.",
+            }
+
         codigo = str(args.get("codigo") or "").strip().upper()
         nombre_buscar = str(args.get("nombre") or "").strip()
         try:
             reserva_id = None
+            reserva = None
             if codigo:
                 res = db.obtener_reserva_por_codigo(codigo)
                 if res:
                     reserva_id = res["id"]
+                    reserva = res
                 else:
                     return {"exito": False, "mensaje": f"No se ha encontrado ninguna reserva activa con código {codigo}."}
             elif nombre_buscar:
@@ -267,17 +282,29 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 if len(res_lista) > 1:
                     return {"exito": False, "mensaje": f"Hay {len(res_lista)} reservas diferentes a nombre de {nombre_buscar}. Es imprescindible indicar el código para cancelar la correcta."}
                 reserva_id = res_lista[0]["id"]
+                reserva = res_lista[0]
             else:
                 return {"exito": False, "mensaje": "Se requiere el código para cancelar una reserva."}
             
             exito_canc = db.cancelar_reserva(reserva_id)
             if exito_canc:
-                return {"exito": True, "mensaje": "La reserva ha sido cancelada correctamente."}
+                from alchify.messaging.service import enviar_cancelacion_async
+
+                enviar_cancelacion_async(reserva["telefono"])
+                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
+                msg_envio = "WhatsApp" if es_wa else "SMS"
+                return {"exito": True, "mensaje": f"La reserva ha sido cancelada correctamente. Se ha enviado el resguardo de cancelación por {msg_envio}."}
             return {"exito": False, "mensaje": "No se pudo completar la cancelación en el sistema."}
         except Exception as e:
             return {"error": str(e)}
 
     elif nombre == "modificar_reserva":
+        if not args.get("datos_confirmados"):
+            return {
+                "exito": False,
+                "razon": "PROHIBIDO MODIFICAR TODAVÍA. Primero comprueba la disponibilidad, resume al cliente todos los nuevos datos y pregunta si confirma el cambio. Espera una respuesta afirmativa explícita antes de volver a llamar a esta herramienta con datos_confirmados=true.",
+            }
+
         codigo = str(args.get("codigo") or "").strip().upper()
         fecha_iso = args.get("fecha")
         hora = args.get("hora")

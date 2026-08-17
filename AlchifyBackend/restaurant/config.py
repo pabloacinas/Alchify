@@ -18,11 +18,6 @@ LOCATIONS = (
 
 RESERVATION_DURATION_HOURS = 1
 MAX_PARTY_SIZE = 40
-CLOSED_WEEKDAYS = (0, 1)  # lunes, martes
-LUNCH_START = "13:00"
-LUNCH_END = "15:30"
-DINNER_START = "20:30"
-DINNER_END = "23:00"
 
 RESOURCES_DIR = Path(__file__).resolve().parent / "resources"
 MENU_PDF_PATH = RESOURCES_DIR / "carta.pdf"
@@ -31,8 +26,33 @@ SCHEDULE_PDF_PATH = RESOURCES_DIR / "horario.pdf"
 SCHEDULE_CACHE_PATH = RESOURCES_DIR / "horario_cache.md"
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 GREETING_AUDIO_BY_VOICE = {
+    "achernar": ASSETS_DIR / "greeting_achernar.wav",
+    "achird": ASSETS_DIR / "greeting_achird.wav",
+    "algenib": ASSETS_DIR / "greeting_algenib.wav",
+    "algieba": ASSETS_DIR / "greeting_algieba.wav",
+    "alnilam": ASSETS_DIR / "greeting_alnilam.wav",
+    "aoede": ASSETS_DIR / "greeting_aoede.wav",
+    "callirrhoe": ASSETS_DIR / "greeting_callirrhoe.wav",
     "charon": ASSETS_DIR / "greeting_charon.wav",
+    "despina": ASSETS_DIR / "greeting_despina.wav",
+    "erinome": ASSETS_DIR / "greeting_erinome.wav",
+    "fenrir": ASSETS_DIR / "greeting_fenrir.wav",
+    "gacrux": ASSETS_DIR / "greeting_gacrux.wav",
+    "kore": ASSETS_DIR / "greeting_kore.wav",
+    "laomedeia": ASSETS_DIR / "greeting_laomedeia.wav",
+    "leda": ASSETS_DIR / "greeting_leda.wav",
+    "orus": ASSETS_DIR / "greeting_orus.wav",
+    "puck": ASSETS_DIR / "greeting_puck.wav",
+    "pulcherrima": ASSETS_DIR / "greeting_pulcherrima.wav",
+    "rasalgethi": ASSETS_DIR / "greeting_rasalgethi.wav",
+    "sadachbia": ASSETS_DIR / "greeting_sadachbia.wav",
+    "sadaltager": ASSETS_DIR / "greeting_sadaltager.wav",
+    "schedar": ASSETS_DIR / "greeting_schedar.wav",
+    "sulafat": ASSETS_DIR / "greeting_sulafat.wav",
     "umbriel": ASSETS_DIR / "greeting_umbriel.wav",
+    "vindemiatrix": ASSETS_DIR / "greeting_vindemiatrix.wav",
+    "zephyr": ASSETS_DIR / "greeting_zephyr.wav",
+    "zubenelgenubi": ASSETS_DIR / "greeting_zubenelgenubi.wav",
 }
 
 

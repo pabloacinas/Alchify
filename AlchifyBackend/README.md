@@ -5,7 +5,7 @@ Backend del asistente conversacional para un restaurante. El núcleo reutilizabl
 ## Estructura
 
 - `alchify/`: LLM, reservas, voz, telefonía y SQLite.
-- `restaurant/config.py`: nombre, saludo, horarios, zonas, límites y textos de marca.
+- `restaurant/config.py`: nombre, saludo, zonas, límites y textos de marca. El horario operativo se lee de `restaurant/resources/horario.pdf`.
 - `restaurant/resources/`: carta y horario del restaurante.
 - `restaurant/assets/`: audios propios de telefonía.
 - `database/`: bases SQLite generadas en runtime (no versionadas).

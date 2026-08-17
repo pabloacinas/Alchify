@@ -9,6 +9,7 @@ from alchify.llm.chat import generar_respuesta
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import fecha_es_abierta, hora_en_horario_cocina
+from restaurant.schedule import closed_days_text
 from restaurant.config import LOCATIONS, RESERVATION_FAREWELL
 
 
@@ -153,10 +154,10 @@ class GestorReservas:
 
         self.actualizar_estado()
 
-        # 1. Validar si el día está abierto (Lunes/Martes cerrado)
+        # 1. Validar si el día está abierto según el horario del restaurante.
         if self.datos["fecha"] and not self.es_fecha_valida(self.datos["fecha"]):
             self.ultima_respuesta_sistema = (
-                "Lo siento, el restaurante permanece cerrado los lunes y martes. "
+                f"Lo siento, el restaurante permanece cerrado los {closed_days_text()}. "
                 "¿Qué otro día te vendría bien?"
             )
             self.datos["fecha"] = None
@@ -325,6 +326,7 @@ class GestorReservas:
             if any(p in msg_lower for p in ["si", "sí", "vale", "ok", "confirmar", "perfecto", "claro"]):
                 exito = self.servicio.db.cancelar_reserva(self.reserva_mc["id"])
                 if exito:
+                    enviar_cancelacion_async(self.reserva_mc["telefono"])
                     self.reset()
                     self.ultima_accion = "CANCELACION_CONFIRMADA"
                     return "Tu reserva ha sido cancelada correctamente. ¡Esperamos verte en otra ocasión, hasta pronto!"

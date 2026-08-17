@@ -5,11 +5,7 @@ from zoneinfo import ZoneInfo
 
 from restaurant.config import (
     ASSISTANT_NAME,
-    DINNER_END,
-    DINNER_START,
     LOCATIONS,
-    LUNCH_END,
-    LUNCH_START,
     RESTAURANT_NAME,
 )
 
@@ -55,8 +51,7 @@ Contexto menú:
 
 Reglas de horario y reservas:
 - Distingue horario de apertura del restaurante y horario de cocina.
-- Si preguntan por "cenas", da el horario de cenas ({DINNER_START}-{DINNER_END}).
-- Si preguntan por "comidas", da el horario de comidas ({LUNCH_START}-{LUNCH_END}).
+- Para cualquier pregunta de horario, consulta el contexto horario anterior y no uses datos externos.
 - Si preguntan por "horario" general, da ambos de forma corta.
 - Las reservas solo se realizan en horario de cocina.
 - Si el usuario indica que desea hacer una reserva, atiéndele guiándole con la toma de datos necesarios (fecha, hora, número de comensales) de forma amable y fluida.
