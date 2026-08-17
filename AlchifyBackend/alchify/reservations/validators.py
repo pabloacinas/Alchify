@@ -52,9 +52,12 @@ def validar_fecha_hora_live(fecha_iso, hora, ahora=None):
         return False, "Faltan la fecha o la hora por especificar."
     try:
         fecha = datetime.strptime(fecha_iso, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return False, "El formato de fecha no es válido (debe ser YYYY-MM-DD)."
+    try:
         horas, minutos = map(int, str(hora).split(":"))
     except (TypeError, ValueError):
-        return False, "El formato de fecha u hora no es válido (fecha YYYY-MM-DD, hora HH:MM)."
+        return False, "El formato de hora no es válido (debe ser HH:MM)."
 
     ahora = ahora or datetime.now()
     if fecha.date() < ahora.date():

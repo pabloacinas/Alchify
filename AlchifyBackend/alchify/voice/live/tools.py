@@ -3,77 +3,12 @@ from datetime import datetime
 from google.genai import types
 
 from alchify.config import Config
-from restaurant.config import (
-    CLOSED_WEEKDAYS,
-    DINNER_END,
-    DINNER_START,
-    LOCATIONS,
-    LUNCH_END,
-    LUNCH_START,
-    MAX_PARTY_SIZE,
+from alchify.reservations.validators import (
+    normalizar_ubicacion,
+    validar_fecha_hora_live as _validar_fecha_y_hora,
+    validar_personas as _validar_personas,
 )
-
-def _validar_personas(personas):
-    try:
-        p = int(personas)
-        if p <= 0:
-            return False, "El número de personas debe ser un entero mayor que cero (mínimo 1 persona)."
-        if p > MAX_PARTY_SIZE:
-            return False, f"Para grupos mayores a {MAX_PARTY_SIZE} personas por favor consulta directamente con gerencia del restaurante."
-        return True, p
-    except Exception:
-        return False, "El número de personas proporcionado no es numérico."
-
-def _validar_fecha_y_hora(fecha_iso, hora):
-    if not fecha_iso or not hora:
-        return False, "Faltan la fecha o la hora por especificar."
-    try:
-        dt = datetime.strptime(fecha_iso, "%Y-%m-%d")
-    except ValueError:
-        return False, "El formato de fecha no es válido (debe ser YYYY-MM-DD)."
-    
-    ahora = datetime.now()
-    if dt.date() < ahora.date():
-        return False, "No se pueden tramitar ni comprobar reservas en fechas pasadas."
-    
-    try:
-        h, m = map(int, str(hora).split(":"))
-    except Exception:
-        return False, "El formato de hora no es válido (debe ser HH:MM)."
-
-    # Autocorrección AM → PM: si la hora está en rango 1-11 (AM) y cae fuera
-    # del horario de cocina, comprobar si su equivalente PM (h+12) sí encaja.
-    # Esto cubre casos como "a las 9" → 21:00 o "a las 2" → 14:00.
-    total_minutos = h * 60 + m
-    inicio_comida = sum(int(valor) * factor for valor, factor in zip(LUNCH_START.split(":"), (60, 1)))
-    fin_comida = sum(int(valor) * factor for valor, factor in zip(LUNCH_END.split(":"), (60, 1)))
-    inicio_cena = sum(int(valor) * factor for valor, factor in zip(DINNER_START.split(":"), (60, 1)))
-    fin_cena = sum(int(valor) * factor for valor, factor in zip(DINNER_END.split(":"), (60, 1)))
-    comida = inicio_comida <= total_minutos <= fin_comida
-    cena = inicio_cena <= total_minutos <= fin_cena
-    if not (comida or cena) and 1 <= h <= 11:
-        h_pm = h + 12
-        total_pm = h_pm * 60 + m
-        comida_pm = (13 * 60 <= total_pm <= 15 * 60 + 30)
-        cena_pm = (20 * 60 + 30 <= total_pm <= 23 * 60)
-        if comida_pm or cena_pm:
-            h = h_pm
-            total_minutos = total_pm
-            comida = comida_pm
-            cena = cena_pm
-
-    if dt.date() == ahora.date() and total_minutos <= (ahora.hour * 60 + ahora.minute):
-        return False, "Error: La hora indicada para hoy ya ha transcurrido. Explícale explícitamente al cliente que no es posible hacer la reserva para esa hora porque ya ha pasado, y ofrécele reservar para otro día o para una hora futura válida."
-        
-    if dt.weekday() in CLOSED_WEEKDAYS:
-        return False, "Error: El local está cerrado ese día. Consulta tu contexto (el horario del local) para indicarle al cliente los días de apertura en formato natural y coloquial."
-        
-    if not (comida or cena):
-        return False, "Error: La hora está fuera del horario de apertura. Consulta tu contexto (horario del restaurante) para indicarle al cliente las horas válidas usando formato natural y coloquial (ej. 'las once de la noche' en lugar de 'las 23:00')."
-        
-    # Devolver la hora corregida para que el resto del flujo use el valor PM correcto
-    hora_corregida = f"{h:02d}:{m:02d}"
-    return True, hora_corregida
+from restaurant.config import LOCATIONS
 
 def obtener_herramientas_live():
     """Devuelve las herramientas nativas para Gemini Live."""
@@ -198,13 +133,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         hora = val_fh  # Hora corregida AM→PM si aplica
         
         try:
-            # Normalizar ubicacion
-            ubicacion_limpia = ubicacion.lower().strip()
-            ubi_id = None
-            for ub in LOCATIONS:
-                if ub["id"] == ubicacion_limpia or ub["nombre"].lower() == ubicacion_limpia:
-                    ubi_id = ub["id"]
-                    break
+            ubicacion_normalizada = normalizar_ubicacion(ubicacion)
+            ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
                     
             if not ubi_id:
                 return {"disponible": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS)}
@@ -239,14 +169,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {"exito": False, "razon": val_fh}
         hora = val_fh  # Hora corregida AM→PM si aplica
         
-        # Normalizar ubicacion
-        ubi_id = None
-        if ubicacion:
-            ubicacion_limpia = str(ubicacion).lower().strip()
-            for ub in LOCATIONS:
-                if ub["id"] == ubicacion_limpia or ub["nombre"].lower() == ubicacion_limpia:
-                    ubi_id = ub["id"]
-                    break
+        ubicacion_normalizada = normalizar_ubicacion(ubicacion)
+        ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
                     
         if not ubi_id:
             return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida o no fue proporcionada. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS)}
@@ -375,16 +299,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             
             reserva_id = res["id"]
             
-            # Normalizar ubicacion si se provee
-            ubi_id = None
-            if ubicacion:
-                ubicacion_limpia = str(ubicacion).lower().strip()
-                for ub in LOCATIONS:
-                    if ub["id"] == ubicacion_limpia or ub["nombre"].lower() == ubicacion_limpia:
-                        ubi_id = ub["id"]
-                        break
-                if not ubi_id:
-                    return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS)}
+            ubicacion_normalizada = normalizar_ubicacion(ubicacion)
+            ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
+            if ubicacion and not ubi_id:
+                return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS)}
             
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, exclude_reserva_id=reserva_id, ubicacion_id=ubi_id)
             if not mesas:
