@@ -1,6 +1,6 @@
 """
 Script auxiliar para generar los fragmentos de audio de demostración con todas las voces
-Masculinas y Femeninas de Chirp 3 HD / Gemini Live y guardarlas directamente en alchi-web/public/demo.
+Masculinas y Femeninas de Chirp 3 HD / Gemini Live y guardarlas en AlchifyWeb/public/demo.
 """
 
 import asyncio
@@ -15,12 +15,12 @@ if sys.platform.startswith('win'):
     sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'replace')
     sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'replace')
 
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
+BACKEND_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORKSPACE_ROOT = os.path.dirname(BACKEND_ROOT)
+if BACKEND_ROOT not in sys.path:
+    sys.path.insert(0, BACKEND_ROOT)
 
-from config import Config
+from alchify.config import Config
 
 SALUDO_ALCHI = "¡Hola! Soy Alchi, el asistente virtual de Alchi Burger, ¿en qué puedo ayudarle?"
 
@@ -128,7 +128,7 @@ async def main():
     print(f" Saludo:       \"{SALUDO_ALCHI}\"")
 
     # En Next.js todos los recursos estáticos del cliente deben ir en /public
-    dir_publico = os.path.join(PROJECT_ROOT, "alchi-web", "public", "demo")
+    dir_publico = os.path.join(WORKSPACE_ROOT, "AlchifyWeb", "public", "demo")
     os.makedirs(dir_publico, exist_ok=True)
 
     client = genai.Client(
@@ -145,7 +145,7 @@ async def main():
             exitos += 1
         await asyncio.sleep(0.3)
 
-    print(f"\nProceso completado: {exitos} de {len(VOCES_DISPONIBLES)} voces verificadas en alchi-web/public/demo.")
+    print(f"\nProceso completado: {exitos} de {len(VOCES_DISPONIBLES)} voces verificadas en AlchifyWeb/public/demo.")
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -1,7 +1,7 @@
 """
 Script auxiliar para generar las respuestas en voz de Alchi (utilizando la voz Umbriel)
 para los 4 casos de demostración interactiva en la web.
-Guarda los archivos .wav en alchi-web/public/demo/conversaciones/.
+Guarda los archivos .wav en AlchifyWeb/public/demo/conversaciones/.
 """
 
 import asyncio
@@ -16,12 +16,12 @@ if sys.platform.startswith('win'):
     sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'replace')
     sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'replace')
 
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
+BACKEND_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORKSPACE_ROOT = os.path.dirname(BACKEND_ROOT)
+if BACKEND_ROOT not in sys.path:
+    sys.path.insert(0, BACKEND_ROOT)
 
-from config import Config
+from alchify.config import Config
 
 VOZ_OBJETIVO = "Umbriel" # Voz por defecto requerida por el usuario
 
@@ -118,7 +118,7 @@ async def main():
     print(f" Región GCP:   {Config.GCP_LOCATION}")
     print(f" Voz Alchi:    {VOZ_OBJETIVO}")
     
-    dir_publico = os.path.join(PROJECT_ROOT, "alchi-web", "public", "demo", "conversaciones")
+    dir_publico = os.path.join(WORKSPACE_ROOT, "AlchifyWeb", "public", "demo", "conversaciones")
     os.makedirs(dir_publico, exist_ok=True)
 
     client = genai.Client(

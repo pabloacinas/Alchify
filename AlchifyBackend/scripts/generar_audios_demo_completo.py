@@ -2,7 +2,7 @@
 Script completo para generar todas las frases de conversación de Alchi
 en TODOS los escenarios de la demo, para TODAS las 27 voces disponibles en Gemini Live / Chirp 3 HD.
 
-Estructura de carpetas generadas en alchi-web/public/demo/:
+Estructura de carpetas generadas en AlchifyWeb/public/demo/:
   /crear-reserva/{voz_key}_1.wav hasta {voz_key}_5.wav
   /modificar-reserva/{voz_key}_1.wav hasta {voz_key}_3.wav
   /cancelar-reserva/{voz_key}_1.wav hasta {voz_key}_3.wav
@@ -22,12 +22,12 @@ if sys.platform.startswith('win'):
     sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'replace')
     sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'replace')
 
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
+BACKEND_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORKSPACE_ROOT = os.path.dirname(BACKEND_ROOT)
+if BACKEND_ROOT not in sys.path:
+    sys.path.insert(0, BACKEND_ROOT)
 
-from config import Config
+from alchify.config import Config
 
 VOCES_DISPONIBLES = {
     # Masculinas
@@ -127,7 +127,7 @@ async def main():
     print(f" Proyecto GCP: {Config.GCP_PROJECT_ID}")
     print(f" Región GCP:   {Config.GCP_LOCATION}")
 
-    base_demo_dir = os.path.join(PROJECT_ROOT, "alchi-web", "public", "demo")
+    base_demo_dir = os.path.join(WORKSPACE_ROOT, "AlchifyWeb", "public", "demo")
     for escenario in ESCENARIOS_Y_FRASES.keys():
         os.makedirs(os.path.join(base_demo_dir, escenario), exist_ok=True)
 
@@ -199,7 +199,7 @@ async def main():
                 await asyncio.sleep(0.3)
             procesados += 1
 
-    print(f"\n✨ ¡Proceso completo! {procesados} archivos verificados/organizados en alchi-web/public/demo/ ({generados} nuevos generados).")
+    print(f"\n✨ ¡Proceso completo! {procesados} archivos verificados/organizados en AlchifyWeb/public/demo/ ({generados} nuevos generados).")
 
 if __name__ == "__main__":
     asyncio.run(main())
