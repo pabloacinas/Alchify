@@ -30,6 +30,15 @@ MENU_CACHE_PATH = RESOURCES_DIR / "carta_cache.md"
 SCHEDULE_PDF_PATH = RESOURCES_DIR / "horario.pdf"
 SCHEDULE_CACHE_PATH = RESOURCES_DIR / "horario_cache.md"
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+GREETING_AUDIO_BY_VOICE = {
+    "charon": ASSETS_DIR / "greeting_charon.wav",
+    "umbriel": ASSETS_DIR / "greeting_umbriel.wav",
+}
+
+
+def greeting_audio_path(voice_name):
+    """Devuelve el saludo pregrabado disponible para una voz, si existe."""
+    return GREETING_AUDIO_BY_VOICE.get(str(voice_name or "").lower())
 
 INITIAL_GREETING = "¡Hola! Bienvenido a Alchi Burger, ¿En qué puedo ayudarle?"
 RESERVATION_FAREWELL = "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"

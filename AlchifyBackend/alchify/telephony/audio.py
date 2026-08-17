@@ -6,10 +6,11 @@ Twilio envía y espera audio mu-law (PCMU) mono a 8 kHz, troceado en frames de
 Este módulo ofrece helpers para trocear y convertir audio entre mu-law 8 kHz y PCM16 para Gemini Live.
 """
 import audioop
-import os
 import wave
+from pathlib import Path
 
 from alchify.config import Config
+from restaurant.config import greeting_audio_path
 
 
 def trocear_frames(datos_mulaw, tam_frame=None):
@@ -36,14 +37,12 @@ def cargar_saludo_mulaw(nombre_voz=None):
     if voz_key in _CACHE_SALUDO_MULAW:
         return _CACHE_SALUDO_MULAW[voz_key]
 
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    ruta_wav = os.path.join(os.path.dirname(base_dir), "AlchifyWeb", "public", "demo", "crear-reserva", f"{voz_key}_1.wav")
-
-    if not os.path.exists(ruta_wav):
+    ruta_wav = greeting_audio_path(voz_key)
+    if ruta_wav is None or not Path(ruta_wav).exists():
         return []
 
     try:
-        with wave.open(ruta_wav, "rb") as wf:
+        with wave.open(str(ruta_wav), "rb") as wf:
             framerate = wf.getframerate()
             nchannels = wf.getnchannels()
             sampwidth = wf.getsampwidth()

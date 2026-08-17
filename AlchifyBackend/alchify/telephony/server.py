@@ -9,7 +9,7 @@ Arquitectura:
 
 Este servidor se expone a internet con ngrok para la demo:
 
-    uvicorn telefonia_server:app --port 5050
+    uvicorn alchify.telephony.server:app --port 5050
     ngrok http 5050
     # y se configura el webhook de Voz del número de Twilio a https://<ngrok>/voice
 """
@@ -164,7 +164,7 @@ async def media(ws: WebSocket):
     await ws.accept()
 
     try:
-        from .telefonia_live import gestionar_media_live
+        from .live import gestionar_media_live
     except ImportError:
         from .live import gestionar_media_live
     try:

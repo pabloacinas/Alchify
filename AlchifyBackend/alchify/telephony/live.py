@@ -9,7 +9,7 @@ import unicodedata
 from datetime import datetime
 
 from alchify.config import Config
-from alchify.main import crear_system_prompt
+from alchify.core.prompts import crear_system_prompt
 from alchify.reservations import GestorReservas
 from alchify.voice.live.client import crear_configuracion_live, obtener_cliente_live
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
