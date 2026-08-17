@@ -25,7 +25,11 @@ def procesar_pdf(ruta_pdf, ruta_cache, converter=None, nombre="archivo"):
             print(f"ADVERTENCIA: No se encontró {nombre}")
             return ""
 
-        if cache_path.exists() and cache_path.stat().st_mtime > pdf_path.stat().st_mtime:
+        # `git archive` y algunas capas Docker pueden conservar la misma marca
+        # temporal para el PDF y su caché versionada. La igualdad sigue siendo
+        # una caché válida; así el runtime no intenta cargar Marker ni escribir
+        # sobre un filesystem de solo lectura durante el arranque.
+        if cache_path.exists() and cache_path.stat().st_mtime >= pdf_path.stat().st_mtime:
             print(f"Cargando {nombre} desde caché...")
             return cache_path.read_text(encoding="utf-8")
 
