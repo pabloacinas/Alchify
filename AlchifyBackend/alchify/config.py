@@ -68,6 +68,9 @@ class Config:
     # =========================
     DATABASE_URL = os.getenv("DATABASE_URL")
     RESTAURANT_TIMEZONE = os.getenv("RESTAURANT_TIMEZONE", "Europe/Madrid")
+    # La aplicación solo declara readiness contra el esquema que conoce. Las
+    # migraciones se ejecutan fuera del proceso web antes de publicar tráfico.
+    EXPECTED_SCHEMA_REVISION = "2c0c4e9f6d1a"
     
     try:
         DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))

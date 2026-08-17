@@ -19,7 +19,7 @@ import time
 import traceback
 from pathlib import Path
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import PlainTextResponse
 from contextlib import asynccontextmanager
 
@@ -39,7 +39,6 @@ from datetime import datetime
 # Carga el contexto actual de carta y horario desde los PDF del restaurante.
 # =========================
 
-CLIENTE = obtener_cliente()
 CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
 
 # Instancia compartida del repositorio para el webhook de WhatsApp. El
@@ -65,20 +64,29 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+
+def _comprobar_base_de_datos():
+    from alchify.database.engine import SessionLocal
+    from sqlalchemy import text
+
+    if SessionLocal is None:
+        raise RuntimeError("DATABASE_URL no está configurada.")
+    with SessionLocal() as db:
+        db.execute(text("SELECT 1"))
+        schema_revision = db.scalar(text("SELECT version_num FROM alembic_version"))
+        if schema_revision != Config.EXPECTED_SCHEMA_REVISION:
+            raise RuntimeError("La revisión del esquema no es compatible con esta imagen.")
+
 @app.get("/health/live")
 async def health_live():
     return {"status": "ok"}
 
 @app.get("/health/ready")
 async def health_ready():
-    from alchify.database.engine import SessionLocal
-    from sqlalchemy import text
     try:
-        with SessionLocal() as db:
-            db.execute(text("SELECT 1"))
+        await asyncio.wait_for(asyncio.to_thread(_comprobar_base_de_datos), timeout=3)
         return {"status": "ready"}
     except Exception:
-        from fastapi import HTTPException
         raise HTTPException(status_code=503, detail="Database not ready")
 
 
@@ -185,7 +193,7 @@ async def media(ws: WebSocket):
     try:
         await gestionar_media_live(
             ws,
-            CLIENTE,
+            obtener_cliente(),
             CARTA_MD,
             HORARIO_MD,
             logger=_log,

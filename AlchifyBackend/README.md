@@ -50,13 +50,45 @@ docker compose exec postgres createdb -U alchify alchify_test
 # Migrar la base de pruebas y ejecutar la batería local.
 $env:TEST_DATABASE_URL = "postgresql+psycopg://alchify:alchify_local@localhost:5432/alchify_test"
 $env:DATABASE_URL = $env:TEST_DATABASE_URL
-python -m alembic upgrade head
+alembic upgrade head
 python scripts/run_local_tests.py
 
 # Pruebas Gemini Live, solo bajo demanda.
 $env:RUN_EXTERNAL_TESTS = "1"
 python -m pytest -q tests/test_live_exhaustive_real.py tests/test_integracion.py
 ```
+
+### Stack Docker completo
+
+El arranque normal de Compose ejecuta `migrate` como paso finito y solo inicia
+`backend` si Alembic y el seed terminan correctamente. La aplicación queda en
+`http://localhost:8080`.
+
+```powershell
+docker compose down -v
+docker compose build --no-cache backend migrate
+docker compose up -d
+docker compose ps
+Invoke-WebRequest http://localhost:8080/health/live
+Invoke-WebRequest http://localhost:8080/health/ready
+docker compose logs --no-color backend
+```
+
+Para detener el stack sin borrar los datos de PostgreSQL:
+
+```powershell
+docker compose down
+```
+
+`docker compose down -v` elimina también el volumen local de PostgreSQL y solo
+debe usarse para repetir una instalación limpia.
+
+La preparación para Cloud Run/Cloud SQL, incluyendo el Job independiente de
+migración, límites de pool, secretos, WebSocket y readiness compatible con el
+esquema, está en `docs/cloud-run.md`.
+
+La política para cambios futuros del esquema, ubicaciones y mesas está en
+`docs/database-operations.md`.
 
 ## Adaptar a otro restaurante
 

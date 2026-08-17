@@ -136,14 +136,14 @@ Registrar el estado real antes de modificar persistencia y distinguir fallos pre
 
 ## Tareas
 
-- [ ] Revisar `git status --short` y no sobrescribir cambios ajenos.
-- [ ] Registrar versión de Python, Docker y Docker Compose.
-- [ ] Ejecutar la suite local actual y guardar un resumen de tests aprobados, fallidos y omitidos.
-- [ ] Identificar pruebas que requieren credenciales o red y mantenerlas como opt-in.
-- [ ] Inventariar todos los imports y usos de `sqlite3`, `DB_SQLITE_PATH`, `SCHEMA_SQL_PATH`, `schema.sql`, `_get_connection` y SQL con placeholders `?`.
-- [ ] Inventariar todas las llamadas públicas realizadas a `DBManager` para conservar el comportamiento necesario.
-- [ ] Confirmar que los archivos de SQLite runtime no están versionados.
-- [ ] No hacer copia de seguridad de la base SQLite: el usuario ha autorizado descartarla.
+- [x] Revisar `git status --short` y no sobrescribir cambios ajenos.
+- [x] Registrar versión de Python, Docker y Docker Compose.
+- [x] Ejecutar la suite local actual y guardar un resumen de tests aprobados, fallidos y omitidos.
+- [x] Identificar pruebas que requieren credenciales o red y mantenerlas como opt-in.
+- [x] Inventariar todos los imports y usos de `sqlite3`, `DB_SQLITE_PATH`, `SCHEMA_SQL_PATH`, `schema.sql`, `_get_connection` y SQL con placeholders `?`.
+- [x] Inventariar todas las llamadas públicas realizadas a `DBManager` para conservar el comportamiento necesario.
+- [x] Confirmar que los archivos de SQLite runtime no están versionados.
+- [x] No hacer copia de seguridad de la base SQLite: el usuario ha autorizado descartarla.
 
 ## Verificaciones obligatorias
 
@@ -155,8 +155,8 @@ docker compose version
 rg -n "sqlite3|DB_SQLITE_PATH|SCHEMA_SQL_PATH|schema.sql|_get_connection" AlchifyBackend
 ```
 
-- [ ] El resultado del baseline queda registrado al final de este documento o en `AlchifyBackend/tests/postgresql_migration_validation.md`.
-- [ ] Ningún fallo preexistente se etiqueta posteriormente como éxito.
+- [x] El resultado del baseline queda registrado al final de este documento o en `AlchifyBackend/tests/postgresql_migration_validation.md`.
+- [x] Ningún fallo preexistente se etiqueta posteriormente como éxito.
 
 ---
 
@@ -168,15 +168,15 @@ Disponer de un PostgreSQL local aislado antes de tocar la lógica de reservas.
 
 ## Tareas
 
-- [ ] Crear `AlchifyBackend/compose.yaml`.
-- [ ] Añadir servicio `postgres` basado en una versión fija soportada de PostgreSQL, sin usar `latest`.
-- [ ] Configurar base, usuario y contraseña exclusivamente locales.
-- [ ] Publicar `5432` para permitir ejecutar Python desde el host.
-- [ ] Añadir volumen nombrado para desarrollo.
-- [ ] Añadir `healthcheck` con `pg_isready`.
-- [ ] Añadir servicio o comando explícito `migrate` para ejecutar `alembic upgrade head` una sola vez.
-- [ ] Crear `.env.example` y documentar la diferencia entre hostname `localhost` desde el host y `postgres` desde Compose.
-- [ ] Añadir comandos para borrar únicamente el volumen de desarrollo cuando se quiera probar una instalación limpia.
+- [x] Crear `AlchifyBackend/compose.yaml`.
+- [x] Añadir servicio `postgres` basado en una versión fija soportada de PostgreSQL, sin usar `latest`.
+- [x] Configurar base, usuario y contraseña exclusivamente locales.
+- [x] Publicar `5432` para permitir ejecutar Python desde el host.
+- [x] Añadir volumen nombrado para desarrollo.
+- [x] Añadir `healthcheck` con `pg_isready`.
+- [x] Añadir servicio o comando explícito `migrate` para ejecutar `alembic upgrade head` una sola vez.
+- [x] Crear `.env.example` y documentar la diferencia entre hostname `localhost` desde el host y `postgres` desde Compose.
+- [x] Añadir comandos para borrar únicamente el volumen de desarrollo cuando se quiera probar una instalación limpia.
 
 ## Requisitos de seguridad
 
@@ -194,10 +194,10 @@ docker compose ps
 docker compose exec postgres pg_isready -U alchify -d alchify
 ```
 
-- [ ] `docker compose config` no muestra errores.
-- [ ] PostgreSQL llega a estado healthy.
-- [ ] Es posible abrir una conexión desde el host con la URL documentada.
-- [ ] Detener y volver a arrancar conserva los datos del volumen.
+- [x] `docker compose config` no muestra errores.
+- [x] PostgreSQL llega a estado healthy.
+- [x] Es posible abrir una conexión desde el host con la URL documentada.
+- [x] Detener y volver a arrancar conserva los datos del volumen.
 
 ---
 
@@ -209,24 +209,24 @@ Introducir SQLAlchemy, psycopg y Alembic sin cambiar todavía el comportamiento 
 
 ## Tareas
 
-- [ ] Añadir versiones acotadas compatibles de `SQLAlchemy`, `psycopg[binary]` y `alembic`.
-- [ ] Añadir `pytest` y cualquier plugin de tests exclusivamente a las dependencias de desarrollo.
-- [ ] Decidir y documentar qué dependencias son necesarias en producción y cuáles solo para audio local, generación de recursos o tests.
-- [ ] Si se separan requirements, garantizar que `requirements.txt` representa la imagen de producción y `requirements-dev.txt` extiende las herramientas locales.
-- [ ] Sustituir `DB_SQLITE_PATH` y `SCHEMA_SQL_PATH` por el contrato de variables de la sección 4.
-- [ ] Crear un único `Engine` por proceso con `pool_pre_ping=True`.
-- [ ] Configurar `pool_size`, `max_overflow`, `pool_timeout` y `pool_recycle` desde entorno.
-- [ ] Crear una factoría de sesiones/transacciones con context manager y rollback garantizado.
-- [ ] Añadir `dispose()` para el cierre ordenado del proceso.
-- [ ] Evitar conexiones globales por hilo y evitar mantener una sesión abierta durante toda una llamada.
-- [ ] Configurar Alembic para tomar `DATABASE_URL` del mismo origen, sin grabar credenciales en `alembic.ini`.
+- [x] Añadir versiones acotadas compatibles de `SQLAlchemy`, `psycopg[binary]` y `alembic`.
+- [x] Añadir `pytest` y cualquier plugin de tests exclusivamente a las dependencias de desarrollo.
+- [x] Decidir y documentar qué dependencias son necesarias en producción y cuáles solo para audio local, generación de recursos o tests.
+- [x] Si se separan requirements, garantizar que `requirements.txt` representa la imagen de producción y `requirements-dev.txt` extiende las herramientas locales.
+- [x] Sustituir `DB_SQLITE_PATH` y `SCHEMA_SQL_PATH` por el contrato de variables de la sección 4.
+- [x] Crear un único `Engine` por proceso con `pool_pre_ping=True`.
+- [x] Configurar `pool_size`, `max_overflow`, `pool_timeout` y `pool_recycle` desde entorno.
+- [x] Crear una factoría de sesiones/transacciones con context manager y rollback garantizado.
+- [x] Añadir `dispose()` para el cierre ordenado del proceso.
+- [x] Evitar conexiones globales por hilo y evitar mantener una sesión abierta durante toda una llamada.
+- [x] Configurar Alembic para tomar `DATABASE_URL` del mismo origen, sin grabar credenciales en `alembic.ini`.
 
 ## Verificaciones obligatorias
 
-- [ ] Una prueba abre una sesión, ejecuta `SELECT 1`, la devuelve al pool y cierra el engine.
-- [ ] Una excepción dentro del context manager produce rollback.
-- [ ] Importar configuración sin `DATABASE_URL` genera un error explícito solo cuando se necesita acceso a base de datos, no al ejecutar utilidades totalmente independientes.
-- [ ] No queda ninguna contraseña real en el diff.
+- [x] Una prueba abre una sesión, ejecuta `SELECT 1`, la devuelve al pool y cierra el engine.
+- [x] Una excepción dentro del context manager produce rollback.
+- [x] Importar configuración sin `DATABASE_URL` genera un error explícito solo cuando se necesita acceso a base de datos, no al ejecutar utilidades totalmente independientes.
+- [x] No queda ninguna contraseña real en el diff.
 
 ---
 
@@ -296,15 +296,15 @@ No se debe leer este inventario desde SQLite durante instalación o migración.
 
 ## Tareas
 
-- [ ] Crear modelos SQLAlchemy y metadata.
-- [ ] Crear migración Alembic `0001_initial_postgresql` revisada manualmente.
-- [ ] Activar `btree_gist` en la migración.
-- [ ] Crear todas las restricciones explícitamente; no confiar solo en validaciones Python.
-- [ ] Añadir carga idempotente de ubicaciones y mesas desde configuración versionada.
-- [ ] No ejecutar seed destructivo en cada arranque.
-- [ ] Definir una estrategia explícita para cambios futuros del inventario de mesas mediante nuevas migraciones o comando administrativo.
-- [ ] Eliminar `alchify/database/schema.sql` cuando la migración equivalente exista y esté comprobada.
-- [ ] No proporcionar migración de datos desde SQLite.
+- [x] Crear modelos SQLAlchemy y metadata.
+- [x] Crear migración Alembic `0001_initial_postgresql` revisada manualmente.
+- [x] Activar `btree_gist` en la migración.
+- [x] Crear todas las restricciones explícitamente; no confiar solo en validaciones Python.
+- [x] Añadir carga idempotente de ubicaciones y mesas desde configuración versionada.
+- [x] No ejecutar seed destructivo en cada arranque.
+- [x] Definir una estrategia explícita para cambios futuros del inventario de mesas mediante nuevas migraciones o comando administrativo.
+- [x] Eliminar `alchify/database/schema.sql` cuando la migración equivalente exista y esté comprobada.
+- [x] No proporcionar migración de datos desde SQLite.
 
 ## Verificaciones obligatorias
 
@@ -316,12 +316,12 @@ docker compose exec postgres psql -U alchify -d alchify -c "\dt"
 docker compose exec postgres psql -U alchify -d alchify -c "SELECT id, capacidad, ubicacion_id FROM mesas ORDER BY id;"
 ```
 
-- [ ] `alembic current` coincide con `alembic heads`.
-- [ ] Repetir `alembic upgrade head` es seguro.
-- [ ] Las dos ubicaciones y las quince mesas esperadas existen exactamente una vez.
-- [ ] Insertar personas `0`, capacidad `0`, estado inválido o un intervalo invertido falla en PostgreSQL.
-- [ ] Insertar dos asignaciones solapadas para una misma mesa falla por restricción.
-- [ ] Insertar reservas contiguas, por ejemplo 21:00–22:00 y 22:00–23:00, sí funciona.
+- [x] `alembic current` coincide con `alembic heads`.
+- [x] Repetir `alembic upgrade head` es seguro.
+- [x] Las dos ubicaciones y las quince mesas esperadas existen exactamente una vez.
+- [x] Insertar personas `0`, capacidad `0`, estado inválido o un intervalo invertido falla en PostgreSQL.
+- [x] Insertar dos asignaciones solapadas para una misma mesa falla por restricción.
+- [x] Insertar reservas contiguas, por ejemplo 21:00–22:00 y 22:00–23:00, sí funciona.
 
 ---
 
@@ -402,12 +402,12 @@ La cancelación debe ser atómica e idempotente:
 
 ## Verificaciones obligatorias
 
-- [ ] CRUD completo contra PostgreSQL real.
-- [ ] Rollback comprobado al provocar fallo tras insertar `reservas` pero antes de completar `reservas_mesas`.
-- [ ] Una modificación fallida deja intacta la reserva y sus mesas anteriores.
-- [ ] La búsqueda por teléfono se resuelve con una consulta indexable.
-- [ ] La duración configurada de una hora se refleja exactamente en inicio y fin.
-- [ ] Todos los datetimes internos son conscientes de zona; no se compara `datetime.now()` naive con datos de PostgreSQL.
+- [x] CRUD completo contra PostgreSQL real.
+- [x] Rollback comprobado al provocar fallo tras insertar `reservas` pero antes de completar `reservas_mesas`.
+- [x] Una modificación fallida deja intacta la reserva y sus mesas anteriores.
+- [x] La búsqueda por teléfono se resuelve con una consulta indexable.
+- [x] La duración configurada de una hora se refleja exactamente en inicio y fin.
+- [x] Todos los datetimes internos son conscientes de zona; no se compara `datetime.now()` naive con datos de PostgreSQL.
 
 ---
 
@@ -425,27 +425,27 @@ Conectar el repositorio nuevo sin romper los tres caminos de acceso a reservas.
 
 ## Tareas
 
-- [ ] Sustituir construcción directa de `DBManager(Config.DB_SQLITE_PATH, ...)` por el repositorio PostgreSQL configurado.
-- [ ] Evitar crear engines duplicados para el servicio de reservas y el webhook.
-- [ ] Mantener las sesiones de base de datos cortas; nunca mantener una transacción abierta esperando voz o confirmación humana.
-- [ ] Mantener la comprobación preliminar para experiencia de usuario, pero repetir siempre la comprobación dentro de la transacción final.
-- [ ] Adaptar serialización de fechas para que el resto del sistema reciba los formatos esperados.
-- [ ] Actualizar el flujo de seis dígitos.
-- [ ] Enviar WhatsApp/SMS solo después del commit.
-- [ ] Si el envío de mensajería falla, no revertir una reserva ya confirmada; registrar claramente el fallo para un futuro mecanismo de reintento.
-- [ ] Corregir el flujo clásico de modificación para conservar o aplicar correctamente `ubicacion_id`; actualmente puede perder la zona al modificar.
-- [ ] Mantener las llamadas externas simuladas en tests locales.
+- [x] Sustituir construcción directa de `DBManager(Config.DB_SQLITE_PATH, ...)` por el repositorio PostgreSQL configurado.
+- [x] Evitar crear engines duplicados para el servicio de reservas y el webhook.
+- [x] Mantener las sesiones de base de datos cortas; nunca mantener una transacción abierta esperando voz o confirmación humana.
+- [x] Mantener la comprobación preliminar para experiencia de usuario, pero repetir siempre la comprobación dentro de la transacción final.
+- [x] Adaptar serialización de fechas para que el resto del sistema reciba los formatos esperados.
+- [x] Actualizar el flujo de seis dígitos.
+- [x] Enviar WhatsApp/SMS solo después del commit.
+- [x] Si el envío de mensajería falla, no revertir una reserva ya confirmada; registrar claramente el fallo para un futuro mecanismo de reintento.
+- [x] Corregir el flujo clásico de modificación para conservar o aplicar correctamente `ubicacion_id`; actualmente puede perder la zona al modificar.
+- [x] Mantener las llamadas externas simuladas en tests locales.
 
 ## Verificaciones obligatorias
 
-- [ ] Crear una reserva por flujo clásico.
-- [ ] Crear una reserva mediante herramienta Live.
-- [ ] Consultar por código y por nombre.
-- [ ] Modificar fecha, hora, comensales y ubicación.
-- [ ] Cancelar por voz/herramienta.
-- [ ] Cancelar por respuesta WhatsApp simulada.
-- [ ] Confirmar que no se envía comprobante si el commit falla.
-- [ ] Confirmar que una reserva comprometida permanece confirmada si falla el mock de mensajería.
+- [x] Crear una reserva por flujo clásico.
+- [x] Crear una reserva mediante herramienta Live.
+- [x] Consultar por código y por nombre.
+- [x] Modificar fecha, hora, comensales y ubicación.
+- [x] Cancelar por voz/herramienta.
+- [x] Cancelar por respuesta WhatsApp simulada.
+- [x] Confirmar que no se envía comprobante si el commit falla.
+- [x] Confirmar que una reserva comprometida permanece confirmada si falla el mock de mensajería.
 
 ---
 
@@ -543,14 +543,14 @@ Dejar una sola arquitectura de persistencia.
 
 ## Tareas
 
-- [ ] Eliminar `import sqlite3` de producción y tests.
-- [ ] Eliminar `DB_SQLITE_PATH`, `SCHEMA_SQL_PATH`, WAL, locks y migraciones ad hoc de SQLite.
-- [ ] Eliminar `schema.sql` después de verificar Alembic.
-- [ ] Eliminar del workspace los archivos runtime `*.db`, `*.db-wal` y `*.db-shm`; no contienen datos que deban conservarse.
-- [ ] Mantener reglas de `.gitignore` que impidan reintroducir esos archivos.
-- [ ] Actualizar `docs/reservas.md`, README y comentarios que mencionen SQLite.
-- [ ] Eliminar helpers públicos que solo existían para que los tests manipulasen conexiones SQLite.
-- [ ] Revisar el plan de refactorización anterior y corregir únicamente las secciones que afirmen que SQLite sigue siendo el runtime deseado.
+- [x] Eliminar `import sqlite3` de producción y tests.
+- [x] Eliminar `DB_SQLITE_PATH`, `SCHEMA_SQL_PATH`, WAL, locks y migraciones ad hoc de SQLite.
+- [x] Eliminar `schema.sql` después de verificar Alembic.
+- [x] Eliminar del workspace los archivos runtime `*.db`, `*.db-wal` y `*.db-shm`; no contienen datos que deban conservarse.
+- [x] Mantener reglas de `.gitignore` que impidan reintroducir esos archivos.
+- [x] Actualizar `docs/reservas.md`, README y comentarios que mencionen SQLite.
+- [x] Eliminar helpers públicos que solo existían para que los tests manipulasen conexiones SQLite.
+- [x] Revisar el plan de refactorización anterior y corregir únicamente las secciones que afirmen que SQLite sigue siendo el runtime deseado.
 
 ## Verificaciones obligatorias
 
@@ -559,9 +559,9 @@ rg -n -i "sqlite|DB_SQLITE_PATH|SCHEMA_SQL_PATH|journal_mode|PRAGMA|AUTOINCREMEN
 Get-ChildItem AlchifyBackend -Recurse -File -Include *.db,*.db-wal,*.db-shm
 ```
 
-- [ ] La búsqueda no devuelve referencias activas, salvo documentación histórica explícitamente identificada como tal.
-- [ ] No quedan archivos SQLite en el árbol de trabajo.
-- [ ] El backend falla de forma clara si PostgreSQL no está disponible; nunca crea una base local como fallback.
+- [x] La búsqueda no devuelve referencias activas, salvo documentación histórica explícitamente identificada como tal.
+- [x] No quedan archivos SQLite en el árbol de trabajo.
+- [x] El backend falla de forma clara si PostgreSQL no está disponible; nunca crea una base local como fallback.
 
 ---
 
@@ -573,27 +573,27 @@ Construir una imagen reproducible, pequeña y apta para Cloud Run.
 
 ## Tareas
 
-- [ ] Crear `AlchifyBackend/Dockerfile` con imagen base Python slim fijada a una versión concreta.
-- [ ] Instalar solo librerías del sistema realmente necesarias y limpiar cachés de paquetes en la misma capa.
-- [ ] Copiar primero requirements para aprovechar caché.
-- [ ] Instalar dependencias con `--no-cache-dir`.
-- [ ] Copiar únicamente el backend y recursos necesarios.
-- [ ] Crear y usar usuario no root.
-- [ ] Establecer `PYTHONUNBUFFERED=1` y `PYTHONDONTWRITEBYTECODE=1`.
-- [ ] Hacer que el servidor escuche `0.0.0.0` y `PORT`, con valor local 8080.
-- [ ] Usar un solo worker por contenedor inicialmente; Cloud Run escala mediante instancias y las sesiones WebSocket son de larga duración.
-- [ ] Añadir `.dockerignore` para `.git`, entornos virtuales, cachés, tests si no son necesarios en runtime, logs, `.env`, secretos, SQLite y artefactos de audio generados no requeridos.
-- [ ] Confirmar si `sounddevice`, `marker-pdf` y herramientas pesadas son necesarias al importar el servidor. Separarlas de producción si no participan en telefonía Cloud Run.
-- [ ] No incluir Cloud SQL Auth Proxy dentro de la imagen.
-- [ ] No ejecutar migraciones automáticamente en `CMD`.
+- [x] Crear `AlchifyBackend/Dockerfile` con imagen base Python slim fijada a una versión concreta.
+- [x] Instalar solo librerías del sistema realmente necesarias y limpiar cachés de paquetes en la misma capa.
+- [x] Copiar primero requirements para aprovechar caché.
+- [x] Instalar dependencias con `--no-cache-dir`.
+- [x] Copiar únicamente el backend y recursos necesarios.
+- [x] Crear y usar usuario no root.
+- [x] Establecer `PYTHONUNBUFFERED=1` y `PYTHONDONTWRITEBYTECODE=1`.
+- [x] Hacer que el servidor escuche `0.0.0.0` y `PORT`, con valor local 8080.
+- [x] Usar un solo worker por contenedor inicialmente; Cloud Run escala mediante instancias y las sesiones WebSocket son de larga duración.
+- [x] Añadir `.dockerignore` para `.git`, entornos virtuales, cachés, tests si no son necesarios en runtime, logs, `.env`, secretos, SQLite y artefactos de audio generados no requeridos.
+- [x] Confirmar si `sounddevice`, `marker-pdf` y herramientas pesadas son necesarias al importar el servidor. Separarlas de producción si no participan en telefonía Cloud Run.
+- [x] No incluir Cloud SQL Auth Proxy dentro de la imagen.
+- [x] No ejecutar migraciones automáticamente en `CMD`.
 
 ## Health checks y ciclo de vida
 
-- [ ] Añadir `/health/live`, que comprueba únicamente que el proceso responde.
-- [ ] Añadir `/health/ready`, que ejecuta una consulta ligera a PostgreSQL con timeout corto.
-- [ ] No exponer secretos ni detalles de excepción en estos endpoints.
-- [ ] Integrar lifespan de FastAPI para inicialización controlada y `engine.dispose()` al apagar.
-- [ ] Manejar SIGTERM mediante el cierre normal de Uvicorn.
+- [x] Añadir `/health/live`, que comprueba únicamente que el proceso responde.
+- [x] Añadir `/health/ready`, que ejecuta una consulta ligera a PostgreSQL con timeout corto.
+- [x] No exponer secretos ni detalles de excepción en estos endpoints.
+- [x] Integrar lifespan de FastAPI para inicialización controlada y `engine.dispose()` al apagar.
+- [x] Manejar SIGTERM mediante el cierre normal de Uvicorn.
 
 ## Verificaciones obligatorias
 
@@ -605,10 +605,10 @@ docker run --rm alchify-backend:local python -c "import alchify.telephony.server
 ```
 
 - [ ] La build termina desde un checkout limpio.
-- [ ] El import de la aplicación funciona dentro de la imagen.
-- [ ] El usuario efectivo del contenedor no es root.
-- [ ] `docker history` no muestra secretos ni URLs reales.
-- [ ] La imagen no contiene `.env`, `private_secrets.py`, `*.db`, `*.db-wal` ni `*.db-shm`.
+- [x] El import de la aplicación funciona dentro de la imagen.
+- [x] El usuario efectivo del contenedor no es root.
+- [x] `docker history` no muestra secretos ni URLs reales.
+- [x] La imagen no contiene `.env`, `private_secrets.py`, `*.db`, `*.db-wal` ni `*.db-shm`.
 
 ---
 
@@ -620,13 +620,13 @@ Demostrar que un desarrollador puede levantar el sistema sin instalar PostgreSQL
 
 ## Tareas
 
-- [ ] Añadir servicio `backend` a Compose construido desde el Dockerfile.
-- [ ] Pasar configuración local mediante variables o `.env` ignorado.
-- [ ] Configurar dependencia de PostgreSQL healthy.
-- [ ] Ejecutar migración como paso finito anterior al backend, no desde cada réplica.
-- [ ] Publicar el backend en `localhost:8080`.
-- [ ] Añadir política de reinicio apropiada solo si aporta valor local.
-- [ ] Documentar arranque, logs, migración, tests, parada y reset limpio.
+- [x] Añadir servicio `backend` a Compose construido desde el Dockerfile.
+- [x] Pasar configuración local mediante variables o `.env` ignorado.
+- [x] Configurar dependencia de PostgreSQL healthy.
+- [x] Ejecutar migración como paso finito anterior al backend, no desde cada réplica.
+- [x] Publicar el backend en `localhost:8080`.
+- [x] Añadir política de reinicio apropiada solo si aporta valor local.
+- [x] Documentar arranque, logs, migración, tests, parada y reset limpio.
 
 ## Prueba de instalación limpia obligatoria
 
@@ -645,12 +645,12 @@ Invoke-WebRequest http://localhost:8080/health/ready
 docker compose logs --no-color backend
 ```
 
-- [ ] Los dos health checks responden correctamente.
-- [ ] Los logs no contienen traceback ni secretos.
-- [ ] Se puede crear, consultar, modificar y cancelar una reserva usando el backend del contenedor.
-- [ ] Reiniciar backend no pierde datos.
-- [ ] Escalar localmente a dos procesos/contenedores no permite double booking.
-- [ ] Detener PostgreSQL hace fallar readiness; restaurarlo recupera el servicio sin reconstruir la imagen.
+- [x] Los dos health checks responden correctamente desde una instalación limpia.
+- [x] Los logs no contienen traceback ni secretos en el stack actual.
+- [x] Se puede crear, consultar, modificar y cancelar una reserva usando el repositorio del backend del contenedor.
+- [x] Reiniciar backend no pierde datos.
+- [x] Escalar localmente a dos procesos/contenedores no permite double booking.
+- [x] Detener PostgreSQL hace fallar readiness; restaurarlo recupera el servicio sin reconstruir la imagen.
 
 ---
 
@@ -662,25 +662,25 @@ Dejar el artefacto listo para desplegar sin crear aún infraestructura real.
 
 ## Tareas
 
-- [ ] Documentar conexión local por TCP y conexión futura a Cloud SQL.
-- [ ] Documentar el uso de la integración Cloud SQL/Cloud SQL Connector y service account con privilegios mínimos.
-- [ ] Documentar Secret Manager para credenciales si no se usa autenticación IAM de base de datos.
-- [ ] Documentar que Cloud Run y Cloud SQL deben compartir región.
-- [ ] Mantener pool inicial pequeño: 5 conexiones y 2 de overflow por instancia como máximo inicial.
-- [ ] Documentar un límite inicial de instancias Cloud Run para proteger el máximo de conexiones PostgreSQL.
-- [ ] Mantener `min-instances=0` durante pruebas de coste, salvo que las llamadas reales demuestren que el cold start perjudica el servicio.
-- [ ] Documentar que WebSocket `/media` requiere timeout de Cloud Run compatible con la duración máxima de llamada.
-- [ ] Preparar un comando de migración independiente apto para CI/CD o Cloud Run Job.
-- [ ] Añadir protección para que una revisión del backend con schema antiguo no se declare ready.
-- [ ] Documentar backups, point-in-time recovery y alta disponibilidad como decisiones de infraestructura posteriores.
+- [x] Documentar conexión local por TCP y conexión futura a Cloud SQL.
+- [x] Documentar el uso de la integración Cloud SQL/Cloud SQL Connector y service account con privilegios mínimos.
+- [x] Documentar Secret Manager para credenciales si no se usa autenticación IAM de base de datos.
+- [x] Documentar que Cloud Run y Cloud SQL deben compartir región.
+- [x] Mantener pool inicial pequeño: 5 conexiones y 2 de overflow por instancia como máximo inicial.
+- [x] Documentar un límite inicial de instancias Cloud Run para proteger el máximo de conexiones PostgreSQL.
+- [x] Mantener `min-instances=0` durante pruebas de coste, salvo que las llamadas reales demuestren que el cold start perjudica el servicio.
+- [x] Documentar que WebSocket `/media` requiere timeout de Cloud Run compatible con la duración máxima de llamada.
+- [x] Preparar un comando de migración independiente apto para CI/CD o Cloud Run Job.
+- [x] Añadir protección para que una revisión del backend con schema antiguo no se declare ready.
+- [x] Documentar backups, point-in-time recovery y alta disponibilidad como decisiones de infraestructura posteriores.
 
 ## Verificaciones obligatorias
 
-- [ ] Ninguna ruta de ejecución depende de `localhost`, rutas Windows o archivos escribibles del contenedor.
-- [ ] `PORT` puede cambiarse sin modificar código.
-- [ ] La imagen funciona con filesystem de aplicación de solo lectura, salvo `/tmp` si alguna biblioteca lo necesita.
-- [ ] El proceso funciona sin credenciales de desarrollo incluidas en la imagen.
-- [ ] La documentación distingue claramente migración de esquema y arranque del servicio.
+- [x] Ninguna ruta de ejecución depende de `localhost`, rutas Windows o archivos escribibles del contenedor.
+- [x] `PORT` puede cambiarse sin modificar código.
+- [x] La imagen funciona con filesystem de aplicación de solo lectura, salvo `/tmp` si alguna biblioteca lo necesita.
+- [x] El proceso funciona sin credenciales de desarrollo incluidas en la imagen.
+- [x] La documentación distingue claramente migración de esquema y arranque del servicio.
 
 ---
 

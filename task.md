@@ -6,7 +6,7 @@
   - [x] Build y ejecución del perfil `migrate` verificadas.
 - [x] Hito 2 — Dependencias y configuración de conexión.
   - [x] Engine único, pool configurable, sesiones con commit/rollback y `dispose_engine`.
-  - [~] La compatibilidad SQLite de configuración se conserva temporalmente para las suites legacy; se eliminará en Hito 7.
+  - [x] La compatibilidad SQLite de configuración fue eliminada tras migrar las suites legacy.
 - [x] Hito 3 — Esquema PostgreSQL y seed mediante Alembic.
   - [x] Alembic head, `btree_gist`, EXCLUDE, defaults y seed idempotente.
 - [x] Hito 4 — Repositorio PostgreSQL y operaciones atómicas.
@@ -16,5 +16,14 @@
 - [x] Hito 6 — Migración de tests a PostgreSQL.
   - [x] Fixtures seguras con `TEST_DATABASE_URL` y pruebas iniciales PostgreSQL.
   - [x] Migrar las suites SQLite restantes y completar pruebas de concurrencia, rollback y restricciones.
-- [ ] Hito 7 — Eliminación definitiva de SQLite (pendiente de liberar y eliminar tres archivos runtime bloqueados).
-- [x] Hitos 8 al 11 — Imagen de producción, stack completo, Cloud Run y cierre.
+- [x] Hito 7 — Eliminación definitiva de SQLite.
+- [x] Hito 8 — Imagen de producción y health checks.
+- [x] Hito 9 — Stack Docker completo y pruebas desde contenedores.
+  - [x] Servicio `backend` en Compose, dependiente de PostgreSQL healthy y `migrate` completado.
+  - [x] Puerto 8080, restart policy y healthcheck de readiness configurados.
+  - [x] Build de `backend` y `migrate` validado; stack levantado con `migrate` exitoso y backend healthy.
+  - [x] Repetir instalación desde el volumen limpio `alchifybackend_postgres_data`; health checks y CRUD completo validados desde el contenedor backend.
+- [x] Hito 10 — Preparación documentada para Cloud Run y Cloud SQL.
+  - [x] Job independiente de migración, readiness compatible con el esquema, pool, secretos, región, WebSocket y filesystem de solo lectura documentados.
+- [~] Hito 11 — Validación final y cierre.
+  - [ ] Build reproducible desde el checkout limpio del commit final y auditoría final de SQLite/secretos.

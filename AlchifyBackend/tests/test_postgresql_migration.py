@@ -43,6 +43,21 @@ def test_instalacion_limpia_migracion_seed_y_reserva(fresh_installation):
         assert session.scalar(text("SELECT version_num FROM alembic_version")) == "2c0c4e9f6d1a"
 
 
+def test_readiness_requires_current_alembic_revision(db_session):
+    from alchify.telephony.server import _comprobar_base_de_datos
+
+    _comprobar_base_de_datos()
+
+    try:
+        db_session.execute(text("UPDATE alembic_version SET version_num = 'stale'"))
+        db_session.commit()
+        with pytest.raises(RuntimeError, match="revisión del esquema"):
+            _comprobar_base_de_datos()
+    finally:
+        db_session.execute(text("UPDATE alembic_version SET version_num = '2c0c4e9f6d1a'"))
+        db_session.commit()
+
+
 @pytest.mark.parametrize(
     "factory",
     [
@@ -202,7 +217,7 @@ def test_modificacion_pierde_carrera_y_conserva_asignacion_previa(repository, db
                 session.flush()
                 bloqueo_listo.set()
                 assert permitir_commit.wait(timeout=5)
-        except Exception as error:  # pragma: no cover - se propaga en el hilo principal
+        except Exception as error:
             errores.append(error)
             bloqueo_listo.set()
 

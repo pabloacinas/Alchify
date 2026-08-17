@@ -2,6 +2,7 @@
 .env
 .env.*
 private_secrets.py
+.git
 
 # Entorno local y artefactos generados.
 venv/
@@ -15,6 +16,9 @@ Logs/
 
 # Datos y recursos que no forman parte de la imagen de migraciones.
 database/
+*.db
+*.db-wal
+*.db-shm
 tests/
 docs/
 Recursos/

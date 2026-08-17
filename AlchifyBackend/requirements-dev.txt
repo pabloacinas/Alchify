@@ -2,4 +2,3 @@
 pytest>=8.0.0,<9
 sounddevice>=0.5.5,<1
 marker-pdf>=1.10,<2
-pypdf>=5,<7
