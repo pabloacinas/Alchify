@@ -3,6 +3,8 @@ import os
 import threading
 from datetime import datetime, timedelta
 from itertools import combinations
+
+from restaurant.config import LOCATIONS
 from restaurant.config import RESERVATION_DURATION_HOURS
 
 class DBManager:
@@ -26,13 +28,32 @@ class DBManager:
             self._local.conn = conn
         return self._local.conn
 
+    def close(self):
+        """Cierra la conexión local para permitir limpiar bases temporales."""
+        connection = getattr(self._local, "conn", None)
+        if connection is not None:
+            connection.close()
+            del self._local.conn
+
     def _inicializar_db(self):
         os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
         with self._get_connection() as conn:
             with open(self.schema_path, 'r', encoding='utf-8') as f:
                 conn.executescript(f.read())
             self._migrar_tabla_reservas(conn)
+            self._sincronizar_ubicaciones(conn)
             conn.commit()
+
+    @staticmethod
+    def _sincronizar_ubicaciones(conn):
+        """Registra las zonas configuradas sin alterar reservas existentes."""
+        conn.executemany(
+            """
+            INSERT INTO ubicaciones (id, nombre) VALUES (?, ?)
+            ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre
+            """,
+            [(ubicacion["id"], ubicacion["nombre"]) for ubicacion in LOCATIONS],
+        )
 
     def _migrar_tabla_reservas(self, conn):
         """Aplica migraciones simples para instalaciones previas sin columnas nuevas."""

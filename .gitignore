@@ -4,8 +4,9 @@ __pycache__/
 .vscode/settings.json
 
 vector_db/
-database/
-NucleoAlchi/database/alchi_restaurante.db
+/AlchifyBackend/database/*.db
+/AlchifyBackend/database/*.db-wal
+/AlchifyBackend/database/*.db-shm
 
 Recursos/Vídeo_Demo_ConversacionBot.mp4
 prueba_gemini.py
