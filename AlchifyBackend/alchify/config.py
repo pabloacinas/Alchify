@@ -1,8 +1,7 @@
 import os
+from pathlib import Path
 
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _PROJECT_ROOT not in os.sys.path:
-    os.sys.path.insert(0, _PROJECT_ROOT)
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 try:
     import private_secrets
@@ -59,8 +58,8 @@ class Config:
     MAX_MENSAJES_HISTORIAL = 20
     
     # Configuración de Base de Datos Real (SQLite)
-    DB_SQLITE_PATH = os.path.join(_PROJECT_ROOT, "database", "alchi_restaurante.db")
-    SCHEMA_SQL_PATH = os.path.join(_PROJECT_ROOT, "NucleoAlchi", "database", "schema.sql")
+    DB_SQLITE_PATH = _PROJECT_ROOT / "database" / "alchi_restaurante.db"
+    SCHEMA_SQL_PATH = Path(__file__).resolve().parent / "database" / "schema.sql"
 
 
     # =========================

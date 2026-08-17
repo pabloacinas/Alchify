@@ -1,6 +1,6 @@
 from google.genai.types import GenerateContentConfig, ThinkingConfig
 
-from config import Config
+from alchify.config import Config
 
 
 def convertir_mensajes_a_prompt(mensajes):

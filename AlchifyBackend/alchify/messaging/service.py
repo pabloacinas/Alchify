@@ -1,5 +1,5 @@
 """Capa de mensajería: enruta las funciones entre SMS o WhatsApp."""
-from config import Config
+from alchify.config import Config
 from . import sms, whatsapp
 
 def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):

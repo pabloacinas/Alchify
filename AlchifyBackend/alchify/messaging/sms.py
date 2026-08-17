@@ -3,7 +3,7 @@ import re
 import threading
 import unicodedata
 
-from config import Config
+from alchify.config import Config
 from restaurant.config import SMS_CANCELLATION_MESSAGE, SMS_RESERVATION_TEMPLATE
 
 

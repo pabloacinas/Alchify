@@ -1,9 +1,10 @@
 import os
 import time
 import logging
+from pathlib import Path
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LOGS_DIR = os.path.join(PROJECT_ROOT, "Logs")
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+LOGS_DIR = BACKEND_ROOT / "Logs"
 
 def get_call_logger(telefono, call_suffix=None):
     """

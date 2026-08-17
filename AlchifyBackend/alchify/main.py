@@ -4,21 +4,16 @@ Asistente de IA Local - Alchi (IA + RAG + RESERVAS + HORARIO)
 
 import argparse
 import os
-import sys
-
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 os.environ["TRANSFORMERS_VERBOSITY"] = "error"
 os.environ["USE_TORCH"] = "True"
 
-from config import Config
-from reservas import GestorReservas
-from llm_provider import obtener_cliente
-from llm_chat import generar_respuesta_stream
+from alchify.config import Config
+from alchify.reservas import GestorReservas
+from alchify.llm.client import obtener_cliente
+from alchify.llm.chat import generar_respuesta_stream
 from restaurant.config import (
     ASSISTANT_NAME,
     DINNER_END,
@@ -273,8 +268,6 @@ def main():
 
     print("\nIniciando Alchi...")
 
-    base = PROJECT_ROOT
-
     ruta_carta_pdf = str(MENU_PDF_PATH)
     ruta_carta_md = str(MENU_CACHE_PATH)
 
@@ -298,7 +291,7 @@ def main():
         from ServidorCentralita.server import iniciar_servidor
         iniciar_servidor(cliente, carta_md, horario_md, host=args.host, port=args.port, voz_enabled=args.voz)
     elif args.voz:
-        from voice.live.local_loop import iniciar_bucle_voz_live
+        from alchify.voice.live.local_loop import iniciar_bucle_voz_live
         iniciar_bucle_voz_live(
             cliente,
             carta_md,

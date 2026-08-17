@@ -3,10 +3,7 @@
 from google import genai
 from google.genai import types
 
-try:
-    from NucleoAlchi.config import Config
-except ImportError:
-    from config import Config
+from alchify.config import Config
 
 
 _cliente_live = None

@@ -4,10 +4,7 @@ import asyncio
 from collections import OrderedDict
 from google.genai import types
 
-try:
-    from NucleoAlchi.voice.live.tools import ejecutar_herramienta_live
-except ImportError:
-    from voice.live.tools import ejecutar_herramienta_live
+from alchify.voice.live.tools import ejecutar_herramienta_live
 
 class LiveTurnOrchestrator:
     """Ejecuta las herramientas nativas de Gemini Live de forma segura."""

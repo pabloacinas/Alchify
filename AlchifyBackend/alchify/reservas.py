@@ -5,10 +5,10 @@ import secrets
 import string
 from datetime import datetime, timedelta
 
-from db_manager import DBManager
-from config import Config
-from llm_chat import generar_respuesta
-from message.mensajeria import enviar_comprobante_reserva_async, enviar_cancelacion_async
+from alchify.database.db_manager import DBManager
+from alchify.config import Config
+from alchify.llm.chat import generar_respuesta
+from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from restaurant.config import (
     CLOSED_WEEKDAYS,
     DINNER_END,
@@ -248,7 +248,7 @@ class GestorReservas:
                     codigo_confirmacion=codigo_confirmacion,
                 )
                 
-                from config import Config
+                from alchify.config import Config
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
 
@@ -460,10 +460,7 @@ class GestorReservas:
                     self.reserva_mc["id"], f_iso, h_actual, p_actual, nuevo_codigo
                 )
                 if exito:
-                    try:
-                        from message.mensajeria import enviar_comprobante_reserva_async
-                    except ImportError:
-                        from NucleoAlchi.message.mensajeria import enviar_comprobante_reserva_async
+                    from alchify.messaging.service import enviar_comprobante_reserva_async
                     enviar_comprobante_reserva_async(
                         nombre=self.reserva_mc["nombre"],
                         fecha=f_actual,
@@ -473,7 +470,7 @@ class GestorReservas:
                         codigo_confirmacion=nuevo_codigo,
                     )
                     self.reset()
-                    from config import Config
+                    from alchify.config import Config
                     es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                     msg_envio = "WhatsApp" if es_wa else "SMS"
                     self.ultimo_codigo_confirmacion = nuevo_codigo

@@ -2,14 +2,9 @@
 
 import asyncio
 
-try:
-    from NucleoAlchi.config import Config
-    from NucleoAlchi.reservas import GestorReservas
-    from NucleoAlchi.voice.audio_io import MicrofonoStream, ReproductorPCM
-except ImportError:
-    from config import Config
-    from reservas import GestorReservas
-    from voice.audio_io import MicrofonoStream, ReproductorPCM
+from alchify.config import Config
+from alchify.reservas import GestorReservas
+from alchify.voice.local_audio import MicrofonoStream, ReproductorPCM
 
 from .client import crear_configuracion_live, obtener_cliente_live
 from .orchestrator import LiveTurnOrchestrator

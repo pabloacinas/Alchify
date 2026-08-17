@@ -16,23 +16,20 @@ Este servidor se expone a internet con ngrok para la demo:
 import asyncio
 import json
 import os
-import sys
 import time
 import traceback
+from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import PlainTextResponse
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
-from config import Config
-from llm_provider import obtener_cliente
-from db_manager import DBManager
-from message.mensajeria import enviar_comprobante_reserva_async, enviar_cancelacion_async
-from message.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
+from alchify.config import Config
+from alchify.llm.client import obtener_cliente
+from alchify.database.db_manager import DBManager
+from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
+from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 from restaurant.config import MENU_CACHE_PATH, SCHEDULE_CACHE_PATH
 import unicodedata
 from datetime import datetime
@@ -49,16 +46,13 @@ def _cargar_md(ruta_cache):
     return ""
 
 
-_BASE = PROJECT_ROOT
 CLIENTE = obtener_cliente()
 CARTA_MD = _cargar_md(str(MENU_CACHE_PATH))
 HORARIO_MD = _cargar_md(str(SCHEDULE_CACHE_PATH))
 
 
 # Instancia de DBManager para el webhook de WhatsApp
-_db_path = os.path.join(NUCLEO_PATH, Config.DB_SQLITE_PATH)
-_schema_path = os.path.join(NUCLEO_PATH, Config.SCHEMA_SQL_PATH)
-DB_WHATSAPP = DBManager(_db_path, _schema_path)
+DB_WHATSAPP = DBManager(Config.DB_SQLITE_PATH, Config.SCHEMA_SQL_PATH)
 
 
 def _log(msg):
@@ -172,7 +166,7 @@ async def media(ws: WebSocket):
     try:
         from .telefonia_live import gestionar_media_live
     except ImportError:
-        from telefonia_live import gestionar_media_live
+        from .live import gestionar_media_live
     try:
         await gestionar_media_live(
             ws,

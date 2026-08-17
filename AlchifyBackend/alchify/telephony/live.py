@@ -3,33 +3,22 @@
 import asyncio
 import base64
 import json
-import os
 import re
-import sys
 import time
 import unicodedata
 from datetime import datetime
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
-
-from config import Config
-from main import crear_system_prompt
-from reservas import GestorReservas
-from voice.live.client import crear_configuracion_live, obtener_cliente_live
-from voice.live.orchestrator import LiveTurnOrchestrator
-from voice.live.session import GeminiLiveSession
-from voice.live.tools import obtener_herramientas_live
+from alchify.config import Config
+from alchify.main import crear_system_prompt
+from alchify.reservas import GestorReservas
+from alchify.voice.live.client import crear_configuracion_live, obtener_cliente_live
+from alchify.voice.live.orchestrator import LiveTurnOrchestrator
+from alchify.voice.live.session import GeminiLiveSession
+from alchify.voice.live.tools import obtener_herramientas_live
 from restaurant.config import INITIAL_GREETING, LOCATIONS, PHONE_RESERVATION_FAREWELL
 
-try:
-    from .telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, cargar_saludo_mulaw, trocear_frames
-    from .telefonia_logger import close_call_logger, get_call_logger
-except ImportError:
-    from telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, cargar_saludo_mulaw, trocear_frames
-    from telefonia_logger import close_call_logger, get_call_logger
+from .audio import LiveToTwilioAudio, TwilioToLiveAudio, cargar_saludo_mulaw, trocear_frames
+from .logger import close_call_logger, get_call_logger
 
 
 _FIN = object()

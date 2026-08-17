@@ -4,7 +4,7 @@ import threading
 import unicodedata
 import json
 
-from config import Config
+from alchify.config import Config
 from restaurant.config import RESTAURANT_NAME
 
 

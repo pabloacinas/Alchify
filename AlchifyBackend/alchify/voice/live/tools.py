@@ -2,10 +2,7 @@ import json
 from datetime import datetime
 from google.genai import types
 
-try:
-    from NucleoAlchi.config import Config
-except ImportError:
-    from config import Config
+from alchify.config import Config
 from restaurant.config import (
     CLOSED_WEEKDAYS,
     DINNER_END,
@@ -296,10 +293,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             
             if resultado.get("ok"):
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-                try:
-                    from NucleoAlchi.message.mensajeria import enviar_comprobante_reserva_async
-                except ImportError:
-                    from message.mensajeria import enviar_comprobante_reserva_async
+                from alchify.messaging.service import enviar_comprobante_reserva_async
                 enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo)
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
@@ -403,10 +397,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             exito_mod = db.modificar_reserva_confirmada(reserva_id, fecha_iso, hora, val_pers, nuevo_codigo, nueva_ubicacion=ubi_id)
             if exito_mod:
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-                try:
-                    from NucleoAlchi.message.mensajeria import enviar_comprobante_reserva_async
-                except ImportError:
-                    from message.mensajeria import enviar_comprobante_reserva_async
+                from alchify.messaging.service import enviar_comprobante_reserva_async
                 enviar_comprobante_reserva_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo)
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"

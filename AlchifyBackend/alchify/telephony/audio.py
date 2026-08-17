@@ -9,10 +9,7 @@ import audioop
 import os
 import wave
 
-try:
-    from NucleoAlchi.config import Config
-except ImportError:
-    from config import Config
+from alchify.config import Config
 
 
 def trocear_frames(datos_mulaw, tam_frame=None):

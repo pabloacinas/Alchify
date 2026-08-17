@@ -1,7 +1,7 @@
 from google import genai
 from google.genai.types import HttpOptions
 
-from config import Config
+from alchify.config import Config
 
 
 _cliente_instancia = None

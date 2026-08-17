@@ -5,7 +5,7 @@ import threading
 import numpy as np
 import sounddevice as sd
 
-from config import Config
+from alchify.config import Config
 
 
 class MicrofonoStream:
