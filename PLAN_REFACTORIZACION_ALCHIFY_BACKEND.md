@@ -1,5 +1,12 @@
 # Plan de reestructuración y refactor de AlchifyBackend
 
+## Estado de ejecución
+
+Completado en la rama `RefactorBackend` el 2026-08-17. Los hitos se registran en
+commits independientes desde `1f042e1` hasta `822cba7`; la validación final se
+registra en el commit siguiente. La batería local ejecutó 80 pruebas: 68 pasaron
+y 12 pruebas externas quedaron correctamente marcadas como opt-in.
+
 ## Objetivo general
 
 Reorganizar `AlchifyBackend` para que el código sea más entendible, mantenible y fácil de adaptar a futuros restaurantes, sin convertir el proyecto en una plataforma multi-restaurante ni introducir una arquitectura excesivamente compleja.
