@@ -21,7 +21,7 @@ class Mesa(Base):
     id = Column(BigInteger, Identity(always=False), primary_key=True)
     ubicacion_id = Column(String, ForeignKey("ubicaciones.id"), nullable=False)
     capacidad = Column(Integer, nullable=False)
-    activa = Column(Boolean, nullable=False, default=True)
+    activa = Column(Boolean, nullable=False, default=True, server_default=text("true"))
 
     __table_args__ = (
         CheckConstraint("capacidad > 0", name="mesas_capacidad_check"),
@@ -40,7 +40,12 @@ class Reserva(Base):
     nombre = Column(String, nullable=False)
     telefono = Column(String, nullable=False)
     telefono_normalizado = Column(String, nullable=False)
-    estado = Column(String, nullable=False, default="confirmada")
+    estado = Column(
+        String,
+        nullable=False,
+        default="confirmada",
+        server_default=text("'confirmada'"),
+    )
     codigo_confirmacion = Column(String, nullable=False, unique=True)
     creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     actualizado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())

@@ -22,7 +22,12 @@ else:
         pool_recycle=Config.DB_POOL_RECYCLE,
         pool_pre_ping=True,
     )
-    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    SessionLocal = sessionmaker(
+        autocommit=False,
+        autoflush=False,
+        expire_on_commit=False,
+        bind=engine,
+    )
 
 
 @contextlib.contextmanager

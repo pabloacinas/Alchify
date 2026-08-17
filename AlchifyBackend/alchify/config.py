@@ -78,6 +78,12 @@ class Config:
     except ValueError as e:
         raise ValueError("Los valores de configuración del pool y puerto deben ser enteros válidos.") from e
 
+    # Compatibilidad temporal para las pruebas y utilidades SQLite que aún se
+    # están migrando. El runtime PostgreSQL no utiliza estos valores; se
+    # eliminarán junto con DBManager y schema.sql en el hito de limpieza final.
+    DB_SQLITE_PATH = _PROJECT_ROOT / "database" / "alchi_restaurante.db"
+    SCHEMA_SQL_PATH = Path(__file__).resolve().parent / "database" / "schema.sql"
+
 
     # =========================
     # VOZ GLOBAL (Gemini Live)

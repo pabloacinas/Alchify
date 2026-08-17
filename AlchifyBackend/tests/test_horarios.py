@@ -1,33 +1,14 @@
 import unittest
-import os
-import sys
-import gc
-import shutil
-import tempfile
 from datetime import datetime, timedelta
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from alchify.reservations import GestorReservas
-from alchify.database import DBManager
 
 class TestHorarios(unittest.TestCase):
 
     def setUp(self):
-        # PU-03: Aislando DB
-        self.tmp_dir = tempfile.mkdtemp()
-        self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
-        self.schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
-        
-        self.db = DBManager(self.db_path, self.schema_path)
-        
-        self.gestor = GestorReservas()
-        self.gestor.servicio.db = self.db
-
-    def tearDown(self):
-        self.db = None
-        self.gestor = None
-        gc.collect()
-        shutil.rmtree(self.tmp_dir, ignore_errors=True)
+        # Estos casos solo validan reglas de calendario y cocina; no necesitan
+        # una base de datos ni un gestor SQLite auxiliar.
+        self.gestor = GestorReservas(llm_client=None)
 
     def obtener_proximo_dia(self, nombre_dia):
         """

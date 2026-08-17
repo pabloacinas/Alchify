@@ -1,31 +1,35 @@
-"""Prueba de que los valores del restaurante no están embebidos en el núcleo."""
+from sqlalchemy import delete, select
 
-import os
-import tempfile
-import unittest
-from unittest.mock import patch
-
-from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
-from alchify.database.db_manager import DBManager
-import alchify.database.db_manager as database_module
-import alchify.reservations.validators as validators
+from alchify.database.models import Mesa, Ubicacion
+from alchify.database.seed import seed_database
+import alchify.database.seed as seed_module
 import alchify.core.prompts as prompts_module
+import alchify.reservations.validators as validators
 
 
-class TestRestaurantAdaptation(unittest.TestCase):
-    def test_cambiar_configuracion_actualiza_prompt_validadores_y_base_limpia(self):
-        ubicaciones = ({"id": "sala", "nombre": "Sala principal"},)
-        with tempfile.TemporaryDirectory() as temp_dir, patch.object(database_module, "LOCATIONS", ubicaciones), patch.object(validators, "LOCATIONS", ubicaciones), patch.object(prompts_module, "LOCATIONS", ubicaciones), patch.object(prompts_module, "RESTAURANT_NAME", "Restaurante de prueba"), patch.object(prompts_module, "ASSISTANT_NAME", "Ada"):
-            database = DBManager(os.path.join(temp_dir, "restaurant.db"), Config.SCHEMA_SQL_PATH)
-            with database._get_connection() as connection:
-                rows = connection.execute("SELECT id, nombre FROM ubicaciones").fetchall()
-            self.assertEqual(rows, [("sala", "Sala principal")])
-            self.assertEqual(validators.normalizar_ubicacion("Sala principal"), ubicaciones[0])
-            self.assertIn("Restaurante de prueba", crear_system_prompt("carta", "horario"))
-            self.assertIn("Sala principal", crear_system_prompt("carta", "horario"))
-            database.close()
+def test_cambiar_configuracion_actualiza_prompt_validadores_y_seed(
+    db_session, monkeypatch
+):
+    ubicaciones = ({"id": "sala", "nombre": "Sala principal"},)
+    mesas = ({"id": 101, "ubicacion_id": "sala", "capacidad": 4},)
 
+    monkeypatch.setattr(seed_module, "LOCATIONS", ubicaciones)
+    monkeypatch.setattr(seed_module, "TABLES", mesas)
+    monkeypatch.setattr(validators, "LOCATIONS", ubicaciones)
+    monkeypatch.setattr(prompts_module, "LOCATIONS", ubicaciones)
+    monkeypatch.setattr(prompts_module, "RESTAURANT_NAME", "Restaurante de prueba")
+    monkeypatch.setattr(prompts_module, "ASSISTANT_NAME", "Ada")
 
-if __name__ == "__main__":
-    unittest.main()
+    db_session.execute(delete(Mesa))
+    db_session.execute(delete(Ubicacion))
+    seed_database(session_context=db_session)
+    db_session.commit()
+
+    rows = db_session.execute(
+        select(Ubicacion.id, Ubicacion.nombre)
+    ).all()
+    assert rows == [("sala", "Sala principal")]
+    assert validators.normalizar_ubicacion("Sala principal") == ubicaciones[0]
+    assert "Restaurante de prueba" in crear_system_prompt("carta", "horario")
+    assert "Sala principal" in crear_system_prompt("carta", "horario")

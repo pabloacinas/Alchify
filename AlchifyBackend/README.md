@@ -4,7 +4,7 @@ Backend del asistente conversacional para un restaurante. El núcleo reutilizabl
 
 ## Estructura
 
-- `alchify/`: LLM, reservas, voz, telefonía y SQLite.
+- `alchify/`: LLM, reservas, voz, telefonía y persistencia PostgreSQL.
 - `restaurant/config.py`: nombre, saludo, zonas, límites y textos de marca. El horario operativo se lee de `restaurant/resources/horario.pdf`.
 - `restaurant/resources/`: carta y horario del restaurante.
 - `restaurant/assets/`: audios propios de telefonía.
@@ -41,15 +41,22 @@ Para Twilio, expón el puerto con `ngrok http 5050` y configura el webhook de vo
 
 ## Base de datos y pruebas
 
-La aplicación crea `database/alchi_restaurante.db` y sincroniza las zonas de `restaurant.config` al inicializarla. `alchify/database/schema.sql` es el esquema versionado.
+La aplicación usa PostgreSQL y Alembic. Para desarrollo, Compose crea la base `alchify`; las pruebas de persistencia usan una base independiente llamada `alchify_test`.
 
 ```powershell
-# Pruebas locales: no requieren red, Gemini ni Twilio.
+# Arrancar PostgreSQL y crear la base de pruebas una sola vez.
+docker compose up -d postgres
+docker compose exec postgres createdb -U alchify alchify_test
+
+# Migrar la base de pruebas y ejecutar la batería local.
+$env:TEST_DATABASE_URL = "postgresql+psycopg://alchify:alchify_local@localhost:5432/alchify_test"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+python -m alembic upgrade head
 python scripts/run_local_tests.py
 
-# Pruebas externas Gemini Live/Twilio, solo bajo demanda.
+# Pruebas Gemini Live, solo bajo demanda.
 $env:RUN_EXTERNAL_TESTS = "1"
-python -m unittest tests.test_live_exhaustive_real tests.test_integracion -v
+python -m pytest -q tests/test_live_exhaustive_real.py tests/test_integracion.py
 ```
 
 ## Adaptar a otro restaurante
@@ -57,7 +64,6 @@ python -m unittest tests.test_live_exhaustive_real tests.test_integracion -v
 1. Edita `restaurant/config.py`.
 2. Sustituye carta, horario y assets dentro de `restaurant/`.
 3. Configura secretos y Twilio.
-4. Elimina la base runtime si quieres una inicialización limpia.
-5. Ejecuta la batería local y, si procede, las pruebas externas.
+4. Ejecuta las migraciones y la batería local; si procede, las pruebas externas.
 
 No hace falta modificar `alchify/` para cambiar los elementos básicos del restaurante.

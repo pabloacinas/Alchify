@@ -15,6 +15,9 @@ prueba_gemini2
 
 # Secretos locales
 private_secrets.py
+.env
+.env.*
+!.env.example
 TFG-Asistente(tokenLMStudio).txt
 analisis_indice_tfg.md
 

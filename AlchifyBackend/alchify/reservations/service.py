@@ -6,10 +6,10 @@ from alchify.database.repository import PostgresRepository
 
 
 class ServicioReservasReal:
-    """Adaptador de la máquina conversacional a la base de datos."""
+    """Fachada de operaciones de reserva compartida por todos los canales."""
 
-    def __init__(self):
-        self.db = PostgresRepository()
+    def __init__(self, repository=None):
+        self.db = repository or PostgresRepository()
 
     @staticmethod
     def normalizar_fecha(fecha_str):
@@ -17,3 +17,27 @@ class ServicioReservasReal:
             return datetime.strptime(fecha_str, "%d/%m/%Y").strftime("%Y-%m-%d")
         except Exception:
             return fecha_str
+
+    def encontrar_combinacion_mesas_disponibles(self, *args, **kwargs):
+        return self.db.encontrar_combinacion_mesas_disponibles(*args, **kwargs)
+
+    def buscar_huecos_alternativos(self, *args, **kwargs):
+        return self.db.buscar_huecos_alternativos(*args, **kwargs)
+
+    def crear_reserva_confirmada(self, *args, **kwargs):
+        return self.db.crear_reserva_confirmada(*args, **kwargs)
+
+    def obtener_reserva_por_codigo(self, *args, **kwargs):
+        return self.db.obtener_reserva_por_codigo(*args, **kwargs)
+
+    def obtener_reservas_por_nombre(self, *args, **kwargs):
+        return self.db.obtener_reservas_por_nombre(*args, **kwargs)
+
+    def obtener_reserva_activa_por_telefono(self, *args, **kwargs):
+        return self.db.obtener_reserva_activa_por_telefono(*args, **kwargs)
+
+    def cancelar_reserva(self, *args, **kwargs):
+        return self.db.cancelar_reserva(*args, **kwargs)
+
+    def modificar_reserva_confirmada(self, *args, **kwargs):
+        return self.db.modificar_reserva_confirmada(*args, **kwargs)

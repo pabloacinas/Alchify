@@ -27,7 +27,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 from alchify.config import Config
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
-from alchify.database.repository import PostgresRepository
+from alchify.reservations.service import ServicioReservasReal
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 import unicodedata
@@ -41,6 +41,14 @@ from datetime import datetime
 CLIENTE = obtener_cliente()
 CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
 
+# Instancia compartida del repositorio para el webhook de WhatsApp. El
+# repositorio abre una sesión breve por operación y no conserva conexiones.
+DB_WHATSAPP = ServicioReservasReal()
+RESERVAS_WHATSAPP = DB_WHATSAPP
+
+
+def _log(msg):
+    print(f"[{time.strftime('%H:%M:%S')}] [TELEFONIA SERVER] {msg}", flush=True)
 
 
 # =========================
@@ -85,10 +93,12 @@ async def whatsapp_reply(request: Request):
             whatsapp_enviar_directo(destino, "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")
             return PlainTextResponse("")
         
-        exito = DB_WHATSAPP.cancelar_reserva(reserva["id"])
-        if exito:
+        resultado_cancelacion = DB_WHATSAPP.cancelar_reserva(reserva["id"])
+        if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
             _log(f"[WhatsApp Reply] Reserva cancelada: {reserva['nombre']}")
             enviar_cancelacion_async(reserva["telefono"])
+        elif resultado_cancelacion == "ya_cancelada":
+            _log(f"[WhatsApp Reply] Reserva ya cancelada: {reserva['nombre']}")
         else:
             whatsapp_enviar_directo(destino,
                 "Ha ocurrido un error al cancelar tu reserva. Llámanos para solucionarlo."

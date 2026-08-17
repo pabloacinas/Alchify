@@ -17,10 +17,12 @@ services:
       retries: 5
 
   migrate:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.migrate
     profiles:
       - migrate
-    command: alembic upgrade head
+    command: sh -c "alembic upgrade head && python -m alchify.database.seed"
     environment:
       - DATABASE_URL=postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify
     depends_on:
