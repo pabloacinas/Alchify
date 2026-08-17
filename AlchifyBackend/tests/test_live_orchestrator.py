@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from google.genai import types
-from NucleoAlchi.voice.live.orchestrator import LiveTurnOrchestrator
+from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 
 
 class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
@@ -12,7 +12,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.orchestrator = LiveTurnOrchestrator(gestor=self.gestor)
 
     async def test_deduplica_tool_calls_concurrentes(self):
-        with patch("NucleoAlchi.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"ok": True}) as mock_exec:
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"ok": True}) as mock_exec:
             primera, segunda = await asyncio.gather(
                 self.orchestrator.procesar("call-1", "comprobar_disponibilidad", {"personas": 2}),
                 self.orchestrator.procesar("call-1", "comprobar_disponibilidad", {"personas": 2}),
@@ -29,7 +29,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             args={"param": "valor"},
         )
 
-        with patch("NucleoAlchi.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"exito": True}):
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"exito": True}):
             respuesta = await self.orchestrator.procesar_function_call(llamada)
 
         self.assertEqual(respuesta.id, "call-3")
@@ -53,7 +53,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         resultado = await self.orchestrator.procesar(
             "call-real", 
             "comprobar_disponibilidad", 
-            {"fecha": fecha_test.strftime("%Y-%m-%d"), "hora": "14:00", "personas": 2}
+            {"fecha": fecha_test.strftime("%Y-%m-%d"), "hora": "14:00", "personas": 2, "ubicacion": "1"}
         )
         self.assertTrue(resultado["disponible"])
 

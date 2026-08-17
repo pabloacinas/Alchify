@@ -7,12 +7,8 @@ import tempfile
 from datetime import datetime, timedelta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
-
-from reservas import GestorReservas
-from db_manager import DBManager
+from alchify.reservations import GestorReservas
+from alchify.database import DBManager
 
 class TestHorarios(unittest.TestCase):
 
@@ -20,7 +16,7 @@ class TestHorarios(unittest.TestCase):
         # PU-03: Aislando DB
         self.tmp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
-        self.schema_path = os.path.join(NUCLEO_PATH, "database", "schema.sql")
+        self.schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
         
         self.db = DBManager(self.db_path, self.schema_path)
         
@@ -75,7 +71,7 @@ class TestHorarios(unittest.TestCase):
         # 16:00 está fuera (cierra 15:30)
         fecha_ok = self.obtener_proximo_dia("miercoles")
         respuesta = self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 16:00")
-        self.assertIn("cocina está abierta", respuesta)
+        self.assertIn("cocina está cerrada", respuesta)
         self.assertIsNone(self.gestor.datos["hora"])
 
     def test_hora_cena_valida(self):
@@ -97,14 +93,14 @@ class TestHorarios(unittest.TestCase):
         # 23:30 está fuera (cierra 23:00)
         fecha_ok = self.obtener_proximo_dia("miercoles")
         respuesta = self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 23:30")
-        self.assertIn("cocina está abierta", respuesta)
+        self.assertIn("cocina está cerrada", respuesta)
         self.assertIsNone(self.gestor.datos["hora"])
 
     def test_hora_invalida_entre_turnos(self):
         # 18:00 está entre comida y cena
         fecha_ok = self.obtener_proximo_dia("miercoles")
         respuesta = self.gestor.procesar_turno(f"quiero reservar el {fecha_ok} a las 18:00")
-        self.assertIn("cocina está abierta", respuesta)
+        self.assertIn("cocina está cerrada", respuesta)
         self.assertIsNone(self.gestor.datos["hora"])
 
     # -----------------------

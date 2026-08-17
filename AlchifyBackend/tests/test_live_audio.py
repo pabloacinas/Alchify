@@ -1,9 +1,9 @@
 import unittest
 
-from NucleoAlchi.config import Config
-from NucleoAlchi.voice.live.audio import crear_blob_pcm, iterar_frames_pcm, tamano_frame_pcm
-from NucleoAlchi.voice.live.client import crear_configuracion_live
-from NucleoAlchi.voice.live.tools import obtener_herramientas_live
+from alchify.config import Config
+from alchify.voice.live.audio import crear_blob_pcm, iterar_frames_pcm, tamano_frame_pcm
+from alchify.voice.live.client import crear_configuracion_live
+from alchify.voice.live.tools import obtener_herramientas_live
 
 
 class TestLiveAudio(unittest.TestCase):

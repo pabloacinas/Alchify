@@ -8,14 +8,10 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
-
-from config import Config
-from db_manager import DBManager
-from reservas import GestorReservas
-from NucleoAlchi.voice.live.orchestrator import LiveTurnOrchestrator
+from alchify.config import Config
+from alchify.database import DBManager
+from alchify.reservations import GestorReservas
+from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 
 
 class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
@@ -24,13 +20,13 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
         Config.MESSAGE_MODEL = "SMS"
         self.tmp_dir = tempfile.mkdtemp()
         db_path = os.path.join(self.tmp_dir, "live_reservas.db")
-        schema_path = os.path.join(NUCLEO_PATH, "database", "schema.sql")
+        schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
         self.db = DBManager(db_path, schema_path)
         with self.db._get_connection() as conn:
             conn.execute("DELETE FROM mesas")
             conn.executemany(
-                "INSERT INTO mesas (capacidad) VALUES (?)",
-                [(2,), (2,), (4,), (4,), (6,)],
+                "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
+                [(2, "1"), (2, "1"), (4, "1"), (4, "1"), (6, "1")],
             )
             conn.commit()
 
@@ -60,12 +56,12 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
         raise RuntimeError("No se encontró un día abierto")
 
     async def test_flujo_reserva_live_tool_calling(self):
-        with patch("NucleoAlchi.message.mensajeria.enviar_comprobante_reserva_async") as mock_envio:
+        with patch("alchify.messaging.service.enviar_comprobante_reserva_async") as mock_envio:
             # 1. Comprobar disponibilidad
             res_disp = await self.orchestrator.procesar(
                 "call-1",
                 "comprobar_disponibilidad",
-                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2}
+                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2, "ubicacion": "1"}
             )
             self.assertTrue(res_disp.get("disponible", False), f"Disponibilidad falló: {res_disp}")
 
@@ -73,7 +69,7 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
             res_crear = await self.orchestrator.procesar(
                 "call-2",
                 "crear_reserva",
-                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2, "nombre": "Pablo", "telefono": "600123456"}
+                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2, "ubicacion": "1", "nombre": "Pablo", "telefono": "600123456", "datos_confirmados": True}
             )
             self.assertTrue(res_crear.get("ok", False) or res_crear.get("exito", False), f"Crear reserva falló: {res_crear}")
 
@@ -92,7 +88,7 @@ class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
             {"fecha": self.fecha_abierta, "hora": None, "personas": None}
         )
         self.assertFalse(res_disp.get("disponible", True))
-        self.assertIn("la hora y el número de comensales", res_disp.get("razon", ""))
+        self.assertIn("el número de comensales", res_disp.get("razon", ""))
 
 
 if __name__ == "__main__":

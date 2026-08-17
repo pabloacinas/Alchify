@@ -9,30 +9,28 @@ from datetime import datetime, timedelta
 from google.genai import types
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
+from alchify.config import Config
+from alchify.database import DBManager
+from alchify.reservations import GestorReservas
+from alchify.core.context import procesar_pdf
+from alchify.core.prompts import crear_system_prompt
+from alchify.voice.live.tools import obtener_herramientas_live, ejecutar_herramienta_live
+from alchify.voice.live.client import obtener_cliente_live, crear_configuracion_live
+from alchify.voice.live.session import GeminiLiveSession
+from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 
-from config import Config
-from db_manager import DBManager
-from reservas import GestorReservas
-from main import procesar_pdf, crear_system_prompt
-from voice.live.tools import obtener_herramientas_live, ejecutar_herramienta_live
-from voice.live.client import obtener_cliente_live, crear_configuracion_live
-from voice.live.session import GeminiLiveSession
-from voice.live.orchestrator import LiveTurnOrchestrator
-
+@unittest.skipUnless(os.getenv("RUN_EXTERNAL_TESTS") == "1", "Prueba externa: define RUN_EXTERNAL_TESTS=1")
 class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp_dir = tempfile.mkdtemp()
         db_path = os.path.join(self.tmp_dir, "test_alchi_live_exquisite.db")
-        schema_path = os.path.join(NUCLEO_PATH, "database", "schema.sql")
+        schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
         self.db = DBManager(db_path, schema_path)
         with self.db._get_connection() as conn:
             conn.execute("DELETE FROM mesas")
             conn.executemany(
-                "INSERT INTO mesas (capacidad) VALUES (?)",
-                [(2,), (2,), (4,), (4,), (6,)],
+                "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
+                [(2, "1"), (2, "1"), (4, "1"), (4, "1"), (6, "1")],
             )
             conn.commit()
 

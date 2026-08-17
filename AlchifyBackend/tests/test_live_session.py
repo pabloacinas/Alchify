@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 from google.genai import types
 
-from NucleoAlchi.voice.live.session import GeminiLiveSession
+from alchify.voice.live.session import GeminiLiveSession
 
 
 class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):

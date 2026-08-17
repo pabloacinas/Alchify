@@ -1,6 +1,6 @@
 # Guion de Pruebas Manuales E2E (Llamada Real)
 
-Este guion está preparado para que lo leas literalmente durante las llamadas telefónicas de prueba hacia Alchi. Asegúrate de tener el servidor local (`telefonia_server.py`) y `ngrok` corriendo, y guarda los logs del terminal tras las llamadas.
+Este guion está preparado para que lo leas literalmente durante las llamadas telefónicas de prueba hacia Alchi. Asegúrate de tener el servidor local (`uvicorn alchify.telephony.server:app --port 5050`) y `ngrok` corriendo, y guarda los logs del terminal tras las llamadas.
 
 ---
 

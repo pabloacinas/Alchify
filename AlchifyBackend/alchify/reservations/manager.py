@@ -338,7 +338,7 @@ class GestorReservas:
         elif self.estado == "RECOPILANDO_DATOS_MODIFICACION":
             old_datos = self.datos.copy()
             old_nuevos_mc = self.nuevos_datos_mc.copy()
-            self.datos = {"fecha": None, "hora": None, "personas": None, "nombre": None, "telefono": None}
+            self.datos = {"fecha": None, "hora": None, "personas": None, "ubicacion": None, "nombre": None, "telefono": None}
             self.extraer_datos(mensaje, "RECOPILANDO_DATOS_MODIFICACION")
             
             if self.datos["fecha"]: self.nuevos_datos_mc["fecha"] = self.datos["fecha"]

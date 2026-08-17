@@ -9,13 +9,9 @@ from unittest.mock import patch, MagicMock
 from datetime import datetime, timedelta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
-
-from reservas import GestorReservas
-from db_manager import DBManager
-from config import Config
+from alchify.reservations import GestorReservas
+from alchify.database import DBManager
+from alchify.config import Config
 
 class TestReservasUnitarias(unittest.TestCase):
 
@@ -30,7 +26,7 @@ class TestReservasUnitarias(unittest.TestCase):
         # 1. Aislamiento de BD
         self.tmp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
-        self.schema_path = os.path.join(NUCLEO_PATH, "database", "schema.sql")
+        self.schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
         
         self._orig_db_path = Config.DB_SQLITE_PATH
         Config.DB_SQLITE_PATH = self.db_path
@@ -163,7 +159,7 @@ class TestReservasUnitarias(unittest.TestCase):
         self.assertIn("confirmada", respuesta.lower())
 
     # PU-08: Context Switching (Interrupción)
-    @patch("reservas.generar_respuesta")
+    @patch("alchify.reservations.manager.generar_respuesta")
     def test_pu_08_context_switching(self, mock_llm):
         # 1. Pide hora y personas (Usará Regex por defecto)
         self.gestor.procesar_turno(f"Quiero reservar el {self.fecha_abierta} a las 14:00 para 2 personas en comedor")

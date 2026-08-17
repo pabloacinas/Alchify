@@ -7,22 +7,18 @@ import unittest
 from datetime import datetime, timedelta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
-
-from db_manager import DBManager
-from reservas import GestorReservas
+from alchify.database import DBManager
+from alchify.reservations import GestorReservas
 
 
 class TestAsignacionMultiMesas(unittest.TestCase):
     def setUp(self):
         self.tmp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
-        self.schema_path = os.path.join(os.path.dirname(__file__), "..", "NucleoAlchi", "database", "schema.sql")
+        self.schema_path = os.path.join(os.path.dirname(__file__), "..", "alchify", "database", "schema.sql")
 
         # Redirigir la BD de producción a la temporal para que GestorReservas no la abra
-        from config import Config
+        from alchify.config import Config
         self._orig_db_path = Config.DB_SQLITE_PATH
         Config.DB_SQLITE_PATH = self.db_path
         self._orig_schema_path = Config.SCHEMA_SQL_PATH
@@ -34,7 +30,7 @@ class TestAsignacionMultiMesas(unittest.TestCase):
         self._seed_mesas()
 
     def tearDown(self):
-        from config import Config
+        from alchify.config import Config
         Config.DB_SQLITE_PATH = self._orig_db_path
         Config.SCHEMA_SQL_PATH = self._orig_schema_path
         Config.WHATSAPP_ENABLED = self._orig_whatsapp

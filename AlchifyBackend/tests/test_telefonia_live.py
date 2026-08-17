@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from ServidorTelefonia.telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio
-from ServidorTelefonia.telefonia_live import (
+from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio
+from alchify.telephony.live import (
     ControladorTelefoniaLive,
     gestionar_media_live,
 )
-from ServidorTelefonia import telefonia_logger
+from alchify.telephony import logger as telefonia_logger
 
 
 class TestTelefoniaLiveAudio(unittest.TestCase):
@@ -112,7 +112,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador = self.crear_controlador_parcial()
         controlador._codec_salida.convertir.return_value = [b"a" * 160]
         call_mock = MagicMock()
-        call_mock.name = "confirmar_codigo_reserva"
+        call_mock.name = "crear_reserva"
         resp_mock = MagicMock()
         resp_mock.response = {"exito": True}
 
@@ -176,12 +176,12 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         call_logger = MagicMock()
 
         with patch(
-            "ServidorTelefonia.telefonia_live.ControladorTelefoniaLive",
+            "alchify.telephony.live.ControladorTelefoniaLive",
             return_value=controlador,
         ), patch(
-            "ServidorTelefonia.telefonia_live.get_call_logger",
+            "alchify.telephony.live.get_call_logger",
             return_value=call_logger,
-        ), patch("ServidorTelefonia.telefonia_live.close_call_logger"):
+        ), patch("alchify.telephony.live.close_call_logger"):
             await gestionar_media_live(ws, None, "carta", "horario", logger=MagicMock())
 
         controlador.recibir_mulaw.assert_called_once_with(b"\xff" * 160)
@@ -205,12 +205,12 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         call_logger = MagicMock()
 
         with patch(
-            "ServidorTelefonia.telefonia_live.ControladorTelefoniaLive",
+            "alchify.telephony.live.ControladorTelefoniaLive",
             return_value=controlador,
         ), patch(
-            "ServidorTelefonia.telefonia_live.get_call_logger",
+            "alchify.telephony.live.get_call_logger",
             return_value=call_logger,
-        ), patch("ServidorTelefonia.telefonia_live.close_call_logger"):
+        ), patch("alchify.telephony.live.close_call_logger"):
             await gestionar_media_live(ws, None, "carta", "horario", logger=MagicMock())
 
         controlador.detener.assert_called()

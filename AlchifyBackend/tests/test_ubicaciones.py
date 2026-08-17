@@ -7,20 +7,16 @@ import unittest
 from datetime import datetime, timedelta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
-
-from db_manager import DBManager
-from reservas import GestorReservas
-from config import Config
+from alchify.database import DBManager
+from alchify.reservations import GestorReservas
+from alchify.config import Config
 
 class TestUbicacionesEdgeCases(unittest.TestCase):
 
     def setUp(self):
         self.tmp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.tmp_dir, "test_alchi.db")
-        self.schema_path = os.path.join(NUCLEO_PATH, "database", "schema.sql")
+        self.schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
         
         # Redirigir la BD de producción a la temporal antes de crear GestorReservas
         self._orig_db_path = Config.DB_SQLITE_PATH

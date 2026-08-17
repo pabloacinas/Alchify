@@ -11,20 +11,17 @@ from unittest.mock import patch, MagicMock
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
-NUCLEO_PATH = os.path.join(PROJECT_ROOT, "NucleoAlchi")
-if NUCLEO_PATH not in sys.path:
-    sys.path.insert(0, NUCLEO_PATH)
-
 from fastapi.testclient import TestClient
 
-from NucleoAlchi.db_manager import DBManager
-from NucleoAlchi.reservas import GestorReservas
-from NucleoAlchi.llm_provider import obtener_cliente
-from ServidorTelefonia.telefonia_server import app
-import ServidorTelefonia.telefonia_server as telefonia_server
+from alchify.database import DBManager
+from alchify.reservations import GestorReservas
+from alchify.llm.client import obtener_cliente
+from alchify.telephony.server import app
+import alchify.telephony.server as telefonia_server
 
-from NucleoAlchi.config import Config
+from alchify.config import Config
 HAS_GEMINI = bool(Config.GCP_PROJECT_ID)
+RUN_EXTERNAL_TESTS = os.getenv("RUN_EXTERNAL_TESTS") == "1"
 
 class TestIntegracion(unittest.TestCase):
     @classmethod
@@ -35,7 +32,7 @@ class TestIntegracion(unittest.TestCase):
         # 1. Aislamiento de BD
         self.tmp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.tmp_dir, "test_alchi_integracion.db")
-        self.schema_path = os.path.join(NUCLEO_PATH, "database", "schema.sql")
+        self.schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
         
         self.db = DBManager(self.db_path, self.schema_path)
         self._seed_mesas()
@@ -45,13 +42,13 @@ class TestIntegracion(unittest.TestCase):
         self.db_patcher.start()
         
         # Patch messaging functions to avoid real external requests
-        self.patch_enviar_solicitud = patch('ServidorTelefonia.telefonia_server.whatsapp_enviar_directo')
+        self.patch_enviar_solicitud = patch('alchify.telephony.server.whatsapp_enviar_directo')
         self.mock_whatsapp_directo = self.patch_enviar_solicitud.start()
         
-        self.patch_confirmacion_final = patch('ServidorTelefonia.telefonia_server.enviar_comprobante_reserva_async')
+        self.patch_confirmacion_final = patch('alchify.telephony.server.enviar_comprobante_reserva_async')
         self.mock_comprobante = self.patch_confirmacion_final.start()
         
-        self.patch_cancelacion = patch('ServidorTelefonia.telefonia_server.enviar_cancelacion_async')
+        self.patch_cancelacion = patch('alchify.telephony.server.enviar_cancelacion_async')
         self.mock_cancelacion = self.patch_cancelacion.start()
         
         # Client for local manager tests
@@ -76,8 +73,8 @@ class TestIntegracion(unittest.TestCase):
         with self.db._get_connection() as conn:
             conn.execute("DELETE FROM mesas")
             conn.executemany(
-                "INSERT INTO mesas (capacidad) VALUES (?)",
-                [(2,), (2,), (4,), (4,), (6,)] # Total = 18 personas
+                "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
+                [(2, "1"), (2, "1"), (4, "1"), (4, "1"), (6, "1")] # Total = 18 personas
             )
             conn.commit()
 
@@ -106,7 +103,7 @@ class TestIntegracion(unittest.TestCase):
     # ==========================
     # LLM INTEGRATION TESTS
     # ==========================
-    @unittest.skipIf(not HAS_GEMINI, "Falta GCP_PROJECT_ID en secrets")
+    @unittest.skipUnless(HAS_GEMINI and RUN_EXTERNAL_TESTS, "Prueba externa: define RUN_EXTERNAL_TESTS=1 y configura Gemini")
     def test_int_01_reserva_limpia(self):
         respuesta = self.gestor.procesar_turno(f"Hola, buenas. Quería reservar una mesa para cenar el {self.fecha_abierta} a las 21:00. Somos 4 personas, me llamo Carlos y mi teléfono es el 600123456.")
         
@@ -126,7 +123,7 @@ class TestIntegracion(unittest.TestCase):
         self.assertIn("CARLOS", reserva["nombre"].upper())
         self.assertEqual(reserva["personas"], 4)
 
-    @unittest.skipIf(not HAS_GEMINI, "Falta GCP_PROJECT_ID en secrets")
+    @unittest.skipUnless(HAS_GEMINI and RUN_EXTERNAL_TESTS, "Prueba externa: define RUN_EXTERNAL_TESTS=1 y configura Gemini")
     def test_int_02_cancelacion_llm(self):
         res_id = self._forzar_reserva_confirmada("600111222")
         reserva = self._get_reserva(res_id)
@@ -139,7 +136,7 @@ class TestIntegracion(unittest.TestCase):
         r_db = self._get_reserva(res_id)
         self.assertEqual(r_db["estado"], "cancelada")
 
-    @unittest.skipIf(not HAS_GEMINI, "Falta GCP_PROJECT_ID en secrets")
+    @unittest.skipUnless(HAS_GEMINI and RUN_EXTERNAL_TESTS, "Prueba externa: define RUN_EXTERNAL_TESTS=1 y configura Gemini")
     def test_int_03_modificacion_llm(self):
         res_id = self._forzar_reserva_confirmada("600111222")
         reserva = self._get_reserva(res_id)
@@ -159,7 +156,7 @@ class TestIntegracion(unittest.TestCase):
         self.assertEqual(r_db["personas"], 4)
         self.assertEqual(r_db["estado"], "confirmada")
 
-    @unittest.skipIf(not HAS_GEMINI, "Falta GCP_PROJECT_ID en secrets")
+    @unittest.skipUnless(HAS_GEMINI and RUN_EXTERNAL_TESTS, "Prueba externa: define RUN_EXTERNAL_TESTS=1 y configura Gemini")
     def test_int_04_context_switching_rag(self):
         self.gestor.procesar_turno(f"Quería reservar el {self.fecha_abierta}")
         respuesta = self.gestor.procesar_turno("Oye, ¿hacéis menú degustación?")
@@ -170,7 +167,7 @@ class TestIntegracion(unittest.TestCase):
         # Mantiene la fecha
         self.assertEqual(self.gestor.datos["fecha"], self.fecha_abierta)
 
-    @unittest.skipIf(not HAS_GEMINI, "Falta GCP_PROJECT_ID en secrets")
+    @unittest.skipUnless(HAS_GEMINI and RUN_EXTERNAL_TESTS, "Prueba externa: define RUN_EXTERNAL_TESTS=1 y configura Gemini")
     def test_int_09_alucinacion_llm(self):
         self.gestor.procesar_turno("Quiero reservar 5 billones de mesas en Júpiter para ayer a las 38:00")
         self.assertIn(self.gestor.estado, ["PIDIENDO_FECHA", "PIDIENDO_HORA", "PIDIENDO_PERSONAS", "INACTIVO"])
@@ -230,7 +227,7 @@ class TestIntegracion(unittest.TestCase):
         # 1. Dejar 1 sola mesa libre (capacidad 2)
         with self.db._get_connection() as conn:
             conn.execute("DELETE FROM mesas")
-            conn.execute("INSERT INTO mesas (id, capacidad) VALUES (1, 2)")
+            conn.execute("INSERT INTO mesas (id, capacidad, ubicacion_id) VALUES (1, 2, '1')")
             conn.commit()
             
         fecha_iso = self.gestor.servicio.normalizar_fecha(self.fecha_abierta)
