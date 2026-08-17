@@ -604,7 +604,7 @@ docker image inspect alchify-backend:local
 docker run --rm alchify-backend:local python -c "import alchify.telephony.server"
 ```
 
-- [ ] La build termina desde un checkout limpio.
+- [x] La build termina desde un checkout limpio (`git archive HEAD` del commit `978c646`).
 - [x] El import de la aplicación funciona dentro de la imagen.
 - [x] El usuario efectivo del contenedor no es root.
 - [x] `docker history` no muestra secretos ni URLs reales.
@@ -728,25 +728,25 @@ Añadir además una prueba concurrente explícita si no forma parte de `pytest` 
 
 ## Criterios finales de aceptación
 
-- [ ] Cero dependencias o rutas activas de SQLite.
-- [ ] Cero datos migrados desde SQLite.
-- [ ] PostgreSQL se crea únicamente mediante Alembic.
-- [ ] Seed versionado, determinista e idempotente.
-- [ ] Operaciones de reserva atómicas.
-- [ ] Restricción PostgreSQL antisolapamiento activa.
-- [ ] Test multiproceso demuestra ausencia de double booking.
-- [ ] Modificación fallida preserva la reserva anterior.
-- [ ] Cancelación libera mesas y es idempotente.
-- [ ] Búsqueda telefónica indexada.
-- [ ] Fechas conscientes de `Europe/Madrid` y almacenadas en UTC.
-- [ ] Códigos de seis dígitos con retry de colisión.
-- [ ] Suite local completa en verde.
-- [ ] Imagen Docker reproducible y no root.
-- [ ] Stack Compose arranca desde cero.
-- [ ] Health checks correctos.
-- [ ] No hay secretos en Git, imagen, logs ni `docker history`.
-- [ ] README contiene instrucciones verificadas y copiables.
-- [ ] El informe final incluye comandos ejecutados, resultados y cualquier test externo omitido.
+- [x] Cero dependencias o rutas activas de SQLite.
+- [x] Cero datos migrados desde SQLite.
+- [x] PostgreSQL se crea únicamente mediante Alembic.
+- [x] Seed versionado, determinista e idempotente.
+- [x] Operaciones de reserva atómicas.
+- [x] Restricción PostgreSQL antisolapamiento activa.
+- [x] Test multiproceso demuestra ausencia de double booking.
+- [x] Modificación fallida preserva la reserva anterior.
+- [x] Cancelación libera mesas y es idempotente.
+- [x] Búsqueda telefónica indexada.
+- [x] Fechas conscientes de `Europe/Madrid` y almacenadas en UTC.
+- [x] Códigos de seis dígitos con retry de colisión.
+- [x] Suite local completa en verde (`105 passed, 6 skipped` externos).
+- [x] Imagen Docker reproducible y no root.
+- [x] Stack Compose arranca desde cero.
+- [x] Health checks correctos.
+- [x] No hay secretos en Git, imagen, logs ni `docker history`.
+- [x] README contiene instrucciones verificadas y copiables.
+- [x] El informe final incluye comandos ejecutados, resultados y cualquier test externo omitido.
 
 Si alguna condición no puede comprobarse por ausencia de Docker, credenciales o una dependencia externa, debe marcarse como bloqueada y no como completada.
 

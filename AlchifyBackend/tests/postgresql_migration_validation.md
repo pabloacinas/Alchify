@@ -24,6 +24,8 @@ Los secretos locales (`.env` y `private_secrets.py`) están ignorados por Git. E
 - Recuperación: readiness respondió `503` con PostgreSQL detenido y volvió a `200 {"status":"ready"}` al restaurarlo, sin reconstruir imágenes.
 - Readiness también verifica que `alembic_version` sea `2c0c4e9f6d1a`; una revisión `stale` se rechaza.
 - La imagen backend arrancó con `PORT=8091` y filesystem de solo lectura con `/tmp` temporal; readiness respondió `200`.
+- Checkout limpio del commit `978c646`: `docker build --no-cache` correcto; import sin Marker, usuario efectivo `alchify`, sin secretos ni SQLite en la imagen.
+- `docker history --no-trunc` de la imagen limpia no contiene credenciales, URLs de base de datos ni secretos.
 - `alembic current` y `alembic heads`: `2c0c4e9f6d1a (head)`.
 - `alembic check`: sin operaciones pendientes.
 - PostgreSQL tiene `btree_gist`, la restricción EXCLUDE `uq_mesas_sin_solapamiento` y los defaults de `mesas.activa` y `reservas.estado`.
@@ -35,11 +37,11 @@ Los tests omitidos requieren explícitamente Gemini u otros servicios externos; 
 
 ## Estado del plan
 
-Los hitos 1 a 10 están implementados: no existen artefactos runtime del motor local anterior, la persistencia usa exclusivamente PostgreSQL y la preparación Cloud Run/Cloud SQL está documentada sin crear infraestructura. El Hito 9 queda validado de extremo a extremo: instalación limpia, migración/seed, health checks, CRUD, reinicio, carrera entre contenedores y recuperación de PostgreSQL. Las suites de persistencia e integración usan `TEST_DATABASE_URL`, `tests/conftest.py` y PostgreSQL real. Las pruebas puramente unitarias no requieren base; las de persistencia requieren la base exclusiva de tests. Sólo las pruebas Gemini/servicios externos permanecen marcadas explícitamente.
+Los hitos 1 a 10 están implementados y el Hito 11 queda cerrado: no existen artefactos runtime del motor local anterior, la persistencia usa exclusivamente PostgreSQL y la preparación Cloud Run/Cloud SQL está documentada sin crear infraestructura. El Hito 9 queda validado de extremo a extremo: instalación limpia, migración/seed, health checks, CRUD, reinicio, carrera entre contenedores y recuperación de PostgreSQL. Las suites de persistencia e integración usan `TEST_DATABASE_URL`, `tests/conftest.py` y PostgreSQL real. Las pruebas puramente unitarias no requieren base; las de persistencia requieren la base exclusiva de tests. Sólo las pruebas Gemini/servicios externos permanecen marcadas explícitamente.
 
 Antes de cerrar el Hito 5 se cubrió el reintento de colisión de códigos de seis dígitos: el código comunicado por los canales coincide con el que queda persistido.
 
 ## Siguiente hito
 
-1. Ejecutar la auditoría final del Hito 11 desde el commit resultante: build desde checkout limpio, búsqueda de SQLite/secretos y comprobación final de documentación.
-2. Mantener fuera de alcance el plan de API; esta migración termina en la preparación de despliegue, no en nuevas rutas funcionales.
+1. La migración queda cerrada en el commit `978c646`; el siguiente trabajo puede ser despliegue o el plan de API, según se decida por separado.
+2. Mantener fuera de alcance el plan de API durante esta migración; no se añadieron rutas funcionales nuevas.

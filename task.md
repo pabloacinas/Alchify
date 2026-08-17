@@ -25,5 +25,5 @@
   - [x] Repetir instalación desde el volumen limpio `alchifybackend_postgres_data`; health checks y CRUD completo validados desde el contenedor backend.
 - [x] Hito 10 — Preparación documentada para Cloud Run y Cloud SQL.
   - [x] Job independiente de migración, readiness compatible con el esquema, pool, secretos, región, WebSocket y filesystem de solo lectura documentados.
-- [~] Hito 11 — Validación final y cierre.
-  - [ ] Build reproducible desde el checkout limpio del commit final y auditoría final de SQLite/secretos.
+- [x] Hito 11 — Validación final y cierre.
+  - [x] Build reproducible desde el checkout limpio del commit `978c646`, auditoría final de SQLite/secretos y checklist de cierre.
