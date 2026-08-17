@@ -9,6 +9,15 @@ from db_manager import DBManager
 from config import Config
 from llm_chat import generar_respuesta
 from message.mensajeria import enviar_comprobante_reserva_async, enviar_cancelacion_async
+from restaurant.config import (
+    CLOSED_WEEKDAYS,
+    DINNER_END,
+    DINNER_START,
+    LOCATIONS,
+    LUNCH_END,
+    LUNCH_START,
+    RESERVATION_FAREWELL,
+)
 
 
 class ServicioReservasReal:
@@ -59,16 +68,18 @@ class GestorReservas:
 
     def es_hora_en_horario_cocina(self, hora_str):
         """
-        Valida si una hora está dentro de los turnos de comida (13:00-15:30) o cena (20:30-23:00).
+        Valida si una hora está dentro de los turnos configurados de comida o cena.
         """
         try:
             h, m = map(int, hora_str.split(":"))
             total_minutos = h * 60 + m
 
-            # Comida: 13:00 (780 min) a 15:30 (930 min)
-            comida = (13 * 60 <= total_minutos <= 15 * 60 + 30)
-            # Cena: 20:30 (1230 min) a 23:00 (1380 min)
-            cena = (20 * 60 + 30 <= total_minutos <= 23 * 60)
+            inicio_comida = sum(int(valor) * factor for valor, factor in zip(LUNCH_START.split(":"), (60, 1)))
+            fin_comida = sum(int(valor) * factor for valor, factor in zip(LUNCH_END.split(":"), (60, 1)))
+            inicio_cena = sum(int(valor) * factor for valor, factor in zip(DINNER_START.split(":"), (60, 1)))
+            fin_cena = sum(int(valor) * factor for valor, factor in zip(DINNER_END.split(":"), (60, 1)))
+            comida = inicio_comida <= total_minutos <= fin_comida
+            cena = inicio_cena <= total_minutos <= fin_cena
 
             return comida or cena
         except Exception:
@@ -76,13 +87,13 @@ class GestorReservas:
 
     def es_fecha_valida(self, fecha_str):
         """
-        Comprueba si el restaurante está abierto ese día (cerrado lunes=0 y martes=1).
+        Comprueba si el restaurante está abierto ese día.
         """
         try:
             # fecha_str es "dd/mm/yyyy"
             dt = datetime.strptime(fecha_str, "%d/%m/%Y")
             # weekday(): Monday=0, Tuesday=1, ...
-            return dt.weekday() not in [0, 1]
+            return dt.weekday() not in CLOSED_WEEKDAYS
         except Exception:
             return True
 
@@ -245,7 +256,7 @@ class GestorReservas:
                     f"Reserva confirmada con éxito para {self.datos['personas']} personas el {self.datos['fecha']} "
                     f"a las {self.datos['hora']}, a nombre de {self.datos['nombre']}. "
                     f"Te hemos enviado un comprobante por {msg_envio} con el código {codigo_confirmacion}. "
-                    "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"
+                    + RESERVATION_FAREWELL
                 )
                 self.reset()
                 self.ultimo_codigo_confirmacion = codigo_confirmacion
@@ -1166,14 +1177,14 @@ Mensaje del cliente:
             return None
         
         ubi_limpio = ubicacion.lower().strip()
-        for ub in Config.UBICACIONES:
+        for ub in LOCATIONS:
             if ub["id"] == ubi_limpio or ub["nombre"].lower() == ubi_limpio:
                 return ub["id"]
         return None
 
     def _extraer_ubicacion_regex(self, msg, estado_actual):
         msg_lower = msg.lower()
-        for ub in Config.UBICACIONES:
+        for ub in LOCATIONS:
             nombre = ub["nombre"].lower()
             if re.search(rf"\b{re.escape(nombre)}\b", msg_lower):
                 if self.datos["ubicacion"] != ub["id"]:
@@ -1315,7 +1326,7 @@ Mensaje del cliente:
             
             # Buscar alternativas cross-ubicacion primero
             otras_mesas = []
-            otras_ubicaciones = [u for u in Config.UBICACIONES if u["id"] != self.datos["ubicacion"]]
+            otras_ubicaciones = [u for u in LOCATIONS if u["id"] != self.datos["ubicacion"]]
             for u in otras_ubicaciones:
                 otras_mesas_ub = self.servicio.db.encontrar_combinacion_mesas_disponibles(
                     self.servicio.normalizar_fecha(self.datos["fecha"]),
@@ -1347,7 +1358,7 @@ Mensaje del cliente:
             return "¿Para cuántas personas sería la reserva?"
 
         if self.estado == "PIDIENDO_UBICACION":
-            opciones = " o ".join([u["nombre"] for u in Config.UBICACIONES])
+            opciones = " o ".join([u["nombre"] for u in LOCATIONS])
             return f"¿Dónde prefieres sentarte? Tenemos {opciones}."
 
         if self.estado == "PIDIENDO_NOMBRE":
@@ -1357,7 +1368,7 @@ Mensaje del cliente:
             return "¿Me facilitas un teléfono de contacto?"
 
         if self.estado == "CONFIRMANDO_DATOS":
-            nombre_ubicacion = next((u["nombre"] for u in Config.UBICACIONES if u["id"] == self.datos["ubicacion"]), self.datos["ubicacion"])
+            nombre_ubicacion = next((u["nombre"] for u in LOCATIONS if u["id"] == self.datos["ubicacion"]), self.datos["ubicacion"])
             return (
                 f"Por favor, revisa tus datos:\n"
                 f"- Fecha: {self.datos['fecha']}\n"

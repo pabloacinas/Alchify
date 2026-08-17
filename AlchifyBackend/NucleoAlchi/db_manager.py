@@ -3,6 +3,7 @@ import os
 import threading
 from datetime import datetime, timedelta
 from itertools import combinations
+from restaurant.config import RESERVATION_DURATION_HOURS
 
 class DBManager:
     """
@@ -54,11 +55,7 @@ class DBManager:
 
     def calcular_hora_fin(self, hora_inicio_str, horas_duracion=None):
         if horas_duracion is None:
-            try:
-                from NucleoAlchi.config import Config
-            except ImportError:
-                from config import Config
-            horas_duracion = getattr(Config, "TIEMPO_RESERVA_HORAS", 1)
+            horas_duracion = RESERVATION_DURATION_HOURS
         inicio = datetime.strptime(hora_inicio_str, "%H:%M")
         fin = inicio + timedelta(hours=horas_duracion)
         return fin.strftime("%H:%M")

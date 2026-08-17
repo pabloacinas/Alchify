@@ -48,20 +48,6 @@ class Config:
 
 
     # =========================
-    # UBICACIONES DEL RESTAURANTE
-    # =========================
-    # Define las ubicaciones disponibles para el asistente de voz.
-    UBICACIONES = [
-        {"id": "1", "nombre": "Comedor"},
-        {"id": "2", "nombre": "Terraza"},
-    ]
-
-    # =========================
-    # CONFIGURACIÓN RESERVAS
-    # =========================
-    TIEMPO_RESERVA_HORAS = 1
-
-    # =========================
     # CONFIGURACIÓN MODELO
     # =========================
     TEMPERATURE = 0.7
@@ -75,12 +61,6 @@ class Config:
     # Configuración de Base de Datos Real (SQLite)
     DB_SQLITE_PATH = os.path.join(_PROJECT_ROOT, "database", "alchi_restaurante.db")
     SCHEMA_SQL_PATH = os.path.join(_PROJECT_ROOT, "NucleoAlchi", "database", "schema.sql")
-    
-    # Archivos
-    ARCHIVO_PDF = os.path.join("Recursos", "Carta de Alchi Burger.pdf")
-    ARCHIVO_CARTA_MD = os.path.join("Recursos", "carta_cache.md")  # Archivo de caché para el texto extraído
-    ARCHIVO_HORARIO_PDF = os.path.join("Recursos", "horario.pdf")
-    ARCHIVO_HORARIO_MD = os.path.join("Recursos", "horario_cache.md")
 
 
     # =========================
@@ -94,9 +74,6 @@ class Config:
     LIVE_INPUT_CHUNK_MS = 20
     # Índice o nombre aceptado por sounddevice. Vacío usa el predeterminado del SO.
     AUDIO_OUTPUT_DEVICE = os.getenv("AUDIO_OUTPUT_DEVICE", "").strip()
-
-    # Comportamiento conversacional global
-    VOZ_SALUDO_INICIAL = "¡Hola! Bienvenido a Alchi Burger, ¿En qué puedo ayudarle?"
 
     # =========================
     # MENSAJERÍA (Twilio SMS/WhatsApp)

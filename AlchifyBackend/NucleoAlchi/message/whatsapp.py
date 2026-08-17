@@ -5,6 +5,7 @@ import unicodedata
 import json
 
 from config import Config
+from restaurant.config import RESTAURANT_NAME
 
 
 def _normalizar_telefono(telefono):
@@ -30,11 +31,11 @@ def _quitar_acentos(texto):
 def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
     nombre_limpio = _quitar_acentos(nombre)
     return (
-        f"🔥 ¡Reserva confirmada en Alchi Burger, {nombre_limpio}! Hemos reservado tu mesa para el "
+        f"🔥 ¡Reserva confirmada en {RESTAURANT_NAME}, {nombre_limpio}! Hemos reservado tu mesa para el "
         f"{fecha} a las {hora} ({personas} pax).\n\n"
         f"Tu código de reserva es: *{codigo_confirmacion}*.\n\n"
         f"Si en algún momento necesitas anular tu reserva, simplemente responde *CANCELAR* a este mensaje.\n\n"
-        f"¡Nos vemos en Alchi Burger!"
+        f"¡Nos vemos en {RESTAURANT_NAME}!"
     )
 
 

@@ -19,6 +19,20 @@ from config import Config
 from reservas import GestorReservas
 from llm_provider import obtener_cliente
 from llm_chat import generar_respuesta_stream
+from restaurant.config import (
+    ASSISTANT_NAME,
+    DINNER_END,
+    DINNER_START,
+    INITIAL_GREETING,
+    LOCATIONS,
+    LUNCH_END,
+    LUNCH_START,
+    MENU_CACHE_PATH,
+    MENU_PDF_PATH,
+    RESTAURANT_NAME,
+    SCHEDULE_CACHE_PATH,
+    SCHEDULE_PDF_PATH,
+)
 
 
 # =========================
@@ -80,7 +94,8 @@ def crear_system_prompt(contexto_carta, contexto_horario, modo_voz_live=False):
     fecha_hora_actual = now.strftime("%Y-%m-%d %H:%M:%S (hora local de España)")
     dia_semana = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"][now.weekday()]
 
-    return f"""Eres 'Alchi', de Alchi burger, y atiendes como asistente telefónico.
+    ubicaciones = " y ".join(ubicacion["nombre"] for ubicacion in LOCATIONS)
+    return f"""Eres '{ASSISTANT_NAME}', de {RESTAURANT_NAME}, y atiendes como asistente telefónico.
 
 [RELOJ INTERNO DEL SISTEMA]
 Hoy es {dia_semana}, {fecha_hora_actual}. 
@@ -99,7 +114,7 @@ Estilo:
 Reglas de contenido y ANTI-ALUCINACIONES (ESTRICTAMENTE OBLIGATORIO):
 - Usa EXCLUSIVAMENTE este contexto (carta y horario).
 - PROHIBIDO INVENTAR ALÉRGENOS O INGREDIENTES: Si un producto o plato no indica explícitamente y palabra por palabra en la carta que es "sin gluten", apto para celíacos o vegano, ESTÁ ESTRICTAMENTE PROHIBIDO afirmar que lo es o inventar que existe "pan sin gluten" o pollo sin gluten. Si preguntan, responde con claridad y sinceridad que no constan opciones específicas de pan sin gluten ni adaptaciones en la carta para prevenir riesgos.
-- UBICACIONES DISPONIBLES: El restaurante cuenta con las siguientes zonas: Comedor y Terraza. Cuando un cliente quiera reservar, debes preguntarle dónde prefiere comer ofreciéndole estas opciones.
+- UBICACIONES DISPONIBLES: El restaurante cuenta con las siguientes zonas: {ubicaciones}. Cuando un cliente quiera reservar, debes preguntarle dónde prefiere comer ofreciéndole estas opciones.
 - No inventes datos ni enlaces web. El restaurante no tiene enlaces en este sistema.
 - Si falta información en el contexto, dilo de forma corta y sincera.
 
@@ -114,8 +129,8 @@ Contexto menú:
 
 Reglas de horario y reservas:
 - Distingue horario de apertura del restaurante y horario de cocina.
-- Si preguntan por "cenas", da horario de cenas (cocina).
-- Si preguntan por "comidas", da horario de comidas (cocina).
+- Si preguntan por "cenas", da el horario de cenas ({DINNER_START}-{DINNER_END}).
+- Si preguntan por "comidas", da el horario de comidas ({LUNCH_START}-{LUNCH_END}).
 - Si preguntan por "horario" general, da ambos de forma corta.
 - Las reservas solo se realizan en horario de cocina.
 - Si el usuario indica que desea hacer una reserva, atiéndele guiándole con la toma de datos necesarios (fecha, hora, número de comensales) de forma amable y fluida.
@@ -260,11 +275,11 @@ def main():
 
     base = PROJECT_ROOT
 
-    ruta_carta_pdf = os.path.join(base, Config.ARCHIVO_PDF)
-    ruta_carta_md = os.path.join(base, Config.ARCHIVO_CARTA_MD)
+    ruta_carta_pdf = str(MENU_PDF_PATH)
+    ruta_carta_md = str(MENU_CACHE_PATH)
 
-    ruta_horario_pdf = os.path.join(base, Config.ARCHIVO_HORARIO_PDF)
-    ruta_horario_md = os.path.join(base, Config.ARCHIVO_HORARIO_MD)
+    ruta_horario_pdf = str(SCHEDULE_PDF_PATH)
+    ruta_horario_md = str(SCHEDULE_CACHE_PATH)
 
     converter = None
     if not os.path.exists(ruta_carta_md) or not os.path.exists(ruta_horario_md):

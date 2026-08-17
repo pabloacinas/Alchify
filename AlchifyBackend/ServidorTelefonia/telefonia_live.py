@@ -22,6 +22,7 @@ from voice.live.client import crear_configuracion_live, obtener_cliente_live
 from voice.live.orchestrator import LiveTurnOrchestrator
 from voice.live.session import GeminiLiveSession
 from voice.live.tools import obtener_herramientas_live
+from restaurant.config import INITIAL_GREETING, LOCATIONS, PHONE_RESERVATION_FAREWELL
 
 try:
     from .telefonia_audio import LiveToTwilioAudio, TwilioToLiveAudio, cargar_saludo_mulaw, trocear_frames
@@ -91,7 +92,7 @@ class ControladorTelefoniaLive:
         instrucciones_agente = f"""{system_instruction}
 
 REGLAS ESTRICTAS DE SALUDO INICIAL Y NATURALIDAD CONVERSACIONAL (TELEFONÍA EN VIVO):
-- SALUDO YA EMITIDO POR EL SISTEMA: Al iniciar esta llamada, el sistema telefónico ya le ha reproducido mecánicamente al cliente tu saludo oficial de bienvenida: "{Config.VOZ_SALUDO_INICIAL}". ESA FRASE YA ESTÁ DICHA Y EL CLIENTE LA ACABA DE ESCUCHAR.
+- SALUDO YA EMITIDO POR EL SISTEMA: Al iniciar esta llamada, el sistema telefónico ya le ha reproducido mecánicamente al cliente tu saludo oficial de bienvenida: "{INITIAL_GREETING}". ESA FRASE YA ESTÁ DICHA Y EL CLIENTE LA ACABA DE ESCUCHAR.
 - PROHIBIDO REPETIR EL SALUDO O LA BIENVENIDA: ESTÁ TOTALMENTE PROHIBIDO volver a saludar (no digas "hola", "buenas", "bienvenido", ni derivados) ni repetir introducciones en tus respuestas. Dado que el cliente ya escuchó el saludo de bienvenida, responde directamente yendo al grano de lo que solicita.
 - NATURALIDAD ANTE SALUDOS O INTERRUPCIONES: Si al empezar a hablar el cliente dice simplemente "Hola", "Buenas" o inicia el contacto de saludo, no le respondas saludando de nuevo. Contéstale directamente de forma fresca y muy breve preguntando por el servicio (por ejemplo: "Dime, ¿en qué te puedo ayudar?", "¿Qué querías pedir?", "¿Para qué día y hora deseas la reserva?"). Sé conciso y al grano sin repetir ningún saludo.
 
@@ -102,7 +103,7 @@ FORMATO DE HORA AL HABLAR:
 - Cuando el cliente diga una hora como "a las 9", "a las 10 y media", etc., SIEMPRE interpreta esas horas en el contexto de un restaurante: comidas (de 1 de la tarde a 3 y media) o cenas (de 8 y media a 11 de la noche). Por ejemplo, "a las 9" significa las 21:00 (cena), "a las 2" significa las 14:00 (comida). Nunca interpretes horas de madrugada o mañana temprana.
 
 REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
-1. Pide al cliente la fecha, hora, número de personas y dónde prefiere sentarse (Comedor o Terraza). ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
+1. Pide al cliente la fecha, hora, número de personas y dónde prefiere sentarse ({' o '.join(ubicacion['nombre'] for ubicacion in LOCATIONS)}). ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
 2. Obligatorio para reservar: usa la herramienta 'comprobar_disponibilidad', pero ÚNICAMENTE cuando el usuario haya dicho con claridad y explícitamente los cuatro datos concretos (fecha, hora, personas y ubicación). Si falta alguno de los datos o el usuario duda, ESTÁ TOTALMENTE PROHIBIDO ASUMIR O INVENTAR VALORES POR DEFECTO (como 21:00, 2 personas o Terraza). Si no tienes los 4 datos verbalizados explícitamente, NO inventes nada: deja los campos faltantes en null/vacíos al llamar a la herramienta o pregunta en voz alta al cliente qué prefiere y ESPERA su respuesta.
 3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
 4. Si hay disponibilidad, pide el nombre a quien hacer la reserva. Si el sistema NO pudo identificar el teléfono del llamante, pídele también su teléfono (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva' con valores 'null', vacíos o inventados.
@@ -110,7 +111,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 6. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
 7. PASO OBLIGATORIO DE CONFIRMACIÓN DE DATOS: Cuando tengas TODOS los datos reales validados (fecha, hora, personas, ubicación, nombre y teléfono), ANTES de llamar a 'crear_reserva', DEBES REPETIR AL USUARIO TODOS LOS DATOS (incluyendo leer el número de teléfono dígito a dígito) para ver si son correctos. Por ejemplo: "Para confirmar, reserva para [personas] personas el día [fecha] a las [hora] en [ubicación], a nombre de [nombre] con número de teléfono [lee el número de 9 dígitos]. ¿Es correcto?". ES OBLIGATORIO QUE LEAS EL NÚMERO DE TELÉFONO EN VOZ ALTA. ¡ESPERA LA CONFIRMACIÓN AFIRMATIVA DEL CLIENTE!
 7.1. Si el cliente corrige o modifica algún dato durante este paso de confirmación, DEBES volver a repetirle todos los datos actualizados y volver a pedirle su confirmación afirmativa ANTES de continuar.
-8. Cuando el cliente confirme verbalmente que todos los datos son correctos (con un "sí" u otra afirmación clara), invoca la herramienta 'crear_reserva'. NUNCA la invoques si la última respuesta del cliente contenía una corrección de datos en lugar de una confirmación. Tras llamarla y si devuelve éxito, infórmale: "Estupendo, tu reserva queda confirmada. Te acabamos de enviar un resguardo y el código de reserva a tu teléfono. ¡Muchas gracias por elegir Alchi Burger y hasta pronto!". Y despídete para colgar.
+8. Cuando el cliente confirme verbalmente que todos los datos son correctos (con un "sí" u otra afirmación clara), invoca la herramienta 'crear_reserva'. NUNCA la invoques si la última respuesta del cliente contenía una corrección de datos en lugar de una confirmación. Tras llamarla y si devuelve éxito, infórmale: "{PHONE_RESERVATION_FAREWELL}". Y despídete para colgar.
 9. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
    - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
    - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídelo si no lo ha dicho) o localízalo primero con 'consultar_reserva', pidiéndole siempre confirmación final verbal antes de ejecutar la herramienta 'cancelar_reserva'. Tras cancelar con éxito, despídete.
@@ -306,7 +307,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 else:
                     self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
                     await session.send_realtime_input(
-                        text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{Config.VOZ_SALUDO_INICIAL}'"
+                        text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{INITIAL_GREETING}'"
                     )
                 
                 await asyncio.gather(

@@ -4,6 +4,7 @@ import threading
 import unicodedata
 
 from config import Config
+from restaurant.config import SMS_CANCELLATION_MESSAGE, SMS_RESERVATION_TEMPLATE
 
 
 def _normalizar_telefono(telefono):
@@ -28,10 +29,16 @@ def _quitar_acentos(texto):
 
 def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
     nombre_limpio = _quitar_acentos(nombre)
-    return f"Alchi Burger: Reserva ok. {fecha} {hora}, {personas}pax. Titular:{nombre_limpio} Cod:{codigo_confirmacion}"
+    return SMS_RESERVATION_TEMPLATE.format(
+        fecha=fecha,
+        hora=hora,
+        personas=personas,
+        nombre=nombre_limpio,
+        codigo=codigo_confirmacion,
+    )
 
 def _construir_mensaje_cancelada():
-    return "Alchi Burger: Reserva cancelada."
+    return SMS_CANCELLATION_MESSAGE
 
 
 def _enviar(numero_destino, mensaje):

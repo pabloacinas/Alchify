@@ -33,6 +33,7 @@ from llm_provider import obtener_cliente
 from db_manager import DBManager
 from message.mensajeria import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from message.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
+from restaurant.config import MENU_CACHE_PATH, SCHEDULE_CACHE_PATH
 import unicodedata
 from datetime import datetime
 
@@ -50,8 +51,8 @@ def _cargar_md(ruta_cache):
 
 _BASE = PROJECT_ROOT
 CLIENTE = obtener_cliente()
-CARTA_MD = _cargar_md(os.path.join(_BASE, Config.ARCHIVO_CARTA_MD))
-HORARIO_MD = _cargar_md(os.path.join(_BASE, Config.ARCHIVO_HORARIO_MD))
+CARTA_MD = _cargar_md(str(MENU_CACHE_PATH))
+HORARIO_MD = _cargar_md(str(SCHEDULE_CACHE_PATH))
 
 
 # Instancia de DBManager para el webhook de WhatsApp
