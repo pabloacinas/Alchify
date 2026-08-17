@@ -21,6 +21,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import PlainTextResponse
+from contextlib import asynccontextmanager
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,7 +56,30 @@ def _log(msg):
 # FastAPI: webhook TwiML + WebSocket de audio + WhatsApp reply
 # =========================
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    from alchify.database.engine import dispose_engine
+    dispose_engine()
+    _log("Lifespan: engine disposed.")
+
+app = FastAPI(lifespan=lifespan)
+
+@app.get("/health/live")
+async def health_live():
+    return {"status": "ok"}
+
+@app.get("/health/ready")
+async def health_ready():
+    from alchify.database.engine import SessionLocal
+    from sqlalchemy import text
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        return {"status": "ready"}
+    except Exception:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Database not ready")
 
 
 def _normalizar_texto(texto):
