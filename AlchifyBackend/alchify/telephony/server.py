@@ -27,7 +27,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 from alchify.config import Config
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
-from alchify.database.db_manager import DBManager
+from alchify.database.repository import PostgresRepository
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 import unicodedata
@@ -40,16 +40,6 @@ from datetime import datetime
 
 CLIENTE = obtener_cliente()
 CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
-
-
-# Instancia de DBManager para el webhook de WhatsApp
-DB_WHATSAPP = DBManager(Config.DB_SQLITE_PATH, Config.SCHEMA_SQL_PATH)
-
-
-def _log(msg):
-    print(f"[{time.strftime('%H:%M:%S')}] [TELEFONIA SERVER] {msg}", flush=True)
-
-
 
 
 

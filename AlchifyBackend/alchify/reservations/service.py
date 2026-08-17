@@ -2,15 +2,14 @@
 
 from datetime import datetime
 
-from alchify.config import Config
-from alchify.database.db_manager import DBManager
+from alchify.database.repository import PostgresRepository
 
 
 class ServicioReservasReal:
     """Adaptador de la máquina conversacional a la base de datos."""
 
     def __init__(self):
-        self.db = DBManager(Config.DB_SQLITE_PATH, Config.SCHEMA_SQL_PATH)
+        self.db = PostgresRepository()
 
     @staticmethod
     def normalizar_fecha(fecha_str):

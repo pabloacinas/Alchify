@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: alchify
+      POSTGRES_USER: alchify
+      POSTGRES_PASSWORD: alchify_local
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alchify -d alchify"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    build: .
+    profiles:
+      - migrate
+    command: alembic upgrade head
+    environment:
+      - DATABASE_URL=postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

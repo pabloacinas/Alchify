@@ -8,3 +8,6 @@ sounddevice>=0.5.5,<1
 twilio>=9.10,<10
 marker-pdf>=1.10,<2
 pypdf>=5,<7
+SQLAlchemy>=2.0.25,<3
+psycopg[binary]>=3.1.18,<4
+alembic>=1.13.1,<2
