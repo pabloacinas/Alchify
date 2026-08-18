@@ -1,0 +1,108 @@
+"""Rutas HTTP de reservas; sólo adaptan HTTP a casos de uso."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, status
+
+from alchify.api.dependencies import UserContext, get_management_service, get_user_context
+from alchify.api.errors import ERROR_RESPONSES
+from alchify.api.schemas.reservas import (
+    CancelacionReserva,
+    ReservaActualizar,
+    ReservaCrear,
+    ReservaDetalle,
+    ReservaLista,
+)
+from alchify.reservations.domain import (
+    CancelReservationCommand,
+    CreateReservationCommand,
+    UpdateReservationCommand,
+)
+from alchify.reservations.management_service import ManagementService
+
+
+router = APIRouter(prefix="/reservas", tags=["Reservas"])
+
+
+@router.get("", response_model=ReservaLista, responses=ERROR_RESPONSES, summary="Lista reservas administrativas")
+def listar_reservas(
+    desde: date | None = Query(default=None),
+    hasta: date | None = Query(default=None),
+    estado: str | None = Query(default=None, pattern="^(confirmada|cancelada)$"),
+    ubicacion_id: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=500),
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    return service.listar_reservas(
+        desde=desde,
+        hasta=hasta,
+        estado=estado,
+        ubicacion_id=ubicacion_id,
+        query=q,
+        limit=limit,
+        cursor=cursor,
+    )
+
+
+@router.get("/{reserva_id}", response_model=ReservaDetalle, responses=ERROR_RESPONSES, summary="Obtiene el detalle de una reserva")
+def obtener_reserva(
+    reserva_id: int,
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    return service.obtener_reserva(reserva_id)
+
+
+@router.post("", response_model=ReservaDetalle, status_code=status.HTTP_201_CREATED, responses=ERROR_RESPONSES, summary="Crea una reserva")
+def crear_reserva(
+    payload: ReservaCrear,
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    return service.crear_reserva(
+        CreateReservationCommand(
+            fecha=payload.fecha,
+            hora=payload.hora,
+            personas=payload.personas,
+            nombre=payload.nombre,
+            telefono=payload.telefono,
+            ubicacion_id=payload.ubicacion_id,
+            notificar=payload.notificar,
+        )
+    )
+
+
+@router.patch("/{reserva_id}", response_model=ReservaDetalle, responses=ERROR_RESPONSES, summary="Modifica una reserva")
+def modificar_reserva(
+    reserva_id: int,
+    payload: ReservaActualizar,
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    cambios = payload.model_dump(exclude_unset=True)
+    return service.modificar_reserva(
+        reserva_id,
+        UpdateReservationCommand(**cambios),
+    )
+
+
+@router.post("/{reserva_id}/cancelacion", response_model=ReservaDetalle, responses=ERROR_RESPONSES, summary="Cancela una reserva")
+def cancelar_reserva(
+    reserva_id: int,
+    payload: CancelacionReserva | None = None,
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    cancelacion = payload or CancelacionReserva()
+    return service.cancelar_reserva(
+        reserva_id,
+        CancelReservationCommand(
+            motivo=cancelacion.motivo,
+            notificar=cancelacion.notificar,
+        ),
+    )

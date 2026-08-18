@@ -11,18 +11,18 @@ import logging
 import re
 import secrets
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from itertools import combinations
 from typing import Any, Dict, Iterator, List, Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, delete, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from alchify.config import Config
 from alchify.database.engine import get_db_session
-from alchify.database.models import Mesa, Reserva, ReservaMesa
+from alchify.database.models import Mesa, Reserva, ReservaMesa, Ubicacion
 from restaurant.config import RESERVATION_DURATION_HOURS
 
 
@@ -322,13 +322,31 @@ class PostgresRepository:
                         break
         return alternativas
 
-    def _reserva_to_dict(self, reserva: Reserva) -> Dict[str, Any]:
-        inicio = reserva.inicio.astimezone(self._timezone) if reserva.inicio.tzinfo else reserva.inicio.replace(tzinfo=self._timezone)
-        return {
+    def _reserva_to_dict(
+        self,
+        reserva: Reserva,
+        ubicacion: Optional[Ubicacion] = None,
+        mesas: Optional[List[Mesa]] = None,
+    ) -> Dict[str, Any]:
+        inicio = (
+            reserva.inicio.astimezone(self._timezone)
+            if reserva.inicio.tzinfo
+            else reserva.inicio.replace(tzinfo=self._timezone)
+        )
+        fin = (
+            reserva.fin.astimezone(self._timezone)
+            if reserva.fin.tzinfo
+            else reserva.fin.replace(tzinfo=self._timezone)
+        )
+        resultado = {
             "id": reserva.id,
             "ubicacion_id": reserva.ubicacion_id,
             "fecha": inicio.strftime("%Y-%m-%d"),
             "hora": inicio.strftime("%H:%M"),
+            "fecha_local": inicio.strftime("%Y-%m-%d"),
+            "hora_local": inicio.strftime("%H:%M"),
+            "inicio": inicio.astimezone(timezone.utc),
+            "fin": fin.astimezone(timezone.utc),
             "personas": reserva.personas,
             "nombre": reserva.nombre,
             "telefono": reserva.telefono,
@@ -337,6 +355,147 @@ class PostgresRepository:
             "creado_en": reserva.creado_en,
             "actualizado_en": reserva.actualizado_en,
         }
+        if ubicacion is not None:
+            resultado["ubicacion"] = {"id": ubicacion.id, "nombre": ubicacion.nombre}
+        if mesas is not None:
+            resultado["mesas"] = [
+                {"id": mesa.id, "capacidad": mesa.capacidad, "activa": mesa.activa}
+                for mesa in mesas
+            ]
+            resultado["mesa_ids"] = [mesa.id for mesa in mesas]
+        return resultado
+
+    @staticmethod
+    def _mesa_to_dict(mesa: Mesa) -> Dict[str, Any]:
+        return {
+            "id": mesa.id,
+            "ubicacion_id": mesa.ubicacion_id,
+            "capacidad": mesa.capacidad,
+            "activa": mesa.activa,
+        }
+
+    def _mesas_de_reserva(self, session: Session, reserva_id: int) -> List[Mesa]:
+        return session.execute(
+            select(Mesa)
+            .join(ReservaMesa, ReservaMesa.mesa_id == Mesa.id)
+            .where(ReservaMesa.reserva_id == reserva_id)
+            .order_by(Mesa.id.asc())
+        ).scalars().all()
+
+    def obtener_reserva_por_id(self, reserva_id: int) -> Optional[Dict[str, Any]]:
+        """Obtiene una reserva administrativa, incluida si está cancelada."""
+        with self._session_scope() as session:
+            row = session.execute(
+                select(Reserva, Ubicacion)
+                .join(Ubicacion, Ubicacion.id == Reserva.ubicacion_id)
+                .where(Reserva.id == reserva_id)
+            ).one_or_none()
+            if row is None:
+                return None
+            reserva, ubicacion = row
+            return self._reserva_to_dict(
+                reserva,
+                ubicacion=ubicacion,
+                mesas=self._mesas_de_reserva(session, reserva.id),
+            )
+
+    def listar_reservas(
+        self,
+        desde: datetime,
+        hasta: datetime,
+        *,
+        estado: Optional[str] = None,
+        ubicacion_id: Optional[str] = None,
+        query_text: Optional[str] = None,
+        limit: int = 50,
+        cursor: Optional[tuple[datetime, int]] = None,
+    ) -> Dict[str, Any]:
+        """Lista reservas ordenadas de forma estable sin bloquear filas."""
+        query = (
+            select(Reserva, Ubicacion)
+            .join(Ubicacion, Ubicacion.id == Reserva.ubicacion_id)
+            .where(Reserva.inicio >= desde, Reserva.inicio < hasta)
+        )
+        if estado:
+            query = query.where(Reserva.estado == estado)
+        if ubicacion_id:
+            query = query.where(Reserva.ubicacion_id == ubicacion_id)
+        if query_text:
+            patron = f"%{query_text.strip()}%"
+            query = query.where(
+                or_(
+                    Reserva.nombre.ilike(patron),
+                    Reserva.telefono.ilike(patron),
+                    Reserva.telefono_normalizado.ilike(patron),
+                )
+            )
+        if cursor:
+            cursor_inicio, cursor_id = cursor
+            query = query.where(
+                or_(
+                    Reserva.inicio > cursor_inicio,
+                    and_(Reserva.inicio == cursor_inicio, Reserva.id > cursor_id),
+                )
+            )
+
+        with self._session_scope() as session:
+            filas = session.execute(
+                query.order_by(Reserva.inicio.asc(), Reserva.id.asc()).limit(limit + 1)
+            ).all()
+            hay_mas = len(filas) > limit
+            filas = filas[:limit]
+            items = [
+                self._reserva_to_dict(reserva, ubicacion=ubicacion)
+                for reserva, ubicacion in filas
+            ]
+            siguiente = None
+            if hay_mas and filas:
+                ultima = filas[-1][0]
+                siguiente = (ultima.inicio, ultima.id)
+            return {"items": items, "next_cursor": siguiente}
+
+    def obtener_ubicacion(self, ubicacion_id: str) -> Optional[Dict[str, Any]]:
+        with self._session_scope() as session:
+            ubicacion = session.get(Ubicacion, str(ubicacion_id))
+            if ubicacion is None:
+                return None
+            mesas = session.execute(
+                select(Mesa)
+                .where(Mesa.ubicacion_id == ubicacion.id, Mesa.activa.is_(True))
+                .order_by(Mesa.id.asc())
+            ).scalars().all()
+            return {
+                "id": ubicacion.id,
+                "nombre": ubicacion.nombre,
+                "mesas": [self._mesa_to_dict(mesa) for mesa in mesas],
+            }
+
+    def listar_ubicaciones(self) -> List[Dict[str, Any]]:
+        with self._session_scope() as session:
+            ubicaciones = session.execute(select(Ubicacion).order_by(Ubicacion.id.asc())).scalars().all()
+            mesas = session.execute(
+                select(Mesa)
+                .where(Mesa.activa.is_(True))
+                .order_by(Mesa.ubicacion_id.asc(), Mesa.id.asc())
+            ).scalars().all()
+            mesas_por_ubicacion: Dict[str, List[Dict[str, Any]]] = {}
+            for mesa in mesas:
+                mesas_por_ubicacion.setdefault(mesa.ubicacion_id, []).append(self._mesa_to_dict(mesa))
+            return [
+                {
+                    "id": ubicacion.id,
+                    "nombre": ubicacion.nombre,
+                    "mesas": mesas_por_ubicacion.get(ubicacion.id, []),
+                }
+                for ubicacion in ubicaciones
+            ]
+
+    def listar_mesas(self, *, incluir_inactivas: bool = False) -> List[Dict[str, Any]]:
+        with self._session_scope() as session:
+            query = select(Mesa).order_by(Mesa.ubicacion_id.asc(), Mesa.id.asc())
+            if not incluir_inactivas:
+                query = query.where(Mesa.activa.is_(True))
+            return [self._mesa_to_dict(mesa) for mesa in session.execute(query).scalars().all()]
 
     def obtener_reserva_por_codigo(self, codigo_confirmacion: str) -> Optional[Dict[str, Any]]:
         codigo = (codigo_confirmacion or "").strip().upper()
