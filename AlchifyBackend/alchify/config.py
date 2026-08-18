@@ -70,7 +70,7 @@ class Config:
     RESTAURANT_TIMEZONE = os.getenv("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La aplicación solo declara readiness contra el esquema que conoce. Las
     # migraciones se ejecutan fuera del proceso web antes de publicar tráfico.
-    EXPECTED_SCHEMA_REVISION = "2c0c4e9f6d1a"
+    EXPECTED_SCHEMA_REVISION = "b7c6d5e4f3a2"
     
     try:
         DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))

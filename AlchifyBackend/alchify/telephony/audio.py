@@ -26,6 +26,15 @@ def trocear_frames(datos_mulaw, tam_frame=None):
         yield frame
 
 
+def es_silencio_mulaw(frame_mulaw, umbral_rms=500):
+    """Indica si un frame mu-law contiene silencio o audio residual mínimo."""
+
+    if not frame_mulaw:
+        return True
+    pcm = audioop.ulaw2lin(frame_mulaw, 2)
+    return audioop.rms(pcm, 2) <= umbral_rms
+
+
 _CACHE_SALUDO_MULAW = {}
 
 

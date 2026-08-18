@@ -2,6 +2,9 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Mantiene la presentación de TIMESTAMPTZ en la hora configurada del restaurante.
+    # PostgreSQL sigue almacenando internamente los instantes en UTC.
+    command: ["postgres", "-c", "timezone=${RESTAURANT_TIMEZONE:-Europe/Madrid}"]
     environment:
       POSTGRES_DB: alchify
       POSTGRES_USER: alchify

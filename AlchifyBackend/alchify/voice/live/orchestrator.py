@@ -2,9 +2,28 @@
 
 import asyncio
 from collections import OrderedDict
+from datetime import date, datetime, time
+from decimal import Decimal
+from uuid import UUID
 from google.genai import types
 
 from alchify.voice.live.tools import ejecutar_herramienta_live
+
+
+def _hacer_serializable(valor):
+    """Convierte resultados de repositorio al contrato JSON de Gemini Live."""
+
+    if isinstance(valor, (datetime, date, time)):
+        return valor.isoformat()
+    if isinstance(valor, Decimal):
+        return float(valor)
+    if isinstance(valor, UUID):
+        return str(valor)
+    if isinstance(valor, dict):
+        return {str(clave): _hacer_serializable(dato) for clave, dato in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_hacer_serializable(dato) for dato in valor]
+    return valor
 
 class LiveTurnOrchestrator:
     """Ejecuta las herramientas nativas de Gemini Live de forma segura."""
@@ -29,7 +48,9 @@ class LiveTurnOrchestrator:
         if self.logger:
             self.logger(f"[LIVE] Ejecutando herramienta nativa: {nombre}({argumentos})")
         
-        resultado = ejecutar_herramienta_live(nombre, argumentos, self.gestor)
+        resultado = _hacer_serializable(
+            ejecutar_herramienta_live(nombre, argumentos, self.gestor)
+        )
         
         if self.logger:
             self.logger(f"[LIVE] Resultado herramienta {nombre}: {resultado}")

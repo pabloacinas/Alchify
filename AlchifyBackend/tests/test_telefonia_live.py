@@ -1,12 +1,10 @@
 import asyncio
 import base64
 import json
-import os
-import tempfile
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio
+from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio, es_silencio_mulaw
 from alchify.telephony.live import (
     ControladorTelefoniaLive,
     gestionar_media_live,
@@ -58,6 +56,9 @@ class TestTelefoniaLiveAudio(unittest.TestCase):
         with self.assertRaises(ValueError):
             LiveToTwilioAudio().convertir(b"\0")
 
+    def test_detecta_silencio_mulaw(self):
+        self.assertTrue(es_silencio_mulaw(b"\xff" * 160))
+
 
 class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
     def crear_controlador_parcial(self):
@@ -75,13 +76,22 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._cuelgue_pendiente = False
         controlador._esperando_despedida = False
         controlador._audio_terminal_iniciado = False
+        controlador._silencio_final_pendiente = []
+        controlador._frames_audio_final_enviados = 0
         controlador._saludo_completado = True
         controlador._mark_enviado = False
         controlador._mark_nombre = "alchi-fin-stream-1"
+        controlador._marca_final_enviada_en = None
+        controlador._cierre_confirmado = False
+        controlador._finalizada_en = None
         controlador._timeout_cuelgue_task = None
         controlador._inicio_llamada = 0
         controlador._primer_frame_enviado = False
         controlador._tool_response_at = None
+        controlador._turno_iniciado_en = None
+        controlador.historial = None
+        controlador.llamada_id = None
+        controlador._log_conversacion = []
         controlador.activo = True
         controlador.log = MagicMock()
         return controlador
@@ -103,7 +113,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._generacion_audio = 3
         controlador._codec_salida.convertir.return_value = [b"a" * 160, b"b" * 160]
 
-        await controlador._on_audio(b"pcm")
+        with patch("alchify.telephony.live.es_silencio_mulaw", return_value=False):
+            await controlador._on_audio(b"pcm")
 
         self.assertEqual(await controlador._salida.get(), (3, b"a" * 160))
         self.assertEqual(await controlador._salida.get(), (3, b"b" * 160))
@@ -116,11 +127,12 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         resp_mock = MagicMock()
         resp_mock.response = {"exito": True}
 
-        controlador._on_tool_response(call_mock, resp_mock)
+        await controlador._on_tool_response(call_mock, resp_mock)
         controlador._on_turn_complete()
         self.assertTrue(controlador._salida.empty())
 
-        await controlador._on_audio(b"pcm")
+        with patch("alchify.telephony.live.es_silencio_mulaw", return_value=False):
+            await controlador._on_audio(b"pcm")
         controlador._on_turn_complete()
 
         self.assertEqual(await controlador._salida.get(), (0, b"a" * 160))
@@ -131,8 +143,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
     async def test_registra_transcripcion_fragmentada_de_alchi(self):
         controlador = self.crear_controlador_parcial()
 
-        controlador._on_output_transcription("Reserva ", False)
-        controlador._on_output_transcription("confirmada.", True)
+        await controlador._on_output_transcription("Reserva ", False)
+        await controlador._on_output_transcription("confirmada.", True)
 
         controlador.log.assert_called_once_with("[LIVE] Alchi: 'Reserva confirmada.'")
 
@@ -173,6 +185,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         def _detener():
             controlador.activo = False
         controlador.detener = MagicMock(side_effect=_detener)
+        controlador.finalizar_historial = AsyncMock()
+        controlador.obtener_log_conversacion = MagicMock(return_value="")
         call_logger = MagicMock()
 
         with patch(
@@ -202,6 +216,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador = MagicMock()
         controlador.activo = True
         controlador.ejecutar = AsyncMock(return_value=None)
+        controlador.finalizar_historial = AsyncMock()
         call_logger = MagicMock()
 
         with patch(
@@ -217,26 +232,18 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
 
 class TestTelefoniaLiveLogging(unittest.TestCase):
-    def test_logger_por_llamada_escribe_archivo(self):
-        with tempfile.TemporaryDirectory() as logs_dir:
-            with patch.object(telefonia_logger, "LOGS_DIR", logs_dir):
-                logger = telefonia_logger.get_call_logger(
-                    "+34600111222",
-                    "2026-07-24_12-00-00",
-                )
-                logger.info("[LIVE] Usuario: 'quiero reservar'")
-                logger.info("[LIVE] Alchi: '¿Para qué fecha?'")
-                telefonia_logger.close_call_logger(logger)
+    def test_logger_por_llamada_conserva_el_log_crudo(self):
+        logger = telefonia_logger.get_call_logger(
+            "+34600111222",
+            "2026-07-24_12-00-00",
+        )
+        logger.info("[LIVE] Usuario: 'quiero reservar'")
+        logger.info("[LIVE] Alchi: '¿Para qué fecha?'")
+        contenido = telefonia_logger.obtener_log_crudo(logger)
+        telefonia_logger.close_call_logger(logger)
 
-            log_path = os.path.join(
-                logs_dir,
-                "+34600111222_2026-07-24_12-00-00.log",
-            )
-            self.assertTrue(os.path.exists(log_path))
-            with open(log_path, "r", encoding="utf-8") as log_file:
-                contenido = log_file.read()
-            self.assertIn("quiero reservar", contenido)
-            self.assertIn("¿Para qué fecha?", contenido)
+        self.assertIn("quiero reservar", contenido)
+        self.assertIn("¿Para qué fecha?", contenido)
 
 
 if __name__ == "__main__":

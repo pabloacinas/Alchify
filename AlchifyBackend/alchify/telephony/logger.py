@@ -1,55 +1,66 @@
-import os
-import time
-import logging
-from pathlib import Path
+"""Logger por llamada con copia textual para persistir en PostgreSQL."""
 
-BACKEND_ROOT = Path(__file__).resolve().parents[2]
-LOGS_DIR = BACKEND_ROOT / "Logs"
+import logging
+import time
+
+
+class _CallLogBufferHandler(logging.Handler):
+    """Conserva el mismo texto formateado que se muestra en la terminal."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self._lines.append(self.format(record))
+
+    def content(self) -> str:
+        return "\n".join(self._lines)
+
 
 def get_call_logger(telefono, call_suffix=None):
-    """
-    Crea y configura un logger específico para una llamada telefónica.
-    Escribe tanto en consola como en un archivo de log específico.
-    """
-    os.makedirs(LOGS_DIR, exist_ok=True)
+    """Crea un logger de llamada para consola y para la columna ``log_crudo``.
 
-    safe_telefono = "".join(c for c in telefono if c.isalnum() or c in "+")
+    ``call_suffix`` se mantiene para conservar la compatibilidad de llamadas
+    existentes, aunque ya no se crean archivos en ``Logs/``.
+    """
+
+    safe_telefono = "".join(c for c in str(telefono or "") if c.isalnum() or c in "+")
     if not safe_telefono:
         safe_telefono = "desconocido"
-
-    if not call_suffix:
-        call_suffix = time.strftime('%Y-%m-%d_%H-%M-%S')
-
-    log_path = os.path.join(LOGS_DIR, f"{safe_telefono}_{call_suffix}.log")
-    logger_name = f"Call_{safe_telefono}_{call_suffix}"
-    
-    logger = logging.getLogger(logger_name)
+    call_suffix = call_suffix or time.strftime("%Y-%m-%d_%H-%M-%S")
+    logger = logging.getLogger(f"Call_{safe_telefono}_{call_suffix}")
     logger.setLevel(logging.INFO)
-    
-    # Prevenir handlers duplicados si se llama múltiples veces
+
     if logger.hasHandlers():
         logger.handlers.clear()
-        
-    formatter = logging.Formatter('[%(asctime)s] %(message)s', datefmt='%H:%M:%S')
-    
-    # Escribir en archivo
-    fh = logging.FileHandler(log_path, encoding='utf-8')
-    fh.setFormatter(formatter)
-    logger.addHandler(fh)
-    
-    # Escribir en consola
-    ch = logging.StreamHandler()
-    ch.setFormatter(formatter)
-    logger.addHandler(ch)
-    
-    # Evitar propagación al root logger para no duplicar en terminal
+
+    formatter = logging.Formatter("[%(asctime)s] %(message)s", datefmt="%H:%M:%S")
+
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    buffer_handler = _CallLogBufferHandler()
+    buffer_handler.setFormatter(formatter)
+    logger.addHandler(buffer_handler)
     logger.propagate = False
-    
+
     return logger
 
 
+def obtener_log_crudo(logger: logging.Logger) -> str:
+    """Devuelve la copia textual íntegra del log asociado a la llamada."""
+
+    for handler in logger.handlers:
+        if isinstance(handler, _CallLogBufferHandler):
+            return handler.content()
+    return ""
+
+
 def close_call_logger(logger):
-    """Vacía y cierra los handlers del logger al terminar una llamada."""
+    """Vacía y cierra los handlers al terminar una llamada."""
+
     for handler in list(logger.handlers):
         try:
             handler.flush()

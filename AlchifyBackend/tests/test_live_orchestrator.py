@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from google.genai import types
@@ -35,6 +36,18 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(respuesta.id, "call-3")
         self.assertEqual(respuesta.name, "herramienta_test")
         self.assertEqual(respuesta.response["exito"], True)
+
+    async def test_serializa_fechas_de_resultados_para_gemini(self):
+        llamada = types.FunctionCall(id="call-fecha", name="consultar_reserva", args={})
+        resultado = {
+            "exito": True,
+            "reservas": [{"inicio": datetime(2026, 8, 20, 13, 0, tzinfo=timezone.utc)}],
+        }
+
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value=resultado):
+            respuesta = await self.orchestrator.procesar_function_call(llamada)
+
+        self.assertEqual(respuesta.response["reservas"][0]["inicio"], "2026-08-20T13:00:00+00:00")
 
     async def test_rechaza_id_vacio(self):
         with self.assertRaises(ValueError):

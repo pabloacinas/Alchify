@@ -233,7 +233,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo)
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "mensaje": f"Reserva confirmada y registrada con éxito. Se ha enviado un comprobante por {msg_envio} al cliente con el código {codigo}.", "codigo": codigo}
+                return {"exito": True, "mensaje": f"Reserva confirmada y registrada con éxito. Se ha enviado un comprobante por {msg_envio} al cliente con el código {codigo}.", "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
             else:
                 reason = resultado.get("reason", "Error")
                 if reason == "sin_disponibilidad":
@@ -298,7 +298,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 enviar_cancelacion_async(reserva["telefono"])
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "mensaje": f"La reserva ha sido cancelada correctamente. Se ha enviado el resguardo de cancelación por {msg_envio}."}
+                return {"exito": True, "mensaje": f"La reserva ha sido cancelada correctamente. Se ha enviado el resguardo de cancelación por {msg_envio}.", "reserva_id": reserva_id}
             if resultado_cancelacion == "ya_cancelada":
                 return {"exito": False, "mensaje": "La reserva ya constaba como cancelada."}
             return {"exito": False, "mensaje": "No se pudo completar la cancelación en el sistema."}
@@ -360,7 +360,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 enviar_comprobante_reserva_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo)
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "mensaje": f"Reserva modificada y confirmada con éxito. Se ha enviado un resguardo por {msg_envio} al cliente.", "nuevo_codigo": nuevo_codigo}
+                return {"exito": True, "mensaje": f"Reserva modificada y confirmada con éxito. Se ha enviado un resguardo por {msg_envio} al cliente.", "nuevo_codigo": nuevo_codigo, "reserva_id": reserva_id}
             return {"exito": False, "mensaje": "Error al procesar la modificación en el sistema."}
         except Exception as e:
             return {"error": str(e)}

@@ -1,0 +1,99 @@
+"""Persistencia del historial estructurado de llamadas.
+
+Este módulo no escribe audio ni sustituye al logger técnico. Sus métodos son
+síncronos para ejecutarse desde ``asyncio.to_thread`` y no bloquear el bucle
+de audio de Gemini Live.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Optional
+
+from alchify.database.engine import get_db_session
+from alchify.database.models import Llamada
+
+
+@dataclass(frozen=True)
+class CallHistoryMetrics:
+    """Métricas de latencia calculadas durante una llamada."""
+
+    saludo_inicial_s: Optional[float]
+    turnos_s: tuple[float, ...]
+
+    @property
+    def media_turno_s(self) -> Optional[float]:
+        return round(sum(self.turnos_s) / len(self.turnos_s), 2) if self.turnos_s else None
+
+    @property
+    def minima_turno_s(self) -> Optional[float]:
+        return round(min(self.turnos_s), 2) if self.turnos_s else None
+
+    @property
+    def maxima_turno_s(self) -> Optional[float]:
+        return round(max(self.turnos_s), 2) if self.turnos_s else None
+
+
+class ConversationAuditService:
+    """Repositorio de escritura para sesiones y transcripciones de llamadas."""
+
+    def iniciar_llamada(
+        self,
+        *,
+        telefono: str,
+    ) -> int:
+        with get_db_session() as session:
+            llamada = Llamada(
+                telefono=str(telefono or "desconocido"),
+            )
+            session.add(llamada)
+            session.flush()
+            return llamada.id
+
+    def guardar_reserva(
+        self,
+        llamada_id: int,
+        reserva_id: int | None = None,
+        codigo: str | None = None,
+    ) -> None:
+        """Asocia la llamada a una reserva y conserva su código, si existe."""
+
+        codigo_limpio = str(codigo or "").strip() or None
+        if reserva_id is None and not codigo_limpio:
+            return
+        with get_db_session() as session:
+            llamada = session.get(Llamada, llamada_id)
+            if llamada is not None:
+                if reserva_id is not None:
+                    llamada.reserva_id = int(reserva_id)
+                if codigo_limpio:
+                    llamada.codigo_reserva = codigo_limpio
+
+    def finalizar_llamada(
+        self,
+        *,
+        llamada_id: int,
+        estado: str,
+        metrics: CallHistoryMetrics,
+        log_crudo: str | None,
+        log_real: str | None,
+        finalizada_en: datetime | None = None,
+    ) -> None:
+        with get_db_session() as session:
+            llamada = session.get(Llamada, llamada_id)
+            if llamada is None:
+                return
+            llamada.finalizada_en = finalizada_en or datetime.now(timezone.utc)
+            llamada.estado = estado
+            llamada.log_crudo = log_crudo or None
+            llamada.log_real = log_real or None
+            llamada.latencia_saludo_inicial_s = (
+                round(metrics.saludo_inicial_s, 2)
+                if metrics.saludo_inicial_s is not None
+                else None
+            )
+            llamada.latencia_media_turno_s = metrics.media_turno_s
+            llamada.latencia_min_turno_s = metrics.minima_turno_s
+            llamada.latencia_max_turno_s = metrics.maxima_turno_s
+            llamada.numero_turnos = len(metrics.turnos_s)

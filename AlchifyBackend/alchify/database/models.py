@@ -1,7 +1,7 @@
 from datetime import datetime
 from sqlalchemy import (
-    Column, String, Integer, Boolean, BigInteger, DateTime,
-    ForeignKey, CheckConstraint, Index, func, text, PrimaryKeyConstraint, Computed, Identity
+    Column, String, Integer, Boolean, BigInteger, DateTime, Text,
+    ForeignKey, CheckConstraint, Index, func, text, PrimaryKeyConstraint, Computed, Identity, Numeric
 )
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint
@@ -80,4 +80,35 @@ class ReservaMesa(Base):
             ("periodo", "&&"),
             name="uq_mesas_sin_solapamiento"
         )
+    )
+
+
+class Llamada(Base):
+    """Sesión de una llamada y sus métricas agregadas."""
+
+    __tablename__ = "llamadas"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    reserva_id = Column(BigInteger, ForeignKey("reservas.id", ondelete="SET NULL"), nullable=True)
+    telefono = Column(String, nullable=False)
+    iniciada_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    finalizada_en = Column(DateTime(timezone=True), nullable=True)
+    estado = Column(String, nullable=False, server_default=text("'en_curso'"))
+    codigo_reserva = Column(String, nullable=True)
+    log_crudo = Column(Text, nullable=True)
+    log_real = Column(Text, nullable=True)
+    latencia_saludo_inicial_s = Column(Numeric(10, 2), nullable=True)
+    latencia_media_turno_s = Column(Numeric(10, 2), nullable=True)
+    latencia_min_turno_s = Column(Numeric(10, 2), nullable=True)
+    latencia_max_turno_s = Column(Numeric(10, 2), nullable=True)
+    numero_turnos = Column(Integer, nullable=False, server_default=text("0"))
+
+    __table_args__ = (
+        CheckConstraint(
+            "estado IN ('en_curso', 'completada', 'error', 'abandonada')",
+            name="llamadas_estado_check",
+        ),
+        CheckConstraint("numero_turnos >= 0", name="llamadas_numero_turnos_check"),
+        Index("ix_llamadas_telefono_inicio", "telefono", "iniciada_en"),
+        Index("ix_llamadas_reserva_id", "reserva_id"),
     )
