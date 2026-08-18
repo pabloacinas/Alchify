@@ -41,3 +41,20 @@ class ServicioReservasReal:
 
     def modificar_reserva_confirmada(self, *args, **kwargs):
         return self.db.modificar_reserva_confirmada(*args, **kwargs)
+
+    # Consultas explícitas para la API administrativa. Mantenerlas en la
+    # fachada evita que la capa HTTP conozca modelos ORM o sesiones.
+    def listar_reservas(self, *args, **kwargs):
+        return self.db.listar_reservas(*args, **kwargs)
+
+    def obtener_reserva_por_id(self, *args, **kwargs):
+        return self.db.obtener_reserva_por_id(*args, **kwargs)
+
+    def obtener_ubicacion(self, *args, **kwargs):
+        return self.db.obtener_ubicacion(*args, **kwargs)
+
+    def listar_ubicaciones(self, *args, **kwargs):
+        return self.db.listar_ubicaciones(*args, **kwargs)
+
+    def listar_mesas(self, *args, **kwargs):
+        return self.db.listar_mesas(*args, **kwargs)
