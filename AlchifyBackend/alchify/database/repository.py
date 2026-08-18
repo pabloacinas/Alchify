@@ -1,0 +1,479 @@
+"""Persistencia y asignación atómica de mesas en PostgreSQL.
+
+El repositorio expone métodos compatibles con los consumidores conversacionales
+existentes, pero mantiene las operaciones que requieren una transacción y locks
+en métodos internos. Las rutas de lectura nunca bloquean filas.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import secrets
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from itertools import combinations
+from typing import Any, Dict, Iterator, List, Optional
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import and_, delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from alchify.config import Config
+from alchify.database.engine import get_db_session
+from alchify.database.models import Mesa, Reserva, ReservaMesa
+from restaurant.config import RESERVATION_DURATION_HOURS
+
+
+logger = logging.getLogger(__name__)
+
+
+class PostgresRepository:
+    """Repositorio concreto de reservas para PostgreSQL."""
+
+    def __init__(self, session_factory=None):
+        # La factory se inyecta en tests. En producción se usa el context manager
+        # que crea una sesión y hace commit/rollback de forma uniforme.
+        self._session_factory = session_factory or get_db_session
+        self._timezone = ZoneInfo(Config.RESTAURANT_TIMEZONE)
+
+    @contextmanager
+    def _session_scope(self) -> Iterator[Session]:
+        scope = self._session_factory()
+        # Una instancia de SQLAlchemy ``Session`` también implementa
+        # ``__enter__``/``__exit__``, pero al usarla inyectada en tests no
+        # debemos cerrarla al terminar cada operación (ni hacer rollback
+        # implícito). El propietario de esa sesión controla su transacción.
+        if isinstance(scope, Session):
+            yield scope
+        elif hasattr(scope, "__enter__"):
+            with scope as session:
+                yield session
+        else:
+            # Compatibilidad con fixtures que inyectan una Session directamente.
+            yield scope
+
+    @staticmethod
+    def _constraint_name(error: IntegrityError) -> Optional[str]:
+        original = getattr(error, "orig", None)
+        diagnostic = getattr(original, "diag", None)
+        return getattr(diagnostic, "constraint_name", None)
+
+    def _normalizar_telefono(self, telefono: str) -> str:
+        if not telefono:
+            return ""
+        limpio = re.sub(r"^\s*whatsapp:", "", str(telefono), flags=re.IGNORECASE)
+        limpio = re.sub(r"[\s\-\(\)\+]", "", limpio)
+        return limpio[-9:] if len(limpio) >= 9 else limpio
+
+    @staticmethod
+    def _generar_codigo() -> str:
+        return f"{secrets.randbelow(1_000_000):06d}"
+
+    def _parse_inicio(self, fecha_or_inicio, hora: Optional[str] = None) -> datetime:
+        if isinstance(fecha_or_inicio, datetime):
+            inicio = fecha_or_inicio
+            return inicio if inicio.tzinfo else inicio.replace(tzinfo=self._timezone)
+
+        fecha = str(fecha_or_inicio or "").strip()
+        hora_texto = str(hora or "").strip()
+        for formato in ("%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                fecha_dt = datetime.strptime(fecha, formato).date()
+                hora_dt = datetime.strptime(hora_texto, "%H:%M").time()
+                return datetime.combine(fecha_dt, hora_dt, tzinfo=self._timezone)
+            except ValueError:
+                continue
+        raise ValueError("La fecha debe ser YYYY-MM-DD o DD/MM/YYYY y la hora HH:MM.")
+
+    def _a_hora_fin(self, inicio: datetime) -> datetime:
+        return inicio + timedelta(hours=RESERVATION_DURATION_HOURS)
+
+    def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:
+        duracion = RESERVATION_DURATION_HOURS if horas_duracion is None else horas_duracion
+        return inicio + timedelta(hours=duracion)
+
+    def _es_reserva_vigente(self, reserva: Reserva) -> bool:
+        inicio = reserva.inicio
+        if inicio.tzinfo is None:
+            inicio = inicio.replace(tzinfo=self._timezone)
+        return inicio >= datetime.now(self._timezone)
+
+    def _seleccionar_mesas(
+        self,
+        session: Session,
+        inicio: datetime,
+        fin: datetime,
+        personas: int,
+        *,
+        exclude_reserva_id: Optional[int] = None,
+        ubicacion_id: Optional[str] = None,
+        bloquear: bool = False,
+    ) -> List[Mesa]:
+        query = select(Mesa).where(Mesa.activa.is_(True)).order_by(Mesa.id.asc())
+        if ubicacion_id:
+            query = query.where(Mesa.ubicacion_id == ubicacion_id)
+        if bloquear:
+            query = query.with_for_update()
+
+        mesas_candidatas = session.execute(query).scalars().all()
+        ocupadas = select(ReservaMesa.mesa_id).where(
+            and_(ReservaMesa.inicio < fin, ReservaMesa.fin > inicio)
+        )
+        if exclude_reserva_id is not None:
+            ocupadas = ocupadas.where(ReservaMesa.reserva_id != exclude_reserva_id)
+        ocupadas_ids = set(session.execute(ocupadas).scalars().all())
+        mesas_libres = [mesa for mesa in mesas_candidatas if mesa.id not in ocupadas_ids]
+
+        mejor: List[Mesa] = []
+        mejor_score = None
+        for cantidad in range(1, len(mesas_libres) + 1):
+            for combinacion in combinations(mesas_libres, cantidad):
+                capacidad = sum(mesa.capacidad for mesa in combinacion)
+                if capacidad < personas:
+                    continue
+                score = (capacidad - personas, cantidad)
+                if mejor_score is None or score < mejor_score:
+                    mejor = list(combinacion)
+                    mejor_score = score
+            if mejor_score is not None and mejor_score[0] == 0:
+                break
+        return mejor
+
+    def encontrar_combinacion_mesas_disponibles(
+        self,
+        fecha_or_inicio,
+        hora_or_fin,
+        personas: int,
+        exclude_reserva_id: Optional[int] = None,
+        ubicacion_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Consulta disponibilidad sin bloquear mesas."""
+        inicio = self._parse_inicio(fecha_or_inicio, None if isinstance(hora_or_fin, datetime) else hora_or_fin)
+        fin = hora_or_fin if isinstance(hora_or_fin, datetime) else self._a_hora_fin(inicio)
+        with self._session_scope() as session:
+            mesas = self._seleccionar_mesas(
+                session,
+                inicio,
+                fin,
+                personas,
+                exclude_reserva_id=exclude_reserva_id,
+                ubicacion_id=ubicacion_id,
+                bloquear=False,
+            )
+            return [{"id": mesa.id, "capacidad": mesa.capacidad} for mesa in mesas]
+
+    def _normalizar_creacion_args(self, fecha_or_inicio, hora_or_personas, personas_or_nombre, nombre_or_telefono, telefono_or_ubicacion, codigo_confirmacion, ubicacion_id):
+        # Compatibilidad con los dos contratos que han existido durante la
+        # migración: (fecha, hora, personas, nombre, teléfono, código, zona) y
+        # (datetime, personas, nombre, teléfono, zona).
+        if isinstance(fecha_or_inicio, datetime) and isinstance(hora_or_personas, int):
+            inicio = self._parse_inicio(fecha_or_inicio)
+            return inicio, hora_or_personas, personas_or_nombre, nombre_or_telefono, telefono_or_ubicacion, codigo_confirmacion
+
+        inicio = self._parse_inicio(fecha_or_inicio, hora_or_personas)
+        return inicio, personas_or_nombre, nombre_or_telefono, telefono_or_ubicacion, ubicacion_id, codigo_confirmacion
+
+    def crear_reserva_confirmada(
+        self,
+        fecha_or_inicio,
+        hora_or_personas,
+        personas_or_nombre,
+        nombre_or_telefono,
+        telefono_or_ubicacion,
+        codigo_confirmacion: Optional[str] = None,
+        ubicacion_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        inicio, personas, nombre, telefono, zona, codigo = self._normalizar_creacion_args(
+            fecha_or_inicio,
+            hora_or_personas,
+            personas_or_nombre,
+            nombre_or_telefono,
+            telefono_or_ubicacion,
+            codigo_confirmacion,
+            ubicacion_id,
+        )
+        fin = self._a_hora_fin(inicio)
+        telefono_normalizado = self._normalizar_telefono(telefono)
+        ultima_colision = None
+
+        for _ in range(5):
+            codigo_intento = codigo or self._generar_codigo()
+            sin_disponibilidad = False
+            mesa_ids: List[int] = []
+            reserva_id = None
+            colision = None
+
+            with self._session_scope() as session:
+                try:
+                    # El savepoint permite reintentar una colisión de código
+                    # también cuando los tests inyectan una Session compartida.
+                    with session.begin_nested():
+                        mesas = self._seleccionar_mesas(
+                            session,
+                            inicio,
+                            fin,
+                            personas,
+                            ubicacion_id=zona,
+                            bloquear=True,
+                        )
+                        if not mesas:
+                            sin_disponibilidad = True
+                        else:
+                            reserva = Reserva(
+                                ubicacion_id=zona,
+                                inicio=inicio,
+                                fin=fin,
+                                personas=personas,
+                                nombre=str(nombre).strip(),
+                                telefono=str(telefono).strip(),
+                                telefono_normalizado=telefono_normalizado,
+                                estado="confirmada",
+                                codigo_confirmacion=codigo_intento,
+                            )
+                            session.add(reserva)
+                            session.flush()
+                            reserva_id = reserva.id
+                            mesa_ids = [mesa.id for mesa in mesas]
+                            session.add_all(
+                                [
+                                    ReservaMesa(
+                                        reserva_id=reserva.id,
+                                        mesa_id=mesa.id,
+                                        inicio=inicio,
+                                        fin=fin,
+                                    )
+                                    for mesa in mesas
+                                ]
+                            )
+                            # Hacer visible la asignación dentro de la misma
+                            # sesión incluso cuando una fixture usa
+                            # ``autoflush=False``.
+                            session.flush()
+                except IntegrityError as error:
+                    colision = self._constraint_name(error) or "integridad_desconocida"
+                except Exception as error:
+                    logger.error("Error creando reserva: tipo=%s", type(error).__name__)
+                    return {"ok": False, "reason": "error_persistencia"}
+
+            if colision:
+                if colision in {"uq_mesas_sin_solapamiento", "reservas_codigo_confirmacion_key"}:
+                    ultima_colision = colision
+                    codigo = None if colision == "reservas_codigo_confirmacion_key" else codigo
+                    continue
+                logger.error("Error de integridad creando reserva: constraint=%s", colision or "desconocida")
+                return {"ok": False, "reason": "error_integridad"}
+
+            if sin_disponibilidad:
+                return {
+                    "ok": False,
+                    "reason": "sin_disponibilidad",
+                    "alternativas": self.buscar_huecos_alternativos(inicio, personas, ubicacion_id=zona),
+                }
+            return {
+                "ok": True,
+                "reserva_id": reserva_id,
+                "fecha": inicio.astimezone(self._timezone).strftime("%Y-%m-%d"),
+                "hora": inicio.astimezone(self._timezone).strftime("%H:%M"),
+                "personas": personas,
+                "nombre": nombre,
+                "telefono": telefono,
+                "mesa_ids": mesa_ids,
+                "codigo_confirmacion": codigo_intento,
+            }
+
+        return {
+            "ok": False,
+            "reason": "conflicto_concurrencia" if ultima_colision == "uq_mesas_sin_solapamiento" else "colision_codigo",
+        }
+
+    def buscar_huecos_alternativos(
+        self,
+        fecha_or_inicio,
+        hora_or_personas,
+        personas: Optional[int] = None,
+        ubicacion_id: Optional[str] = None,
+    ) -> List[str]:
+        if isinstance(fecha_or_inicio, datetime):
+            inicio = self._parse_inicio(fecha_or_inicio)
+            aforo = hora_or_personas
+            zona = personas if isinstance(personas, str) and ubicacion_id is None else ubicacion_id
+        else:
+            inicio = self._parse_inicio(fecha_or_inicio, hora_or_personas)
+            aforo = personas
+            zona = ubicacion_id
+
+        alternativas: List[str] = []
+        with self._session_scope() as session:
+            for indice in range(1, 7):
+                nueva_hora = inicio + timedelta(minutes=30 * indice)
+                mesas = self._seleccionar_mesas(
+                    session,
+                    nueva_hora,
+                    self._a_hora_fin(nueva_hora),
+                    aforo,
+                    ubicacion_id=zona,
+                    bloquear=False,
+                )
+                if mesas:
+                    alternativas.append(nueva_hora.astimezone(self._timezone).strftime("%H:%M"))
+                    if len(alternativas) == 3:
+                        break
+        return alternativas
+
+    def _reserva_to_dict(self, reserva: Reserva) -> Dict[str, Any]:
+        inicio = reserva.inicio.astimezone(self._timezone) if reserva.inicio.tzinfo else reserva.inicio.replace(tzinfo=self._timezone)
+        return {
+            "id": reserva.id,
+            "ubicacion_id": reserva.ubicacion_id,
+            "fecha": inicio.strftime("%Y-%m-%d"),
+            "hora": inicio.strftime("%H:%M"),
+            "personas": reserva.personas,
+            "nombre": reserva.nombre,
+            "telefono": reserva.telefono,
+            "estado": reserva.estado,
+            "codigo_confirmacion": reserva.codigo_confirmacion,
+            "creado_en": reserva.creado_en,
+            "actualizado_en": reserva.actualizado_en,
+        }
+
+    def obtener_reserva_por_codigo(self, codigo_confirmacion: str) -> Optional[Dict[str, Any]]:
+        codigo = (codigo_confirmacion or "").strip().upper()
+        if not codigo:
+            return None
+        with self._session_scope() as session:
+            reserva = session.execute(
+                select(Reserva).where(
+                    and_(Reserva.codigo_confirmacion == codigo, Reserva.estado == "confirmada")
+                )
+            ).scalar_one_or_none()
+            return self._reserva_to_dict(reserva) if reserva and self._es_reserva_vigente(reserva) else None
+
+    def obtener_reservas_por_nombre(self, nombre: str) -> List[Dict[str, Any]]:
+        if not nombre:
+            return []
+        with self._session_scope() as session:
+            reservas = session.execute(
+                select(Reserva)
+                .where(and_(Reserva.nombre.ilike(f"%{nombre.strip()}%"), Reserva.estado == "confirmada"))
+                .order_by(Reserva.inicio.asc())
+            ).scalars().all()
+            return [self._reserva_to_dict(reserva) for reserva in reservas if self._es_reserva_vigente(reserva)]
+
+    def obtener_reserva_activa_por_telefono(self, telefono: str) -> Optional[Dict[str, Any]]:
+        telefono_normalizado = self._normalizar_telefono(telefono)
+        if not telefono_normalizado:
+            return None
+        with self._session_scope() as session:
+            reservas = session.execute(
+                select(Reserva)
+                .where(
+                    and_(
+                        Reserva.telefono_normalizado == telefono_normalizado,
+                        Reserva.estado == "confirmada",
+                    )
+                )
+                .order_by(Reserva.inicio.asc())
+            ).scalars().all()
+            for reserva in reservas:
+                if self._es_reserva_vigente(reserva):
+                    return self._reserva_to_dict(reserva)
+        return None
+
+    def cancelar_reserva(self, reserva_id: int) -> str:
+        with self._session_scope() as session:
+            reserva = session.execute(
+                select(Reserva).where(Reserva.id == reserva_id).with_for_update()
+            ).scalar_one_or_none()
+            if reserva is None:
+                return "no_encontrada"
+            if reserva.estado == "cancelada":
+                return "ya_cancelada"
+            reserva.estado = "cancelada"
+            session.execute(delete(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id))
+            return "cancelada"
+
+    def modificar_reserva_confirmada(
+        self,
+        reserva_id: int,
+        nueva_fecha_or_inicio,
+        nueva_hora_or_personas,
+        nuevas_personas_or_codigo,
+        nuevo_codigo: Optional[str] = None,
+        nueva_ubicacion: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if isinstance(nueva_fecha_or_inicio, datetime):
+            inicio = self._parse_inicio(nueva_fecha_or_inicio)
+            personas = nueva_hora_or_personas
+            codigo = nuevas_personas_or_codigo if isinstance(nuevas_personas_or_codigo, str) else nuevo_codigo
+        else:
+            inicio = self._parse_inicio(nueva_fecha_or_inicio, nueva_hora_or_personas)
+            personas = nuevas_personas_or_codigo
+            codigo = nuevo_codigo
+        fin = self._a_hora_fin(inicio)
+
+        ultima_colision = None
+        for _ in range(5):
+            codigo_intento = codigo or self._generar_codigo()
+            mesa_ids: List[int] = []
+            colision = None
+            with self._session_scope() as session:
+                try:
+                    with session.begin_nested():
+                        reserva = session.execute(
+                            select(Reserva).where(Reserva.id == reserva_id).with_for_update()
+                        ).scalar_one_or_none()
+                        if reserva is None or reserva.estado != "confirmada":
+                            return {"ok": False, "reason": "no_encontrada"}
+                        zona = nueva_ubicacion or reserva.ubicacion_id
+                        mesas = self._seleccionar_mesas(
+                            session,
+                            inicio,
+                            fin,
+                            personas,
+                            exclude_reserva_id=reserva_id,
+                            ubicacion_id=zona,
+                            bloquear=True,
+                        )
+                        if not mesas:
+                            return {"ok": False, "reason": "sin_disponibilidad"}
+                        reserva.inicio = inicio
+                        reserva.fin = fin
+                        reserva.personas = personas
+                        reserva.ubicacion_id = zona
+                        reserva.codigo_confirmacion = codigo_intento
+                        session.execute(delete(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id))
+                        session.add_all(
+                            [
+                                ReservaMesa(reserva_id=reserva_id, mesa_id=mesa.id, inicio=inicio, fin=fin)
+                                for mesa in mesas
+                            ]
+                        )
+                        mesa_ids = [mesa.id for mesa in mesas]
+                        session.flush()
+                except IntegrityError as error:
+                    colision = self._constraint_name(error) or "integridad_desconocida"
+                except Exception as error:
+                    logger.error("Error modificando reserva: tipo=%s", type(error).__name__)
+                    return {"ok": False, "reason": "error_persistencia"}
+
+            if colision:
+                if colision in {"uq_mesas_sin_solapamiento", "reservas_codigo_confirmacion_key"}:
+                    ultima_colision = colision
+                    codigo = None if colision == "reservas_codigo_confirmacion_key" else codigo
+                    continue
+                logger.error("Error de integridad modificando reserva: constraint=%s", colision or "desconocida")
+                return {"ok": False, "reason": "error_integridad"}
+
+            return {
+                "ok": True,
+                "reserva_id": reserva_id,
+                "mesa_ids": mesa_ids,
+                "codigo_confirmacion": codigo_intento,
+            }
+
+        return {
+            "ok": False,
+            "reason": "conflicto_concurrencia" if ultima_colision == "uq_mesas_sin_solapamiento" else "colision_codigo",
+        }

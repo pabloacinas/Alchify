@@ -1,0 +1,20 @@
+FROM python:3.11-slim@sha256:9c900dea9e8fb7e16277c179b555cc72d29a352dbc33cff48ad5a0412fd5bfc7
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN groupadd -r alchify && useradd -r -g alchify alchify
+
+WORKDIR /app
+
+COPY requirements-migration.txt ./
+RUN pip install --no-cache-dir -r requirements-migration.txt
+
+COPY alembic.ini ./
+COPY alembic ./alembic
+COPY alchify ./alchify
+COPY restaurant ./restaurant
+
+ENV PYTHONPATH=/app
+RUN chown -R alchify:alchify /app
+USER alchify

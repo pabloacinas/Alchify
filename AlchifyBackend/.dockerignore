@@ -1,0 +1,28 @@
+# Secretos y configuración local: las variables llegan por Compose/entorno.
+.env
+.env.*
+private_secrets.py
+.git
+
+# Entorno local y artefactos generados.
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+Logs/
+
+# Datos y recursos que no forman parte de la imagen de migraciones.
+database/
+*.db
+*.db-wal
+*.db-shm
+tests/
+docs/
+Recursos/
+node_modules/
+package.json
+package-lock.json
+llamar-ia.js

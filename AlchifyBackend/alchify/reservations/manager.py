@@ -104,12 +104,12 @@ class GestorReservas:
             if any(p in msg_lower for p in ["cancelar", "anular"]):
                 self.estado = "PIDIENDO_CODIGO_MC"
                 self.accion_mc = "CANCELAR"
-                self.ultima_respuesta_sistema = "De acuerdo, vamos a cancelar tu reserva. Por favor, indícame tu código de confirmación de 4 dígitos. Si no lo sabes, dime el nombre a la que está la reserva."
+                self.ultima_respuesta_sistema = "De acuerdo, vamos a cancelar tu reserva. Por favor, indícame tu código de confirmación de 6 dígitos. Si no lo sabes, dime el nombre a la que está la reserva."
                 return self.ultima_respuesta_sistema
             elif any(p in msg_lower for p in ["modificar", "cambiar", "retrasar", "adelantar"]):
                 self.estado = "PIDIENDO_CODIGO_MC"
                 self.accion_mc = "MODIFICAR"
-                self.ultima_respuesta_sistema = "De acuerdo, vamos a modificar tu reserva. Por favor, indícame tu código de confirmación de 4 dígitos. Si no lo sabes, dime el nombre a la que está la reserva."
+                self.ultima_respuesta_sistema = "De acuerdo, vamos a modificar tu reserva. Por favor, indícame tu código de confirmación de 6 dígitos. Si no lo sabes, dime el nombre a la que está la reserva."
                 return self.ultima_respuesta_sistema
 
         respuesta_mc = self._procesar_estados_mc(mensaje)
@@ -185,7 +185,7 @@ class GestorReservas:
             fecha_iso = self.servicio.normalizar_fecha(self.datos["fecha"])
             codigo_confirmacion = self._generar_codigo_confirmacion()
             
-            resultado = self.servicio.db.crear_reserva_confirmada(
+            resultado = self.servicio.crear_reserva_confirmada(
                 fecha_iso,
                 self.datos["hora"],
                 self.datos["personas"],
@@ -196,6 +196,7 @@ class GestorReservas:
             )
 
             if resultado.get("ok"):
+                codigo_confirmacion = resultado.get("codigo_confirmacion") or codigo_confirmacion
                 self.datos["codigo_confirmacion"] = codigo_confirmacion
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 
@@ -271,9 +272,9 @@ class GestorReservas:
         msg_lower = mensaje.lower().strip()
 
         if self.estado == "PIDIENDO_CODIGO_MC":
-            codigo = self._extraer_codigo_4_digitos(mensaje)
+            codigo = self._extraer_codigo_confirmacion(mensaje)
             if codigo:
-                reserva = self.servicio.db.obtener_reserva_por_codigo(codigo)
+                reserva = self.servicio.obtener_reserva_por_codigo(codigo)
                 if reserva:
                     self.reserva_mc = reserva
                     return self._iniciar_flujo_mc()
@@ -285,7 +286,7 @@ class GestorReservas:
                 if not nombre:
                     nombre = self._limpiar_nombre(mensaje)
                 if nombre:
-                    reservas = self.servicio.db.obtener_reservas_por_nombre(nombre)
+                    reservas = self.servicio.obtener_reservas_por_nombre(nombre)
                     if not reservas:
                         return f"No he encontrado reservas a nombre de {nombre}. ¿Puedes repetirlo o decirme el código?"
                     elif len(reservas) == 1:
@@ -324,12 +325,15 @@ class GestorReservas:
 
         elif self.estado == "CONFIRMANDO_CANCELACION":
             if any(p in msg_lower for p in ["si", "sí", "vale", "ok", "confirmar", "perfecto", "claro"]):
-                exito = self.servicio.db.cancelar_reserva(self.reserva_mc["id"])
-                if exito:
+                resultado_cancelacion = self.servicio.cancelar_reserva(self.reserva_mc["id"])
+                if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
                     enviar_cancelacion_async(self.reserva_mc["telefono"])
                     self.reset()
                     self.ultima_accion = "CANCELACION_CONFIRMADA"
                     return "Tu reserva ha sido cancelada correctamente. ¡Esperamos verte en otra ocasión, hasta pronto!"
+                if resultado_cancelacion == "ya_cancelada":
+                    self.reset()
+                    return "Esta reserva ya constaba como cancelada."
                 else:
                     return "Ha habido un problema al cancelar tu reserva. Por favor, inténtalo más tarde."
             elif any(p in msg_lower for p in ["no", "espera", "cancelar", "equivocado"]):
@@ -392,7 +396,7 @@ class GestorReservas:
             
             f_iso = self.servicio.normalizar_fecha(f_actual)
 
-            mesas = self.servicio.db.encontrar_combinacion_mesas_disponibles(
+            mesas = self.servicio.encontrar_combinacion_mesas_disponibles(
                 f_iso, h_actual, p_actual, exclude_reserva_id=self.reserva_mc["id"]
             )
 
@@ -417,9 +421,14 @@ class GestorReservas:
                 f_iso = self.servicio.normalizar_fecha(f_actual)
                 nuevo_codigo = self._generar_codigo_confirmacion()
                 
-                exito = self.servicio.db.modificar_reserva_confirmada(
+                resultado_modificacion = self.servicio.modificar_reserva_confirmada(
                     self.reserva_mc["id"], f_iso, h_actual, p_actual, nuevo_codigo
                 )
+                if isinstance(resultado_modificacion, dict):
+                    exito = bool(resultado_modificacion.get("ok"))
+                    nuevo_codigo = resultado_modificacion.get("codigo_confirmacion") or nuevo_codigo
+                else:
+                    exito = False
                 if exito:
                     from alchify.messaging.service import enviar_comprobante_reserva_async
                     enviar_comprobante_reserva_async(
@@ -443,14 +452,14 @@ class GestorReservas:
 
         return None
 
-    def _generar_codigo_confirmacion(self, longitud=4):
+    def _generar_codigo_confirmacion(self, longitud=6):
         return "".join(secrets.choice(string.digits) for _ in range(longitud))
 
-    def _extraer_codigo_4_digitos(self, mensaje):
+    def _extraer_codigo_confirmacion(self, mensaje):
         msg = (mensaje or "").strip()
-        # Eliminar espacios entre dígitos (ej: "5 6 7 8" -> "5678", "56 78" -> "5678")
+        # Eliminar espacios entre dígitos (ej: "5 0 5 3 0 8" -> "505308").
         msg = re.sub(r'(?<=\d)\s+(?=\d)', '', msg)
-        match = re.search(r"\b\d{4}\b", msg)
+        match = re.search(r"\b\d{6}\b", msg)
         if match:
             return match.group(0)
         return None
@@ -1267,7 +1276,7 @@ Mensaje del cliente:
         if not self.datos["fecha"] or not self.datos["hora"] or not self.datos["personas"] or not self.datos["ubicacion"]:
             return
 
-        mesas = self.servicio.db.encontrar_combinacion_mesas_disponibles(
+        mesas = self.servicio.encontrar_combinacion_mesas_disponibles(
             self.servicio.normalizar_fecha(self.datos["fecha"]),
             self.datos["hora"],
             self.datos["personas"],
@@ -1286,7 +1295,7 @@ Mensaje del cliente:
             otras_mesas = []
             otras_ubicaciones = [u for u in LOCATIONS if u["id"] != self.datos["ubicacion"]]
             for u in otras_ubicaciones:
-                otras_mesas_ub = self.servicio.db.encontrar_combinacion_mesas_disponibles(
+                otras_mesas_ub = self.servicio.encontrar_combinacion_mesas_disponibles(
                     self.servicio.normalizar_fecha(self.datos["fecha"]),
                     self.datos["hora"],
                     self.datos["personas"],
@@ -1296,7 +1305,7 @@ Mensaje del cliente:
                     self.alternativas.append(f"Misma hora en {u['nombre']}")
             
             if not self.alternativas:
-                raw_alternativas = self.servicio.db.buscar_huecos_alternativos(
+                raw_alternativas = self.servicio.buscar_huecos_alternativos(
                     self.servicio.normalizar_fecha(self.datos["fecha"]),
                     self.datos["hora"],
                     self.datos["personas"],

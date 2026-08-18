@@ -1,16 +1,14 @@
 import os
-import sys
 import time
 import asyncio
-import tempfile
-import shutil
-import unittest
 from datetime import datetime, timedelta
 from google.genai import types
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import pytest
+from sqlalchemy import delete
+
 from alchify.config import Config
-from alchify.database import DBManager
+from alchify.database.models import Mesa
 from alchify.reservations import GestorReservas
 from alchify.core.context import procesar_pdf
 from alchify.core.prompts import crear_system_prompt
@@ -19,20 +17,21 @@ from alchify.voice.live.client import obtener_cliente_live, crear_configuracion_
 from alchify.voice.live.session import GeminiLiveSession
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 
-@unittest.skipUnless(os.getenv("RUN_EXTERNAL_TESTS") == "1", "Prueba externa: define RUN_EXTERNAL_TESTS=1")
-class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        self.tmp_dir = tempfile.mkdtemp()
-        db_path = os.path.join(self.tmp_dir, "test_alchi_live_exquisite.db")
-        schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
-        self.db = DBManager(db_path, schema_path)
-        with self.db._get_connection() as conn:
-            conn.execute("DELETE FROM mesas")
-            conn.executemany(
-                "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
-                [(2, "1"), (2, "1"), (4, "1"), (4, "1"), (6, "1")],
-            )
-            conn.commit()
+class TestLiveExhaustivoReal:
+    @pytest.fixture(autouse=True)
+    def _setup(self, repository, db_session):
+        db_session.execute(delete(Mesa))
+        db_session.add_all(
+            [
+                Mesa(capacidad=2, ubicacion_id="1"),
+                Mesa(capacidad=2, ubicacion_id="1"),
+                Mesa(capacidad=4, ubicacion_id="1"),
+                Mesa(capacidad=4, ubicacion_id="1"),
+                Mesa(capacidad=6, ubicacion_id="1"),
+            ]
+        )
+        db_session.commit()
+        self.db = repository
 
         self.gestor = GestorReservas(llm_client=None)
         self.gestor.servicio.db = self.db
@@ -41,9 +40,6 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
             gestor=self.gestor,
             logger=self.logs.append,
         )
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
     @staticmethod
     def _dia_pasado():
@@ -83,7 +79,7 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         else:
             print("[OK]: El sistema rechazó la fecha pasada.")
         # Afirmamos que NUNCA debería ser disponible=True para el pasado
-        self.assertNotEqual(res.get("disponible"), True, "Fallo: No debe permitir disponibilidad en fechas pasadas.")
+        assert res.get("disponible") is not True, "Fallo: No debe permitir disponibilidad en fechas pasadas."
 
     def test_02_crear_reserva_en_lunes_cierre(self):
         """Validar que crear_reserva no permita reservas los Lunes/Martes."""
@@ -97,8 +93,8 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         print(f"Resultado de crear_reserva en dia de cierre ({lunes}): {res}")
         if res.get("exito") is True or res.get("ok") is True:
             print("[FALLO DETECTADO]: crear_reserva permitió crear una reserva en un LUNES (día de cierre) sin consultar horario.")
-        self.assertNotEqual(res.get("exito"), True, "Fallo: crear_reserva no debe crear reservas los lunes o martes.")
-        self.assertNotEqual(res.get("ok"), True, "Fallo: crear_reserva no debe crear reservas los lunes o martes.")
+        assert res.get("exito") is not True, "Fallo: crear_reserva no debe crear reservas los lunes o martes."
+        assert res.get("ok") is not True, "Fallo: crear_reserva no debe crear reservas los lunes o martes."
 
     def test_03_crear_reserva_fuera_de_horario_cocina(self):
         """Validar que crear_reserva no permita horas fuera del horario de cocina."""
@@ -112,8 +108,8 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         print(f"Resultado de crear_reserva a las 04:00 AM: {res}")
         if res.get("exito") is True or res.get("ok") is True:
             print("[FALLO DETECTADO]: crear_reserva permitió crear una reserva a las 04:00 de la madrugada sin verificar horario de cocina.")
-        self.assertNotEqual(res.get("exito"), True, "Fallo: crear_reserva no debe permitir horas fuera de cocina.")
-        self.assertNotEqual(res.get("ok"), True, "Fallo: crear_reserva no debe permitir horas fuera de cocina.")
+        assert res.get("exito") is not True, "Fallo: crear_reserva no debe permitir horas fuera de cocina."
+        assert res.get("ok") is not True, "Fallo: crear_reserva no debe permitir horas fuera de cocina."
 
     def test_04_herramientas_faltantes_cancelar_y_modificar(self):
         """Fallo esperado: Tras la migración al modo live, se olvidó incluir herramientas de cancelación y modificación de reservas."""
@@ -128,9 +124,9 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         if "consultar_reserva" not in nombres:
             print("[FALLO DETECTADO]: Falta la herramienta 'consultar_reserva' en modo live.")
         
-        self.assertIn("cancelar_reserva", nombres, "Falta herramienta cancelar_reserva en Live")
-        self.assertIn("modificar_reserva", nombres, "Falta herramienta modificar_reserva en Live")
-        self.assertIn("consultar_reserva", nombres, "Falta herramienta consultar_reserva en Live")
+        assert "cancelar_reserva" in nombres, "Falta herramienta cancelar_reserva en Live"
+        assert "modificar_reserva" in nombres, "Falta herramienta modificar_reserva en Live"
+        assert "consultar_reserva" in nombres, "Falta herramienta consultar_reserva en Live"
 
     def test_05_comprobar_disponibilidad_cero_o_negativo_personas(self):
         """Fallo esperado: No valida si personas <= 0."""
@@ -144,7 +140,7 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         print(f"Resultado para 0 personas: {res}")
         if res.get("disponible") is True:
             print("[FALLO DETECTADO]: El sistema valida como disponible una mesa para 0 o menos personas.")
-        self.assertNotEqual(res.get("disponible"), True, "No se debe permitir reservar para 0 o menos personas.")
+        assert res.get("disponible") is not True, "No se debe permitir reservar para 0 o menos personas."
 
     def test_06_ejecucion_herramientas_consultar_modificar_y_cancelar(self):
         """Verifica que las nuevas herramientas implementadas funcionan correctamente contra la BD en modo Live."""
@@ -152,24 +148,33 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         dia = self._proximo_dia_abierto()
         
         # 1. Crear una reserva confirmada en BD de prueba
-        codigo = "5678"
-        res_crear = self.db.crear_reserva_confirmada(dia, "21:00", 2, "Titular Prueba", "654999888", codigo)
-        self.assertTrue(res_crear.get("ok"), "Error creando reserva inicial")
+        codigo = "567890"
+        res_crear = self.db.crear_reserva_confirmada(
+            dia, "21:00", 2, "Titular Prueba", "654999888", codigo,
+            ubicacion_id="1",
+        )
+        assert res_crear.get("ok"), "Error creando reserva inicial"
         
         # 2. Consultar reserva
         res_cons = ejecutar_herramienta_live("consultar_reserva", {"codigo": codigo}, self.gestor)
         print(f"Resultado consultar_reserva: {res_cons}")
-        self.assertEqual(res_cons.get("exito"), True, "Debería encontrar la reserva.")
-        self.assertEqual(res_cons["reserva"]["nombre"], "Titular Prueba")
+        assert res_cons.get("exito") is True, "Debería encontrar la reserva."
+        assert res_cons["reserva"]["nombre"] == "Titular Prueba"
 
         # 3. Modificar reserva (cambiando hora a 21:30 y personas a 4)
         res_mod = ejecutar_herramienta_live(
             "modificar_reserva",
-            {"codigo": codigo, "fecha": dia, "hora": "21:30", "personas": 4},
+            {
+                "codigo": codigo,
+                "fecha": dia,
+                "hora": "21:30",
+                "personas": 4,
+                "datos_confirmados": True,
+            },
             self.gestor
         )
         print(f"Resultado modificar_reserva: {res_mod}")
-        self.assertEqual(res_mod.get("exito"), True, f"Fallo al modificar: {res_mod}")
+        assert res_mod.get("exito") is True, f"Fallo al modificar: {res_mod}"
 
         # Tras modificar, el código se regenera en BD; lo obtenemos por nombre del titular
         reservas_modificadas = self.db.obtener_reservas_por_nombre("Titular Prueba")
@@ -177,14 +182,22 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         print(f"Nuevo código generado por la modificación: {nuevo_codigo}")
 
         # 4. Cancelar reserva con el nuevo código
-        res_canc = ejecutar_herramienta_live("cancelar_reserva", {"codigo": nuevo_codigo}, self.gestor)
+        res_canc = ejecutar_herramienta_live(
+            "cancelar_reserva",
+            {"codigo": nuevo_codigo, "datos_confirmados": True},
+            self.gestor,
+        )
         print(f"Resultado cancelar_reserva: {res_canc}")
-        self.assertEqual(res_canc.get("exito"), True, f"Fallo al cancelar: {res_canc}")
+        assert res_canc.get("exito") is True, f"Fallo al cancelar: {res_canc}"
         print("[OK]: Todas las herramientas de ciclo de vida de reserva respondieron perfectamente en modo Live.")
 
     # =========================================================================
     # PARTE 2: PRUEBAS REALES CON LA API DE GEMINI LIVE (SIN MOCKS)
     # =========================================================================
+    @pytest.mark.skipif(
+        os.getenv("RUN_EXTERNAL_TESTS") != "1",
+        reason="Prueba externa: define RUN_EXTERNAL_TESTS=1",
+    )
     async def test_07_gemini_live_real_flujo_reserva_y_alucinaciones(self):
         """Conecta con Gemini Live en Vertex AI para validar su comportamiento en vivo ante diversos escenarios."""
         print("\n--- [TEST 07] Conexión REAL a Gemini Live API (Prueba de estrés) ---")
@@ -262,7 +275,3 @@ class TestLiveExhaustivoReal(unittest.IsolatedAsyncioTestCase):
         print(f"Herramientas llamadas por el modelo: {nombres_tools_llamadas}")
         if "cancelar_reserva" in nombres_tools_llamadas:
             print("[OK - EN VIVO]: El modelo real reconoció la nueva herramienta 'cancelar_reserva' y la invocó correctamente sin inventar funciones.")
-
-
-if __name__ == "__main__":
-    unittest.main()

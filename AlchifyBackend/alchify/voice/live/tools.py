@@ -3,6 +3,7 @@ from datetime import datetime
 from google.genai import types
 
 from alchify.config import Config
+from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import (
     normalizar_ubicacion,
     validar_fecha_live as _validar_fecha,
@@ -92,7 +93,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
     Ejecuta la herramienta correspondiente utilizando el GestorReservas/ServicioReservas.
     Devuelve un diccionario que será convertido a JSON para Gemini Live.
     """
-    db = gestor.servicio.db
+    servicio = gestor.servicio
+    # El servicio real es una fachada; los dobles de tests y adaptadores
+    # antiguos pueden exponer el repositorio como ``.db``.
+    db = servicio if isinstance(servicio, ServicioReservasReal) else getattr(servicio, "db", servicio)
     
     if nombre == "comprobar_disponibilidad":
         fecha_iso = str(args.get("fecha") or "").strip()
@@ -216,13 +220,14 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         
         try:
             import secrets, string
-            codigo = "".join(secrets.choice(string.digits) for _ in range(4))
+            codigo = "".join(secrets.choice(string.digits) for _ in range(6))
             
             resultado = db.crear_reserva_confirmada(
                 fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo, ubicacion_id=ubi_id
             )
             
             if resultado.get("ok"):
+                codigo = resultado.get("codigo_confirmacion") or codigo
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 from alchify.messaging.service import enviar_comprobante_reserva_async
                 enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo)
@@ -286,14 +291,16 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             else:
                 return {"exito": False, "mensaje": "Se requiere el código para cancelar una reserva."}
             
-            exito_canc = db.cancelar_reserva(reserva_id)
-            if exito_canc:
+            resultado_cancelacion = db.cancelar_reserva(reserva_id)
+            if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
                 from alchify.messaging.service import enviar_cancelacion_async
 
                 enviar_cancelacion_async(reserva["telefono"])
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
                 return {"exito": True, "mensaje": f"La reserva ha sido cancelada correctamente. Se ha enviado el resguardo de cancelación por {msg_envio}."}
+            if resultado_cancelacion == "ya_cancelada":
+                return {"exito": False, "mensaje": "La reserva ya constaba como cancelada."}
             return {"exito": False, "mensaje": "No se pudo completar la cancelación en el sistema."}
         except Exception as e:
             return {"error": str(e)}
@@ -337,9 +344,16 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 return {"exito": False, "disponible": False, "mensaje": f"No hay mesas libres para esa modificación a las {hora}.", "alternativas": alternativas}
             
             import secrets, string
-            nuevo_codigo = "".join(secrets.choice(string.digits) for _ in range(4))
+            nuevo_codigo = "".join(secrets.choice(string.digits) for _ in range(6))
             
-            exito_mod = db.modificar_reserva_confirmada(reserva_id, fecha_iso, hora, val_pers, nuevo_codigo, nueva_ubicacion=ubi_id)
+            resultado_modificacion = db.modificar_reserva_confirmada(
+                reserva_id, fecha_iso, hora, val_pers, nuevo_codigo, nueva_ubicacion=ubi_id
+            )
+            if isinstance(resultado_modificacion, dict):
+                exito_mod = bool(resultado_modificacion.get("ok"))
+                nuevo_codigo = resultado_modificacion.get("codigo_confirmacion") or nuevo_codigo
+            else:
+                exito_mod = False
             if exito_mod:
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 from alchify.messaging.service import enviar_comprobante_reserva_async

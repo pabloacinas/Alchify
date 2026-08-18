@@ -16,6 +16,26 @@ LOCATIONS = (
     {"id": "2", "nombre": "Terraza"},
 )
 
+TABLES = (
+    # Comedor (1)
+    {"id": 1, "ubicacion_id": "1", "capacidad": 4},
+    {"id": 2, "ubicacion_id": "1", "capacidad": 4},
+    {"id": 3, "ubicacion_id": "1", "capacidad": 4},
+    {"id": 4, "ubicacion_id": "1", "capacidad": 4},
+    {"id": 5, "ubicacion_id": "1", "capacidad": 4},
+    {"id": 6, "ubicacion_id": "1", "capacidad": 2},
+    {"id": 7, "ubicacion_id": "1", "capacidad": 2},
+    {"id": 8, "ubicacion_id": "1", "capacidad": 2},
+    {"id": 9, "ubicacion_id": "1", "capacidad": 2},
+    {"id": 10, "ubicacion_id": "1", "capacidad": 2},
+    # Terraza (2)
+    {"id": 11, "ubicacion_id": "2", "capacidad": 4},
+    {"id": 12, "ubicacion_id": "2", "capacidad": 4},
+    {"id": 13, "ubicacion_id": "2", "capacidad": 4},
+    {"id": 14, "ubicacion_id": "2", "capacidad": 4},
+    {"id": 15, "ubicacion_id": "2", "capacidad": 4},
+)
+
 RESERVATION_DURATION_HOURS = 1
 MAX_PARTY_SIZE = 40
 

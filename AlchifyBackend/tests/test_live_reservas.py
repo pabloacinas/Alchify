@@ -1,95 +1,87 @@
-import gc
-import os
-import shutil
-import sys
-import tempfile
-import unittest
+import asyncio
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from sqlalchemy import delete
+
 from alchify.config import Config
-from alchify.database import DBManager
+from alchify.database.models import Mesa
 from alchify.reservations import GestorReservas
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 
 
-class TestLiveReservas(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        self.message_model_original = Config.MESSAGE_MODEL
-        Config.MESSAGE_MODEL = "SMS"
-        self.tmp_dir = tempfile.mkdtemp()
-        db_path = os.path.join(self.tmp_dir, "live_reservas.db")
-        schema_path = os.path.join(PROJECT_ROOT, "alchify", "database", "schema.sql")
-        self.db = DBManager(db_path, schema_path)
-        with self.db._get_connection() as conn:
-            conn.execute("DELETE FROM mesas")
-            conn.executemany(
-                "INSERT INTO mesas (capacidad, ubicacion_id) VALUES (?, ?)",
-                [(2, "1"), (2, "1"), (4, "1"), (4, "1"), (6, "1")],
-            )
-            conn.commit()
+def proximo_dia_abierto():
+    for dias in range(1, 15):
+        fecha = datetime.now() + timedelta(days=dias)
+        if fecha.weekday() not in (0, 1):
+            return fecha.strftime("%Y-%m-%d")
+    raise RuntimeError("No se encontró un día abierto")
 
-        self.gestor = GestorReservas(llm_client=None)
-        self.gestor.servicio.db = self.db
-        self.logs = []
-        self.orchestrator = LiveTurnOrchestrator(
-            gestor=self.gestor,
-            logger=self.logs.append,
-        )
-        self.fecha_abierta = self._proximo_dia_abierto()
 
-    def tearDown(self):
-        Config.MESSAGE_MODEL = self.message_model_original
-        self.orchestrator = None
-        self.gestor = None
-        self.db = None
-        gc.collect()
-        shutil.rmtree(self.tmp_dir, ignore_errors=True)
+def _orchestrator(repository, db_session):
+    db_session.execute(delete(Mesa))
+    db_session.add_all(
+        [
+            Mesa(capacidad=2, ubicacion_id="1"),
+            Mesa(capacidad=2, ubicacion_id="1"),
+            Mesa(capacidad=4, ubicacion_id="1"),
+            Mesa(capacidad=4, ubicacion_id="1"),
+            Mesa(capacidad=6, ubicacion_id="1"),
+        ]
+    )
+    db_session.commit()
 
-    @staticmethod
-    def _proximo_dia_abierto():
-        for dias in range(1, 15):
-            fecha = datetime.now() + timedelta(days=dias)
-            if fecha.weekday() not in (0, 1):
-                return fecha.strftime("%Y-%m-%d")
-        raise RuntimeError("No se encontró un día abierto")
+    gestor = GestorReservas(llm_client=None)
+    gestor.servicio.db = repository
+    return LiveTurnOrchestrator(gestor=gestor, logger=lambda _message: None)
 
-    async def test_flujo_reserva_live_tool_calling(self):
-        with patch("alchify.messaging.service.enviar_comprobante_reserva_async") as mock_envio:
-            # 1. Comprobar disponibilidad
-            res_disp = await self.orchestrator.procesar(
+
+def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
+    monkeypatch.setattr(Config, "MESSAGE_MODEL", "SMS")
+    orchestrator = _orchestrator(repository, db_session)
+    fecha = proximo_dia_abierto()
+
+    with patch("alchify.messaging.service.enviar_comprobante_reserva_async") as envio:
+        disponibilidad = asyncio.run(
+            orchestrator.procesar(
                 "call-1",
                 "comprobar_disponibilidad",
-                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2, "ubicacion": "1"}
+                {"fecha": fecha, "hora": "14:00", "personas": 2, "ubicacion": "1"},
             )
-            self.assertTrue(res_disp.get("disponible", False), f"Disponibilidad falló: {res_disp}")
+        )
+        assert disponibilidad.get("disponible") is True
 
-            # 2. Crear reserva confirmada directamente (el usuario confirmó por voz en la llamada)
-            res_crear = await self.orchestrator.procesar(
+        creada = asyncio.run(
+            orchestrator.procesar(
                 "call-2",
                 "crear_reserva",
-                {"fecha": self.fecha_abierta, "hora": "14:00", "personas": 2, "ubicacion": "1", "nombre": "Pablo", "telefono": "600123456", "datos_confirmados": True}
+                {
+                    "fecha": fecha,
+                    "hora": "14:00",
+                    "personas": 2,
+                    "ubicacion": "1",
+                    "nombre": "Pablo",
+                    "telefono": "600123456",
+                    "datos_confirmados": True,
+                },
             )
-            self.assertTrue(res_crear.get("ok", False) or res_crear.get("exito", False), f"Crear reserva falló: {res_crear}")
+        )
 
-            # Verificar que la reserva en DB está confirmada
-            with self.db._get_connection() as conn:
-                fila = conn.execute("SELECT codigo_confirmacion, estado FROM reservas WHERE telefono = '600123456' AND estado = 'confirmada'").fetchone()
-            self.assertIsNotNone(fila)
-            self.assertEqual(fila[1], "confirmada")
-            mock_envio.assert_called_once()
+        assert creada.get("ok") or creada.get("exito")
+        assert repository.obtener_reserva_activa_por_telefono("600123456")
+        envio.assert_called_once()
 
-    async def test_comprobar_disponibilidad_guardrail(self):
-        # Verificar rechazo cuando faltan datos como la hora y el número de comensales
-        res_disp = await self.orchestrator.procesar(
+
+def test_comprobar_disponibilidad_guardrail(repository, db_session):
+    orchestrator = _orchestrator(repository, db_session)
+
+    resultado = asyncio.run(
+        orchestrator.procesar(
             "call-g",
             "comprobar_disponibilidad",
-            {"fecha": self.fecha_abierta, "hora": None, "personas": None}
+            {"fecha": proximo_dia_abierto(), "hora": None, "personas": None},
         )
-        self.assertFalse(res_disp.get("disponible", True))
-        self.assertIn("el número de comensales", res_disp.get("razon", ""))
+    )
 
-
-if __name__ == "__main__":
-    unittest.main()
+    assert resultado.get("disponible") is False
+    assert "el número de comensales" in resultado.get("razon", "")

@@ -4,6 +4,12 @@ from pathlib import Path
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 try:
+    from dotenv import load_dotenv
+    load_dotenv(_PROJECT_ROOT / ".env")
+except ImportError:
+    pass
+
+try:
     import private_secrets
     _GCP_PROJECT_ID = getattr(private_secrets, "GCP_PROJECT_ID", "")
     _GCP_LOCATION = getattr(private_secrets, "GCP_LOCATION", "us-central1")
@@ -32,7 +38,7 @@ class Config:
     Clase de configuración para el asistente Alchi.
     Centraliza todos los parámetros configurables.
     """
-    
+
     # =========================
     # GOOGLE CLOUD / GEMINI
     # =========================
@@ -57,10 +63,23 @@ class Config:
     # relajarse si se quiere priorizar memoria conversacional sobre coste/latencia.
     MAX_MENSAJES_HISTORIAL = 20
     
-    # Configuración de Base de Datos Real (SQLite)
-    DB_SQLITE_PATH = _PROJECT_ROOT / "database" / "alchi_restaurante.db"
-    SCHEMA_SQL_PATH = Path(__file__).resolve().parent / "database" / "schema.sql"
-
+    # =========================
+    # CONFIGURACIÓN POSTGRESQL
+    # =========================
+    DATABASE_URL = os.getenv("DATABASE_URL")
+    RESTAURANT_TIMEZONE = os.getenv("RESTAURANT_TIMEZONE", "Europe/Madrid")
+    # La aplicación solo declara readiness contra el esquema que conoce. Las
+    # migraciones se ejecutan fuera del proceso web antes de publicar tráfico.
+    EXPECTED_SCHEMA_REVISION = "2c0c4e9f6d1a"
+    
+    try:
+        DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
+        DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "2"))
+        DB_POOL_TIMEOUT = int(os.getenv("DB_POOL_TIMEOUT", "10"))
+        DB_POOL_RECYCLE = int(os.getenv("DB_POOL_RECYCLE", "1800"))
+        PORT = int(os.getenv("PORT", "8080"))
+    except ValueError as e:
+        raise ValueError("Los valores de configuración del pool y puerto deben ser enteros válidos.") from e
 
     # =========================
     # VOZ GLOBAL (Gemini Live)
@@ -104,4 +123,3 @@ class Config:
     TELEFONIA_PUBLIC_HOST = ""
     # Puerto local del servidor de telefonía (el que expones con ngrok).
     TELEFONIA_PORT = 5050
-
