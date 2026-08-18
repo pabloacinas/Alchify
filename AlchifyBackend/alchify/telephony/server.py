@@ -26,6 +26,8 @@ from contextlib import asynccontextmanager
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 from alchify.config import Config
+from alchify.api.errors import register_exception_handlers
+from alchify.api.router import api_router
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
 from alchify.reservations.service import ServicioReservasReal
@@ -63,6 +65,8 @@ async def lifespan(app: FastAPI):
     _log("Lifespan: engine disposed.")
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(api_router)
+register_exception_handlers(app)
 
 
 def _comprobar_base_de_datos():

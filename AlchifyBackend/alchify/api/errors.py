@@ -1,0 +1,118 @@
+"""Errores públicos y traducción segura de errores de la API."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
+
+from alchify.reservations.domain import ReservationDomainError
+
+
+class ErrorResponse(BaseModel):
+    """Forma estable de todos los errores públicos de la API."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    message: str
+    details: Any = None
+
+
+ERROR_RESPONSES = {
+    400: {"model": ErrorResponse},
+    404: {"model": ErrorResponse},
+    409: {"model": ErrorResponse},
+    422: {"model": ErrorResponse},
+    503: {"model": ErrorResponse},
+}
+
+
+def error_body(code: str, message: str, details: Any = None) -> dict[str, Any]:
+    return {"code": code, "message": message, "details": details}
+
+
+def _is_api_request(request: Request) -> bool:
+    return request.url.path.startswith("/api/v1")
+
+
+DOMAIN_ERROR_STATUS = {
+    "personas_invalidas": 400,
+    "fecha_invalida": 400,
+    "fecha_hora_pasada": 400,
+    "hora_invalida": 400,
+    "hora_fuera_de_horario": 400,
+    "ubicacion_obligatoria": 400,
+    "ubicacion_no_encontrada": 404,
+    "cursor_invalido": 400,
+    "rango_invalido": 400,
+    "rango_demasiado_amplio": 400,
+    "reserva_no_encontrada": 404,
+    "notificaciones_no_disponibles": 400,
+    "sin_disponibilidad": 409,
+    "conflicto_concurrencia": 409,
+    "estado_no_modificable": 409,
+    "operacion_no_completada": 409,
+    "base_de_datos_no_disponible": 503,
+}
+
+
+async def domain_error_handler(
+    request: Request, error: ReservationDomainError
+) -> JSONResponse:
+    if not _is_api_request(request):
+        return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
+    return JSONResponse(
+        status_code=DOMAIN_ERROR_STATUS.get(error.code, 500),
+        content=error_body(error.code, error.message, error.details),
+    )
+
+
+async def validation_error_handler(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    if not _is_api_request(request):
+        # This handler is registered globally only to keep FastAPI's normal
+        # validation behavior available for existing non-API endpoints.
+        return JSONResponse(status_code=422, content={"detail": error.errors()})
+    details = [
+        {
+            "loc": list(item.get("loc", ())),
+            "msg": item.get("msg", "Valor no válido."),
+            "type": item.get("type", "value_error"),
+        }
+        for item in error.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content=error_body("validacion_invalida", "La petición no es válida.", details),
+    )
+
+
+async def database_error_handler(request: Request, _error: Exception) -> JSONResponse:
+    if not _is_api_request(request):
+        return JSONResponse(status_code=500, content={"detail": "Internal Server Error"})
+    return JSONResponse(
+        status_code=503,
+        content=error_body(
+            "base_de_datos_no_disponible",
+            "El servicio de reservas no está disponible.",
+        ),
+    )
+
+
+def register_exception_handlers(app: Any) -> None:
+    """Registra sólo handlers de API sin cambiar los contratos de los webhooks."""
+
+    app.add_exception_handler(ReservationDomainError, domain_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(OperationalError, database_error_handler)
+    app.add_exception_handler(DBAPIError, database_error_handler)
+    app.add_exception_handler(SQLAlchemyError, database_error_handler)
+    # ``get_db_session`` uses RuntimeError when DATABASE_URL is absent; it is
+    # still a readiness/configuration failure from the API's perspective.
+    app.add_exception_handler(RuntimeError, database_error_handler)

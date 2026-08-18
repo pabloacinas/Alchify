@@ -1,0 +1,282 @@
+"""Casos de uso explícitos para el panel de gestión.
+
+Esta fachada traduce el contrato administrativo a
+``ServicioReservasReal``. Las reglas compartidas (horario, fecha, aforo y
+ubicaciones) se consultan desde ``restaurant``/``reservations.validators`` y
+las operaciones de persistencia siguen siendo responsabilidad del repositorio.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Any, Optional
+from zoneinfo import ZoneInfo
+
+from alchify.reservations.domain import (
+    CancelReservationCommand,
+    CreateReservationCommand,
+    ReservationDomainError,
+    UpdateReservationCommand,
+)
+from alchify.config import Config
+from alchify.reservations.service import ServicioReservasReal
+from alchify.reservations.validators import (
+    hora_en_horario_cocina,
+    normalizar_ubicacion,
+    validar_fecha_live,
+    validar_personas,
+)
+from restaurant.config import RESERVATION_DURATION_HOURS
+
+
+class ManagementService:
+    """Adaptador sin estado entre la API HTTP y la fachada de reservas."""
+
+    def __init__(self, service: ServicioReservasReal | None = None) -> None:
+        self.servicio = service or ServicioReservasReal()
+        self._timezone = ZoneInfo(Config.RESTAURANT_TIMEZONE)
+
+    def _raise(self, code: str, message: str, details: Any = None) -> None:
+        raise ReservationDomainError(code, message, details)
+
+    def _validar_personas(self, personas: int) -> int:
+        ok, value = validar_personas(personas)
+        if not ok:
+            self._raise("personas_invalidas", str(value))
+        return int(value)
+
+    def _validar_fecha_hora(self, fecha: str, hora: str) -> datetime:
+        ahora = datetime.now(self._timezone)
+        ok, resultado = validar_fecha_live(fecha, ahora=ahora.replace(tzinfo=None))
+        if not ok:
+            self._raise("fecha_invalida", str(resultado))
+
+        try:
+            hora_dt = datetime.strptime(hora, "%H:%M").time()
+        except (TypeError, ValueError):
+            self._raise("hora_invalida", "La hora debe tener formato HH:MM.")
+        inicio = datetime.combine(resultado.date(), hora_dt, tzinfo=self._timezone)
+        if inicio <= ahora:
+            self._raise(
+                "fecha_hora_pasada",
+                "La fecha y hora indicadas ya han pasado en el restaurante.",
+            )
+        if not hora_en_horario_cocina(hora):
+            self._raise("hora_fuera_de_horario", "La hora está fuera del horario del restaurante.")
+        return inicio
+
+    def _validar_ubicacion(self, ubicacion_id: str | None, *, obligatoria: bool = False) -> Optional[dict]:
+        if ubicacion_id is None:
+            if obligatoria:
+                self._raise("ubicacion_obligatoria", "Debe indicar una ubicación.")
+            return None
+        normalizada = normalizar_ubicacion(ubicacion_id)
+        if normalizada is None:
+            self._raise("ubicacion_no_encontrada", "La ubicación indicada no existe.")
+        encontrada = self.servicio.obtener_ubicacion(normalizada["id"])
+        if encontrada is None:
+            self._raise("ubicacion_no_encontrada", "La ubicación indicada no existe.")
+        return encontrada
+
+    @staticmethod
+    def _rango_utc(desde: date, hasta: date) -> tuple[datetime, datetime]:
+        timezone_restaurante = ZoneInfo(Config.RESTAURANT_TIMEZONE)
+        inicio_local = datetime.combine(desde, time.min, tzinfo=timezone_restaurante)
+        fin_local = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=timezone_restaurante)
+        return inicio_local.astimezone(timezone.utc), fin_local.astimezone(timezone.utc)
+
+    @staticmethod
+    def _encode_cursor(cursor: tuple[datetime, int]) -> str:
+        inicio, reserva_id = cursor
+        payload = {"inicio": inicio.isoformat(), "id": int(reserva_id)}
+        raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+    def _decode_cursor(self, cursor: str | None) -> tuple[datetime, int] | None:
+        if not cursor:
+            return None
+        try:
+            padded = cursor + "=" * (-len(cursor) % 4)
+            payload = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+            inicio = datetime.fromisoformat(payload["inicio"])
+            reserva_id = int(payload["id"])
+            if inicio.tzinfo is None or reserva_id <= 0:
+                raise ValueError
+            return inicio, reserva_id
+        except (ValueError, TypeError, KeyError, binascii.Error, json.JSONDecodeError) as error:
+            self._raise("cursor_invalido", "El cursor de paginación no es válido.")
+            raise AssertionError("unreachable") from error
+
+    def listar_reservas(
+        self,
+        *,
+        desde: date | None,
+        hasta: date | None,
+        estado: str | None,
+        ubicacion_id: str | None,
+        query: str | None,
+        limit: int,
+        cursor: str | None,
+    ) -> dict:
+        hoy = datetime.now(self._timezone).date()
+        if desde is None and hasta is None:
+            desde, hasta = hoy, hoy + timedelta(days=7)
+        elif desde is None:
+            desde = hasta - timedelta(days=7)
+        elif hasta is None:
+            hasta = desde + timedelta(days=7)
+        if hasta < desde:
+            self._raise("rango_invalido", "El parámetro hasta no puede ser anterior a desde.")
+        if (hasta - desde).days > 31:
+            self._raise("rango_demasiado_amplio", "El rango máximo de consulta es de 32 días.")
+        ubicacion = self._validar_ubicacion(ubicacion_id)
+        inicio, fin = self._rango_utc(desde, hasta)
+        resultado = self.servicio.listar_reservas(
+            inicio,
+            fin,
+            estado=estado,
+            ubicacion_id=ubicacion["id"] if ubicacion else None,
+            query_text=query.strip() if query and query.strip() else None,
+            limit=limit,
+            cursor=self._decode_cursor(cursor),
+        )
+        return {
+            "items": resultado["items"],
+            "next_cursor": (
+                self._encode_cursor(resultado["next_cursor"])
+                if resultado.get("next_cursor")
+                else None
+            ),
+        }
+
+    def obtener_reserva(self, reserva_id: int) -> dict:
+        reserva = self.servicio.obtener_reserva_por_id(reserva_id)
+        if reserva is None:
+            self._raise("reserva_no_encontrada", "La reserva indicada no existe.")
+        return reserva
+
+    def listar_ubicaciones(self) -> list[dict]:
+        return self.servicio.listar_ubicaciones()
+
+    def listar_mesas(self) -> list[dict]:
+        return self.servicio.listar_mesas()
+
+    def consultar_disponibilidad(
+        self,
+        *,
+        fecha: str,
+        hora: str,
+        personas: int,
+        ubicacion_id: str | None,
+    ) -> dict:
+        aforo = self._validar_personas(personas)
+        ubicacion = self._validar_ubicacion(ubicacion_id)
+        inicio = self._validar_fecha_hora(fecha, hora)
+        fin = inicio + timedelta(hours=RESERVATION_DURATION_HOURS)
+        mesas = self.servicio.encontrar_combinacion_mesas_disponibles(
+            inicio,
+            fin,
+            aforo,
+            ubicacion_id=ubicacion["id"] if ubicacion else None,
+        )
+        alternativas = []
+        if not mesas:
+            alternativas = self.servicio.buscar_huecos_alternativos(
+                inicio,
+                aforo,
+                ubicacion_id=ubicacion["id"] if ubicacion else None,
+            )
+        ubicacion_resumen = (
+            {"id": ubicacion["id"], "nombre": ubicacion["nombre"]} if ubicacion else None
+        )
+        return {
+            "disponible": bool(mesas),
+            "inicio": inicio.astimezone(timezone.utc),
+            "fin": fin.astimezone(timezone.utc),
+            "fecha_local": inicio.strftime("%Y-%m-%d"),
+            "hora_local": inicio.strftime("%H:%M"),
+            "personas": aforo,
+            "ubicacion": ubicacion_resumen,
+            "mesas": mesas,
+            "alternativas": alternativas or [],
+        }
+
+    @staticmethod
+    def _notificaciones_desactivadas(notificar: bool) -> None:
+        if notificar:
+            raise ReservationDomainError(
+                "notificaciones_no_disponibles",
+                "Las notificaciones administrativas aún no están disponibles.",
+            )
+
+    @staticmethod
+    def _mapear_resultado_escritura(resultado: Any) -> None:
+        reason = resultado.get("reason") if isinstance(resultado, dict) else None
+        if reason in {"sin_disponibilidad", "conflicto_concurrencia"}:
+            raise ReservationDomainError(
+                "sin_disponibilidad" if reason == "sin_disponibilidad" else "conflicto_concurrencia",
+                "No hay disponibilidad para completar la operación.",
+                {"alternativas": resultado.get("alternativas", [])} if isinstance(resultado, dict) else None,
+            )
+        if reason == "no_encontrada":
+            raise ReservationDomainError("estado_no_modificable", "La reserva no se puede modificar en su estado actual.")
+        if reason in {"error_persistencia", "error_integridad"}:
+            raise ReservationDomainError("base_de_datos_no_disponible", "No se pudo completar la operación.")
+        if reason:
+            raise ReservationDomainError("operacion_no_completada", "No se pudo completar la operación.")
+
+    def crear_reserva(self, command: CreateReservationCommand) -> dict:
+        self._notificaciones_desactivadas(command.notificar)
+        self._validar_personas(command.personas)
+        ubicacion = self._validar_ubicacion(command.ubicacion_id, obligatoria=True)
+        inicio = self._validar_fecha_hora(command.fecha, command.hora)
+        resultado = self.servicio.crear_reserva_confirmada(
+            inicio,
+            command.personas,
+            command.nombre,
+            command.telefono,
+            ubicacion["id"],
+        )
+        if not resultado.get("ok"):
+            self._mapear_resultado_escritura(resultado)
+        return self.obtener_reserva(resultado["reserva_id"])
+
+    def modificar_reserva(self, reserva_id: int, command: UpdateReservationCommand) -> dict:
+        self._notificaciones_desactivadas(command.notificar)
+        actual = self.obtener_reserva(reserva_id)
+        if actual["estado"] != "confirmada":
+            self._raise("estado_no_modificable", "La reserva no se puede modificar en su estado actual.")
+
+        fecha = command.fecha or actual["fecha_local"]
+        hora = command.hora or actual["hora_local"]
+        personas = command.personas if command.personas is not None else actual["personas"]
+        ubicacion_id = command.ubicacion_id if command.ubicacion_id is not None else actual["ubicacion_id"]
+        ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
+        self._validar_personas(personas)
+        inicio = self._validar_fecha_hora(fecha, hora)
+        resultado = self.servicio.modificar_reserva_confirmada(
+            reserva_id,
+            inicio,
+            personas,
+            None,
+            nuevo_codigo=actual["codigo_confirmacion"],
+            nueva_ubicacion=ubicacion["id"],
+        )
+        if not resultado.get("ok"):
+            self._mapear_resultado_escritura(resultado)
+        return self.obtener_reserva(reserva_id)
+
+    def cancelar_reserva(self, reserva_id: int, command: CancelReservationCommand) -> dict:
+        self._notificaciones_desactivadas(command.notificar)
+        actual = self.obtener_reserva(reserva_id)
+        if actual["estado"] == "cancelada":
+            return actual
+        resultado = self.servicio.cancelar_reserva(reserva_id)
+        if resultado == "no_encontrada":
+            self._raise("reserva_no_encontrada", "La reserva indicada no existe.")
+        if resultado not in {"cancelada", "ya_cancelada"}:
+            self._raise("operacion_no_completada", "No se pudo completar la operación.")
+        return self.obtener_reserva(reserva_id)
