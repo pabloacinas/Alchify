@@ -16,8 +16,15 @@ from restaurant.schedule import RestaurantSchedule, load_schedule
 
 
 @pytest.fixture
-def client():
-    return TestClient(app)
+def client(db_session):
+    client = TestClient(app)
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"username": "alchiburger", "password": "alchiburger", "client_type": "web"},
+    )
+    assert response.status_code == 200, response.text
+    client.headers.update({"Authorization": f"Bearer {response.json()['access_token']}"})
+    return client
 
 
 def _fecha_hora_abierta() -> tuple[str, str]:
@@ -35,6 +42,7 @@ def test_openapi_mantiene_health_y_webhooks_fuera_de_api(client):
     paths = app.openapi()["paths"]
 
     assert "/api/v1/reservas" in paths
+    assert "/api/v1/auth/login" in paths
     assert "/api/v1/disponibilidad" in paths
     assert "/api/v1/ubicaciones" in paths
     assert "/api/v1/mesas" in paths
@@ -196,6 +204,7 @@ def test_alta_concurrente_http_devuelve_un_409(client, db_session):
         "telefono": "+34 600 100 298",
         "ubicacion_id": "1",
     }
+    authorization = client.headers["Authorization"]
 
     def alta(indice: int):
         thread_client = TestClient(app)
@@ -203,6 +212,7 @@ def test_alta_concurrente_http_devuelve_un_409(client, db_session):
             return thread_client.post(
                 "/api/v1/reservas",
                 json={**payload_base, "nombre": f"Carrera {indice}"},
+                headers={"Authorization": authorization},
             )
         finally:
             thread_client.close()

@@ -9,6 +9,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import FrozenSet
 
+import jwt
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from alchify.auth.security import decode_access_token
+from alchify.auth.service import AuthenticationError
+from alchify.database.engine import get_db_session
+from alchify.database.models import AppUser
+
 from alchify.reservations.management_service import ManagementService
 
 
@@ -18,13 +27,28 @@ class UserContext:
 
     restaurant_id: str = "default"
     subject: str | None = None
+    username: str | None = None
     roles: FrozenSet[str] = frozenset()
 
 
-def get_user_context() -> UserContext:
-    """Devuelve el contexto anónimo actual hasta implementar autenticación real."""
+_bearer = HTTPBearer(auto_error=False)
 
-    return UserContext()
+
+def get_user_context(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> UserContext:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise AuthenticationError("no_autenticado", "Debes iniciar sesión.")
+    try:
+        payload = decode_access_token(credentials.credentials)
+        user_id = int(payload["sub"])
+    except (jwt.InvalidTokenError, KeyError, TypeError, ValueError) as error:
+        raise AuthenticationError("sesion_invalida", "La sesión ha caducado.") from error
+    with get_db_session() as session:
+        user = session.get(AppUser, user_id)
+        if user is None or not user.active:
+            raise AuthenticationError("sesion_invalida", "La sesión ha caducado.")
+        return UserContext(subject=str(user.id), username=user.username, roles=frozenset({"restaurant"}))
 
 
 def get_management_service() -> ManagementService:

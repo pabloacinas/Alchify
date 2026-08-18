@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 
 from alchify.reservations.domain import ReservationDomainError
+from alchify.auth.service import AuthenticationError
 
 
 class ErrorResponse(BaseModel):
@@ -105,10 +106,19 @@ async def database_error_handler(request: Request, _error: Exception) -> JSONRes
     )
 
 
+async def authentication_error_handler(request: Request, error: AuthenticationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=error.status_code,
+        content=error_body(error.code, error.message),
+        headers={"WWW-Authenticate": "Bearer"} if error.status_code == 401 else None,
+    )
+
+
 def register_exception_handlers(app: Any) -> None:
     """Registra sólo handlers de API sin cambiar los contratos de los webhooks."""
 
     app.add_exception_handler(ReservationDomainError, domain_error_handler)
+    app.add_exception_handler(AuthenticationError, authentication_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(OperationalError, database_error_handler)
     app.add_exception_handler(DBAPIError, database_error_handler)

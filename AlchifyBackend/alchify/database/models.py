@@ -83,6 +83,43 @@ class ReservaMesa(Base):
     )
 
 
+class AppUser(Base):
+    """Cuenta operativa del restaurante."""
+
+    __tablename__ = "app_users"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    username = Column(String(80), nullable=False, unique=True)
+    password_hash = Column(String(255), nullable=False)
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    failed_login_attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint("failed_login_attempts >= 0", name="app_users_failed_login_attempts_check"),
+    )
+
+
+class RefreshSession(Base):
+    """Refresh token opaco, rotatorio y revocable."""
+
+    __tablename__ = "refresh_sessions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("ix_refresh_sessions_user_active", "user_id", "expires_at", "revoked_at"),
+    )
+
+
 class Llamada(Base):
     """Sesión de una llamada y sus métricas agregadas."""
 

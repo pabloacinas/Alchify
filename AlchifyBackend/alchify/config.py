@@ -70,7 +70,24 @@ class Config:
     RESTAURANT_TIMEZONE = os.getenv("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La aplicación solo declara readiness contra el esquema que conoce. Las
     # migraciones se ejecutan fuera del proceso web antes de publicar tráfico.
-    EXPECTED_SCHEMA_REVISION = "b7c6d5e4f3a2"
+    EXPECTED_SCHEMA_REVISION = "c1a2b3d4e5f6"
+
+    # =========================
+    # APLICACIÓN / AUTENTICACIÓN
+    # =========================
+    APP_JWT_SECRET = os.getenv("APP_JWT_SECRET", "alchify-local-jwt-secret-change-me")
+    APP_JWT_ALGORITHM = "HS256"
+    AUTH_ACCESS_MINUTES = int(os.getenv("AUTH_ACCESS_MINUTES", "15"))
+    AUTH_REFRESH_HOURS = int(os.getenv("AUTH_REFRESH_HOURS", "12"))
+    AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "false").strip().lower() in {"1", "true", "yes"}
+    CORS_ALLOWED_ORIGINS = tuple(
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ALLOWED_ORIGINS",
+            "http://localhost:8081,http://localhost:19006,http://localhost:3000,https://app.alchify.co",
+        ).split(",")
+        if origin.strip()
+    )
     
     try:
         DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))

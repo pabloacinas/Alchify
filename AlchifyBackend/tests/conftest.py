@@ -35,7 +35,15 @@ def db_engine():
     from alchify.database.engine import engine
 
     tables = set(inspect(engine).get_table_names())
-    expected = {"ubicaciones", "mesas", "reservas", "reservas_mesas", "alembic_version"}
+    expected = {
+        "ubicaciones",
+        "mesas",
+        "reservas",
+        "reservas_mesas",
+        "app_users",
+        "refresh_sessions",
+        "alembic_version",
+    }
     missing = expected - tables
     if missing:
         pytest.fail(
@@ -54,7 +62,7 @@ def db_session(db_engine):
     try:
         session.execute(
             text(
-                "TRUNCATE TABLE reservas_mesas, reservas, mesas, ubicaciones "
+                "TRUNCATE TABLE refresh_sessions, app_users, reservas_mesas, reservas, mesas, ubicaciones "
                 "RESTART IDENTITY CASCADE"
             )
         )

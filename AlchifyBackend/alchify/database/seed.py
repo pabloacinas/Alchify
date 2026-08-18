@@ -1,10 +1,12 @@
 import logging
+import os
 from contextlib import nullcontext
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from alchify.database.engine import get_db_session
-from alchify.database.models import Ubicacion, Mesa
+from alchify.database.models import AppUser, Ubicacion, Mesa
+from alchify.auth.security import hash_password
 from restaurant.config import LOCATIONS, TABLES
 
 logger = logging.getLogger(__name__)
@@ -68,6 +70,20 @@ def seed_database(session_context=None):
                     """
                 )
             )
+
+            username = os.getenv("INITIAL_APP_USERNAME", "alchiburger").strip().lower()
+            password = os.getenv("INITIAL_APP_PASSWORD", "alchiburger")
+            user = session.execute(
+                select(AppUser).where(AppUser.username == username)
+            ).scalar_one_or_none()
+            if user is None:
+                session.add(
+                    AppUser(
+                        username=username,
+                        password_hash=hash_password(password),
+                        active=True,
+                    )
+                )
 
         logger.info("Sincronización de base de datos completada con éxito.")
     except Exception as e:
