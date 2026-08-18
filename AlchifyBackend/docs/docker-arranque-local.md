@@ -93,9 +93,36 @@ de nuevo `migrate` antes de levantar el backend.
 
 ## Credenciales para llamadas reales
 
-El estado saludable del backend no comprueba Gemini ni Twilio. Para atender
-llamadas reales, además de arrancar Compose debes disponer de las credenciales
-de Google Cloud y Twilio configuradas conforme a la documentación del proyecto
-(por ejemplo, `private_secrets.py`, que no se versiona), y exponer/configurar
-el webhook de Twilio según corresponda. El arranque Docker por sí solo deja la
-API y sus health checks disponibles en local.
+El repositorio incluye un `compose.override.yaml` local (ignorado por Git) que
+monta en el contenedor, en modo solo lectura:
+
+- el archivo ADC de Google Cloud;
+- `private_secrets.py`, con el proyecto y las credenciales de Twilio.
+
+Configura en `.env` la ruta del ADC del host:
+
+```dotenv
+GOOGLE_APPLICATION_CREDENTIALS_HOST=C:/Users/Usuario/AppData/Roaming/gcloud/application_default_credentials.json
+```
+
+Si todavía no existe el archivo ADC, créalo con:
+
+```powershell
+gcloud auth application-default login
+```
+
+Después recrea el backend para aplicar los montajes:
+
+```powershell
+docker compose up -d --force-recreate backend
+docker compose exec backend sh -c "test -r /run/secrets/google-adc.json && test -r /app/private_secrets.py && echo secrets-mounted"
+```
+
+El estado saludable del backend no comprueba que Gemini haya podido iniciar;
+la prueba explícita es:
+
+```powershell
+docker compose exec backend python -c "from alchify.llm.client import obtener_cliente; obtener_cliente(); print('gemini-client-ok')"
+```
+
+No copies ninguno de estos archivos a la imagen ni los subas al repositorio.
