@@ -18,10 +18,12 @@ from zoneinfo import ZoneInfo
 from alchify.reservations.domain import (
     CancelReservationCommand,
     CreateReservationCommand,
+    FinishReservationCommand,
     ReservationDomainError,
     UpdateReservationCommand,
 )
 from alchify.config import Config
+from alchify.messaging.service import solicitar_cancelacion, solicitar_comprobante_reserva
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import (
     hora_en_horario_cocina,
@@ -205,14 +207,6 @@ class ManagementService:
         }
 
     @staticmethod
-    def _notificaciones_desactivadas(notificar: bool) -> None:
-        if notificar:
-            raise ReservationDomainError(
-                "notificaciones_no_disponibles",
-                "Las notificaciones administrativas aún no están disponibles.",
-            )
-
-    @staticmethod
     def _mapear_resultado_escritura(resultado: Any) -> None:
         reason = resultado.get("reason") if isinstance(resultado, dict) else None
         if reason in {"sin_disponibilidad", "conflicto_concurrencia"}:
@@ -223,13 +217,20 @@ class ManagementService:
             )
         if reason == "no_encontrada":
             raise ReservationDomainError("estado_no_modificable", "La reserva no se puede modificar en su estado actual.")
+        if reason in {"mesas_obligatorias", "mesa_no_encontrada", "mesa_inactiva", "mesa_ubicacion_invalida"}:
+            mensajes = {
+                "mesas_obligatorias": "Debe seleccionar al menos una mesa.",
+                "mesa_no_encontrada": "Alguna de las mesas seleccionadas no existe.",
+                "mesa_inactiva": "Alguna de las mesas seleccionadas está inactiva.",
+                "mesa_ubicacion_invalida": "Todas las mesas deben pertenecer a la ubicación elegida.",
+            }
+            raise ReservationDomainError(reason, mensajes[reason])
         if reason in {"error_persistencia", "error_integridad"}:
             raise ReservationDomainError("base_de_datos_no_disponible", "No se pudo completar la operación.")
         if reason:
             raise ReservationDomainError("operacion_no_completada", "No se pudo completar la operación.")
 
     def crear_reserva(self, command: CreateReservationCommand) -> dict:
-        self._notificaciones_desactivadas(command.notificar)
         self._validar_personas(command.personas)
         ubicacion = self._validar_ubicacion(command.ubicacion_id, obligatoria=True)
         inicio = self._validar_fecha_hora(command.fecha, command.hora)
@@ -239,13 +240,21 @@ class ManagementService:
             command.nombre,
             command.telefono,
             ubicacion["id"],
+            modo_asignacion=command.modo_asignacion,
+            mesa_ids=list(command.mesa_ids),
+            origen=command.origen,
         )
         if not resultado.get("ok"):
             self._mapear_resultado_escritura(resultado)
-        return self.obtener_reserva(resultado["reserva_id"])
+        reserva = self.obtener_reserva(resultado["reserva_id"])
+        if command.notificar:
+            reserva["aviso_cliente"] = solicitar_comprobante_reserva(
+                reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
+                reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"],
+            )
+        return reserva
 
     def modificar_reserva(self, reserva_id: int, command: UpdateReservationCommand) -> dict:
-        self._notificaciones_desactivadas(command.notificar)
         actual = self.obtener_reserva(reserva_id)
         if actual["estado"] != "confirmada":
             self._raise("estado_no_modificable", "La reserva no se puede modificar en su estado actual.")
@@ -254,6 +263,21 @@ class ManagementService:
         hora = command.hora or actual["hora_local"]
         personas = command.personas if command.personas is not None else actual["personas"]
         ubicacion_id = command.ubicacion_id if command.ubicacion_id is not None else actual["ubicacion_id"]
+        nombre = command.nombre if command.nombre is not None else actual["nombre"]
+        telefono = command.telefono if command.telefono is not None else actual["telefono"]
+        modo_asignacion = command.modo_asignacion or (
+            "manual" if command.mesa_ids is not None else actual["modo_asignacion"]
+        )
+        mesa_ids = (
+            list(command.mesa_ids)
+            if command.mesa_ids is not None
+            else list(actual.get("mesa_ids", [])) if modo_asignacion == "manual" else []
+        )
+        if modo_asignacion == "manual" and command.ubicacion_id is not None and command.mesa_ids is None:
+            self._raise(
+                "mesas_obligatorias",
+                "Al cambiar de ubicación con asignación manual debe volver a elegir las mesas.",
+            )
         ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
         self._validar_personas(personas)
         inicio = self._validar_fecha_hora(fecha, hora)
@@ -264,19 +288,73 @@ class ManagementService:
             None,
             nuevo_codigo=actual["codigo_confirmacion"],
             nueva_ubicacion=ubicacion["id"],
+            nombre=nombre,
+            telefono=telefono,
+            modo_asignacion=modo_asignacion,
+            mesa_ids=mesa_ids,
         )
         if not resultado.get("ok"):
             self._mapear_resultado_escritura(resultado)
-        return self.obtener_reserva(reserva_id)
+        reserva = self.obtener_reserva(reserva_id)
+        if command.notificar:
+            reserva["aviso_cliente"] = solicitar_comprobante_reserva(
+                reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
+                reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"],
+            )
+        return reserva
 
     def cancelar_reserva(self, reserva_id: int, command: CancelReservationCommand) -> dict:
-        self._notificaciones_desactivadas(command.notificar)
         actual = self.obtener_reserva(reserva_id)
         if actual["estado"] == "cancelada":
             return actual
+        if actual["estado"] != "confirmada":
+            self._raise("estado_no_modificable", "La reserva no se puede cancelar en su estado actual.")
         resultado = self.servicio.cancelar_reserva(reserva_id)
         if resultado == "no_encontrada":
             self._raise("reserva_no_encontrada", "La reserva indicada no existe.")
         if resultado not in {"cancelada", "ya_cancelada"}:
             self._raise("operacion_no_completada", "No se pudo completar la operación.")
+        reserva = self.obtener_reserva(reserva_id)
+        if command.notificar:
+            reserva["aviso_cliente"] = solicitar_cancelacion(reserva["telefono"], reserva["nombre"])
+        return reserva
+
+    def finalizar_reserva(self, reserva_id: int, command: FinishReservationCommand) -> dict:
+        actual = self.obtener_reserva(reserva_id)
+        if actual["estado"] == "finalizada":
+            return actual
+        instante = command.finalizada_en or datetime.now(timezone.utc)
+        resultado = self.servicio.finalizar_reserva(reserva_id, instante)
+        if resultado == "antes_del_inicio":
+            self._raise("finalizacion_anticipada", "La reserva sólo puede finalizarse desde su hora de inicio.")
+        if resultado in {"estado_no_modificable", "no_encontrada"}:
+            self._raise("estado_no_modificable", "La reserva no se puede finalizar en su estado actual.")
+        if resultado not in {"finalizada", "ya_finalizada"}:
+            self._raise("operacion_no_completada", "No se pudo finalizar la reserva.")
         return self.obtener_reserva(reserva_id)
+
+    def consultar_disponibilidad_mesas(
+        self,
+        *,
+        fecha: str,
+        hora: str,
+        ubicacion_id: str,
+        exclude_reserva_id: int | None = None,
+    ) -> dict:
+        ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
+        inicio = self._validar_fecha_hora(fecha, hora)
+        fin = inicio + timedelta(hours=RESERVATION_DURATION_HOURS)
+        mesas = self.servicio.consultar_disponibilidad_mesas(
+            inicio,
+            fin,
+            ubicacion_id=ubicacion["id"],
+            exclude_reserva_id=exclude_reserva_id,
+        )
+        return {
+            "inicio": inicio.astimezone(timezone.utc),
+            "fin": fin.astimezone(timezone.utc),
+            "fecha_local": fecha,
+            "hora_local": hora,
+            "ubicacion": {"id": ubicacion["id"], "nombre": ubicacion["nombre"]},
+            "mesas": mesas,
+        }

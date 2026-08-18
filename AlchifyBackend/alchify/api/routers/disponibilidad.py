@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from alchify.api.dependencies import UserContext, get_management_service, get_user_context
 from alchify.api.errors import ERROR_RESPONSES
-from alchify.api.schemas.disponibilidad import DisponibilidadRespuesta
+from alchify.api.schemas.disponibilidad import DisponibilidadMesasRespuesta, DisponibilidadRespuesta
 from alchify.reservations.management_service import ManagementService
 
 
@@ -27,4 +27,21 @@ def consultar_disponibilidad(
         hora=hora,
         personas=personas,
         ubicacion_id=ubicacion_id,
+    )
+
+
+@router.get("/mesas", response_model=DisponibilidadMesasRespuesta, responses=ERROR_RESPONSES, summary="Consulta cada mesa y su reserva conflictiva")
+def consultar_disponibilidad_mesas(
+    fecha: str = Query(description="Fecha local YYYY-MM-DD"),
+    hora: str = Query(description="Hora local HH:MM"),
+    ubicacion_id: str = Query(),
+    exclude_reserva_id: int | None = Query(default=None, ge=1),
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    return service.consultar_disponibilidad_mesas(
+        fecha=fecha,
+        hora=hora,
+        ubicacion_id=ubicacion_id,
+        exclude_reserva_id=exclude_reserva_id,
     )

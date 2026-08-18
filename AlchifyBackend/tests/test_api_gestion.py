@@ -8,9 +8,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import select, update
 
-from alchify.database.models import Mesa
+from alchify.database.models import Mesa, Reserva, ReservaMesa
 from alchify.telephony.server import app
 from restaurant.schedule import RestaurantSchedule, load_schedule
 
@@ -53,7 +53,7 @@ def test_openapi_mantiene_health_y_webhooks_fuera_de_api(client):
     assert client.get("/health/live").json() == {"status": "ok"}
 
 
-def test_api_crud_es_atomico_idempotente_y_no_notifica(client, db_session):
+def test_api_crud_es_atomico_idempotente_y_con_aviso_fallido(client, db_session, monkeypatch):
     fecha, hora = _fecha_hora_abierta()
     payload = {
         "fecha": fecha,
@@ -64,11 +64,16 @@ def test_api_crud_es_atomico_idempotente_y_no_notifica(client, db_session):
         "ubicacion_id": "1",
     }
 
-    rechazado = client.post("/api/v1/reservas", json={**payload, "notificar": True})
-    assert rechazado.status_code == 400
-    assert set(rechazado.json()) == {"code", "message", "details"}
-
-    creada = client.post("/api/v1/reservas", json=payload)
+    monkeypatch.setattr(
+        "alchify.reservations.management_service.solicitar_comprobante_reserva",
+        lambda *args: {
+            "solicitado": True,
+            "aceptado": False,
+            "canal": "whatsapp",
+            "error": "envio_no_programado",
+        },
+    )
+    creada = client.post("/api/v1/reservas", json={**payload, "notificar": True})
     assert creada.status_code == 201, creada.text
     detalle = creada.json()
     reserva_id = detalle["id"]
@@ -76,6 +81,7 @@ def test_api_crud_es_atomico_idempotente_y_no_notifica(client, db_session):
     assert detalle["mesas"]
     assert detalle["inicio"].endswith(("Z", "+00:00"))
     assert detalle["fecha_local"] == fecha
+    assert detalle["aviso_cliente"]["aceptado"] is False
 
     listado = client.get(
         "/api/v1/reservas",
@@ -99,6 +105,102 @@ def test_api_crud_es_atomico_idempotente_y_no_notifica(client, db_session):
     segunda_cancelacion = client.post(f"/api/v1/reservas/{reserva_id}/cancelacion")
     assert segunda_cancelacion.status_code == 200, segunda_cancelacion.text
     assert segunda_cancelacion.json()["estado"] == "cancelada"
+
+
+def test_asignacion_manual_permite_deficit_y_bloquea_solapes(client, db_session):
+    fecha, hora = _fecha_hora_abierta()
+    creada = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 6,
+            "nombre": "Déficit permitido",
+            "telefono": "+34 600 100 210",
+            "ubicacion_id": "1",
+            "modo_asignacion": "manual",
+            "mesa_ids": [1],
+        },
+    )
+    assert creada.status_code == 201, creada.text
+    detalle = creada.json()
+    assert detalle["modo_asignacion"] == "manual"
+    assert detalle["capacidad_asignada"] < detalle["personas"]
+    assert detalle["saldo_capacidad"] < 0
+    assert detalle["aviso_capacidad"] is True
+
+    disponibilidad = client.get(
+        "/api/v1/disponibilidad/mesas",
+        params={"fecha": fecha, "hora": hora, "ubicacion_id": "1"},
+    )
+    assert disponibilidad.status_code == 200, disponibilidad.text
+    mesa = next(item for item in disponibilidad.json()["mesas"] if item["id"] == 1)
+    assert mesa["disponible"] is False
+    assert mesa["conflicto"]["reserva_id"] == detalle["id"]
+
+    solapada = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 1,
+            "nombre": "Solape",
+            "telefono": "+34 600 100 211",
+            "ubicacion_id": "1",
+            "modo_asignacion": "manual",
+            "mesa_ids": [1],
+        },
+    )
+    assert solapada.status_code == 409
+
+
+def test_edicion_completa_y_finalizacion_liberan_mesas(client, db_session):
+    fecha, hora = _fecha_hora_abierta()
+    creada = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 2,
+            "nombre": "Antes",
+            "telefono": "+34 600 100 220",
+            "ubicacion_id": "1",
+            "modo_asignacion": "manual",
+            "mesa_ids": [2],
+        },
+    )
+    assert creada.status_code == 201, creada.text
+    reserva_id = creada.json()["id"]
+    editada = client.patch(
+        f"/api/v1/reservas/{reserva_id}",
+        json={"nombre": "Después", "telefono": "+34 600 100 221", "mesa_ids": [3]},
+    )
+    assert editada.status_code == 200, editada.text
+    assert editada.json()["nombre"] == "Después"
+    assert editada.json()["telefono"] == "+34 600 100 221"
+    assert [mesa["id"] for mesa in editada.json()["mesas"]] == [3]
+
+    ahora = datetime.now(ZoneInfo("Europe/Madrid"))
+    inicio = ahora - timedelta(minutes=5)
+    fin = ahora + timedelta(hours=1)
+    db_session.execute(
+        update(Reserva).where(Reserva.id == reserva_id).values(inicio=inicio, fin=fin)
+    )
+    db_session.execute(
+        update(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id).values(inicio=inicio, fin=fin)
+    )
+    db_session.commit()
+
+    finalizada = client.post(f"/api/v1/reservas/{reserva_id}/finalizacion")
+    assert finalizada.status_code == 200, finalizada.text
+    assert finalizada.json()["estado"] == "finalizada"
+    assert finalizada.json()["finalizada_en"] is not None
+    repetida = client.post(f"/api/v1/reservas/{reserva_id}/finalizacion")
+    assert repetida.status_code == 200
+    ocupacion = db_session.execute(
+        select(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id)
+    ).scalar_one()
+    assert ocupacion.fin < fin
 
 
 def test_listado_usa_cursor_estable(client, db_session):

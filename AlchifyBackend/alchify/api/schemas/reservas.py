@@ -47,10 +47,9 @@ class ReservaCrear(APIModel):
     nombre: str = Field(min_length=1, max_length=200)
     telefono: str = Field(min_length=1, max_length=80)
     ubicacion_id: str = Field(min_length=1, max_length=80)
-    notificar: bool = Field(
-        default=False,
-        description="Reservado para una futura política de notificaciones; V1 no envía mensajes.",
-    )
+    modo_asignacion: Literal["automatica", "manual"] = "automatica"
+    mesa_ids: list[int] = Field(default_factory=list)
+    notificar: bool = False
 
     @field_validator("fecha")
     @classmethod
@@ -73,16 +72,27 @@ class ReservaCrear(APIModel):
             raise ValueError("La hora no es válida.")
         return value
 
+    @model_validator(mode="after")
+    def validar_asignacion(self) -> "ReservaCrear":
+        if len(self.mesa_ids) != len(set(self.mesa_ids)):
+            raise ValueError("No se puede seleccionar una mesa más de una vez.")
+        if self.modo_asignacion == "manual" and not self.mesa_ids:
+            raise ValueError("La asignación manual requiere al menos una mesa.")
+        if self.modo_asignacion == "automatica" and self.mesa_ids:
+            raise ValueError("La asignación automática no acepta mesas concretas.")
+        return self
+
 
 class ReservaActualizar(APIModel):
     fecha: str | None = Field(default=None, description="Nueva fecha local YYYY-MM-DD")
     hora: str | None = Field(default=None, description="Nueva hora local HH:MM")
     personas: int | None = Field(default=None, ge=1, le=MAX_PARTY_SIZE)
     ubicacion_id: str | None = Field(default=None, min_length=1, max_length=80)
-    notificar: bool = Field(
-        default=False,
-        description="Reservado para una futura política de notificaciones; V1 no envía mensajes.",
-    )
+    nombre: str | None = Field(default=None, min_length=1, max_length=200)
+    telefono: str | None = Field(default=None, min_length=1, max_length=80)
+    modo_asignacion: Literal["automatica", "manual"] | None = None
+    mesa_ids: list[int] | None = None
+    notificar: bool = False
 
     @field_validator("fecha")
     @classmethod
@@ -111,7 +121,10 @@ class ReservaActualizar(APIModel):
 
     @model_validator(mode="after")
     def validar_cambios(self) -> "ReservaActualizar":
-        campos = ("fecha", "hora", "personas", "ubicacion_id")
+        campos = (
+            "fecha", "hora", "personas", "ubicacion_id", "nombre", "telefono",
+            "modo_asignacion", "mesa_ids",
+        )
         nulos_explicitos = [
             campo
             for campo in campos
@@ -124,15 +137,29 @@ class ReservaActualizar(APIModel):
             for campo in campos
         ):
             raise ValueError("Debe indicar al menos un campo modificable.")
+        if self.mesa_ids is not None and len(self.mesa_ids) != len(set(self.mesa_ids)):
+            raise ValueError("No se puede seleccionar una mesa más de una vez.")
+        if self.modo_asignacion == "manual" and not self.mesa_ids:
+            raise ValueError("La asignación manual requiere al menos una mesa.")
+        if self.modo_asignacion == "automatica" and self.mesa_ids:
+            raise ValueError("La asignación automática no acepta mesas concretas.")
         return self
 
 
 class CancelacionReserva(APIModel):
     motivo: str | None = Field(default=None, max_length=500)
-    notificar: bool = Field(
-        default=False,
-        description="Reservado para una futura política de notificaciones; V1 no envía mensajes.",
-    )
+    notificar: bool = False
+
+
+class FinalizacionReserva(APIModel):
+    """El instante lo determina el servidor para impedir liberar mesas en el futuro."""
+
+
+class AvisoCliente(APIModel):
+    solicitado: bool
+    aceptado: bool
+    canal: Literal["whatsapp", "sms"] | None = None
+    error: str | None = None
 
 
 class ReservaResumen(ResponseModel):
@@ -144,13 +171,20 @@ class ReservaResumen(ResponseModel):
     personas: int
     nombre: str
     telefono: str
-    estado: Literal["confirmada", "cancelada"]
+    estado: Literal["confirmada", "cancelada", "finalizada"]
+    modo_asignacion: Literal["automatica", "manual"]
+    origen: Literal["aplicacion", "voz", "asistente_textual", "whatsapp"]
+    finalizada_en: datetime | None = None
     codigo_confirmacion: str
     ubicacion: UbicacionResumen
 
 
 class ReservaDetalle(ReservaResumen):
     mesas: list[MesaResponse]
+    capacidad_asignada: int
+    saldo_capacidad: int
+    aviso_capacidad: bool
+    aviso_cliente: AvisoCliente | None = None
     creado_en: datetime | None = None
     actualizado_en: datetime | None = None
 

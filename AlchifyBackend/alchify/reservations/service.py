@@ -58,3 +58,9 @@ class ServicioReservasReal:
 
     def listar_mesas(self, *args, **kwargs):
         return self.db.listar_mesas(*args, **kwargs)
+
+    def consultar_disponibilidad_mesas(self, *args, **kwargs):
+        return self.db.consultar_disponibilidad_mesas(*args, **kwargs)
+
+    def finalizar_reserva(self, *args, **kwargs):
+        return self.db.finalizar_reserva(*args, **kwargs)

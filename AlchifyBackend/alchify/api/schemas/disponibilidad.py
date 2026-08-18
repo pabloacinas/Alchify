@@ -21,3 +21,31 @@ class DisponibilidadRespuesta(BaseModel):
     ubicacion: UbicacionResumen | None = None
     mesas: list[MesaResponse]
     alternativas: list[str] = Field(default_factory=list)
+
+
+class ReservaConflictiva(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reserva_id: int
+    nombre: str
+    telefono: str
+    inicio: datetime
+    fin: datetime
+    personas: int
+
+
+class MesaDisponibilidad(MesaResponse):
+    ubicacion_id: str
+    disponible: bool
+    conflicto: ReservaConflictiva | None = None
+
+
+class DisponibilidadMesasRespuesta(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    inicio: datetime
+    fin: datetime
+    fecha_local: str
+    hora_local: str
+    ubicacion: UbicacionResumen
+    mesas: list[MesaDisponibilidad]

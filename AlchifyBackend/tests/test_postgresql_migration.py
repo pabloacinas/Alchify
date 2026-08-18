@@ -40,7 +40,7 @@ def test_instalacion_limpia_migracion_seed_y_reserva(fresh_installation):
         assert session.scalar(select(func.count()).select_from(Ubicacion)) == 2
         assert session.scalar(select(func.count()).select_from(Mesa)) == 15
         assert session.scalar(select(func.count()).select_from(Reserva)) == 1
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "2c0c4e9f6d1a"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == Config.EXPECTED_SCHEMA_REVISION
 
 
 def test_readiness_requires_current_alembic_revision(db_session):

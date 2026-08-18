@@ -7,6 +7,7 @@ transporte traduce estos comandos y errores al contrato público de la API.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 
@@ -28,6 +29,9 @@ class CreateReservationCommand:
     nombre: str
     telefono: str
     ubicacion_id: str
+    modo_asignacion: str = "automatica"
+    mesa_ids: tuple[int, ...] = ()
+    origen: str = "aplicacion"
     notificar: bool = False
 
 
@@ -37,6 +41,10 @@ class UpdateReservationCommand:
     hora: str | None = None
     personas: int | None = None
     ubicacion_id: str | None = None
+    nombre: str | None = None
+    telefono: str | None = None
+    modo_asignacion: str | None = None
+    mesa_ids: tuple[int, ...] | None = None
     notificar: bool = False
 
 
@@ -44,3 +52,8 @@ class UpdateReservationCommand:
 class CancelReservationCommand:
     motivo: str | None = None
     notificar: bool = False
+
+
+@dataclass(frozen=True)
+class FinishReservationCommand:
+    finalizada_en: datetime | None = None

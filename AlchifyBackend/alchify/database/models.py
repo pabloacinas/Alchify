@@ -46,6 +46,9 @@ class Reserva(Base):
         default="confirmada",
         server_default=text("'confirmada'"),
     )
+    modo_asignacion = Column(String, nullable=False, default="automatica", server_default=text("'automatica'"))
+    origen = Column(String, nullable=False, default="aplicacion", server_default=text("'aplicacion'"))
+    finalizada_en = Column(DateTime(timezone=True), nullable=True)
     codigo_confirmacion = Column(String, nullable=False, unique=True)
     creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     actualizado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
@@ -53,7 +56,12 @@ class Reserva(Base):
     __table_args__ = (
         CheckConstraint("fin > inicio", name="reservas_fin_mayor_inicio"),
         CheckConstraint("personas > 0", name="reservas_personas_check"),
-        CheckConstraint("estado IN ('confirmada', 'cancelada')", name="reservas_estado_check"),
+        CheckConstraint("estado IN ('confirmada', 'cancelada', 'finalizada')", name="reservas_estado_check"),
+        CheckConstraint("modo_asignacion IN ('automatica', 'manual')", name="reservas_modo_asignacion_check"),
+        CheckConstraint(
+            "origen IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')",
+            name="reservas_origen_check",
+        ),
         Index("ix_reservas_busqueda_telefono", "telefono_normalizado", "estado", "inicio"),
         Index("ix_reservas_busqueda_estado", "estado", "inicio"),
         Index("ix_reservas_nombre", "nombre"),

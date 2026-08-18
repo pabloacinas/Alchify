@@ -10,6 +10,7 @@ from alchify.api.dependencies import UserContext, get_management_service, get_us
 from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.reservas import (
     CancelacionReserva,
+    FinalizacionReserva,
     ReservaActualizar,
     ReservaCrear,
     ReservaDetalle,
@@ -18,6 +19,7 @@ from alchify.api.schemas.reservas import (
 from alchify.reservations.domain import (
     CancelReservationCommand,
     CreateReservationCommand,
+    FinishReservationCommand,
     UpdateReservationCommand,
 )
 from alchify.reservations.management_service import ManagementService
@@ -30,7 +32,7 @@ router = APIRouter(prefix="/reservas", tags=["Reservas"])
 def listar_reservas(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
-    estado: str | None = Query(default=None, pattern="^(confirmada|cancelada)$"),
+    estado: str | None = Query(default=None, pattern="^(confirmada|cancelada|finalizada)$"),
     ubicacion_id: str | None = Query(default=None),
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=100),
@@ -72,6 +74,8 @@ def crear_reserva(
             nombre=payload.nombre,
             telefono=payload.telefono,
             ubicacion_id=payload.ubicacion_id,
+            modo_asignacion=payload.modo_asignacion,
+            mesa_ids=tuple(payload.mesa_ids),
             notificar=payload.notificar,
         )
     )
@@ -85,6 +89,8 @@ def modificar_reserva(
     service: ManagementService = Depends(get_management_service),
 ) -> dict:
     cambios = payload.model_dump(exclude_unset=True)
+    if "mesa_ids" in cambios:
+        cambios["mesa_ids"] = tuple(cambios["mesa_ids"])
     return service.modificar_reserva(
         reserva_id,
         UpdateReservationCommand(**cambios),
@@ -106,3 +112,13 @@ def cancelar_reserva(
             notificar=cancelacion.notificar,
         ),
     )
+
+
+@router.post("/{reserva_id}/finalizacion", response_model=ReservaDetalle, responses=ERROR_RESPONSES, summary="Finaliza una reserva y libera sus mesas")
+def finalizar_reserva(
+    reserva_id: int,
+    _payload: FinalizacionReserva | None = None,
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    return service.finalizar_reserva(reserva_id, FinishReservationCommand())

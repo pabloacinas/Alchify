@@ -16,7 +16,7 @@ from itertools import combinations
 from typing import Any, Dict, Iterator, List, Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -141,6 +141,29 @@ class PostgresRepository:
                 break
         return mejor
 
+    def _seleccionar_mesas_manuales(
+        self,
+        session: Session,
+        mesa_ids: List[int],
+        *,
+        ubicacion_id: str,
+        bloquear: bool,
+    ) -> tuple[List[Mesa], Optional[str]]:
+        ids = list(dict.fromkeys(int(mesa_id) for mesa_id in mesa_ids))
+        if not ids:
+            return [], "mesas_obligatorias"
+        query = select(Mesa).where(Mesa.id.in_(ids)).order_by(Mesa.id.asc())
+        if bloquear:
+            query = query.with_for_update()
+        mesas = session.execute(query).scalars().all()
+        if len(mesas) != len(ids):
+            return [], "mesa_no_encontrada"
+        if any(not mesa.activa for mesa in mesas):
+            return [], "mesa_inactiva"
+        if any(mesa.ubicacion_id != ubicacion_id for mesa in mesas):
+            return [], "mesa_ubicacion_invalida"
+        return mesas, None
+
     def encontrar_combinacion_mesas_disponibles(
         self,
         fecha_or_inicio,
@@ -184,6 +207,10 @@ class PostgresRepository:
         telefono_or_ubicacion,
         codigo_confirmacion: Optional[str] = None,
         ubicacion_id: Optional[str] = None,
+        *,
+        modo_asignacion: str = "automatica",
+        mesa_ids: Optional[List[int]] = None,
+        origen: str = "aplicacion",
     ) -> Dict[str, Any]:
         inicio, personas, nombre, telefono, zona, codigo = self._normalizar_creacion_args(
             fecha_or_inicio,
@@ -197,11 +224,13 @@ class PostgresRepository:
         fin = self._a_hora_fin(inicio)
         telefono_normalizado = self._normalizar_telefono(telefono)
         ultima_colision = None
+        mesas_solicitadas = list(mesa_ids or [])
 
         for _ in range(5):
             codigo_intento = codigo or self._generar_codigo()
             sin_disponibilidad = False
-            mesa_ids: List[int] = []
+            mesa_ids_asignadas: List[int] = []
+            capacidad_asignada = 0
             reserva_id = None
             colision = None
 
@@ -210,14 +239,24 @@ class PostgresRepository:
                     # El savepoint permite reintentar una colisión de código
                     # también cuando los tests inyectan una Session compartida.
                     with session.begin_nested():
-                        mesas = self._seleccionar_mesas(
-                            session,
-                            inicio,
-                            fin,
-                            personas,
-                            ubicacion_id=zona,
-                            bloquear=True,
-                        )
+                        if modo_asignacion == "manual":
+                            mesas, error_manual = self._seleccionar_mesas_manuales(
+                                session,
+                                mesas_solicitadas,
+                                ubicacion_id=zona,
+                                bloquear=True,
+                            )
+                            if error_manual:
+                                return {"ok": False, "reason": error_manual}
+                        else:
+                            mesas = self._seleccionar_mesas(
+                                session,
+                                inicio,
+                                fin,
+                                personas,
+                                ubicacion_id=zona,
+                                bloquear=True,
+                            )
                         if not mesas:
                             sin_disponibilidad = True
                         else:
@@ -230,12 +269,15 @@ class PostgresRepository:
                                 telefono=str(telefono).strip(),
                                 telefono_normalizado=telefono_normalizado,
                                 estado="confirmada",
+                                modo_asignacion=modo_asignacion,
+                                origen=origen,
                                 codigo_confirmacion=codigo_intento,
                             )
                             session.add(reserva)
                             session.flush()
                             reserva_id = reserva.id
-                            mesa_ids = [mesa.id for mesa in mesas]
+                            mesa_ids_asignadas = [mesa.id for mesa in mesas]
+                            capacidad_asignada = sum(mesa.capacidad for mesa in mesas)
                             session.add_all(
                                 [
                                     ReservaMesa(
@@ -279,7 +321,8 @@ class PostgresRepository:
                 "personas": personas,
                 "nombre": nombre,
                 "telefono": telefono,
-                "mesa_ids": mesa_ids,
+                "mesa_ids": mesa_ids_asignadas,
+                "capacidad_asignada": capacidad_asignada,
                 "codigo_confirmacion": codigo_intento,
             }
 
@@ -351,6 +394,9 @@ class PostgresRepository:
             "nombre": reserva.nombre,
             "telefono": reserva.telefono,
             "estado": reserva.estado,
+            "modo_asignacion": reserva.modo_asignacion,
+            "origen": reserva.origen,
+            "finalizada_en": reserva.finalizada_en,
             "codigo_confirmacion": reserva.codigo_confirmacion,
             "creado_en": reserva.creado_en,
             "actualizado_en": reserva.actualizado_en,
@@ -363,6 +409,10 @@ class PostgresRepository:
                 for mesa in mesas
             ]
             resultado["mesa_ids"] = [mesa.id for mesa in mesas]
+            capacidad = sum(mesa.capacidad for mesa in mesas)
+            resultado["capacidad_asignada"] = capacidad
+            resultado["saldo_capacidad"] = capacidad - reserva.personas
+            resultado["aviso_capacidad"] = capacidad < reserva.personas
         return resultado
 
     @staticmethod
@@ -497,6 +547,59 @@ class PostgresRepository:
                 query = query.where(Mesa.activa.is_(True))
             return [self._mesa_to_dict(mesa) for mesa in session.execute(query).scalars().all()]
 
+    def consultar_disponibilidad_mesas(
+        self,
+        inicio: datetime,
+        fin: datetime,
+        *,
+        ubicacion_id: str,
+        exclude_reserva_id: Optional[int] = None,
+    ) -> List[Dict[str, Any]]:
+        """Devuelve todas las mesas de una zona y el conflicto que impide elegirlas."""
+        with self._session_scope() as session:
+            mesas = session.execute(
+                select(Mesa)
+                .where(Mesa.ubicacion_id == ubicacion_id)
+                .order_by(Mesa.id.asc())
+            ).scalars().all()
+            conflictos_query = (
+                select(ReservaMesa, Reserva)
+                .join(Reserva, Reserva.id == ReservaMesa.reserva_id)
+                .where(
+                    ReservaMesa.mesa_id.in_([mesa.id for mesa in mesas]),
+                    ReservaMesa.inicio < fin,
+                    ReservaMesa.fin > inicio,
+                )
+            )
+            if exclude_reserva_id is not None:
+                conflictos_query = conflictos_query.where(ReservaMesa.reserva_id != exclude_reserva_id)
+            conflictos = {
+                reserva_mesa.mesa_id: reserva
+                for reserva_mesa, reserva in session.execute(conflictos_query).all()
+            }
+            resultado = []
+            for mesa in mesas:
+                reserva = conflictos.get(mesa.id)
+                resultado.append(
+                    {
+                        **self._mesa_to_dict(mesa),
+                        "disponible": bool(mesa.activa and reserva is None),
+                        "conflicto": (
+                            {
+                                "reserva_id": reserva.id,
+                                "nombre": reserva.nombre,
+                                "telefono": reserva.telefono,
+                                "inicio": reserva.inicio,
+                                "fin": reserva.fin,
+                                "personas": reserva.personas,
+                            }
+                            if reserva is not None
+                            else None
+                        ),
+                    }
+                )
+            return resultado
+
     def obtener_reserva_por_codigo(self, codigo_confirmacion: str) -> Optional[Dict[str, Any]]:
         codigo = (codigo_confirmacion or "").strip().upper()
         if not codigo:
@@ -553,6 +656,32 @@ class PostgresRepository:
             session.execute(delete(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id))
             return "cancelada"
 
+    def finalizar_reserva(self, reserva_id: int, finalizada_en: datetime) -> str:
+        with self._session_scope() as session:
+            reserva = session.execute(
+                select(Reserva).where(Reserva.id == reserva_id).with_for_update()
+            ).scalar_one_or_none()
+            if reserva is None:
+                return "no_encontrada"
+            if reserva.estado == "finalizada":
+                return "ya_finalizada"
+            if reserva.estado != "confirmada":
+                return "estado_no_modificable"
+            instante = finalizada_en if finalizada_en.tzinfo else finalizada_en.replace(tzinfo=timezone.utc)
+            if instante < reserva.inicio:
+                return "antes_del_inicio"
+            corte = min(instante, reserva.fin)
+            if corte <= reserva.inicio:
+                corte = reserva.inicio + timedelta(microseconds=1)
+            reserva.estado = "finalizada"
+            reserva.finalizada_en = instante
+            session.execute(
+                update(ReservaMesa)
+                .where(ReservaMesa.reserva_id == reserva_id)
+                .values(fin=corte)
+            )
+            return "finalizada"
+
     def modificar_reserva_confirmada(
         self,
         reserva_id: int,
@@ -561,6 +690,11 @@ class PostgresRepository:
         nuevas_personas_or_codigo,
         nuevo_codigo: Optional[str] = None,
         nueva_ubicacion: Optional[str] = None,
+        *,
+        nombre: Optional[str] = None,
+        telefono: Optional[str] = None,
+        modo_asignacion: str = "automatica",
+        mesa_ids: Optional[List[int]] = None,
     ) -> Dict[str, Any]:
         if isinstance(nueva_fecha_or_inicio, datetime):
             inicio = self._parse_inicio(nueva_fecha_or_inicio)
@@ -571,11 +705,13 @@ class PostgresRepository:
             personas = nuevas_personas_or_codigo
             codigo = nuevo_codigo
         fin = self._a_hora_fin(inicio)
+        mesas_solicitadas = list(mesa_ids or [])
 
         ultima_colision = None
         for _ in range(5):
             codigo_intento = codigo or self._generar_codigo()
-            mesa_ids: List[int] = []
+            mesa_ids_asignadas: List[int] = []
+            capacidad_asignada = 0
             colision = None
             with self._session_scope() as session:
                 try:
@@ -586,21 +722,36 @@ class PostgresRepository:
                         if reserva is None or reserva.estado != "confirmada":
                             return {"ok": False, "reason": "no_encontrada"}
                         zona = nueva_ubicacion or reserva.ubicacion_id
-                        mesas = self._seleccionar_mesas(
-                            session,
-                            inicio,
-                            fin,
-                            personas,
-                            exclude_reserva_id=reserva_id,
-                            ubicacion_id=zona,
-                            bloquear=True,
-                        )
+                        if modo_asignacion == "manual":
+                            mesas, error_manual = self._seleccionar_mesas_manuales(
+                                session,
+                                mesas_solicitadas,
+                                ubicacion_id=zona,
+                                bloquear=True,
+                            )
+                            if error_manual:
+                                return {"ok": False, "reason": error_manual}
+                        else:
+                            mesas = self._seleccionar_mesas(
+                                session,
+                                inicio,
+                                fin,
+                                personas,
+                                exclude_reserva_id=reserva_id,
+                                ubicacion_id=zona,
+                                bloquear=True,
+                            )
                         if not mesas:
                             return {"ok": False, "reason": "sin_disponibilidad"}
                         reserva.inicio = inicio
                         reserva.fin = fin
                         reserva.personas = personas
                         reserva.ubicacion_id = zona
+                        reserva.nombre = str(nombre).strip() if nombre is not None else reserva.nombre
+                        if telefono is not None:
+                            reserva.telefono = str(telefono).strip()
+                            reserva.telefono_normalizado = self._normalizar_telefono(telefono)
+                        reserva.modo_asignacion = modo_asignacion
                         reserva.codigo_confirmacion = codigo_intento
                         session.execute(delete(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id))
                         session.add_all(
@@ -609,7 +760,8 @@ class PostgresRepository:
                                 for mesa in mesas
                             ]
                         )
-                        mesa_ids = [mesa.id for mesa in mesas]
+                        mesa_ids_asignadas = [mesa.id for mesa in mesas]
+                        capacidad_asignada = sum(mesa.capacidad for mesa in mesas)
                         session.flush()
                 except IntegrityError as error:
                     colision = self._constraint_name(error) or "integridad_desconocida"
@@ -628,7 +780,8 @@ class PostgresRepository:
             return {
                 "ok": True,
                 "reserva_id": reserva_id,
-                "mesa_ids": mesa_ids,
+                "mesa_ids": mesa_ids_asignadas,
+                "capacidad_asignada": capacidad_asignada,
                 "codigo_confirmacion": codigo_intento,
             }
 
