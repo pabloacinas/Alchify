@@ -10,7 +10,10 @@ import type {
   TableAvailability,
 } from '@/types/api';
 
-const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080').replace(/\/$/, '');
+const DEFAULT_API_URL = process.env.NODE_ENV === 'development'
+  ? 'http://localhost:8080'
+  : 'https://api.alchify.co';
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL).replace(/\/$/, '');
 const REFRESH_KEY = 'alchify_refresh_token';
 
 export class ApiError extends Error {

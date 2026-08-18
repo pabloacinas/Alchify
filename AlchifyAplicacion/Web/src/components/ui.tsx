@@ -8,6 +8,7 @@ export function PrimaryButton({ label, onPress, disabled, tone = 'primary' }: {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -82,4 +83,3 @@ const styles = StyleSheet.create({
   stateTitle: { color: colors.ink, fontSize: 20, fontWeight: '800', textAlign: 'center' },
   stateMessage: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 420 },
 });
-

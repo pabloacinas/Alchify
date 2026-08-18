@@ -61,7 +61,7 @@ export default function AgendaScreen() {
       <View style={styles.toolbar}>
         <View style={styles.dateControls}>
           <IconButton icon="chevron-left" label="Día anterior" onPress={() => setDate(addDays(date, -1))} />
-          <Pressable onPress={() => setDate(localIsoDate())} style={styles.today}><Text style={styles.todayText}>Hoy</Text></Pressable>
+          <Pressable onPress={() => setDate(localIsoDate())} style={styles.today} accessibilityRole="button" accessibilityLabel="Ir a hoy"><Text style={styles.todayText}>Hoy</Text></Pressable>
           <IconButton icon="chevron-right" label="Día siguiente" onPress={() => setDate(addDays(date, 1))} />
         </View>
         <View style={styles.searchWrap}>
@@ -121,11 +121,11 @@ function Status({ status }: { status: ReservationStatus }) {
 }
 
 function Filter({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={[styles.filter, active && styles.filterActive]}><Text style={[styles.filterText, active && styles.filterTextActive]}>{label}</Text></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} aria-pressed={active} style={[styles.filter, active && styles.filterActive]}><Text style={[styles.filterText, active && styles.filterTextActive]}>{label}</Text></Pressable>;
 }
 
 function IconButton({ icon, label, onPress }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityLabel={label} style={styles.iconButton}><MaterialCommunityIcons name={icon} size={25} color={colors.ink} /></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}><MaterialCommunityIcons name={icon} size={25} color={colors.ink} /></Pressable>;
 }
 
 const styles = StyleSheet.create({
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   searchWrap: { flex: 1, minWidth: 220, minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, borderRadius: radius.md, paddingHorizontal: spacing.md },
   search: { flex: 1, color: colors.ink, fontSize: 16, outlineStyle: 'none' } as any,
   filters: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', marginTop: spacing.md },
-  filter: { minHeight: 38, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
+  filter: { minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
   filterActive: { backgroundColor: colors.charcoal, borderColor: colors.charcoal },
   filterText: { color: colors.muted, fontSize: 13, fontWeight: '700', textTransform: 'capitalize' },
   filterTextActive: { color: colors.ivory },

@@ -27,6 +27,8 @@ services:
     command: sh -c "alembic upgrade head && python -m alchify.database.seed"
     environment:
       DATABASE_URL: ${BACKEND_DATABASE_URL:-postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify}
+      INITIAL_APP_USERNAME: ${INITIAL_APP_USERNAME:-alchiburger}
+      INITIAL_APP_PASSWORD: ${INITIAL_APP_PASSWORD:-alchiburger}
     depends_on:
       postgres:
         condition: service_healthy
@@ -40,6 +42,16 @@ services:
       DATABASE_URL: ${BACKEND_DATABASE_URL:-postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify}
       RESTAURANT_TIMEZONE: ${RESTAURANT_TIMEZONE:-Europe/Madrid}
       PORT: 8080
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-alchify-local-jwt-secret-change-me}
+      AUTH_ACCESS_MINUTES: ${AUTH_ACCESS_MINUTES:-15}
+      AUTH_REFRESH_HOURS: ${AUTH_REFRESH_HOURS:-12}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8081,https://app.alchify.co}
+      INTERNAL_DISPATCH_SECRET: ${INTERNAL_DISPATCH_SECRET:-alchify-local-dispatch-secret}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@alchify.co}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
     ports:
       - "8080:8080"
     depends_on:

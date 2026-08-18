@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-18T16:01:45.206Z",
+  "title": "Design System: Alchify Aplicacion",
+  "extensions": {
+    "colorMeta": {
+      "charcoal": { "role": "neutral", "displayName": "Carbon mate", "canonical": "#171513", "tonalRamp": ["oklch(15% 0.005 67.5)", "oklch(27% 0.005 67.5)", "oklch(39% 0.005 67.5)", "oklch(51% 0.005 67.5)", "oklch(63% 0.005 67.5)", "oklch(75% 0.005 67.5)", "oklch(87% 0.005 67.5)", "oklch(95% 0.005 67.5)"] },
+      "charcoal-soft": { "role": "neutral", "displayName": "Carbon suave", "canonical": "#292622", "tonalRamp": ["oklch(15% 0.009 75.2)", "oklch(27% 0.009 75.2)", "oklch(39% 0.009 75.2)", "oklch(51% 0.009 75.2)", "oklch(63% 0.009 75.2)", "oklch(75% 0.009 75.2)", "oklch(87% 0.009 75.2)", "oklch(95% 0.009 75.2)"] },
+      "ivory": { "role": "neutral", "displayName": "Marfil de sala", "canonical": "#F6F0E4", "tonalRamp": ["oklch(15% 0.017 84.6)", "oklch(27% 0.017 84.6)", "oklch(39% 0.017 84.6)", "oklch(51% 0.017 84.6)", "oklch(63% 0.017 84.6)", "oklch(75% 0.017 84.6)", "oklch(87% 0.017 84.6)", "oklch(95% 0.017 84.6)"] },
+      "ivory-deep": { "role": "neutral", "displayName": "Marfil profundo", "canonical": "#E8DECD", "tonalRamp": ["oklch(15% 0.025 81.1)", "oklch(27% 0.025 81.1)", "oklch(39% 0.025 81.1)", "oklch(51% 0.025 81.1)", "oklch(63% 0.025 81.1)", "oklch(75% 0.025 81.1)", "oklch(87% 0.025 81.1)", "oklch(95% 0.025 81.1)"] },
+      "paper": { "role": "neutral", "displayName": "Papel limpio", "canonical": "#FFFDF8", "tonalRamp": ["oklch(15% 0.007 88.6)", "oklch(27% 0.007 88.6)", "oklch(39% 0.007 88.6)", "oklch(51% 0.007 88.6)", "oklch(63% 0.007 88.6)", "oklch(75% 0.007 88.6)", "oklch(87% 0.007 88.6)", "oklch(95% 0.007 88.6)"] },
+      "copper": { "role": "primary", "displayName": "Cobre hospitalario", "canonical": "#A85229", "tonalRamp": ["oklch(15% 0.126 44.2)", "oklch(27% 0.126 44.2)", "oklch(39% 0.126 44.2)", "oklch(51% 0.126 44.2)", "oklch(63% 0.126 44.2)", "oklch(75% 0.126 44.2)", "oklch(87% 0.126 44.2)", "oklch(95% 0.126 44.2)"] },
+      "copper-dark": { "role": "primary", "displayName": "Cobre profundo", "canonical": "#8E4324", "tonalRamp": ["oklch(15% 0.111 41.9)", "oklch(27% 0.111 41.9)", "oklch(39% 0.111 41.9)", "oklch(51% 0.111 41.9)", "oklch(63% 0.111 41.9)", "oklch(75% 0.111 41.9)", "oklch(87% 0.111 41.9)", "oklch(95% 0.111 41.9)"] },
+      "ink": { "role": "neutral", "displayName": "Tinta calida", "canonical": "#201D1A", "tonalRamp": ["oklch(15% 0.007 67.5)", "oklch(27% 0.007 67.5)", "oklch(39% 0.007 67.5)", "oklch(51% 0.007 67.5)", "oklch(63% 0.007 67.5)", "oklch(75% 0.007 67.5)", "oklch(87% 0.007 67.5)", "oklch(95% 0.007 67.5)"] },
+      "muted": { "role": "neutral", "displayName": "Texto atenuado", "canonical": "#70685F", "tonalRamp": ["oklch(15% 0.017 70.7)", "oklch(27% 0.017 70.7)", "oklch(39% 0.017 70.7)", "oklch(51% 0.017 70.7)", "oklch(63% 0.017 70.7)", "oklch(75% 0.017 70.7)", "oklch(87% 0.017 70.7)", "oklch(95% 0.017 70.7)"] },
+      "line": { "role": "neutral", "displayName": "Regla de papel", "canonical": "#D5C9B8", "tonalRamp": ["oklch(15% 0.027 76.8)", "oklch(27% 0.027 76.8)", "oklch(39% 0.027 76.8)", "oklch(51% 0.027 76.8)", "oklch(63% 0.027 76.8)", "oklch(75% 0.027 76.8)", "oklch(87% 0.027 76.8)", "oklch(95% 0.027 76.8)"] },
+      "success": { "role": "tertiary", "displayName": "Verde servicio", "canonical": "#2F6A4F", "tonalRamp": ["oklch(15% 0.076 161.6)", "oklch(27% 0.076 161.6)", "oklch(39% 0.076 161.6)", "oklch(51% 0.076 161.6)", "oklch(63% 0.076 161.6)", "oklch(75% 0.076 161.6)", "oklch(87% 0.076 161.6)", "oklch(95% 0.076 161.6)"] },
+      "warning": { "role": "tertiary", "displayName": "Ambar de capacidad", "canonical": "#965C12", "tonalRamp": ["oklch(15% 0.111 65.7)", "oklch(27% 0.111 65.7)", "oklch(39% 0.111 65.7)", "oklch(51% 0.111 65.7)", "oklch(63% 0.111 65.7)", "oklch(75% 0.111 65.7)", "oklch(87% 0.111 65.7)", "oklch(95% 0.111 65.7)"] },
+      "danger": { "role": "tertiary", "displayName": "Rojo de cancelacion", "canonical": "#A23E35", "tonalRamp": ["oklch(15% 0.135 28.0)", "oklch(27% 0.135 28.0)", "oklch(39% 0.135 28.0)", "oklch(51% 0.135 28.0)", "oklch(63% 0.135 28.0)", "oklch(75% 0.135 28.0)", "oklch(87% 0.135 28.0)", "oklch(95% 0.135 28.0)"] },
+      "white": { "role": "neutral", "displayName": "Blanco", "canonical": "#FFFFFF", "tonalRamp": ["oklch(15% 0 89.9)", "oklch(27% 0 89.9)", "oklch(39% 0 89.9)", "oklch(51% 0 89.9)", "oklch(63% 0 89.9)", "oklch(75% 0 89.9)", "oklch(87% 0 89.9)", "oklch(95% 0 89.9)"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Marca", "purpose": "Wordmark de acceso con presencia compacta." },
+      "headline": { "displayName": "Titular de pantalla", "purpose": "Contexto principal de cada destino operativo." },
+      "title": { "displayName": "Titulo de seccion", "purpose": "Secciones, estados y grupos de formulario." },
+      "body": { "displayName": "Cuerpo", "purpose": "Explicaciones, subtitulos y lectura continua." },
+      "label": { "displayName": "Etiqueta", "purpose": "Campos, metadatos, filtros y estados compactos." }
+    },
+    "shadows": [
+      { "name": "accion-flotante", "value": "0 5px 10px rgba(23, 21, 19, 0.20)", "purpose": "Eleva exclusivamente el alta de reserva sobre la agenda." }
+    ],
+    "motion": [
+      { "name": "reduced-motion", "value": "0.01ms", "purpose": "Reduce animaciones y transiciones globalmente cuando el sistema solicita menos movimiento." }
+    ],
+    "breakpoints": [
+      { "name": "compact-navigation", "value": "760px" },
+      { "name": "mobile-overscroll", "value": "720px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Accion dominante para guardar, entrar o confirmar una operacion.",
+      "html": "<button class=\"ds-btn-primary\">Guardar reserva</button>",
+      "css": ".ds-btn-primary { min-height: 48px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; background: #A85229; color: #FFFFFF; border: 0; border-radius: 10px; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 21px; font-weight: 700; cursor: pointer; } .ds-btn-primary:hover { opacity: .58; } .ds-btn-primary:active { opacity: .58; } .ds-btn-primary:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-btn-primary:disabled { opacity: .58; cursor: default; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Accion secundaria contenida que conserva el peso operativo sin competir con guardar.",
+      "html": "<button class=\"ds-btn-quiet\">Finalizar ahora</button>",
+      "css": ".ds-btn-quiet { min-height: 48px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: #171513; border: 1px solid #171513; border-radius: 10px; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 21px; font-weight: 700; cursor: pointer; } .ds-btn-quiet:hover { opacity: .58; } .ds-btn-quiet:active { opacity: .58; } .ds-btn-quiet:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-btn-quiet:disabled { opacity: .58; cursor: default; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Accion destructiva explicita para cancelar una reserva.",
+      "html": "<button class=\"ds-btn-danger\">Cancelar reserva</button>",
+      "css": ".ds-btn-danger { min-height: 48px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; background: #A23E35; color: #FFFFFF; border: 0; border-radius: 10px; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 21px; font-weight: 700; cursor: pointer; } .ds-btn-danger:hover { opacity: .58; } .ds-btn-danger:active { opacity: .58; } .ds-btn-danger:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-btn-danger:disabled { opacity: .58; cursor: default; }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Campo tactil sobre papel para datos de cliente y servicio.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Nombre</span><input class=\"ds-field-input\" value=\"Marta Ruiz\" /></label>",
+      "css": ".ds-field { display: grid; gap: 8px; color: #201D1A; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; } .ds-field-label { font-size: 14px; font-weight: 700; } .ds-field-input { min-height: 48px; padding: 0 12px; border: 1px solid #D5C9B8; border-radius: 10px; background: #FFFDF8; color: #201D1A; font: inherit; font-size: 16px; } .ds-field-input:hover { border-color: #D5C9B8; } .ds-field-input:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-field-input[aria-invalid='true'] { border-color: #A23E35; } .ds-field-input:disabled { opacity: .55; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "filter-chip-selected",
+      "description": "Filtro de agenda en pildora, mostrado aqui en estado seleccionado.",
+      "html": "<button class=\"ds-filter-chip\" aria-pressed=\"true\">Confirmada</button>",
+      "css": ".ds-filter-chip { min-height: 48px; padding: 0 12px; border: 1px solid #171513; border-radius: 999px; background: #171513; color: #F6F0E4; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; text-transform: capitalize; cursor: pointer; } .ds-filter-chip:hover { background: #171513; } .ds-filter-chip:active { background: #171513; } .ds-filter-chip:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-filter-chip[aria-pressed='false'] { background: transparent; color: #70685F; border-color: #D5C9B8; }"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "refersTo": "navigation-item-active",
+      "description": "Destino activo de la navegacion oscura, valido en rail o barra inferior.",
+      "html": "<a class=\"ds-nav-item\" href=\"#\" aria-current=\"page\"><svg class=\"ds-nav-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm12 7H5V7h14v2Zm0 10H5v-8h14v8Z\"/></svg><span>Agenda</span></a>",
+      "css": ".ds-nav-item { min-height: 48px; padding: 0 12px; display: inline-flex; align-items: center; gap: 12px; border-radius: 10px; background: #292622; color: #FFFFFF; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 600; text-decoration: none; } .ds-nav-icon { width: 24px; height: 24px; fill: #A85229; } .ds-nav-item:hover { background: #292622; } .ds-nav-item:active { background: #292622; } .ds-nav-item:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; }"
+    },
+    {
+      "name": "Agenda Row",
+      "kind": "custom",
+      "description": "Fila firma de la agenda: hora reglada, cobre temporal y datos de reserva en una lectura.",
+      "html": "<a class=\"ds-agenda-row\" href=\"#\"><span class=\"ds-time\">14:00</span><span class=\"ds-reservation\"><span class=\"ds-reservation-head\"><strong>Marta Ruiz</strong><span class=\"ds-status\">Activa</span></span><span class=\"ds-meta\">4 pax · Comedor · M3</span><span class=\"ds-phone\">600 123 456</span></span><span class=\"ds-chevron\" aria-hidden=\"true\">›</span></a>",
+      "css": ".ds-agenda-row { min-height: 96px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #D5C9B8; border-bottom: 1px solid #D5C9B8; color: #201D1A; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; text-decoration: none; } .ds-agenda-row:hover, .ds-agenda-row:active { background: #E8DECD; } .ds-agenda-row:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-time { width: 66px; align-self: stretch; display: flex; align-items: center; border-right: 3px solid #A85229; font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; } .ds-reservation { flex: 1; display: grid; gap: 4px; } .ds-reservation-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 17px; } .ds-status { padding: 3px 8px; border-radius: 999px; background: #DCEBDD; color: #2F6A4F; font-size: 11px; font-weight: 800; } .ds-meta { color: #70685F; font-size: 14px; } .ds-phone { font-size: 13px; } .ds-chevron { color: #70685F; font-size: 28px; padding-right: 8px; }"
+    },
+    {
+      "name": "Table Choice",
+      "kind": "custom",
+      "refersTo": "table-choice",
+      "description": "Selector de mesa que muestra capacidad y disponibilidad sin ocultar conflictos.",
+      "html": "<button class=\"ds-table-choice\" aria-pressed=\"false\"><strong>Mesa 3</strong><span>4 plazas</span><span class=\"ds-table-available\">Disponible</span></button>",
+      "css": ".ds-table-choice { width: 132px; min-height: 106px; padding: 12px; display: grid; align-content: center; justify-items: start; gap: 4px; border: 1px solid #D5C9B8; border-radius: 10px; background: #FFFDF8; color: #201D1A; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; text-align: left; cursor: pointer; } .ds-table-choice strong { font-size: 14px; font-weight: 900; } .ds-table-choice span { color: #70685F; font-size: 12px; } .ds-table-choice .ds-table-available { color: #2F6A4F; font-weight: 700; } .ds-table-choice:hover { border-color: #D5C9B8; } .ds-table-choice:active, .ds-table-choice[aria-pressed='true'] { background: #171513; border-color: #171513; color: #F6F0E4; } .ds-table-choice[aria-pressed='true'] span, .ds-table-choice[aria-pressed='true'] .ds-table-available { color: #F6F0E4; } .ds-table-choice:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-table-choice:disabled { opacity: .58; background: #E8DECD; cursor: default; }"
+    },
+    {
+      "name": "Floating New Reservation",
+      "kind": "button",
+      "description": "Unica accion elevada, siempre alcanzable sobre la agenda.",
+      "html": "<button class=\"ds-fab\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z\"/></svg><span>Nueva reserva</span></button>",
+      "css": ".ds-fab { min-height: 54px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; background: #A85229; color: #FFFFFF; box-shadow: 0 5px 10px rgba(23, 21, 19, .20); font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 900; cursor: pointer; } .ds-fab svg { width: 27px; height: 27px; fill: currentColor; } .ds-fab:hover { background: #A85229; } .ds-fab:active { background: #A85229; } .ds-fab:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La Sala Reglada",
+    "overview": "Alchify se comporta como una agenda de sala donde el tiempo, la ocupacion y los cambios se leen de un vistazo. Su voz visual es calmada, rapida, precisa, hospitalaria y fiable: marca oscura, papel marfil, cobre funcional y una secuencia operativa que mantiene al equipo orientado durante el servicio.\n\nLa interfaz rechaza el dashboard generico de tarjetas. Organiza la informacion con filas regladas, separadores, columnas flexibles y controles tactiles sobrios; el camarero identifica el turno, actua sobre una reserva y vuelve a la agenda sin perder contexto. La marca vive en el contraste carbon-marfil y en pequenos acentos de cobre, no en decoracion.",
+    "keyCharacteristics": [
+      "Agenda horaria dominante, con numerales tabulares y una guia vertical de cobre.",
+      "Superficies mate y calidas: carbon, papel marfil y reglas discretas.",
+      "Densidad operativa legible, objetivos tactiles de 48 px y estados explicitos.",
+      "Navegacion estable que cambia de rail lateral a barra inferior segun el ancho.",
+      "Profundidad casi plana; solo la accion flotante se separa mediante sombra."
+    ],
+    "rules": [
+      { "name": "The Cobre Funcional Rule", "body": "El cobre orienta, activa o alerta; no se usa como ornamento extensivo.", "section": "colors" },
+      { "name": "The Estado Explicito Rule", "body": "Ningun estado depende solo del color: siempre incluye etiqueta, mensaje, icono o contexto textual.", "section": "colors" },
+      { "name": "The Peso Da Jerarquia Rule", "body": "Mantener una sola familia y construir jerarquia con peso, tamano y alineacion; no introducir una tipografia de exhibicion ajena.", "section": "typography" },
+      { "name": "The Tiempo Tabular Rule", "body": "Las horas de la agenda usan cifras tabulares para que la columna temporal permanezca alineada al recorrer la lista.", "section": "typography" },
+      { "name": "The Agenda Primero Rule", "body": "La primera vista prioriza marca, fecha, busqueda, secuencia horaria y una ruta siempre alcanzable hacia nueva reserva.", "section": "layout" },
+      { "name": "The Regla Antes Que Tarjeta Rule", "body": "Separar informacion repetida con lineas, ritmo y alineacion; no envolver cada unidad en un contenedor elevado.", "section": "layout" },
+      { "name": "The Plano Por Defecto Rule", "body": "Expresar profundidad con tono, borde y posicion; reservar la sombra para el unico control realmente flotante.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do mantener la agenda como secuencia horaria dominante y preservar el contexto al entrar y volver de una reserva.",
+      "Do usar objetivos tactiles de al menos 48 px, foco visible, texto escalable y estados redundantes con palabras o iconos.",
+      "Do construir jerarquia con reglas, alineacion, tono y pesos tipograficos firmes.",
+      "Do reservar el cobre para acciones, orientacion temporal, avisos y puntos de atencion reales.",
+      "Do adaptar la navegacion de barra inferior a rail lateral al crecer el ancho."
+    ],
+    "donts": [
+      "Don't convertir la aplicacion en un dashboard generico de tarjetas o mosaicos decorativos.",
+      "Don't introducir neon, estetica cyber, IA decorativa, gamificacion, gradientes o glass.",
+      "Don't elevar campos, filas, secciones o navegacion con sombras; la sombra pertenece al FAB.",
+      "Don't codificar confirmacion, advertencia, cancelacion, lectura o seleccion solo mediante color.",
+      "Don't reducir controles por debajo del objetivo tactil establecido ni ocultar la accion de alta fuera del alcance operativo."
+    ]
+  }
+}

@@ -21,7 +21,6 @@ export function AppShell({ children, title, subtitle, unread = 0, scroll = true 
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const [liveUnread, setLiveUnread] = useState(unread);
-  useEffect(() => { setLiveUnread(unread); }, [unread]);
   useEffect(() => {
     const load = () => api.unreadCount().then((value) => setLiveUnread(value.no_leidas)).catch(() => undefined);
     load();
@@ -29,6 +28,7 @@ export function AppShell({ children, title, subtitle, unread = 0, scroll = true 
     const state = AppState.addEventListener('change', (value) => { if (value === 'active') load(); });
     return () => { clearInterval(timer); state.remove(); };
   }, [pathname]);
+  const displayedUnread = pathname === '/notificaciones' ? unread : liveUnread;
   const content = (
     <View style={[styles.content, compact ? styles.contentCompact : styles.contentWide]}>
       <View style={styles.heading}>
@@ -41,7 +41,7 @@ export function AppShell({ children, title, subtitle, unread = 0, scroll = true 
 
   return (
     <View style={styles.root}>
-      {!compact ? <NavigationRail pathname={pathname} unread={liveUnread} /> : null}
+      {!compact ? <NavigationRail pathname={pathname} unread={displayedUnread} /> : null}
       <View style={styles.main}>
         {compact ? (
           <View style={[styles.mobileHeader, { paddingTop: Math.max(insets.top, spacing.md) }]}>
@@ -50,7 +50,7 @@ export function AppShell({ children, title, subtitle, unread = 0, scroll = true 
           </View>
         ) : null}
         {scroll ? <ScrollView contentContainerStyle={styles.scroll}>{content}</ScrollView> : content}
-        {compact ? <BottomNavigation pathname={pathname} unread={liveUnread} bottom={insets.bottom} /> : null}
+        {compact ? <BottomNavigation pathname={pathname} unread={displayedUnread} bottom={insets.bottom} /> : null}
       </View>
     </View>
   );
@@ -78,7 +78,7 @@ function NavItem({ href, label, icon, active, unread, compact }: {
   href: string; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; active: boolean; unread: number; compact?: boolean;
 }) {
   return (
-      <Pressable onPress={() => router.navigate(href as '/agenda')} style={[styles.navItem, compact && styles.navItemCompact, active && styles.navActive]} accessibilityRole="link">
+      <Pressable onPress={() => router.navigate(href as '/agenda')} style={[styles.navItem, compact && styles.navItemCompact, active && styles.navActive]} accessibilityRole="link" accessibilityState={{ selected: active }} aria-current={active ? 'page' : undefined}>
         <View>
           <MaterialCommunityIcons name={icon} size={24} color={active ? colors.copper : colors.ivoryDeep} />
           {unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text></View> : null}
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   railCaption: { color: colors.ivoryDeep, opacity: 0.7, marginTop: spacing.xs, fontSize: 13 },
   railItems: { gap: spacing.sm },
   wordmark: { color: colors.ivory, fontWeight: '900', fontSize: 21, letterSpacing: 1.4 },
-  mode: { color: colors.copper, fontSize: 11, fontWeight: '800', letterSpacing: 1.8 },
+  mode: { color: colors.ivoryDeep, fontSize: 11, fontWeight: '800', letterSpacing: 1.8 },
   mobileHeader: { minHeight: 68, backgroundColor: colors.charcoal, paddingHorizontal: spacing.lg, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   scroll: { flexGrow: 1 },
   content: { width: '100%', alignSelf: 'center', paddingBottom: 104 },

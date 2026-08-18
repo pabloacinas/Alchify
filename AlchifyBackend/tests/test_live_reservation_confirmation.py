@@ -54,7 +54,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         )
 
         self.assertTrue(result["exito"])
-        self.db.cancelar_reserva.assert_called_once_with(7)
+        self.db.cancelar_reserva.assert_called_once_with(7, origen="voz")
         send_cancellation.assert_called_once_with("684633443", "Cliente Live")
 
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")

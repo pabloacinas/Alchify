@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
@@ -9,7 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { localIsoDate } from '@/lib/dates';
 import { validateReservation } from '@/lib/reservation-validation';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
-import type { AssignmentMode, Location, Reservation, ReservationInput, TableAvailability } from '@/types/api';
+import type { Location, Reservation, ReservationInput, TableAvailability } from '@/types/api';
 
 const initialInput = (date?: string): ReservationInput => ({
   fecha: date || localIsoDate(), hora: '14:00', personas: 2, nombre: '', telefono: '', ubicacion_id: '1',
@@ -30,7 +30,7 @@ export default function ReservationScreen() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
       const [configured, detail] = await Promise.all([api.locations(), id ? api.reservation(id) : Promise.resolve(null)]);
@@ -44,18 +44,20 @@ export default function ReservationScreen() {
         });
       }
     } catch (reason) { setError(messageOf(reason)); } finally { setLoading(false); }
-  };
+  }, [id]);
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { const timer = setTimeout(load, 0); return () => clearTimeout(timer); }, [load]);
   useEffect(() => {
-    if (input.modo_asignacion !== 'manual' || !input.fecha || !input.hora || !input.ubicacion_id) { setTables([]); return; }
+    if (input.modo_asignacion !== 'manual' || !input.fecha || !input.hora || !input.ubicacion_id) return;
     let active = true;
-    setAvailabilityLoading(true);
-    api.tableAvailability(input.fecha, input.hora, input.ubicacion_id, id)
-      .then((result) => { if (active) setTables(result.mesas); })
-      .catch((reason) => { if (active) setError(messageOf(reason)); })
-      .finally(() => { if (active) setAvailabilityLoading(false); });
-    return () => { active = false; };
+    const timer = setTimeout(() => {
+      setAvailabilityLoading(true);
+      api.tableAvailability(input.fecha, input.hora, input.ubicacion_id, id)
+        .then((result) => { if (active) setTables(result.mesas); })
+        .catch((reason) => { if (active) setError(messageOf(reason)); })
+        .finally(() => { if (active) setAvailabilityLoading(false); });
+    }, 0);
+    return () => { active = false; clearTimeout(timer); };
   }, [id, input.fecha, input.hora, input.modo_asignacion, input.ubicacion_id]);
 
   const capacity = useMemo(() => tables.filter((table) => input.mesa_ids.includes(table.id)).reduce((sum, table) => sum + table.capacidad, 0), [input.mesa_ids, tables]);
@@ -145,7 +147,7 @@ export default function ReservationScreen() {
         <View style={styles.formColumn}>
           <Section title="Mesas">
             <View style={styles.options}>
-              <Choice label="Automática" active={input.modo_asignacion === 'automatica'} disabled={locked} onPress={() => setInput({ ...input, modo_asignacion: 'automatica', mesa_ids: [] })} />
+              <Choice label="Automática" active={input.modo_asignacion === 'automatica'} disabled={locked} onPress={() => { setTables([]); setInput({ ...input, modo_asignacion: 'automatica', mesa_ids: [] }); }} />
               <Choice label="Manual" active={input.modo_asignacion === 'manual'} disabled={locked} onPress={() => setInput({ ...input, modo_asignacion: 'manual' })} />
             </View>
             {input.modo_asignacion === 'manual' ? (
@@ -177,11 +179,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
 }
 function Choice({ label, active, disabled, onPress }: { label: string; active: boolean; disabled?: boolean; onPress: () => void }) {
-  return <Pressable disabled={disabled} onPress={onPress} style={[styles.choice, active && styles.choiceActive, disabled && styles.disabled]}><Text style={[styles.choiceText, active && styles.choiceTextActive]}>{label}</Text></Pressable>;
+  return <Pressable disabled={disabled} onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: active, disabled: Boolean(disabled) }} aria-checked={active} style={[styles.choice, active && styles.choiceActive, disabled && styles.disabled]}><Text style={[styles.choiceText, active && styles.choiceTextActive]}>{label}</Text></Pressable>;
 }
 function TableChoice({ table, selected, disabled, onPress }: { table: TableAvailability; selected: boolean; disabled?: boolean; onPress: () => void }) {
   const unavailable = !table.disponible && !selected;
-  return <Pressable disabled={disabled || unavailable} onPress={onPress} style={[styles.table, selected && styles.tableSelected, unavailable && styles.tableUnavailable]}>
+  return <Pressable disabled={disabled || unavailable} onPress={onPress} accessibilityRole="checkbox" accessibilityLabel={`Mesa ${table.id}, ${table.capacidad} plazas`} accessibilityState={{ checked: selected, disabled: Boolean(disabled || unavailable) }} aria-checked={selected} style={[styles.table, selected && styles.tableSelected, unavailable && styles.tableUnavailable]}>
     <Text style={[styles.tableName, selected && styles.choiceTextActive]}>Mesa {table.id}</Text><Text style={[styles.tableMeta, selected && styles.choiceTextActive]}>{table.capacidad} plazas</Text>
     {table.conflicto ? <Link href={{ pathname: '/reserva', params: { id: String(table.conflicto.reserva_id) } }}><Text style={styles.conflict}>Ocupada · abrir</Text></Link> : <Text style={[styles.available, selected && styles.choiceTextActive]}>Disponible</Text>}
   </Pressable>;
@@ -193,9 +195,9 @@ const styles = StyleSheet.create({
   back: { minHeight: touchTarget, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg }, backText: { color: colors.ink, fontWeight: '800' },
   notice: { borderLeftWidth: 4, borderLeftColor: colors.muted, paddingLeft: spacing.md, gap: spacing.xs, marginBottom: spacing.lg }, noticeTitle: { color: colors.ink, fontWeight: '900', textTransform: 'capitalize' }, noticeText: { color: colors.muted },
   error: { backgroundColor: '#F0DAD7', color: colors.danger, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.lg }, success: { backgroundColor: '#DCEBDD', color: colors.success, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.lg },
-  formGrid: { flexDirection: 'row', gap: spacing.xl, alignItems: 'flex-start', flexWrap: 'wrap' }, formColumn: { flex: 1, minWidth: 290, gap: spacing.xl },
+  formGrid: { flexDirection: 'row', gap: spacing.xl, alignItems: 'flex-start', flexWrap: 'wrap' }, formColumn: { flexGrow: 1, flexShrink: 1, flexBasis: 290, minWidth: 0, gap: spacing.xl },
   section: { gap: spacing.md, borderTopWidth: 2, borderTopColor: colors.charcoal, paddingTop: spacing.md }, sectionTitle: { color: colors.ink, fontSize: 20, fontWeight: '900' },
-  fieldRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' }, flex: { flex: 1, minWidth: 140 }, label: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  fieldRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' }, flex: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 120 }, label: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, choice: { minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.paper }, choiceActive: { backgroundColor: colors.charcoal, borderColor: colors.charcoal }, choiceText: { color: colors.ink, fontWeight: '800' }, choiceTextActive: { color: colors.ivory }, disabled: { opacity: 0.55 },
   tableGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, table: { width: 132, minHeight: 106, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: spacing.md, backgroundColor: colors.paper, gap: spacing.xs }, tableSelected: { backgroundColor: colors.charcoal, borderColor: colors.charcoal }, tableUnavailable: { opacity: 0.58, backgroundColor: colors.ivoryDeep }, tableName: { color: colors.ink, fontWeight: '900' }, tableMeta: { color: colors.muted, fontSize: 12 }, available: { color: colors.success, fontSize: 12, fontWeight: '700' }, conflict: { color: colors.danger, fontSize: 12, fontWeight: '800', textDecorationLine: 'underline' },
   capacity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: spacing.md }, capacityWarning: { borderTopColor: colors.warning }, capacityStrong: { color: colors.ink, fontWeight: '900' }, warningText: { color: colors.warning, fontWeight: '900' }, muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },

@@ -36,6 +36,15 @@ uso, no un servicio que deba permanecer activo.
 
 El backend queda disponible en `http://localhost:8080`.
 
+La migración crea idempotentemente la cuenta operativa local:
+
+- usuario: `alchiburger`
+- contraseña: `alchiburger`
+
+La contraseña sólo se almacena como hash Argon2. Esta credencial conocida es
+adecuada únicamente para desarrollo; en un despliegue real cámbiala desde la
+aplicación y configura un `APP_JWT_SECRET` aleatorio.
+
 ## 3. Comprobar que está listo
 
 ```powershell
@@ -126,3 +135,38 @@ docker compose exec backend python -c "from alchify.llm.client import obtener_cl
 ```
 
 No copies ninguno de estos archivos a la imagen ni los subas al repositorio.
+
+## Aplicación web y CORS
+
+Con el backend saludable, sigue el arranque del cliente en
+[`AlchifyAplicacion/README.md`](../../AlchifyAplicacion/README.md). El origen
+local permitido por defecto es `http://localhost:8081`. Si usas otro puerto,
+añádelo explícitamente en `CORS_ALLOWED_ORIGINS`; no se admiten comodines con
+cookies de sesión.
+
+## Push local
+
+El centro de notificaciones funciona sin claves push. Para recibir Web Push,
+genera VAPID y copia los dos valores que imprime el siguiente comando a `.env`:
+
+```powershell
+docker compose run --rm backend python scripts/generate_vapid_keys.py
+```
+
+```dotenv
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY=...
+VAPID_SUBJECT=mailto:admin@alchify.co
+```
+
+Después ejecuta `docker compose up -d --force-recreate backend`. El permiso se
+solicita únicamente al pulsar **Activar push** en la aplicación. En producción
+Web Push requiere HTTPS; `localhost` se considera un contexto seguro durante
+el desarrollo.
+
+La cola también se puede procesar manualmente:
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:INTERNAL_DISPATCH_SECRET" }
+Invoke-RestMethod -Method Post -Headers $headers http://localhost:8080/internal/v1/notificaciones/despachar
+```
