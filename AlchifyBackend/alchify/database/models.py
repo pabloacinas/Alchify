@@ -67,7 +67,7 @@ class ReservaMesa(Base):
     mesa_id = Column(BigInteger, ForeignKey("mesas.id"), nullable=False)
     inicio = Column(DateTime(timezone=True), nullable=False)
     fin = Column(DateTime(timezone=True), nullable=False)
-    
+
     # Columna rango generada automáticamente para la restricción de exclusión
     # Usamos [) explícitamente para que extremo superior no solape con inferior.
     periodo = Column(TSTZRANGE, Computed("tstzrange(inicio, fin, '[)')"))

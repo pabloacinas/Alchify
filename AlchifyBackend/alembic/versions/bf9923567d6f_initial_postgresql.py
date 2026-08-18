@@ -1,7 +1,7 @@
 """initial_postgresql
 
 Revision ID: bf9923567d6f
-Revises: 
+Revises:
 Create Date: 2026-08-17 19:20:24.382891
 
 """

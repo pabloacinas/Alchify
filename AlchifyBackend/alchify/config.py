@@ -38,7 +38,7 @@ class Config:
     Clase de configuración para el asistente Alchi.
     Centraliza todos los parámetros configurables.
     """
-    
+
     # =========================
     # GOOGLE CLOUD / GEMINI
     # =========================

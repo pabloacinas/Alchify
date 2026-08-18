@@ -38,7 +38,7 @@ def get_db_session() -> Generator[Session, None, None]:
     """
     if SessionLocal is None:
         raise RuntimeError("DATABASE_URL no está configurada.")
-        
+
     session = SessionLocal()
     try:
         yield session

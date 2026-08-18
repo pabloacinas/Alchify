@@ -87,6 +87,9 @@ La preparación para Cloud Run/Cloud SQL, incluyendo el Job independiente de
 migración, límites de pool, secretos, WebSocket y readiness compatible con el
 esquema, está en `docs/cloud-run.md`.
 
+Para arrancar el stack local tras reiniciar el ordenador, consulta
+`docs/docker-arranque-local.md`.
+
 La política para cambios futuros del esquema, ubicaciones y mesas está en
 `docs/database-operations.md`.
 

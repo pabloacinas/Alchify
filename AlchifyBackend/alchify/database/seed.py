@@ -27,12 +27,12 @@ def seed_database(session_context=None):
                 ubicacion = session.execute(
                     select(Ubicacion).where(Ubicacion.id == loc["id"])
                 ).scalar_one_or_none()
-                
+
                 if ubicacion:
                     ubicacion.nombre = loc["nombre"]
                 else:
                     session.add(Ubicacion(id=loc["id"], nombre=loc["nombre"]))
-            
+
             session.flush()
 
             # 2. Sincronizar mesas
@@ -40,7 +40,7 @@ def seed_database(session_context=None):
                 mesa = session.execute(
                     select(Mesa).where(Mesa.id == t["id"])
                 ).scalar_one_or_none()
-                
+
                 if mesa:
                     mesa.ubicacion_id = t["ubicacion_id"]
                     mesa.capacidad = t["capacidad"]
