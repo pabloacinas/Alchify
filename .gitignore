@@ -25,6 +25,7 @@ analisis_indice_tfg.md
 Logs
 llamar-ia.js
 package-lock.json
+!/AlchifyAplicacion/Web/package-lock.json
 package.json
 node_modules
 Tests/diseno_pruebas_e2e.md
