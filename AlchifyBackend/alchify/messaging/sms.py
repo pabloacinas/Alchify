@@ -84,7 +84,7 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
     hilo.start()
 
 
-def enviar_cancelacion_async(telefono):
+def enviar_cancelacion_async(telefono, nombre=None):
     """Envía un SMS corto confirmando la cancelación."""
     if not Config.SMS_ENABLED:
         print(f"\n[TEST/SMS DESACTIVADO] Cancelacion para {telefono}\n")

@@ -295,7 +295,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
                 from alchify.messaging.service import enviar_cancelacion_async
 
-                enviar_cancelacion_async(reserva["telefono"])
+                enviar_cancelacion_async(reserva["telefono"], reserva.get("nombre"))
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
                 return {"exito": True, "mensaje": f"La reserva ha sido cancelada correctamente. Se ha enviado el resguardo de cancelación por {msg_envio}.", "reserva_id": reserva_id}

@@ -40,7 +40,11 @@ class TestLiveReservationConfirmation(unittest.TestCase):
 
     @patch("alchify.messaging.service.enviar_cancelacion_async")
     def test_confirmed_cancel_sends_receipt_through_active_channel(self, send_cancellation):
-        self.db.obtener_reserva_por_codigo.return_value = {"id": 7, "telefono": "684633443"}
+        self.db.obtener_reserva_por_codigo.return_value = {
+            "id": 7,
+            "telefono": "684633443",
+            "nombre": "Cliente Live",
+        }
         self.db.cancelar_reserva.return_value = True
 
         result = ejecutar_herramienta_live(
@@ -51,7 +55,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
 
         self.assertTrue(result["exito"])
         self.db.cancelar_reserva.assert_called_once_with(7)
-        send_cancellation.assert_called_once_with("684633443")
+        send_cancellation.assert_called_once_with("684633443", "Cliente Live")
 
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")
     def test_create_uses_the_code_returned_by_repository(self, send_receipt):

@@ -327,7 +327,9 @@ class GestorReservas:
             if any(p in msg_lower for p in ["si", "sí", "vale", "ok", "confirmar", "perfecto", "claro"]):
                 resultado_cancelacion = self.servicio.cancelar_reserva(self.reserva_mc["id"])
                 if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
-                    enviar_cancelacion_async(self.reserva_mc["telefono"])
+                    enviar_cancelacion_async(
+                        self.reserva_mc["telefono"], self.reserva_mc.get("nombre")
+                    )
                     self.reset()
                     self.ultima_accion = "CANCELACION_CONFIRMADA"
                     return "Tu reserva ha sido cancelada correctamente. ¡Esperamos verte en otra ocasión, hasta pronto!"

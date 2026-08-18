@@ -132,7 +132,7 @@ async def whatsapp_reply(request: Request):
         resultado_cancelacion = DB_WHATSAPP.cancelar_reserva(reserva["id"])
         if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
             _log(f"[WhatsApp Reply] Reserva cancelada: {reserva['nombre']}")
-            enviar_cancelacion_async(reserva["telefono"])
+            enviar_cancelacion_async(reserva["telefono"], reserva.get("nombre"))
         elif resultado_cancelacion == "ya_cancelada":
             _log(f"[WhatsApp Reply] Reserva ya cancelada: {reserva['nombre']}")
         else:

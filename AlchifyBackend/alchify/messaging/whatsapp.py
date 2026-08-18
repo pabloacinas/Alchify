@@ -39,9 +39,11 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
     )
 
 
-def _construir_mensaje_cancelada():
+def _construir_mensaje_cancelada(nombre=None):
+    nombre_limpio = _quitar_acentos(nombre)
+    destinatario = f", {nombre_limpio}" if nombre_limpio else ""
     return (
-        "🚫 Reserva cancelada. Si cambias de opinión, llámanos para hacer "
+        f"🚫 Reserva cancelada{destinatario}. Si cambias de opinión, llámanos para hacer "
         "una nueva reserva. ¡Hasta pronto!"
     )
 
@@ -119,7 +121,7 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
     hilo.start()
 
 
-def enviar_cancelacion_async(telefono):
+def enviar_cancelacion_async(telefono, nombre=None):
     """Envía un WhatsApp confirmando la cancelación de la reserva."""
     if not Config.WHATSAPP_ENABLED:
         print(f"\n[TEST/WhatsApp DESACTIVADO] Cancelación de reserva enviada\n")
@@ -132,7 +134,7 @@ def enviar_cancelacion_async(telefono):
 
     hilo = threading.Thread(
         target=_enviar,
-        args=(destino, _construir_mensaje_cancelada()),
+        args=(destino, _construir_mensaje_cancelada(nombre)),
         daemon=True,
     )
     hilo.start()
