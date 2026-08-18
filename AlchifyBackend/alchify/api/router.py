@@ -9,4 +9,3 @@ api_router = APIRouter(prefix="/api/v1", tags=["API v1"])
 api_router.include_router(reservas.router)
 api_router.include_router(disponibilidad.router)
 api_router.include_router(ubicaciones.router)
-

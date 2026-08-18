@@ -44,4 +44,3 @@ class UpdateReservationCommand:
 class CancelReservationCommand:
     motivo: str | None = None
     notificar: bool = False
-
