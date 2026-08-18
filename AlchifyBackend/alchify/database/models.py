@@ -1,10 +1,11 @@
 from datetime import datetime
 from sqlalchemy import (
     Column, String, Integer, Boolean, BigInteger, DateTime, Text,
-    ForeignKey, CheckConstraint, Index, func, text, PrimaryKeyConstraint, Computed, Identity, Numeric
+    ForeignKey, CheckConstraint, Index, func, text, PrimaryKeyConstraint, Computed, Identity, Numeric,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import declarative_base, relationship
-from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint
+from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint
 
 Base = declarative_base()
 
@@ -125,6 +126,89 @@ class RefreshSession(Base):
 
     __table_args__ = (
         Index("ix_refresh_sessions_user_active", "user_id", "expires_at", "revoked_at"),
+    )
+
+
+class NotificationEvent(Base):
+    __tablename__ = "notification_events"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    reservation_id = Column(BigInteger, ForeignKey("reservas.id", ondelete="SET NULL"), nullable=True)
+    event_type = Column(String(32), nullable=False)
+    origin = Column(String(32), nullable=False)
+    snapshot = Column(JSONB, nullable=False)
+    dedup_key = Column(String(120), nullable=False, unique=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("event_type IN ('alta', 'modificacion', 'cancelacion')", name="notification_events_type_check"),
+        CheckConstraint("origin IN ('voz', 'asistente_textual', 'whatsapp')", name="notification_events_origin_check"),
+        Index("ix_notification_events_created", "created_at", "id"),
+        Index("ix_notification_events_reservation", "reservation_id"),
+    )
+
+
+class NotificationRead(Base):
+    __tablename__ = "notification_reads"
+
+    event_id = Column(BigInteger, ForeignKey("notification_events.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    read_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (PrimaryKeyConstraint("event_id", "user_id"),)
+
+
+class PushSettings(Base):
+    __tablename__ = "push_settings"
+
+    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), primary_key=True)
+    enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    sound = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    platform = Column(String(16), nullable=False)
+    endpoint = Column(Text, nullable=False)
+    p256dh = Column(Text, nullable=True)
+    auth = Column(Text, nullable=True)
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    failure_count = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "endpoint", name="uq_push_subscriptions_user_endpoint"),
+        CheckConstraint("platform IN ('web', 'expo')", name="push_subscriptions_platform_check"),
+        CheckConstraint("failure_count >= 0", name="push_subscriptions_failure_count_check"),
+        Index("ix_push_subscriptions_active", "active", "platform"),
+    )
+
+
+class PushDelivery(Base):
+    __tablename__ = "push_deliveries"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    event_id = Column(BigInteger, ForeignKey("notification_events.id", ondelete="CASCADE"), nullable=False)
+    subscription_id = Column(BigInteger, ForeignKey("push_subscriptions.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(16), nullable=False, default="pending", server_default=text("'pending'"))
+    attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    next_attempt_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    locked_at = Column(DateTime(timezone=True), nullable=True)
+    last_error = Column(Text, nullable=True)
+    provider_ticket = Column(String(255), nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("event_id", "subscription_id", name="uq_push_deliveries_event_subscription"),
+        CheckConstraint("status IN ('pending', 'retry', 'sent', 'dead')", name="push_deliveries_status_check"),
+        CheckConstraint("attempts >= 0", name="push_deliveries_attempts_check"),
+        Index("ix_push_deliveries_due", "status", "next_attempt_at"),
     )
 
 

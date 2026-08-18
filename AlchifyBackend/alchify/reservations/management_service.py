@@ -292,6 +292,7 @@ class ManagementService:
             telefono=telefono,
             modo_asignacion=modo_asignacion,
             mesa_ids=mesa_ids,
+            origen="aplicacion",
         )
         if not resultado.get("ok"):
             self._mapear_resultado_escritura(resultado)
@@ -309,7 +310,7 @@ class ManagementService:
             return actual
         if actual["estado"] != "confirmada":
             self._raise("estado_no_modificable", "La reserva no se puede cancelar en su estado actual.")
-        resultado = self.servicio.cancelar_reserva(reserva_id)
+        resultado = self.servicio.cancelar_reserva(reserva_id, origen="aplicacion")
         if resultado == "no_encontrada":
             self._raise("reserva_no_encontrada", "La reserva indicada no existe.")
         if resultado not in {"cancelada", "ya_cancelada"}:

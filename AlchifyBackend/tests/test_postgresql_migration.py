@@ -54,7 +54,10 @@ def test_readiness_requires_current_alembic_revision(db_session):
         with pytest.raises(RuntimeError, match="revisión del esquema"):
             _comprobar_base_de_datos()
     finally:
-        db_session.execute(text("UPDATE alembic_version SET version_num = '2c0c4e9f6d1a'"))
+        db_session.execute(
+            text("UPDATE alembic_version SET version_num = :revision"),
+            {"revision": Config.EXPECTED_SCHEMA_REVISION},
+        )
         db_session.commit()
 
 

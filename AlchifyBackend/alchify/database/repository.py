@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 import secrets
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
@@ -22,7 +23,16 @@ from sqlalchemy.orm import Session
 
 from alchify.config import Config
 from alchify.database.engine import get_db_session
-from alchify.database.models import Mesa, Reserva, ReservaMesa, Ubicacion
+from alchify.database.models import (
+    Mesa,
+    NotificationEvent,
+    PushDelivery,
+    PushSettings,
+    PushSubscription,
+    Reserva,
+    ReservaMesa,
+    Ubicacion,
+)
 from restaurant.config import RESERVATION_DURATION_HOURS
 
 
@@ -89,6 +99,48 @@ class PostgresRepository:
 
     def _a_hora_fin(self, inicio: datetime) -> datetime:
         return inicio + timedelta(hours=RESERVATION_DURATION_HOURS)
+
+    def _crear_evento_notificacion(
+        self,
+        session: Session,
+        reserva: Reserva,
+        *,
+        event_type: str,
+        origin: str,
+        mesas: List[Mesa],
+    ) -> None:
+        if origin == "aplicacion":
+            return
+        inicio = reserva.inicio.astimezone(self._timezone)
+        snapshot = {
+            "reserva_id": reserva.id,
+            "nombre": reserva.nombre,
+            "telefono": reserva.telefono,
+            "fecha": inicio.strftime("%Y-%m-%d"),
+            "hora": inicio.strftime("%H:%M"),
+            "personas": reserva.personas,
+            "ubicacion_id": reserva.ubicacion_id,
+            "mesa_ids": [mesa.id for mesa in mesas],
+            "capacidad_asignada": sum(mesa.capacidad for mesa in mesas),
+            "estado": reserva.estado,
+        }
+        evento = NotificationEvent(
+            reservation_id=reserva.id,
+            event_type=event_type,
+            origin=origin,
+            snapshot=snapshot,
+            dedup_key=f"{event_type}:{reserva.id}:{uuid.uuid4().hex}",
+        )
+        session.add(evento)
+        session.flush()
+        suscripciones = session.execute(
+            select(PushSubscription)
+            .join(PushSettings, PushSettings.user_id == PushSubscription.user_id)
+            .where(PushSubscription.active.is_(True), PushSettings.enabled.is_(True))
+        ).scalars().all()
+        session.add_all(
+            [PushDelivery(event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
+        )
 
     def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:
         duracion = RESERVATION_DURATION_HOURS if horas_duracion is None else horas_duracion
@@ -210,7 +262,7 @@ class PostgresRepository:
         *,
         modo_asignacion: str = "automatica",
         mesa_ids: Optional[List[int]] = None,
-        origen: str = "aplicacion",
+        origen: str = "asistente_textual",
     ) -> Dict[str, Any]:
         inicio, personas, nombre, telefono, zona, codigo = self._normalizar_creacion_args(
             fecha_or_inicio,
@@ -293,6 +345,13 @@ class PostgresRepository:
                             # sesión incluso cuando una fixture usa
                             # ``autoflush=False``.
                             session.flush()
+                            self._crear_evento_notificacion(
+                                session,
+                                reserva,
+                                event_type="alta",
+                                origin=origen,
+                                mesas=mesas,
+                            )
                 except IntegrityError as error:
                     colision = self._constraint_name(error) or "integridad_desconocida"
                 except Exception as error:
@@ -643,7 +702,7 @@ class PostgresRepository:
                     return self._reserva_to_dict(reserva)
         return None
 
-    def cancelar_reserva(self, reserva_id: int) -> str:
+    def cancelar_reserva(self, reserva_id: int, *, origen: str = "asistente_textual") -> str:
         with self._session_scope() as session:
             reserva = session.execute(
                 select(Reserva).where(Reserva.id == reserva_id).with_for_update()
@@ -652,7 +711,15 @@ class PostgresRepository:
                 return "no_encontrada"
             if reserva.estado == "cancelada":
                 return "ya_cancelada"
+            mesas = self._mesas_de_reserva(session, reserva_id)
             reserva.estado = "cancelada"
+            self._crear_evento_notificacion(
+                session,
+                reserva,
+                event_type="cancelacion",
+                origin=origen,
+                mesas=mesas,
+            )
             session.execute(delete(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id))
             return "cancelada"
 
@@ -695,6 +762,7 @@ class PostgresRepository:
         telefono: Optional[str] = None,
         modo_asignacion: str = "automatica",
         mesa_ids: Optional[List[int]] = None,
+        origen: str = "asistente_textual",
     ) -> Dict[str, Any]:
         if isinstance(nueva_fecha_or_inicio, datetime):
             inicio = self._parse_inicio(nueva_fecha_or_inicio)
@@ -763,6 +831,13 @@ class PostgresRepository:
                         mesa_ids_asignadas = [mesa.id for mesa in mesas]
                         capacidad_asignada = sum(mesa.capacidad for mesa in mesas)
                         session.flush()
+                        self._crear_evento_notificacion(
+                            session,
+                            reserva,
+                            event_type="modificacion",
+                            origin=origen,
+                            mesas=mesas,
+                        )
                 except IntegrityError as error:
                     colision = self._constraint_name(error) or "integridad_desconocida"
                 except Exception as error:

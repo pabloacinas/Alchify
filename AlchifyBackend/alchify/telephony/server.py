@@ -29,6 +29,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 from alchify.config import Config
 from alchify.api.errors import register_exception_handlers
 from alchify.api.router import api_router
+from alchify.api.routers.internal import router as internal_router
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
 from alchify.reservations.service import ServicioReservasReal
@@ -74,6 +75,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(api_router)
+app.include_router(internal_router)
 register_exception_handlers(app)
 
 
@@ -137,7 +139,7 @@ async def whatsapp_reply(request: Request):
             whatsapp_enviar_directo(destino, "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")
             return PlainTextResponse("")
         
-        resultado_cancelacion = DB_WHATSAPP.cancelar_reserva(reserva["id"])
+        resultado_cancelacion = DB_WHATSAPP.cancelar_reserva(reserva["id"], origen="whatsapp")
         if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
             _log(f"[WhatsApp Reply] Reserva cancelada: {reserva['nombre']}")
             enviar_cancelacion_async(reserva["telefono"], reserva.get("nombre"))

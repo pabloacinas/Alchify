@@ -1,0 +1,23 @@
+"""Endpoint privado para Cloud Scheduler o ejecución operativa de la cola."""
+
+import secrets
+
+from fastapi import APIRouter, Header, HTTPException, Query
+
+from alchify.api.schemas.notifications import DispatchResult
+from alchify.config import Config
+from alchify.notifications.service import NotificationService
+
+
+router = APIRouter(prefix="/internal/v1", tags=["Interno"], include_in_schema=False)
+
+
+@router.post("/notificaciones/despachar", response_model=DispatchResult)
+def dispatch_notifications(
+    limit: int = Query(default=50, ge=1, le=200),
+    authorization: str | None = Header(default=None),
+) -> dict:
+    expected = f"Bearer {Config.INTERNAL_DISPATCH_SECRET}"
+    if not authorization or not secrets.compare_digest(authorization, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return NotificationService().dispatch_pending(limit=limit)

@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter
 
-from .routers import auth, disponibilidad, reservas, ubicaciones
+from .routers import auth, disponibilidad, notifications, reservas, ubicaciones
 
 
 api_router = APIRouter(prefix="/api/v1", tags=["API v1"])
 api_router.include_router(auth.router)
 api_router.include_router(reservas.router)
 api_router.include_router(disponibilidad.router)
+api_router.include_router(notifications.router)
 api_router.include_router(ubicaciones.router)

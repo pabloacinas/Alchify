@@ -223,7 +223,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             codigo = "".join(secrets.choice(string.digits) for _ in range(6))
             
             resultado = db.crear_reserva_confirmada(
-                fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo, ubicacion_id=ubi_id
+                fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo,
+                ubicacion_id=ubi_id, origen="voz",
             )
             
             if resultado.get("ok"):
@@ -291,7 +292,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             else:
                 return {"exito": False, "mensaje": "Se requiere el código para cancelar una reserva."}
             
-            resultado_cancelacion = db.cancelar_reserva(reserva_id)
+            resultado_cancelacion = db.cancelar_reserva(reserva_id, origen="voz")
             if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
                 from alchify.messaging.service import enviar_cancelacion_async
 
@@ -347,7 +348,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             nuevo_codigo = "".join(secrets.choice(string.digits) for _ in range(6))
             
             resultado_modificacion = db.modificar_reserva_confirmada(
-                reserva_id, fecha_iso, hora, val_pers, nuevo_codigo, nueva_ubicacion=ubi_id
+                reserva_id, fecha_iso, hora, val_pers, nuevo_codigo,
+                nueva_ubicacion=ubi_id, origen="voz",
             )
             if isinstance(resultado_modificacion, dict):
                 exito_mod = bool(resultado_modificacion.get("ok"))

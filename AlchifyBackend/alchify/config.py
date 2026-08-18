@@ -70,7 +70,7 @@ class Config:
     RESTAURANT_TIMEZONE = os.getenv("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La aplicación solo declara readiness contra el esquema que conoce. Las
     # migraciones se ejecutan fuera del proceso web antes de publicar tráfico.
-    EXPECTED_SCHEMA_REVISION = "d2b3c4d5e6f7"
+    EXPECTED_SCHEMA_REVISION = "e3c4d5e6f7a8"
 
     # =========================
     # APLICACIÓN / AUTENTICACIÓN
@@ -88,6 +88,11 @@ class Config:
         ).split(",")
         if origin.strip()
     )
+    INTERNAL_DISPATCH_SECRET = os.getenv("INTERNAL_DISPATCH_SECRET", "alchify-local-dispatch-secret")
+    VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
+    VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
+    VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:admin@alchify.co")
+    EXPO_ACCESS_TOKEN = os.getenv("EXPO_ACCESS_TOKEN", "")
     
     try:
         DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
