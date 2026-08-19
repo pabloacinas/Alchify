@@ -14,6 +14,7 @@ const DEFAULT_API_URL = process.env.NODE_ENV === 'development'
   ? 'http://localhost:8080'
   : 'https://api.alchify.co';
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL).replace(/\/$/, '');
+const IS_NGROK_API = API_URL.includes('.ngrok-free.dev') || API_URL.includes('.ngrok.io');
 const REFRESH_KEY = 'alchify_refresh_token';
 
 export class ApiError extends Error {
@@ -58,7 +59,10 @@ async function refreshSession(): Promise<boolean> {
     const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(IS_NGROK_API ? { 'ngrok-skip-browser-warning': '1' } : {}),
+      },
       body: JSON.stringify(token ? { refresh_token: token } : {}),
     });
     if (!response.ok) {
@@ -79,6 +83,7 @@ async function refreshSession(): Promise<boolean> {
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (IS_NGROK_API) headers.set('ngrok-skip-browser-warning', '1');
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' });
   if (response.status === 401 && retry && await refreshSession()) return request<T>(path, init, false);

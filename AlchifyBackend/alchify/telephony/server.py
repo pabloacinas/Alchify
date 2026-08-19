@@ -72,7 +72,7 @@ app.add_middleware(
     allow_origins=list(Config.CORS_ALLOWED_ORIGINS),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "ngrok-skip-browser-warning"],
 )
 app.include_router(api_router)
 app.include_router(internal_router)
