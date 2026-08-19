@@ -1,4 +1,50 @@
+/** Time zone in which the restaurant operates and all reservations are scheduled. */
+export const RESTAURANT_TIME_ZONE = 'Europe/Madrid';
+
+type RestaurantDateTimeParts = {
+  year: string;
+  month: string;
+  day: string;
+  hour: string;
+  minute: string;
+};
+
+function restaurantDateTimeParts(date = new Date()): RestaurantDateTimeParts {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: RESTAURANT_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value || '';
+
+  return {
+    year: value('year'),
+    month: value('month'),
+    day: value('day'),
+    hour: value('hour'),
+    minute: value('minute'),
+  };
+}
+
+/** Current calendar date at the restaurant, regardless of the device's zone. */
 export function localIsoDate(date = new Date()) {
+  const { year, month, day } = restaurantDateTimeParts(date);
+  return `${year}-${month}-${day}`;
+}
+
+/** Current local time at the restaurant in HH:MM. */
+export function restaurantTime(date = new Date()) {
+  const { hour, minute } = restaurantDateTimeParts(date);
+  return `${hour}:${minute}`;
+}
+
+function calendarIsoDate(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
@@ -7,14 +53,79 @@ export function localIsoDate(date = new Date()) {
 
 export function addDays(value: string, amount: number) {
   const [year, month, day] = value.split('-').map(Number);
-  const next = new Date(year, month - 1, day + amount);
-  return localIsoDate(next);
+  // Midday UTC keeps this as calendar arithmetic, independent of the device zone.
+  const next = new Date(Date.UTC(year, month - 1, day + amount, 12));
+  return next.toISOString().slice(0, 10);
+}
+
+export function isToday(value: string) {
+  return value === localIsoDate();
+}
+
+export function isTomorrow(value: string) {
+  return value === addDays(localIsoDate(), 1);
 }
 
 export function friendlyDate(value: string) {
   const [year, month, day] = value.split('-').map(Number);
-  return new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
-    .format(new Date(year, month - 1, day));
+  const d = new Date(year, month - 1, day);
+  const formatted = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(d);
+
+  // Capitalize first letter
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+export function dateRelativeLabel(value: string) {
+  if (isToday(value)) return 'Hoy';
+  if (isTomorrow(value)) return 'Mañana';
+  if (value === addDays(localIsoDate(), -1)) return 'Ayer';
+  return null;
+}
+
+export function getServiceShift(timeStr: string): 'comida' | 'cena' {
+  const [hours] = timeStr.split(':').map(Number);
+  return hours < 17 ? 'comida' : 'cena';
+}
+
+export type DayInfo = {
+  date: string;
+  dayShort: string;
+  dayNumber: number;
+  isToday: boolean;
+};
+
+/**
+ * Returns a 7-day strip anchored around the selected date
+ * (e.g. from Monday to Sunday of that week).
+ */
+export function getWeekDays(selectedDate: string): DayInfo[] {
+  const [year, month, day] = selectedDate.split('-').map(Number);
+  const current = new Date(year, month - 1, day);
+
+  // Calculate Monday of the week (0 is Sunday, 1 is Monday in JS)
+  const dayOfWeek = current.getDay();
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(year, month - 1, day + diffToMonday);
+
+  const days: DayInfo[] = [];
+  const shortNames = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    const iso = calendarIsoDate(d);
+    days.push({
+      date: iso,
+      dayShort: shortNames[i],
+      dayNumber: d.getDate(),
+      isToday: isToday(iso),
+    });
+  }
+
+  return days;
 }
 
 export function timeAgo(value: string) {
@@ -23,6 +134,54 @@ export function timeAgo(value: string) {
   if (minutes < 60) return `hace ${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `hace ${hours} h`;
-  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+  return new Intl.DateTimeFormat('es-ES', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
 }
 
+export function formatPhone(phone: string): string {
+  const cleaned = phone.replace(/\D/g, '');
+  if (cleaned.length === 9) {
+    return `${cleaned.slice(0, 3)} ${cleaned.slice(3, 6)} ${cleaned.slice(6, 9)}`;
+  }
+  return phone;
+}
+
+/**
+ * Renders an API timestamp in the restaurant's timezone. API timestamps are
+ * UTC instants, while `hora_local` is the reservation's local wall-clock time.
+ */
+export function formatReservationTime(value?: string | null): string {
+  if (!value || !value.includes('T')) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: RESTAURANT_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+}
+
+/** Returns true when the selected local restaurant slot has already started. */
+export function isReservationTimeInPast(fecha: string, hora: string, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
+    return false;
+  }
+  return `${fecha}T${hora}` <= `${localIsoDate(now)}T${restaurantTime(now)}`;
+}
+
+/**
+ * Format start and end time from API response (e.g. 14:30 – 16:30)
+ */
+export function formatStartEnd(inicio?: string, fin?: string, fallbackHora?: string): string {
+  const startTime = formatReservationTime(inicio) || fallbackHora || '';
+  const endTime = formatReservationTime(fin);
+  if (startTime && endTime) {
+    return `${startTime} – ${endTime}`;
+  }
+  return startTime;
+}

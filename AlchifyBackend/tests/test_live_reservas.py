@@ -83,5 +83,5 @@ def test_comprobar_disponibilidad_guardrail(repository, db_session):
         )
     )
 
-    assert resultado.get("disponible") is False
-    assert "el número de comensales" in resultado.get("razon", "")
+    assert resultado.get("estado") == "datos_incompletos"
+    assert "el número de comensales" in resultado.get("datos_faltantes", [])

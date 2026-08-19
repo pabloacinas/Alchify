@@ -203,6 +203,49 @@ def test_edicion_completa_y_finalizacion_liberan_mesas(client, db_session):
     assert ocupacion.fin < fin
 
 
+def test_consultar_agenda_finaliza_reservas_cuya_hora_ha_pasado(client, db_session):
+    fecha, hora = _fecha_hora_abierta()
+    creada = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 2,
+            "nombre": "Finalización automática",
+            "telefono": "+34 600 100 222",
+            "ubicacion_id": "1",
+            "modo_asignacion": "manual",
+            "mesa_ids": [2],
+        },
+    )
+    assert creada.status_code == 201, creada.text
+    reserva_id = creada.json()["id"]
+
+    ahora = datetime.now(ZoneInfo("Europe/Madrid"))
+    inicio = ahora - timedelta(minutes=5)
+    fin = ahora + timedelta(hours=1)
+    db_session.execute(update(Reserva).where(Reserva.id == reserva_id).values(inicio=inicio, fin=fin))
+    db_session.execute(
+        update(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id).values(inicio=inicio, fin=fin)
+    )
+    db_session.commit()
+
+    agenda = client.get(
+        "/api/v1/reservas",
+        params={"desde": ahora.date().isoformat(), "hasta": ahora.date().isoformat()},
+    )
+    assert agenda.status_code == 200, agenda.text
+    reserva = next(item for item in agenda.json()["items"] if item["id"] == reserva_id)
+    assert reserva["estado"] == "finalizada"
+    assert reserva["finalizada_en"] is not None
+
+    db_session.expire_all()
+    ocupacion = db_session.execute(
+        select(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id)
+    ).scalar_one()
+    assert ocupacion.fin < fin
+
+
 def test_listado_usa_cursor_estable(client, db_session):
     fecha, hora = _fecha_hora_abierta()
     for indice in range(2):

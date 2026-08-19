@@ -4,11 +4,11 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
-import { PrimaryButton, ScreenState } from '@/components/ui';
+import { CalloutBanner, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { timeAgo } from '@/lib/dates';
+import { formatPhone, timeAgo } from '@/lib/dates';
 import { enablePush } from '@/lib/push';
-import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
+import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 import type { NotificationItem } from '@/types/api';
 
 export default function NotificationsScreen() {
@@ -23,21 +23,35 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [notifications, configuration] = await Promise.all([api.notifications(), api.pushConfiguration()]);
+      const [notifications, configuration] = await Promise.all([
+        api.notifications(),
+        api.pushConfiguration(),
+      ]);
       setItems(notifications.items);
       setPushEnabled(configuration.enabled);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'No se pudieron cargar los avisos.');
+    } finally {
+      setLoading(false);
     }
-    catch (reason) { setError(reason instanceof ApiError ? reason.message : 'No se pudieron cargar los avisos.'); }
-    finally { setLoading(false); }
   }, []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   async function open(item: NotificationItem) {
     if (!item.leida) {
       await api.markRead(item.id);
-      setItems((current) => current.map((value) => value.id === item.id ? { ...value, leida: true } : value));
+      setItems((current) =>
+        current.map((value) => (value.id === item.id ? { ...value, leida: true } : value))
+      );
     }
-    if (item.reserva_id) router.push({ pathname: '/reserva', params: { id: String(item.reserva_id) } });
+    if (item.reserva_id) {
+      router.push({ pathname: '/reserva', params: { id: String(item.reserva_id) } });
+    }
   }
 
   async function markAll() {
@@ -46,59 +60,412 @@ export default function NotificationsScreen() {
   }
 
   async function activatePush() {
-    setEnabling(true); setPushMessage('');
-    try { setPushMessage(await enablePush()); setPushEnabled(true); }
-    catch (reason) { setPushMessage(reason instanceof Error ? reason.message : 'No se pudo activar el push.'); }
-    finally { setEnabling(false); }
+    setEnabling(true);
+    setPushMessage('');
+    try {
+      setPushMessage(await enablePush());
+      setPushEnabled(true);
+    } catch (reason) {
+      setPushMessage(reason instanceof Error ? reason.message : 'No se pudieron activar las notificaciones.');
+    } finally {
+      setEnabling(false);
+    }
   }
 
   async function disablePush() {
-    setEnabling(true); setPushMessage('');
-    try { await api.updatePushConfiguration(false); setPushEnabled(false); setPushMessage('Avisos push pausados para la cuenta.'); }
-    catch (reason) { setPushMessage(reason instanceof Error ? reason.message : 'No se pudo pausar el push.'); }
-    finally { setEnabling(false); }
+    setEnabling(true);
+    setPushMessage('');
+    try {
+      await api.updatePushConfiguration(false);
+      setPushEnabled(false);
+      setPushMessage('Avisos push pausados para este dispositivo.');
+    } catch (reason) {
+      setPushMessage(reason instanceof Error ? reason.message : 'No se pudieron pausar las notificaciones.');
+    } finally {
+      setEnabling(false);
+    }
   }
 
-  const unread = items.filter((item) => !item.leida).length;
+  const unreadCount = items.filter((item) => !item.leida).length;
+
   return (
-    <AppShell title="Centro de avisos" subtitle="Cambios realizados por Alchify" unread={unread}>
-      <View style={styles.controls}>
-        <View style={styles.pushCopy}><Text style={styles.pushTitle}>Avisos aunque la app esté cerrada</Text><Text style={styles.muted}>El permiso sólo se solicita al pulsar el botón.</Text></View>
-        <PrimaryButton label={enabling ? 'Actualizando…' : pushEnabled ? 'Pausar push' : 'Activar push'} onPress={pushEnabled ? disablePush : activatePush} disabled={enabling} tone="quiet" />
+    <AppShell
+      title="Avisos"
+      subtitle="Actividad y reservas gestionadas por Alchify"
+      unread={unreadCount}
+      headerRight={
+        unreadCount > 0 ? (
+          <Pressable
+            onPress={markAll}
+            style={({ pressed }) => [styles.markAllBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Marcar todos los avisos como leídos"
+          >
+            <MaterialCommunityIcons name="check-all" size={16} color={colors.primary} style={{ marginRight: 4 }} />
+            <Text style={styles.markAllBtnText}>Marcar leídas</Text>
+          </Pressable>
+        ) : null
+      }
+    >
+      {/* Push Notification Banner */}
+      <SectionCard style={styles.pushCard}>
+        <View style={styles.pushCardInner}>
+          <View style={styles.pushIconWrap}>
+            <MaterialCommunityIcons
+              name={pushEnabled ? 'bell-check' : 'bell-ring-outline'}
+              size={22}
+              color={colors.primary}
+            />
+          </View>
+          <View style={styles.pushTextWrap}>
+            <Text style={styles.pushTitle}>
+              {pushEnabled ? 'Notificaciones activas' : 'Activar notificaciones'}
+            </Text>
+            <Text style={styles.pushSubtitle}>
+              {pushEnabled
+                ? 'Recibirás avisos inmediatos en este dispositivo con cada cambio en las reservas.'
+                : 'Recibe avisos aunque la app esté cerrada cuando haya nuevas reservas o cancelaciones.'}
+            </Text>
+          </View>
+          <PrimaryButton
+            label={enabling ? 'Guardando…' : pushEnabled ? 'Pausar' : 'Activar'}
+            size="sm"
+            tone={pushEnabled ? 'quiet' : 'primary'}
+            onPress={pushEnabled ? disablePush : activatePush}
+            disabled={enabling}
+          />
+        </View>
+      </SectionCard>
+
+      {pushMessage ? (
+        <CalloutBanner
+          title={pushMessage}
+          tone={pushEnabled ? 'success' : 'info'}
+          icon={pushEnabled ? 'check-circle' : 'information'}
+        />
+      ) : null}
+
+      {/* Unread Counter Bar */}
+      <View style={styles.listHeaderRow}>
+        <View style={styles.unreadTag}>
+          <Text style={styles.unreadTagText}>
+            {unreadCount === 0 ? 'Sin avisos pendientes' : `${unreadCount} ${unreadCount === 1 ? 'aviso nuevo' : 'avisos nuevos'}`}
+          </Text>
+        </View>
       </View>
-      {pushMessage ? <Text accessibilityLiveRegion="polite" style={styles.pushMessage}>{pushMessage}</Text> : null}
-      <View style={styles.listHeading}><Text style={styles.count}>{unread} sin leer</Text>{unread ? <Pressable onPress={markAll} style={styles.markAll}><Text style={styles.markAllText}>Marcar todas</Text></Pressable> : null}</View>
-      {loading ? <ScreenState loading title="Consultando avisos" message="Buscando cambios recientes del asistente." /> : error ? (
-        <ScreenState title="Avisos no disponibles" message={error} actionLabel="Reintentar" onAction={load} />
+
+      {/* Main Notification Content */}
+      {loading ? (
+        <ScreenState
+          loading
+          title="Consultando avisos"
+          message="Buscando la actividad más reciente del asistente..."
+        />
+      ) : error ? (
+        <ScreenState
+          title="Avisos no disponibles"
+          message={error}
+          actionLabel="Reintentar"
+          onAction={load}
+          icon="alert-circle-outline"
+        />
       ) : items.length === 0 ? (
-        <ScreenState title="Sin avisos todavía" message="Las nuevas reservas y cambios hechos por Alchify aparecerán aquí." />
-      ) : <View style={styles.list}>{items.map((item) => <NotificationRow key={item.id} item={item} onPress={() => open(item)} />)}</View>}
+        <ScreenState
+          title="Todo al día"
+          message="Las nuevas reservas y cancelaciones realizadas por el asistente Alchify aparecerán aquí."
+          icon="check-circle-outline"
+        />
+      ) : (
+        <View style={styles.notificationsList}>
+          {items.map((item, index) => (
+            <NotificationItemRow
+              key={item.id}
+              item={item}
+              isLast={index === items.length - 1}
+              onPress={() => open(item)}
+            />
+          ))}
+        </View>
+      )}
     </AppShell>
   );
 }
 
-function NotificationRow({ item, onPress }: { item: NotificationItem; onPress: () => void }) {
-  const data = item.datos;
-  const title = item.tipo === 'alta' ? 'Nueva reserva' : item.tipo === 'modificacion' ? 'Reserva modificada' : 'Reserva cancelada';
-  const tables = Array.isArray(data.mesa_ids) ? data.mesa_ids.map((id) => `M${id}`).join(' · ') : 'Sin mesas';
+// ==========================================
+// NOTIFICATION ITEM ROW
+// ==========================================
+
+function NotificationItemRow({
+  item,
+  isLast,
+  onPress,
+}: {
+  item: NotificationItem;
+  isLast: boolean;
+  onPress: () => void;
+}) {
+  const data = (item.datos || {}) as Record<string, any>;
+
+  const config = {
+    alta: {
+      title: 'Nueva reserva',
+      icon: 'calendar-plus' as const,
+      color: colors.success,
+      bg: colors.successBg,
+    },
+    modificacion: {
+      title: 'Reserva modificada',
+      icon: 'calendar-edit' as const,
+      color: colors.primary,
+      bg: colors.primarySubtle,
+    },
+    cancelacion: {
+      title: 'Reserva cancelada',
+      icon: 'calendar-remove' as const,
+      color: colors.danger,
+      bg: colors.dangerBg,
+    },
+  }[item.tipo] || {
+    title: 'Actualización',
+    icon: 'bell-outline' as const,
+    color: colors.muted,
+    bg: colors.surfaceSubtle,
+  };
+
+  const tablesDisplay = Array.isArray(data.mesa_ids) && data.mesa_ids.length > 0
+    ? data.mesa_ids.map((id: number) => `M${id}`).join(' + ')
+    : 'Asignación automática';
+
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !item.leida && styles.unread, pressed && styles.pressed]} accessibilityRole="link">
-      <View style={styles.iconWrap}><MaterialCommunityIcons name={item.tipo === 'alta' ? 'calendar-plus' : item.tipo === 'modificacion' ? 'calendar-edit' : 'calendar-remove'} size={23} color={item.leida ? colors.muted : colors.copper} /></View>
-      <View style={styles.body}>
-        <View style={styles.rowHead}><Text style={styles.title}>{title}</Text><Text style={styles.when}>{timeAgo(item.creada_en)}</Text></View>
-        <Text style={styles.name}>{String(data.nombre || 'Reserva')}</Text>
-        <Text style={styles.detail}>{String(data.telefono || '')} · {String(data.fecha || '')} {String(data.hora || '')} · {String(data.personas || '')} pax</Text>
-        <Text style={styles.detail}>Zona {String(data.ubicacion_id || '')} · {tables}</Text>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.notifRow,
+        !item.leida && styles.notifRowUnread,
+        isLast && styles.notifRowLast,
+        pressed && styles.notifRowPressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`${config.title} para ${data.nombre || 'cliente'}, ${timeAgo(item.creada_en)}`}
+    >
+      {/* Icon Badge */}
+      <View style={[styles.notifIconCircle, { backgroundColor: config.bg }]}>
+        <MaterialCommunityIcons name={config.icon} size={20} color={config.color} />
       </View>
-      {!item.leida ? <View style={styles.dot} accessibilityLabel="Sin leer" /> : null}
+
+      {/* Main Body */}
+      <View style={styles.notifBody}>
+        <View style={styles.notifHead}>
+          <Text style={[styles.notifTitle, !item.leida && styles.notifTitleUnread]}>
+            {config.title}
+          </Text>
+          <Text style={styles.notifTime}>{timeAgo(item.creada_en)}</Text>
+        </View>
+
+        <Text style={styles.notifGuestName} numberOfLines={1}>
+          {String(data.nombre || 'Reserva')}
+        </Text>
+
+        <View style={styles.notifMetaRow}>
+          <Text style={styles.notifMetaText}>
+            {String(data.personas || '2')} pax · {String(data.fecha || '')} {String(data.hora || '')}
+          </Text>
+          <Text style={styles.notifMetaDot}>·</Text>
+          <Text style={styles.notifMetaTables}>{tablesDisplay}</Text>
+        </View>
+
+        {data.telefono ? (
+          <Text style={styles.notifPhone}>{formatPhone(String(data.telefono))}</Text>
+        ) : null}
+      </View>
+
+      {/* Unread indicator dot */}
+      {!item.leida ? (
+        <View style={styles.unreadDot} accessibilityLabel="No leído" />
+      ) : (
+        <MaterialCommunityIcons name="chevron-right" size={20} color={colors.mutedLight} />
+      )}
     </Pressable>
   );
 }
 
+// ==========================================
+// STYLES
+// ==========================================
+
 const styles = StyleSheet.create({
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.lg, flexWrap: 'wrap', borderTopWidth: 2, borderTopColor: colors.charcoal, borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: spacing.lg },
-  pushCopy: { flex: 1, minWidth: 220 }, pushTitle: { color: colors.ink, fontWeight: '900', fontSize: 16 }, muted: { color: colors.muted, fontSize: 13, marginTop: spacing.xs }, pushMessage: { color: colors.copperDark, marginTop: spacing.md, fontWeight: '700' },
-  listHeading: { minHeight: 58, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line }, count: { color: colors.ink, fontWeight: '900' }, markAll: { marginLeft: 'auto', minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: spacing.md }, markAllText: { color: colors.copperDark, fontWeight: '900' },
-  list: { borderTopWidth: 1, borderTopColor: colors.line }, row: { minHeight: 118, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line }, unread: { backgroundColor: '#FFF9ED' }, pressed: { backgroundColor: colors.ivoryDeep },
-  iconWrap: { width: touchTarget, height: touchTarget, borderRadius: radius.pill, backgroundColor: colors.ivoryDeep, alignItems: 'center', justifyContent: 'center' }, body: { flex: 1, gap: spacing.xs }, rowHead: { flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between' }, title: { color: colors.ink, fontWeight: '900' }, when: { color: colors.muted, fontSize: 12 }, name: { color: colors.ink, fontSize: 16, fontWeight: '700' }, detail: { color: colors.muted, fontSize: 13, lineHeight: 18 }, dot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.copper, marginTop: spacing.sm },
+  pressed: {
+    opacity: 0.75,
+  },
+
+  // Mark all button
+  markAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  markAllBtnText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+
+  // Push Card
+  pushCard: {
+    marginBottom: spacing.md,
+  },
+  pushCardInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    flexWrap: 'wrap',
+  },
+  pushIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pushTextWrap: {
+    flex: 1,
+    minWidth: 200,
+    gap: 2,
+  },
+  pushTitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  pushSubtitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.muted,
+    lineHeight: 18,
+  },
+
+  // Unread Header Tag
+  listHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.xs,
+  },
+  unreadTag: {
+    paddingHorizontal: spacing.xs,
+  },
+  unreadTagText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.inkSecondary,
+  },
+
+  // Notifications List & Rows
+  notificationsList: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    overflow: 'hidden',
+    ...shadows.sm,
+  },
+  notifRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.lineSubtle,
+    backgroundColor: colors.surface,
+    gap: spacing.md,
+  },
+  notifRowUnread: {
+    backgroundColor: '#FCFAF5',
+  },
+  notifRowLast: {
+    borderBottomWidth: 0,
+  },
+  notifRowPressed: {
+    backgroundColor: colors.surfaceHighlight,
+  },
+  notifIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifBody: {
+    flex: 1,
+    gap: 2,
+  },
+  notifHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  notifTitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+  },
+  notifTitleUnread: {
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  notifTime: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  notifGuestName: {
+    fontFamily: typography.fontFamily,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  notifMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexWrap: 'wrap',
+  },
+  notifMetaText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.inkSecondary,
+  },
+  notifMetaTables: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  notifMetaDot: {
+    color: colors.mutedLight,
+    fontSize: 11,
+  },
+  notifPhone: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.muted,
+    fontVariant: ['tabular-nums'],
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+  },
 });

@@ -1,26 +1,76 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
-import { Field, PrimaryButton, ScreenState } from '@/components/ui';
+import {
+  CalloutBanner,
+  Field,
+  NumberStepper,
+  PrimaryButton,
+  ScreenState,
+  SectionCard,
+  SegmentedControl,
+  StatusBadge,
+} from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { localIsoDate } from '@/lib/dates';
+import {
+  addDays,
+  formatPhone,
+  formatStartEnd,
+  friendlyDate,
+  isToday,
+  isTomorrow,
+  localIsoDate,
+} from '@/lib/dates';
 import { validateReservation } from '@/lib/reservation-validation';
-import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
+import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 import type { Location, Reservation, ReservationInput, TableAvailability } from '@/types/api';
 
+const QUICK_TIME_SLOTS = [
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '20:30',
+  '21:00',
+  '21:30',
+  '22:00',
+];
+
 const initialInput = (date?: string): ReservationInput => ({
-  fecha: date || localIsoDate(), hora: '14:00', personas: 2, nombre: '', telefono: '', ubicacion_id: '1',
-  modo_asignacion: 'automatica', mesa_ids: [], notificar: false,
+  fecha: date || localIsoDate(),
+  hora: '14:00',
+  personas: 2,
+  nombre: '',
+  telefono: '',
+  ubicacion_id: '1',
+  modo_asignacion: 'automatica',
+  mesa_ids: [],
+  notificar: false,
 });
 
 export default function ReservationScreen() {
   const params = useLocalSearchParams<{ id?: string; mode?: string; date?: string }>();
   const id = params.id ? Number(params.id) : undefined;
   const router = useRouter();
+  const dateInputRef = useRef<any>(null);
+
   const [reservation, setReservation] = useState<Reservation | null>(null);
+  const [isEditing, setIsEditing] = useState(Boolean(params.mode === 'edit' || !id));
   const [input, setInput] = useState<ReservationInput>(() => initialInput(params.date));
   const [locations, setLocations] = useState<Location[]>([]);
   const [tables, setTables] = useState<TableAvailability[]>([]);
@@ -30,177 +80,1102 @@ export default function ReservationScreen() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  // Load reservation & locations
   const load = useCallback(async () => {
-    setLoading(true); setError('');
+    setLoading(true);
+    setError('');
     try {
-      const [configured, detail] = await Promise.all([api.locations(), id ? api.reservation(id) : Promise.resolve(null)]);
+      const [configured, detail] = await Promise.all([
+        api.locations(),
+        id ? api.reservation(id) : Promise.resolve(null),
+      ]);
       setLocations(configured);
       if (detail) {
         setReservation(detail);
         setInput({
-          fecha: detail.fecha_local, hora: detail.hora_local, personas: detail.personas, nombre: detail.nombre,
-          telefono: detail.telefono, ubicacion_id: detail.ubicacion.id, modo_asignacion: detail.modo_asignacion,
-          mesa_ids: detail.mesas.map((table) => table.id), notificar: false,
+          fecha: detail.fecha_local,
+          hora: detail.hora_local,
+          personas: detail.personas,
+          nombre: detail.nombre,
+          telefono: detail.telefono,
+          ubicacion_id: detail.ubicacion.id,
+          modo_asignacion: detail.modo_asignacion,
+          mesa_ids: detail.mesas.map((table) => table.id),
+          notificar: false,
         });
+        if (!params.mode && detail.estado !== 'confirmada') {
+          setIsEditing(false);
+        }
       }
-    } catch (reason) { setError(messageOf(reason)); } finally { setLoading(false); }
-  }, [id]);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'No se pudo cargar la reserva.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id, params.mode]);
 
-  useEffect(() => { const timer = setTimeout(load, 0); return () => clearTimeout(timer); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Load availability when manual assignment is active
   useEffect(() => {
     if (input.modo_asignacion !== 'manual' || !input.fecha || !input.hora || !input.ubicacion_id) return;
     let active = true;
     const timer = setTimeout(() => {
       setAvailabilityLoading(true);
-      api.tableAvailability(input.fecha, input.hora, input.ubicacion_id, id)
-        .then((result) => { if (active) setTables(result.mesas); })
-        .catch((reason) => { if (active) setError(messageOf(reason)); })
-        .finally(() => { if (active) setAvailabilityLoading(false); });
-    }, 0);
-    return () => { active = false; clearTimeout(timer); };
+      api
+        .tableAvailability(input.fecha, input.hora, input.ubicacion_id, id)
+        .then((result) => {
+          if (active) setTables(result.mesas);
+        })
+        .catch((reason) => {
+          if (active) setError(reason instanceof ApiError ? reason.message : 'Error al consultar mesas.');
+        })
+        .finally(() => {
+          if (active) setAvailabilityLoading(false);
+        });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [id, input.fecha, input.hora, input.modo_asignacion, input.ubicacion_id]);
 
-  const capacity = useMemo(() => tables.filter((table) => input.mesa_ids.includes(table.id)).reduce((sum, table) => sum + table.capacidad, 0), [input.mesa_ids, tables]);
-  const deficit = input.modo_asignacion === 'manual' ? capacity - input.personas : 0;
-  const locked = reservation?.estado !== 'confirmada' && Boolean(reservation);
+  const assignedCapacity = useMemo(
+    () =>
+      tables
+        .filter((table) => input.mesa_ids.includes(table.id))
+        .reduce((sum, table) => sum + table.capacidad, 0),
+    [input.mesa_ids, tables]
+  );
+  const capacityDeficit = input.modo_asignacion === 'manual' ? assignedCapacity - input.personas : 0;
 
+  // Persist / Save reservation
   async function persist(force = false) {
-    setError(''); setSuccess('');
+    setError('');
+    setSuccess('');
     const validation = validateReservation(input);
-    if (validation) { setError(validation); return; }
-    if (deficit < 0 && !force) {
-      if (Platform.OS === 'web') {
-        if (globalThis.confirm(`Faltan ${Math.abs(deficit)} plazas. ¿Guardar igualmente?`)) return persist(true);
-        return;
-      }
-      Alert.alert('Capacidad insuficiente', `Faltan ${Math.abs(deficit)} plazas. La reserva puede guardarse igualmente.`, [
-        { text: 'Revisar', style: 'cancel' }, { text: 'Guardar con déficit', onPress: () => persist(true) },
-      ]);
+    if (validation) {
+      setError(validation);
       return;
     }
+
+    if (capacityDeficit < 0 && !force) {
+      if (Platform.OS === 'web') {
+        if (globalThis.confirm(`Faltan ${Math.abs(capacityDeficit)} plazas según las mesas elegidas. ¿Guardar igualmente?`)) {
+          return persist(true);
+        }
+        return;
+      }
+      Alert.alert(
+        'Capacidad inferior',
+        `Faltan ${Math.abs(capacityDeficit)} plazas. Puedes guardar la asignación igualmente.`,
+        [
+          { text: 'Revisar', style: 'cancel' },
+          { text: 'Guardar con déficit', onPress: () => persist(true) },
+        ]
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       const saved = id ? await api.updateReservation(id, input) : await api.createReservation(input);
       setReservation(saved);
-      setSuccess(saved.aviso_cliente?.solicitado && !saved.aviso_cliente.aceptado
-        ? 'Reserva guardada. El aviso al cliente no pudo enviarse.'
-        : 'Reserva guardada correctamente.');
-      if (!id) router.replace({ pathname: '/reserva', params: { id: String(saved.id) } });
-    } catch (reason) { setError(messageOf(reason)); } finally { setSaving(false); }
+      setSuccess(
+        saved.aviso_cliente?.solicitado && !saved.aviso_cliente.aceptado
+          ? 'Reserva guardada. El aviso al cliente no pudo entregarse.'
+          : 'Reserva guardada correctamente.'
+      );
+      setIsEditing(false);
+      if (!id) {
+        router.replace({ pathname: '/reserva', params: { id: String(saved.id) } });
+      }
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'No se pudo guardar la reserva.');
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function cancel() {
+  // Cancel reservation
+  function handleCancel() {
     if (!id) return;
     const execute = async () => {
       setSaving(true);
-      try { setReservation(await api.cancelReservation(id, input.notificar)); setSuccess('Reserva cancelada.'); }
-      catch (reason) { setError(messageOf(reason)); } finally { setSaving(false); }
+      try {
+        const updated = await api.cancelReservation(id, input.notificar);
+        setReservation(updated);
+        setSuccess('Reserva cancelada correctamente.');
+        setIsEditing(false);
+      } catch (reason) {
+        setError(reason instanceof ApiError ? reason.message : 'No se pudo cancelar la reserva.');
+      } finally {
+        setSaving(false);
+      }
     };
-    if (Platform.OS === 'web') { if (globalThis.confirm('¿Cancelar la reserva y liberar sus mesas?')) execute(); return; }
-    Alert.alert('Cancelar reserva', 'La reserva dejará de ocupar sus mesas. Esta acción no la elimina del historial.', [
+
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm('¿Cancelar la reserva y liberar sus mesas?')) execute();
+      return;
+    }
+    Alert.alert('Cancelar reserva', 'La reserva dejará de ocupar mesas y pasará al historial.', [
       { text: 'Volver', style: 'cancel' },
       { text: 'Cancelar reserva', style: 'destructive', onPress: execute },
     ]);
   }
 
-  function finish() {
+  // Finish reservation (liberar mesas)
+  function handleFinish() {
     if (!id) return;
     const execute = async () => {
       setSaving(true);
-      try { setReservation(await api.finishReservation(id)); setSuccess('Reserva finalizada; mesas liberadas.'); }
-      catch (reason) { setError(messageOf(reason)); } finally { setSaving(false); }
+      try {
+        const updated = await api.finishReservation(id);
+        setReservation(updated);
+        setSuccess('Reserva finalizada y mesas liberadas.');
+        setIsEditing(false);
+      } catch (reason) {
+        setError(reason instanceof ApiError ? reason.message : 'No se pudo finalizar la reserva.');
+      } finally {
+        setSaving(false);
+      }
     };
-    if (Platform.OS === 'web') { if (globalThis.confirm('¿Finalizar ahora y liberar las mesas?')) execute(); return; }
-    Alert.alert('Finalizar ahora', 'Las mesas quedarán libres desde este momento.', [
+
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm('¿Finalizar servicio ahora y liberar las mesas?')) execute();
+      return;
+    }
+    Alert.alert('Finalizar reserva', 'Las mesas quedarán libres inmediatamente.', [
       { text: 'Volver', style: 'cancel' },
       { text: 'Finalizar', onPress: execute },
     ]);
   }
 
-  if (loading) return <AppShell title={id ? 'Reserva' : 'Nueva reserva'}><ScreenState loading title="Abriendo reserva" message="Consultando los datos y las mesas." /></AppShell>;
-  if (error && id && !reservation) return <AppShell title="Reserva"><ScreenState title="No se puede abrir" message={error} actionLabel="Reintentar" onAction={load} /></AppShell>;
+  // Quick Action: Call phone
+  function handleCall(phone: string) {
+    Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`).catch(() => undefined);
+  }
 
-  return (
-    <AppShell title={id ? reservation?.nombre || 'Reserva' : 'Nueva reserva'} subtitle={reservation ? `${reservation.fecha_local} · ${reservation.hora_local} · ${reservation.estado}` : 'Alta manual desde la aplicación'}>
-      <Pressable onPress={() => router.navigate('/agenda')} style={styles.back} accessibilityRole="link"><MaterialCommunityIcons name="arrow-left" size={21} color={colors.ink} /><Text style={styles.backText}>Volver a agenda</Text></Pressable>
-      {locked ? <View style={styles.notice}><Text style={styles.noticeTitle}>Reserva {reservation?.estado}</Text><Text style={styles.noticeText}>Se conserva como histórico y ya no admite cambios.</Text></View> : null}
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {success ? <Text accessibilityLiveRegion="polite" style={styles.success}>{success}</Text> : null}
+  // Quick Action: WhatsApp
+  function handleWhatsApp(phone: string, name: string) {
+    const cleaned = phone.replace(/\D/g, '');
+    const fullNumber = cleaned.startsWith('34') ? cleaned : `34${cleaned}`;
+    const text = encodeURIComponent(`Hola ${name}, te escribimos de Alchi Burger sobre tu reserva.`);
+    Linking.openURL(`https://wa.me/${fullNumber}?text=${text}`).catch(() => undefined);
+  }
 
-      <View style={styles.formGrid}>
-        <View style={styles.formColumn}>
-          <Section title="Cliente">
-            <Field label="Nombre" value={input.nombre} onChangeText={(nombre) => setInput({ ...input, nombre })} editable={!locked} />
-            <Field label="Teléfono" value={input.telefono} onChangeText={(telefono) => setInput({ ...input, telefono })} keyboardType="phone-pad" editable={!locked} />
-          </Section>
-          <Section title="Servicio">
-            <View style={styles.fieldRow}>
-              <View style={styles.flex}><Field label="Fecha (AAAA-MM-DD)" value={input.fecha} onChangeText={(fecha) => setInput({ ...input, fecha })} editable={!locked} /></View>
-              <View style={styles.flex}><Field label="Hora (HH:MM)" value={input.hora} onChangeText={(hora) => setInput({ ...input, hora })} editable={!locked} /></View>
+  const handleOpenCalendar = () => {
+    if (Platform.OS === 'web' && dateInputRef.current) {
+      try {
+        if (typeof dateInputRef.current.showPicker === 'function') {
+          dateInputRef.current.showPicker();
+        } else {
+          dateInputRef.current.focus();
+          dateInputRef.current.click();
+        }
+      } catch (err) {
+        console.error('Error opening date picker:', err);
+      }
+    }
+  };
+
+  if (loading) {
+    return (
+      <AppShell title={id ? 'Reserva' : 'Nueva reserva'} backAction={() => router.navigate('/agenda')}>
+        <ScreenState
+          loading
+          title="Abriendo reserva"
+          message="Consultando los detalles y la disponibilidad de mesas..."
+        />
+      </AppShell>
+    );
+  }
+
+  if (error && id && !reservation) {
+    return (
+      <AppShell title="Reserva" backAction={() => router.navigate('/agenda')}>
+        <ScreenState
+          title="No se puede abrir la reserva"
+          message={error}
+          actionLabel="Reintentar"
+          onAction={load}
+          icon="alert-circle-outline"
+        />
+      </AppShell>
+    );
+  }
+
+  // -------------------------------------------------------------
+  // VIEW 1: READ-ONLY DETAIL CARD (FICHA DE RESERVA)
+  // -------------------------------------------------------------
+  if (reservation && !isEditing) {
+    const tableText =
+      reservation.mesas && reservation.mesas.length > 0
+        ? reservation.mesas.map((m) => `Mesa ${m.id} (${m.capacidad}p)`).join(' + ')
+        : 'Sin mesa asignada';
+
+    const timeRangeDisplay = formatStartEnd(
+      reservation.inicio,
+      reservation.fin,
+      reservation.hora_local
+    );
+
+    return (
+      <AppShell
+        title={reservation.nombre}
+        subtitle={`${friendlyDate(reservation.fecha_local)} · Horario: ${timeRangeDisplay}`}
+        backAction={() => router.navigate('/agenda')}
+        headerRight={<StatusBadge status={reservation.estado} />}
+      >
+        {/* Status Callout for Cancelled/Finished */}
+        {reservation.estado === 'cancelada' ? (
+          <CalloutBanner
+            tone="danger"
+            title="Reserva cancelada"
+            message="Esta reserva está en el historial y sus mesas han sido liberadas."
+            icon="close-circle-outline"
+          />
+        ) : reservation.estado === 'finalizada' ? (
+          <CalloutBanner
+            tone="info"
+            title="Reserva finalizada"
+            message="El servicio de esta reserva ha concluido."
+            icon="clock-check-outline"
+          />
+        ) : null}
+
+        {error ? <CalloutBanner tone="danger" title={error} /> : null}
+        {success ? <CalloutBanner tone="success" title={success} /> : null}
+
+        {/* Ficha Card */}
+        <SectionCard title="Datos de la reserva">
+          <View style={styles.fichaGrid}>
+            {/* Horario inicio y fin desde la API */}
+            <View style={styles.fichaItem}>
+              <View style={styles.fichaIconWrap}>
+                <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={styles.fichaLabel}>Horario de reserva</Text>
+                <Text style={styles.fichaValue}>{timeRangeDisplay}</Text>
+              </View>
             </View>
-            <Field label="Comensales" value={String(input.personas)} onChangeText={(value) => setInput({ ...input, personas: Math.max(1, Number(value.replace(/\D/g, '')) || 1) })} keyboardType="number-pad" editable={!locked} />
-            <Text style={styles.label}>Ubicación</Text>
-            <View style={styles.options}>{locations.map((location) => <Choice key={location.id} label={location.nombre} active={input.ubicacion_id === location.id} disabled={locked} onPress={() => setInput({ ...input, ubicacion_id: location.id, mesa_ids: [] })} />)}</View>
-          </Section>
+
+            {/* Personas */}
+            <View style={styles.fichaItem}>
+              <View style={styles.fichaIconWrap}>
+                <MaterialCommunityIcons name="account-group-outline" size={20} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={styles.fichaLabel}>Comensales</Text>
+                <Text style={styles.fichaValue}>
+                  {reservation.personas} {reservation.personas === 1 ? 'persona' : 'personas'}
+                </Text>
+              </View>
+            </View>
+
+            {/* Zona */}
+            <View style={styles.fichaItem}>
+              <View style={styles.fichaIconWrap}>
+                <MaterialCommunityIcons name="map-marker-outline" size={20} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={styles.fichaLabel}>Ubicación</Text>
+                <Text style={styles.fichaValue}>{reservation.ubicacion?.nombre || 'Comedor'}</Text>
+              </View>
+            </View>
+
+            {/* Mesas Reales */}
+            <View style={styles.fichaItem}>
+              <View style={styles.fichaIconWrap}>
+                <MaterialCommunityIcons name="silverware-fork-knife" size={20} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={styles.fichaLabel}>Mesas asignadas</Text>
+                <Text style={styles.fichaValue}>{tableText}</Text>
+              </View>
+            </View>
+
+            {/* Teléfono y Acciones de Contacto */}
+            <View style={styles.fichaItemFull}>
+              <View style={styles.fichaIconWrap}>
+                <MaterialCommunityIcons name="phone-outline" size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fichaLabel}>Teléfono de contacto</Text>
+                <Text style={styles.fichaPhone}>{formatPhone(reservation.telefono)}</Text>
+              </View>
+
+              {/* Quick Communication Actions */}
+              <View style={styles.contactActions}>
+                <Pressable
+                  onPress={() => handleCall(reservation.telefono)}
+                  style={({ pressed }) => [styles.contactBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Llamar al cliente"
+                >
+                  <MaterialCommunityIcons name="phone" size={18} color={colors.primary} />
+                  <Text style={styles.contactBtnText}>Llamar</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => handleWhatsApp(reservation.telefono, reservation.nombre)}
+                  style={({ pressed }) => [styles.contactBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Abrir chat de WhatsApp"
+                >
+                  <MaterialCommunityIcons name="whatsapp" size={18} color="#25D366" />
+                  <Text style={styles.contactBtnText}>WhatsApp</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </SectionCard>
+
+        {/* Operational Actions for active bookings */}
+        {reservation.estado === 'confirmada' ? (
+          <View style={styles.actionsBar}>
+            <PrimaryButton
+              label="Editar reserva"
+              icon="pencil-outline"
+              onPress={() => setIsEditing(true)}
+              style={{ flex: 1 }}
+            />
+            <PrimaryButton
+              label="Finalizar ahora"
+              icon="clock-check-outline"
+              tone="secondary"
+              onPress={handleFinish}
+              disabled={saving}
+            />
+            <PrimaryButton
+              label="Cancelar"
+              icon="close"
+              tone="danger"
+              onPress={handleCancel}
+              disabled={saving}
+            />
+          </View>
+        ) : null}
+      </AppShell>
+    );
+  }
+
+  // -------------------------------------------------------------
+  // VIEW 2: FAST CREATION & EDITING FORM
+  // -------------------------------------------------------------
+  return (
+    <AppShell
+      title={id ? 'Editar reserva' : 'Nueva reserva'}
+      subtitle={id ? `Modificando reserva de ${input.nombre || 'cliente'}` : 'Alta rápida de mesa en sala'}
+      backAction={() => {
+        if (id) {
+          setIsEditing(false);
+        } else {
+          router.navigate('/agenda');
+        }
+      }}
+    >
+      {error ? <CalloutBanner tone="danger" title={error} /> : null}
+      {success ? <CalloutBanner tone="success" title={success} /> : null}
+
+      <View style={styles.formLayout}>
+        {/* Columna 1: Cliente & Comensales */}
+        <View style={styles.formCol}>
+          <SectionCard title="Cliente">
+            <Field
+              label="Nombre del cliente"
+              placeholder="Ej. Carmen Navarro"
+              value={input.nombre}
+              onChangeText={(nombre) => setInput({ ...input, nombre })}
+              autoCapitalize="words"
+              autoComplete="name"
+              icon="account-outline"
+              onClear={() => setInput({ ...input, nombre: '' })}
+            />
+
+            <Field
+              label="Teléfono de contacto"
+              placeholder="Ej. 684 633 443"
+              value={input.telefono}
+              onChangeText={(telefono) => setInput({ ...input, telefono })}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              icon="phone-outline"
+              onClear={() => setInput({ ...input, telefono: '' })}
+            />
+
+            <NumberStepper
+              label="Número de comensales"
+              value={input.personas}
+              onChange={(personas) => setInput({ ...input, personas })}
+            />
+          </SectionCard>
+
+          <SectionCard title="Ubicación">
+            <SegmentedControl
+              options={locations.map((loc) => ({
+                value: loc.id,
+                label: loc.nombre,
+                icon: (loc.nombre.toLowerCase().includes('terraza') ? 'umbrella-beach-outline' : 'table-chair') as any,
+              }))}
+              selected={input.ubicacion_id}
+              onSelect={(ubicacion_id) => setInput({ ...input, ubicacion_id, mesa_ids: [] })}
+            />
+          </SectionCard>
         </View>
 
-        <View style={styles.formColumn}>
-          <Section title="Mesas">
-            <View style={styles.options}>
-              <Choice label="Automática" active={input.modo_asignacion === 'automatica'} disabled={locked} onPress={() => { setTables([]); setInput({ ...input, modo_asignacion: 'automatica', mesa_ids: [] }); }} />
-              <Choice label="Manual" active={input.modo_asignacion === 'manual'} disabled={locked} onPress={() => setInput({ ...input, modo_asignacion: 'manual' })} />
+        {/* Columna 2: Fecha, Hora y Mesas */}
+        <View style={styles.formCol}>
+          <SectionCard title="Fecha y Hora">
+            {/* Quick Date Presets */}
+            <Text style={styles.fieldLabel}>Fecha de la reserva</Text>
+            <View style={styles.quickDateRow}>
+              <Pressable
+                onPress={() => setInput({ ...input, fecha: localIsoDate() })}
+                style={[styles.quickDateBtn, isToday(input.fecha) && styles.quickDateBtnActive]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.quickDateBtnText, isToday(input.fecha) && styles.quickDateBtnTextActive]}>
+                  Hoy
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setInput({ ...input, fecha: addDays(localIsoDate(), 1) })}
+                style={[styles.quickDateBtn, isTomorrow(input.fecha) && styles.quickDateBtnActive]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.quickDateBtnText, isTomorrow(input.fecha) && styles.quickDateBtnTextActive]}>
+                  Mañana
+                </Text>
+              </Pressable>
+
+              <View style={styles.calendarTriggerWrapper}>
+                <View
+                  style={[
+                    styles.calendarTriggerBtn,
+                    !isToday(input.fecha) && !isTomorrow(input.fecha) && styles.quickDateBtnActive,
+                  ]}
+                  pointerEvents="none"
+                >
+                  <MaterialCommunityIcons
+                    name="calendar-month-outline"
+                    size={18}
+                    color={!isToday(input.fecha) && !isTomorrow(input.fecha) ? colors.white : colors.inkSecondary}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text
+                    style={[
+                      styles.quickDateBtnText,
+                      !isToday(input.fecha) && !isTomorrow(input.fecha) && styles.quickDateBtnTextActive,
+                    ]}
+                  >
+                    {!isToday(input.fecha) && !isTomorrow(input.fecha) ? input.fecha : 'Elegir fecha'}
+                  </Text>
+                </View>
+
+                {Platform.OS === 'web' ? (
+                  <input
+                    ref={dateInputRef}
+                    type="date"
+                    value={input.fecha}
+                    min={localIsoDate()}
+                    onChange={(e) => {
+                      if (e.target.value) setInput({ ...input, fecha: e.target.value });
+                    }}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as any).showPicker?.();
+                      } catch (_) {}
+                    }}
+                    tabIndex={0}
+                    aria-label="Abrir calendario"
+                    style={styles.hiddenNativeInput as any}
+                  />
+                ) : (
+                  <Pressable
+                    onPress={handleOpenCalendar}
+                    style={styles.calendarOverlayPressable}
+                    accessibilityRole="button"
+                    accessibilityLabel="Abrir calendario"
+                  />
+                )}
+              </View>
             </View>
-            {input.modo_asignacion === 'manual' ? (
-              availabilityLoading ? <Text style={styles.muted}>Comprobando mesas…</Text> : (
-                <>
-                  <View style={styles.tableGrid}>{tables.map((table) => (
-                    <TableChoice key={table.id} table={table} selected={input.mesa_ids.includes(table.id)} disabled={locked} onPress={() => setInput({ ...input, mesa_ids: toggle(input.mesa_ids, table.id) })} />
-                  ))}</View>
-                  <View style={[styles.capacity, deficit < 0 && styles.capacityWarning]}>
-                    <Text style={styles.capacityStrong}>{capacity} plazas asignadas</Text>
-                    <Text style={deficit < 0 ? styles.warningText : styles.muted}>{deficit >= 0 ? `${deficit} libres` : `Faltan ${Math.abs(deficit)}`}</Text>
+
+            {/* Time Slot Selector */}
+            <Text style={[styles.fieldLabel, { marginTop: spacing.md }]}>Hora de llegada</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeSlotRow}>
+              {QUICK_TIME_SLOTS.map((slot) => {
+                const isSelected = input.hora === slot;
+                return (
+                  <Pressable
+                    key={slot}
+                    onPress={() => setInput({ ...input, hora: slot })}
+                    style={[styles.timeSlotChip, isSelected && styles.timeSlotChipActive]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.timeSlotText, isSelected && styles.timeSlotTextActive]}>
+                      {slot}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </SectionCard>
+
+          <SectionCard title="Asignación de Mesa">
+            <View style={styles.assignmentModes}>
+              {/* Option 1: Automática (Recomendada) */}
+              <Pressable
+                onPress={() => {
+                  setTables([]);
+                  setInput({ ...input, modo_asignacion: 'automatica', mesa_ids: [] });
+                }}
+                style={[
+                  styles.assignmentCard,
+                  input.modo_asignacion === 'automatica' && styles.assignmentCardActive,
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: input.modo_asignacion === 'automatica' }}
+              >
+                <View style={styles.assignmentHead}>
+                  <MaterialCommunityIcons
+                    name="magic-staff"
+                    size={20}
+                    color={input.modo_asignacion === 'automatica' ? colors.primary : colors.inkSecondary}
+                  />
+                  <Text style={styles.assignmentTitle}>Asignación automática</Text>
+                  <View style={styles.recommendedBadge}>
+                    <Text style={styles.recommendedBadgeText}>Recomendado</Text>
                   </View>
-                </>
-              )
-            ) : <Text style={styles.muted}>Alchify elegirá la combinación disponible con menor exceso de capacidad.</Text>}
-          </Section>
-          <Section title="Aviso al cliente">
-            <View style={styles.switchRow}><View style={styles.flex}><Text style={styles.switchTitle}>Enviar confirmación</Text><Text style={styles.muted}>WhatsApp o SMS según la configuración del backend.</Text></View><Switch value={input.notificar} onValueChange={(notificar) => setInput({ ...input, notificar })} disabled={locked} trackColor={{ true: colors.copper }} /></View>
-          </Section>
+                </View>
+                <Text style={styles.assignmentDesc}>
+                  Alchify elegirá la combinación óptima de mesas según disponibilidad y comensales.
+                </Text>
+              </Pressable>
+
+              {/* Option 2: Manual */}
+              <Pressable
+                onPress={() => setInput({ ...input, modo_asignacion: 'manual' })}
+                style={[
+                  styles.assignmentCard,
+                  input.modo_asignacion === 'manual' && styles.assignmentCardActive,
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: input.modo_asignacion === 'manual' }}
+              >
+                <View style={styles.assignmentHead}>
+                  <MaterialCommunityIcons
+                    name="hand-pointing-right"
+                    size={20}
+                    color={input.modo_asignacion === 'manual' ? colors.primary : colors.inkSecondary}
+                  />
+                  <Text style={styles.assignmentTitle}>Elegir manualmente</Text>
+                </View>
+                <Text style={styles.assignmentDesc}>
+                  Selecciona mesas específicas para la reserva en sala.
+                </Text>
+
+                {input.modo_asignacion === 'manual' ? (
+                  <View style={styles.manualTableGrid}>
+                    {availabilityLoading ? (
+                      <Text style={styles.availabilityLoadingText}>Comprobando disponibilidad de mesas…</Text>
+                    ) : tables.length === 0 ? (
+                      <Text style={styles.availabilityLoadingText}>No hay mesas configuradas en esta zona.</Text>
+                    ) : (
+                      <>
+                        <View style={styles.tablesWrap}>
+                          {tables.map((table) => {
+                            const isSelected = input.mesa_ids.includes(table.id);
+                            const isUnavailable = !table.disponible && !isSelected;
+
+                            return (
+                              <Pressable
+                                key={table.id}
+                                disabled={isUnavailable}
+                                onPress={() =>
+                                  setInput({
+                                    ...input,
+                                    mesa_ids: isSelected
+                                      ? input.mesa_ids.filter((id) => id !== table.id)
+                                      : [...input.mesa_ids, table.id],
+                                  })
+                                }
+                                style={[
+                                  styles.tableItem,
+                                  isSelected && styles.tableItemSelected,
+                                  isUnavailable && styles.tableItemUnavailable,
+                                ]}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked: isSelected, disabled: isUnavailable }}
+                              >
+                                <Text style={[styles.tableName, isSelected && styles.tableNameSelected]}>
+                                  Mesa {table.id}
+                                </Text>
+                                <Text style={[styles.tableCapacity, isSelected && styles.tableNameSelected]}>
+                                  {table.capacidad} plazas
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.tableStatus,
+                                    isSelected
+                                      ? styles.tableStatusSelected
+                                      : isUnavailable
+                                      ? styles.tableStatusUnavailable
+                                      : styles.tableStatusAvailable,
+                                  ]}
+                                >
+                                  {isSelected ? 'Elegida' : isUnavailable ? 'Ocupada' : 'Libre'}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+
+                        {/* Capacity balance */}
+                        <View style={[styles.capacityBar, capacityDeficit < 0 && styles.capacityBarWarning]}>
+                          <Text style={styles.capacityBarText}>
+                            {assignedCapacity} plazas para {input.personas} comensales
+                          </Text>
+                          <Text
+                            style={[
+                              styles.capacityBarSub,
+                              capacityDeficit < 0 ? styles.capacityDeficitText : styles.capacityOkText,
+                            ]}
+                          >
+                            {capacityDeficit >= 0
+                              ? `${capacityDeficit} plazas libres`
+                              : `Faltan ${Math.abs(capacityDeficit)} plazas`}
+                          </Text>
+                        </View>
+                      </>
+                    )}
+                  </View>
+                ) : null}
+              </Pressable>
+            </View>
+          </SectionCard>
+
+          {/* Notificación al cliente */}
+          <SectionCard>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, paddingRight: spacing.md }}>
+                <Text style={styles.switchTitle}>Enviar confirmación al cliente</Text>
+                <Text style={styles.switchSubtitle}>
+                  El cliente recibirá los datos de su reserva por el canal configurado (WhatsApp / SMS).
+                </Text>
+              </View>
+              <Switch
+                value={input.notificar}
+                onValueChange={(notificar) => setInput({ ...input, notificar })}
+                trackColor={{ false: colors.lineStrong, true: colors.primary }}
+                thumbColor={colors.white}
+              />
+            </View>
+          </SectionCard>
         </View>
       </View>
 
-      {!locked ? <View style={styles.actions}><PrimaryButton label={saving ? 'Guardando…' : 'Guardar reserva'} onPress={() => persist()} disabled={saving} />{id ? <><PrimaryButton label="Finalizar ahora" onPress={finish} tone="quiet" disabled={saving} /><PrimaryButton label="Cancelar reserva" onPress={cancel} tone="danger" disabled={saving} /></> : null}</View> : null}
+      {/* Sticky Bottom Actions Bar */}
+      <View style={styles.footerActionWrap}>
+        <PrimaryButton
+          label={saving ? 'Guardando reserva…' : id ? 'Guardar cambios' : 'Guardar reserva'}
+          icon="check"
+          size="lg"
+          onPress={() => persist()}
+          disabled={saving || !input.nombre.trim() || !input.telefono.trim()}
+          loading={saving}
+          style={styles.saveMainBtn}
+        />
+        {id ? (
+          <PrimaryButton
+            label="Descartar cambios"
+            tone="quiet"
+            size="lg"
+            onPress={() => setIsEditing(false)}
+            disabled={saving}
+          />
+        ) : null}
+      </View>
     </AppShell>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
-}
-function Choice({ label, active, disabled, onPress }: { label: string; active: boolean; disabled?: boolean; onPress: () => void }) {
-  return <Pressable disabled={disabled} onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: active, disabled: Boolean(disabled) }} aria-checked={active} style={[styles.choice, active && styles.choiceActive, disabled && styles.disabled]}><Text style={[styles.choiceText, active && styles.choiceTextActive]}>{label}</Text></Pressable>;
-}
-function TableChoice({ table, selected, disabled, onPress }: { table: TableAvailability; selected: boolean; disabled?: boolean; onPress: () => void }) {
-  const unavailable = !table.disponible && !selected;
-  return <Pressable disabled={disabled || unavailable} onPress={onPress} accessibilityRole="checkbox" accessibilityLabel={`Mesa ${table.id}, ${table.capacidad} plazas`} accessibilityState={{ checked: selected, disabled: Boolean(disabled || unavailable) }} aria-checked={selected} style={[styles.table, selected && styles.tableSelected, unavailable && styles.tableUnavailable]}>
-    <Text style={[styles.tableName, selected && styles.choiceTextActive]}>Mesa {table.id}</Text><Text style={[styles.tableMeta, selected && styles.choiceTextActive]}>{table.capacidad} plazas</Text>
-    {table.conflicto ? <Link href={{ pathname: '/reserva', params: { id: String(table.conflicto.reserva_id) } }}><Text style={styles.conflict}>Ocupada · abrir</Text></Link> : <Text style={[styles.available, selected && styles.choiceTextActive]}>Disponible</Text>}
-  </Pressable>;
-}
-function toggle(values: number[], id: number) { return values.includes(id) ? values.filter((value) => value !== id) : [...values, id]; }
-function messageOf(reason: unknown) { return reason instanceof ApiError ? reason.message : 'No se pudo completar la operación.'; }
+// ==========================================
+// STYLES
+// ==========================================
 
 const styles = StyleSheet.create({
-  back: { minHeight: touchTarget, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg }, backText: { color: colors.ink, fontWeight: '800' },
-  notice: { borderLeftWidth: 4, borderLeftColor: colors.muted, paddingLeft: spacing.md, gap: spacing.xs, marginBottom: spacing.lg }, noticeTitle: { color: colors.ink, fontWeight: '900', textTransform: 'capitalize' }, noticeText: { color: colors.muted },
-  error: { backgroundColor: '#F0DAD7', color: colors.danger, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.lg }, success: { backgroundColor: '#DCEBDD', color: colors.success, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.lg },
-  formGrid: { flexDirection: 'row', gap: spacing.xl, alignItems: 'flex-start', flexWrap: 'wrap' }, formColumn: { flexGrow: 1, flexShrink: 1, flexBasis: 290, minWidth: 0, gap: spacing.xl },
-  section: { gap: spacing.md, borderTopWidth: 2, borderTopColor: colors.charcoal, paddingTop: spacing.md }, sectionTitle: { color: colors.ink, fontSize: 20, fontWeight: '900' },
-  fieldRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' }, flex: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 120 }, label: { color: colors.ink, fontSize: 14, fontWeight: '700' },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, choice: { minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.paper }, choiceActive: { backgroundColor: colors.charcoal, borderColor: colors.charcoal }, choiceText: { color: colors.ink, fontWeight: '800' }, choiceTextActive: { color: colors.ivory }, disabled: { opacity: 0.55 },
-  tableGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, table: { width: 132, minHeight: 106, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: spacing.md, backgroundColor: colors.paper, gap: spacing.xs }, tableSelected: { backgroundColor: colors.charcoal, borderColor: colors.charcoal }, tableUnavailable: { opacity: 0.58, backgroundColor: colors.ivoryDeep }, tableName: { color: colors.ink, fontWeight: '900' }, tableMeta: { color: colors.muted, fontSize: 12 }, available: { color: colors.success, fontSize: 12, fontWeight: '700' }, conflict: { color: colors.danger, fontSize: 12, fontWeight: '800', textDecorationLine: 'underline' },
-  capacity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: spacing.md }, capacityWarning: { borderTopColor: colors.warning }, capacityStrong: { color: colors.ink, fontWeight: '900' }, warningText: { color: colors.warning, fontWeight: '900' }, muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg }, switchTitle: { color: colors.ink, fontWeight: '800', marginBottom: spacing.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.xxl },
+  pressed: {
+    opacity: 0.75,
+  },
+  fieldLabel: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+    marginBottom: 4,
+  },
+
+  // 1. Ficha Read-Only View
+  fichaGrid: {
+    gap: spacing.md,
+  },
+  fichaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  fichaItemFull: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+    flexWrap: 'wrap',
+  },
+  fichaIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fichaLabel: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.muted,
+    fontWeight: '500',
+  },
+  fichaValue: {
+    fontFamily: typography.fontFamily,
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  fichaPhone: {
+    fontFamily: typography.fontFamily,
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  contactActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  contactBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    gap: 6,
+  },
+  contactBtnText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  actionsBar: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    flexWrap: 'wrap',
+  },
+
+  // 2. Fast Editing Form
+  formLayout: {
+    flexDirection: 'row',
+    gap: spacing.lg,
+    flexWrap: 'wrap',
+    marginBottom: spacing.xxl,
+  },
+  formCol: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 380,
+    minWidth: 300,
+    gap: spacing.md,
+  },
+
+  // Quick Date Presets
+  quickDateRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  quickDateBtn: {
+    minHeight: 40,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickDateBtnActive: {
+    backgroundColor: colors.charcoal,
+    borderColor: colors.charcoal,
+  },
+  quickDateBtnText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+  },
+  quickDateBtnTextActive: {
+    color: colors.white,
+    fontWeight: '700',
+  },
+  calendarTriggerWrapper: {
+    position: 'relative',
+  },
+  calendarTriggerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  calendarOverlayPressable: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  hiddenNativeInput: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    opacity: 0,
+    cursor: 'pointer',
+    zIndex: 10,
+    borderWidth: 0,
+    padding: 0,
+    margin: 0,
+  },
+
+  // Time Slots
+  timeSlotRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+    paddingVertical: 2,
+  },
+  timeSlotChip: {
+    minHeight: 38,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeSlotChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  timeSlotText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  timeSlotTextActive: {
+    color: colors.white,
+  },
+
+  // Assignment Modes
+  assignmentModes: {
+    gap: spacing.sm,
+  },
+  assignmentCard: {
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  assignmentCardActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  assignmentHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  assignmentTitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.ink,
+    flex: 1,
+  },
+  recommendedBadge: {
+    backgroundColor: colors.primarySubtle,
+    paddingHorizontal: spacing.xs + 4,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  recommendedBadgeText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  assignmentDesc: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.muted,
+    lineHeight: 18,
+  },
+
+  // Manual Tables
+  manualTableGrid: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    gap: spacing.sm,
+  },
+  availabilityLoadingText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.muted,
+    fontStyle: 'italic',
+  },
+  tablesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  tableItem: {
+    width: 100,
+    minHeight: 84,
+    padding: spacing.sm,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  tableItemSelected: {
+    backgroundColor: colors.charcoal,
+    borderColor: colors.charcoal,
+  },
+  tableItemUnavailable: {
+    backgroundColor: colors.surfaceSubtle,
+    opacity: 0.5,
+  },
+  tableName: {
+    fontFamily: typography.fontFamily,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  tableNameSelected: {
+    color: colors.white,
+  },
+  tableCapacity: {
+    fontFamily: typography.fontFamily,
+    fontSize: 11,
+    color: colors.muted,
+  },
+  tableStatus: {
+    fontFamily: typography.fontFamily,
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  tableStatusSelected: {
+    color: colors.primarySubtle,
+  },
+  tableStatusAvailable: {
+    color: colors.success,
+  },
+  tableStatusUnavailable: {
+    color: colors.danger,
+  },
+  capacityBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    marginTop: spacing.xs,
+  },
+  capacityBarWarning: {
+    borderTopColor: colors.warning,
+  },
+  capacityBarText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  capacityBarSub: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  capacityOkText: {
+    color: colors.success,
+  },
+  capacityDeficitText: {
+    color: colors.warning,
+  },
+
+  // Switch Row
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  switchTitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  switchSubtitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+
+  // Footer Action
+  footerActionWrap: {
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  saveMainBtn: {
+    width: '100%',
+  },
 });

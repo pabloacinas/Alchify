@@ -12,6 +12,17 @@ class ServicioReservasReal:
     def __init__(self, repository=None):
         self.db = repository or PostgresRepository()
 
+    def _finalizar_reservas_vencidas(self) -> None:
+        """Cierra las reservas cuya hora de llegada ya ha pasado.
+
+        Se ejecuta antes de cualquier operación que consulte o asigne mesas.
+        Así la agenda, el detalle y la disponibilidad ven el mismo estado y
+        ninguna mesa queda bloqueada por una reserva vencida.
+        """
+        finalizar = getattr(self.db, "finalizar_reservas_vencidas", None)
+        if callable(finalizar):
+            finalizar()
+
     @staticmethod
     def normalizar_fecha(fecha_str):
         try:
@@ -20,6 +31,7 @@ class ServicioReservasReal:
             return fecha_str
 
     def encontrar_combinacion_mesas_disponibles(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.encontrar_combinacion_mesas_disponibles(*args, **kwargs)
 
     @staticmethod
@@ -40,30 +52,37 @@ class ServicioReservasReal:
         threading.Thread(target=dispatch, daemon=True).start()
 
     def buscar_huecos_alternativos(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.buscar_huecos_alternativos(*args, **kwargs)
 
     def crear_reserva_confirmada(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         result = self.db.crear_reserva_confirmada(*args, **kwargs)
         if isinstance(result, dict) and result.get("ok"):
             self._despachar_notificaciones_async(kwargs.get("origen", "asistente_textual"))
         return result
 
     def obtener_reserva_por_codigo(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.obtener_reserva_por_codigo(*args, **kwargs)
 
     def obtener_reservas_por_nombre(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.obtener_reservas_por_nombre(*args, **kwargs)
 
     def obtener_reserva_activa_por_telefono(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.obtener_reserva_activa_por_telefono(*args, **kwargs)
 
     def cancelar_reserva(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         result = self.db.cancelar_reserva(*args, **kwargs)
         if result == "cancelada":
             self._despachar_notificaciones_async(kwargs.get("origen", "asistente_textual"))
         return result
 
     def modificar_reserva_confirmada(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         result = self.db.modificar_reserva_confirmada(*args, **kwargs)
         if isinstance(result, dict) and result.get("ok"):
             self._despachar_notificaciones_async(kwargs.get("origen", "asistente_textual"))
@@ -72,9 +91,11 @@ class ServicioReservasReal:
     # Consultas explícitas para la API administrativa. Mantenerlas en la
     # fachada evita que la capa HTTP conozca modelos ORM o sesiones.
     def listar_reservas(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.listar_reservas(*args, **kwargs)
 
     def obtener_reserva_por_id(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.obtener_reserva_por_id(*args, **kwargs)
 
     def obtener_ubicacion(self, *args, **kwargs):
@@ -87,7 +108,9 @@ class ServicioReservasReal:
         return self.db.listar_mesas(*args, **kwargs)
 
     def consultar_disponibilidad_mesas(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.consultar_disponibilidad_mesas(*args, **kwargs)
 
     def finalizar_reserva(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
         return self.db.finalizar_reserva(*args, **kwargs)

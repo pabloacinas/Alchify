@@ -18,5 +18,12 @@ describe('reservation validation', () => {
   it('rejects malformed time before calling the API', () => {
     expect(validateReservation({ ...valid, hora: '25:90' })).toContain('HH:MM');
   });
-});
 
+  it('rejects reservations whose local Madrid slot has already passed', () => {
+    const now = new Date('2026-08-19T20:12:00Z');
+    expect(validateReservation({ ...valid, fecha: '2026-08-19', hora: '22:00' }, now)).toContain(
+      'ya ha pasado'
+    );
+    expect(validateReservation({ ...valid, fecha: '2026-08-19', hora: '22:30' }, now)).toBeNull();
+  });
+});

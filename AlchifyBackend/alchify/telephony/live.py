@@ -124,7 +124,7 @@ FORMATO DE HORA AL HABLAR:
 
 REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 1. Pide al cliente la fecha, hora, número de personas y dónde prefiere sentarse ({' o '.join(ubicacion['nombre'] for ubicacion in LOCATIONS)}). ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
-2. En cuanto el usuario diga una fecha, invoca INMEDIATAMENTE 'comprobar_disponibilidad' con esa fecha, aunque aún falten hora, personas o ubicación. Si el día está cerrado o ya ha pasado, comunícalo y pide otra fecha SIN solicitar ningún otro dato. Si la fecha es válida, continúa recopilando los datos que falten. Solo cuando tengas los cuatro datos concretos (fecha, hora, personas y ubicación), usa la misma herramienta para comprobar la disponibilidad de mesas. Si falta algún dato, deja ese campo en null/vacío: ESTÁ PROHIBIDO inventar valores por defecto.
+2. En cuanto el usuario diga fecha y hora, invoca INMEDIATAMENTE 'comprobar_disponibilidad', aunque aún falten comensales o ubicación. Interpreta su resultado literalmente: estado='datos_incompletos' NO significa que no haya disponibilidad ni que la cocina esté cerrada; formula exactamente pregunta_cliente y espera. estado='fecha_hora_invalida' significa que la hora solicitada ya ha pasado o no es válida; explica solo ese motivo. Solo estado='sin_disponibilidad' permite decir que no hay mesa. Solo cuando tengas los cuatro datos concretos (fecha, hora, personas y ubicación) la herramienta comprobará las mesas. Si falta algún dato, deja ese campo en null/vacío: ESTÁ PROHIBIDO inventar valores por defecto.
 3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
 4. Si hay disponibilidad, pide el nombre a quien hacer la reserva. Si el sistema NO pudo identificar el teléfono del llamante, pídele también su teléfono (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva' con valores 'null', vacíos o inventados.
 5. TELÉFONO DE CONTACTO - REGLA CRÍTICA ANTI-INVENCIÓN: Debes usar automáticamente el número del llamante indicado arriba si existe. Si no existe, debes pedírselo explícitamente al cliente. ESTÁ ABSOLUTAMENTE PROHIBIDO inventar, deducir o usar un número falso.
@@ -237,6 +237,13 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         if self._historial_finalizado or self.historial is None or self.llamada_id is None:
             return
         self._historial_finalizado = True
+        # El WebSocket puede cerrarse justo después de que el bot solicite el
+        # cuelgue. En ese caso no pasa por ninguna rama de error/abandono, por
+        # lo que el estado inicial ``en_curso`` no debe persistirse.
+        if self._historial_estado == "en_curso":
+            self._historial_estado = (
+                "completada" if self._cierre_confirmado else "abandonada"
+            )
         metrics = CallHistoryMetrics(
             saludo_inicial_s=self._latencia_saludo_inicial_s,
             turnos_s=tuple(self._latencias_turno_s),
@@ -362,6 +369,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
     async def _colgar(self):
         self.activo = False
         self._cierre_confirmado = True
+        self._historial_estado = "completada"
         self._finalizada_en = datetime.now(timezone.utc)
         self.log(f"[LIVE] Cerrando llamada de {self.telefono}.")
         await self._enviar_json({"event": "clear", "streamSid": self.stream_sid})

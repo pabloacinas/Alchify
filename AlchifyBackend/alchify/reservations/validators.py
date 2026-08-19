@@ -1,9 +1,27 @@
 """Validadores puros compartidos por reservas conversacionales y Gemini Live."""
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
+from alchify.config import Config
 from restaurant.config import LOCATIONS, MAX_PARTY_SIZE
 from restaurant.schedule import load_schedule
+
+
+def _ahora_restaurante(ahora: datetime | None = None) -> datetime:
+    """Devuelve la hora actual en la zona del restaurante.
+
+    Los procesos Docker usan UTC por defecto; las reglas de una reserva deben
+    compararse siempre contra la hora de la sala, no contra la del servidor.
+    Un valor sin zona se interpreta deliberadamente como hora local del local,
+    que conserva el contrato de los tests y de los adaptadores existentes.
+    """
+    zona = ZoneInfo(Config.RESTAURANT_TIMEZONE)
+    if ahora is None:
+        return datetime.now(zona)
+    if ahora.tzinfo is None:
+        return ahora
+    return ahora.astimezone(zona)
 
 
 def minutos_desde_hora(hora):
@@ -57,7 +75,7 @@ def validar_fecha_live(fecha_iso, ahora=None):
     except (TypeError, ValueError):
         return False, "El formato de fecha no es válido (debe ser YYYY-MM-DD)."
 
-    ahora = ahora or datetime.now()
+    ahora = _ahora_restaurante(ahora)
     if fecha.date() < ahora.date():
         return False, "No se pueden tramitar ni comprobar reservas en fechas pasadas."
     if not fecha_es_abierta(fecha_iso, "%Y-%m-%d"):
@@ -78,7 +96,7 @@ def validar_fecha_hora_live(fecha_iso, hora, ahora=None):
     except (TypeError, ValueError):
         return False, "El formato de hora no es válido (debe ser HH:MM)."
 
-    ahora = ahora or datetime.now()
+    ahora = _ahora_restaurante(ahora)
     if not hora_en_horario_cocina(f"{horas:02d}:{minutos:02d}") and 1 <= horas <= 11:
         candidata = horas + 12
         if hora_en_horario_cocina(f"{candidata:02d}:{minutos:02d}"):

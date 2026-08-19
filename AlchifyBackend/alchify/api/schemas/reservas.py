@@ -177,16 +177,14 @@ class ReservaResumen(ResponseModel):
     finalizada_en: datetime | None = None
     codigo_confirmacion: str
     ubicacion: UbicacionResumen
+    mesas: list[MesaResponse] = Field(default_factory=list)
 
 
 class ReservaDetalle(ReservaResumen):
-    mesas: list[MesaResponse]
     capacidad_asignada: int
     saldo_capacidad: int
     aviso_capacidad: bool
     aviso_cliente: AvisoCliente | None = None
-    creado_en: datetime | None = None
-    actualizado_en: datetime | None = None
 
 
 class ReservaLista(APIModel):

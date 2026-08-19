@@ -1,162 +1,972 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AppState,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
-import { ScreenState } from '@/components/ui';
+import { ScreenState, StatusBadge } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { addDays, friendlyDate, localIsoDate } from '@/lib/dates';
-import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
+import {
+  addDays,
+  dateRelativeLabel,
+  formatPhone,
+  friendlyDate,
+  getServiceShift,
+  getWeekDays,
+  localIsoDate,
+} from '@/lib/dates';
+import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 import type { Location, Reservation, ReservationStatus } from '@/types/api';
 
-type StatusFilter = 'todas' | ReservationStatus;
+type StatusFilter = 'todas' | 'confirmada' | 'cancelada' | 'finalizada';
+type ShiftFilter = 'todos' | 'comida' | 'cena';
 
 export default function AgendaScreen() {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 840;
   const [date, setDate] = useState(localIsoDate());
   const [query, setQuery] = useState('');
+  // Mostrar todos los estados por defecto: una reserva que acaba de terminar
+  // pasa a "finalizada" y debe seguir siendo visible en la agenda.
   const [status, setStatus] = useState<StatusFilter>('todas');
   const [location, setLocation] = useState('todas');
+  const [shift, setShift] = useState<ShiftFilter>('todos');
   const [locations, setLocations] = useState<Location[]>([]);
   const [items, setItems] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
-  const load = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    setError('');
-    try {
-      const params: Record<string, string> = { desde: date, hasta: date, limit: '100' };
-      if (query.trim()) params.q = query.trim();
-      if (status !== 'todas') params.estado = status;
-      if (location !== 'todas') params.ubicacion_id = location;
-      const [reservations, configuredLocations] = await Promise.all([
-        api.reservations(params),
-        locations.length ? Promise.resolve(locations) : api.locations(),
-      ]);
-      setItems(reservations.items);
-      setLocations(configuredLocations);
-      setUpdatedAt(new Date());
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : 'No se pudo actualizar la agenda.');
-    } finally {
-      setLoading(false);
-    }
-  }, [date, location, locations, query, status]);
+  const dateInputRef = useRef<any>(null);
 
-  useEffect(() => { const timeout = setTimeout(() => load(), 250); return () => clearTimeout(timeout); }, [load]);
-  useFocusEffect(useCallback(() => { load(true); }, [load]));
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setLoading(true);
+      setError('');
+      try {
+        const params: Record<string, string> = { desde: date, hasta: date, limit: '100' };
+        if (query.trim()) params.q = query.trim();
+        if (status !== 'todas') params.estado = status;
+        if (location !== 'todas') params.ubicacion_id = location;
+
+        const [reservations, configuredLocations] = await Promise.all([
+          api.reservations(params),
+          locations.length ? Promise.resolve(locations) : api.locations(),
+        ]);
+        setItems(reservations.items);
+        setLocations(configuredLocations);
+      } catch (reason) {
+        setError(reason instanceof ApiError ? reason.message : 'No se pudo actualizar la agenda.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [date, location, locations, query, status]
+  );
+
   useEffect(() => {
-    const timer = setInterval(() => load(true), 30_000);
-    const state = AppState.addEventListener('change', (next) => { if (next === 'active') load(true); });
-    return () => { clearInterval(timer); state.remove(); };
+    const timeout = setTimeout(() => load(), 200);
+    return () => clearTimeout(timeout);
   }, [load]);
 
-  const confirmed = useMemo(() => items.filter((item) => item.estado === 'confirmada').length, [items]);
-  const guests = useMemo(() => items.filter((item) => item.estado === 'confirmada').reduce((sum, item) => sum + item.personas, 0), [items]);
+  useFocusEffect(
+    useCallback(() => {
+      load(true);
+    }, [load])
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => load(true), 30_000);
+    const state = AppState.addEventListener('change', (next) => {
+      if (next === 'active') load(true);
+    });
+    return () => {
+      clearInterval(timer);
+      state.remove();
+    };
+  }, [load]);
+
+  // Frontend filter for Service Shift (Comida / Cena)
+  const filteredItems = useMemo(() => {
+    if (shift === 'todos') return items;
+    return items.filter((item) => getServiceShift(item.hora_local) === shift);
+  }, [items, shift]);
+
+  const activeReservationsCount = useMemo(
+    () => items.filter((item) => item.estado === 'confirmada').length,
+    [items]
+  );
+  const totalGuestsCount = useMemo(
+    () =>
+      items
+        .filter((item) => item.estado === 'confirmada')
+        .reduce((sum, item) => sum + item.personas, 0),
+    [items]
+  );
+
+  const weekDays = useMemo(() => getWeekDays(date), [date]);
+  const relativeLabel = dateRelativeLabel(date);
+  const formattedFriendlyDate = friendlyDate(date);
+
+  const handleOpenCalendar = () => {
+    if (Platform.OS === 'web' && dateInputRef.current) {
+      try {
+        if (typeof dateInputRef.current.showPicker === 'function') {
+          dateInputRef.current.showPicker();
+        } else {
+          dateInputRef.current.focus();
+          dateInputRef.current.click();
+        }
+      } catch (err) {
+        console.error('Error opening date picker:', err);
+      }
+    }
+  };
 
   return (
-    <AppShell title="Agenda" subtitle={friendlyDate(date)}>
-      <View style={styles.toolbar}>
-        <View style={styles.dateControls}>
-          <IconButton icon="chevron-left" label="Día anterior" onPress={() => setDate(addDays(date, -1))} />
-          <Pressable onPress={() => setDate(localIsoDate())} style={styles.today} accessibilityRole="button" accessibilityLabel="Ir a hoy"><Text style={styles.todayText}>Hoy</Text></Pressable>
-          <IconButton icon="chevron-right" label="Día siguiente" onPress={() => setDate(addDays(date, 1))} />
+    <AppShell
+      title="Agenda"
+      subtitle={relativeLabel ? `${relativeLabel} · ${formattedFriendlyDate}` : formattedFriendlyDate}
+    >
+      {/* 1. Week Days Strip Navigation */}
+      <View style={styles.weekSection}>
+        <View style={styles.weekBar}>
+          {/* Previous Day/Week */}
+          <Pressable
+            onPress={() => setDate(addDays(date, -1))}
+            style={({ pressed }) => [styles.weekNavArrow, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Día anterior"
+          >
+            <MaterialCommunityIcons name="chevron-left" size={24} color={colors.ink} />
+          </Pressable>
+
+          {/* 7 Days of the Week */}
+          <View style={styles.daysRow}>
+            {weekDays.map((dayItem) => {
+              const isSelected = dayItem.date === date;
+              return (
+                <Pressable
+                  key={dayItem.date}
+                  onPress={() => setDate(dayItem.date)}
+                  style={[
+                    styles.dayTab,
+                    isSelected && styles.dayTabSelected,
+                    dayItem.isToday && !isSelected && styles.dayTabToday,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${dayItem.dayShort} ${dayItem.dayNumber}`}
+                >
+                  <Text style={[styles.dayShortText, isSelected && styles.dayTextSelected]}>
+                    {dayItem.dayShort}
+                  </Text>
+                  <Text style={[styles.dayNumberText, isSelected && styles.dayTextSelected]}>
+                    {dayItem.dayNumber}
+                  </Text>
+                  {dayItem.isToday ? (
+                    <View
+                      style={[
+                        styles.todayIndicatorDot,
+                        isSelected && styles.todayIndicatorDotSelected,
+                      ]}
+                    />
+                  ) : (
+                    <View style={styles.dotPlaceholder} />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Next Day/Week */}
+          <Pressable
+            onPress={() => setDate(addDays(date, 1))}
+            style={({ pressed }) => [styles.weekNavArrow, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Día siguiente"
+          >
+            <MaterialCommunityIcons name="chevron-right" size={24} color={colors.ink} />
+          </Pressable>
+
+          {/* Functional Calendar Picker Button */}
+          <View style={styles.calendarTriggerWrapper}>
+            <View style={styles.calendarBtn} pointerEvents="none">
+              <MaterialCommunityIcons name="calendar-month-outline" size={22} color={colors.primary} />
+            </View>
+            {Platform.OS === 'web' ? (
+              <input
+                ref={dateInputRef}
+                type="date"
+                value={date}
+                min={localIsoDate()}
+                onChange={(e) => {
+                  if (e.target.value) setDate(e.target.value);
+                }}
+                onClick={(e) => {
+                  try {
+                    (e.currentTarget as any).showPicker?.();
+                  } catch (_) {}
+                }}
+                tabIndex={0}
+                aria-label="Elegir fecha del calendario"
+                style={styles.hiddenNativeDateInput as any}
+              />
+            ) : (
+              <Pressable
+                onPress={handleOpenCalendar}
+                style={styles.calendarOverlayPressable}
+                accessibilityRole="button"
+                accessibilityLabel="Elegir fecha del calendario"
+              />
+            )}
+          </View>
         </View>
-        <View style={styles.searchWrap}>
-          <MaterialCommunityIcons name="magnify" size={21} color={colors.muted} />
-          <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder="Nombre o teléfono" placeholderTextColor={colors.muted} accessibilityLabel="Buscar reservas" />
+      </View>
+
+      {/* 2. Service Shifts (Comida | Cena | Todo el día) */}
+      <View style={styles.shiftsContainer}>
+        {(
+          [
+            { id: 'todos', label: 'Todo el día', icon: 'clock-outline' },
+            { id: 'comida', label: 'Comida', icon: 'weather-sunny' },
+            { id: 'cena', label: 'Cena', icon: 'weather-night' },
+          ] as const
+        ).map((s) => {
+          const isSelected = shift === s.id;
+          return (
+            <Pressable
+              key={s.id}
+              onPress={() => setShift(s.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected }}
+              style={[styles.shiftTab, isSelected && styles.shiftTabActive]}
+            >
+              <MaterialCommunityIcons
+                name={s.icon as any}
+                size={16}
+                color={isSelected ? colors.white : colors.inkSecondary}
+                style={{ marginRight: 6 }}
+              />
+              <Text style={[styles.shiftTabText, isSelected && styles.shiftTabTextActive]}>
+                {s.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* 3. Search Bar */}
+      <View style={styles.searchContainer}>
+        <MaterialCommunityIcons name="magnify" size={20} color={colors.muted} style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Buscar por cliente o teléfono..."
+          placeholderTextColor={colors.mutedLight}
+          accessibilityLabel="Buscar reservas"
+          returnKeyType="search"
+        />
+        {query.length > 0 ? (
+          <Pressable
+            onPress={() => setQuery('')}
+            style={styles.searchClearBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Borrar búsqueda"
+          >
+            <MaterialCommunityIcons name="close-circle" size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* 4. Filters Bar: Status on Left, Location on Right */}
+      <View style={styles.filtersRowContainer}>
+        {/* Left: Status Filters (Confirmadas por defecto, Canceladas, Todas) */}
+        <View style={styles.statusFiltersGroup}>
+          <FilterChip
+            label="Confirmadas"
+            active={status === 'confirmada'}
+            onPress={() => setStatus(status === 'confirmada' ? 'todas' : 'confirmada')}
+          />
+          <FilterChip
+            label="Canceladas"
+            active={status === 'cancelada'}
+            onPress={() => setStatus(status === 'cancelada' ? 'todas' : 'cancelada')}
+          />
+          <FilterChip
+            label="Finalizadas"
+            active={status === 'finalizada'}
+            onPress={() => setStatus(status === 'finalizada' ? 'todas' : 'finalizada')}
+          />
+          <FilterChip
+            label="Todas"
+            active={status === 'todas'}
+            onPress={() => setStatus('todas')}
+          />
+        </View>
+
+        {/* Right: Location Filters (Comedor / Terraza) */}
+        <View style={styles.locationFiltersGroup}>
+          <Text style={styles.locationGroupLabel}>Zona:</Text>
+          <FilterChip
+            label="Todas"
+            active={location === 'todas'}
+            onPress={() => setLocation('todas')}
+          />
+          {locations.map((loc) => (
+            <FilterChip
+              key={loc.id}
+              label={loc.nombre}
+              active={location === loc.id}
+              onPress={() => setLocation(location === loc.id ? 'todas' : loc.id)}
+            />
+          ))}
         </View>
       </View>
 
-      <View style={styles.filters}>
-        {(['todas', 'confirmada', 'finalizada', 'cancelada'] as StatusFilter[]).map((value) => (
-          <Filter key={value} label={value === 'todas' ? 'Todas' : value} active={status === value} onPress={() => setStatus(value)} />
-        ))}
-        {locations.map((value) => <Filter key={value.id} label={value.nombre} active={location === value.id} onPress={() => setLocation(location === value.id ? 'todas' : value.id)} />)}
+      {/* 5. Metrics Summary */}
+      <View style={styles.statsBar}>
+        <View style={styles.statsMetrics}>
+          <Text style={styles.statsNumber}>{totalGuestsCount}</Text>
+          <Text style={styles.statsLabel}>comensales</Text>
+          <Text style={styles.statsDot}>·</Text>
+          <Text style={styles.statsNumber}>{activeReservationsCount}</Text>
+          <Text style={styles.statsLabel}>
+            {activeReservationsCount === 1 ? 'reserva confirmada' : 'reservas confirmadas'}
+          </Text>
+        </View>
       </View>
 
-      <View style={styles.summary}>
-        <Text style={styles.summaryStrong}>{confirmed} activas</Text>
-        <Text style={styles.summaryDot}>·</Text>
-        <Text style={styles.summaryText}>{guests} comensales</Text>
-        {updatedAt ? <Text style={styles.updated}>Actualizada {updatedAt.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</Text> : null}
-      </View>
-
-      {loading ? <ScreenState loading title="Preparando la sala" message="Cargando las reservas del día." /> : error ? (
-        <ScreenState title="Agenda no disponible" message={error} actionLabel="Reintentar" onAction={() => load()} />
-      ) : items.length === 0 ? (
-        <ScreenState title="La agenda está despejada" message="No hay reservas que coincidan con esta fecha y filtros." />
+      {/* 6. Main Content List */}
+      {loading ? (
+        <ScreenState
+          loading
+          title="Preparando la sala"
+          message="Cargando las reservas y disponibilidad del día..."
+        />
+      ) : error ? (
+        <ScreenState
+          title="Agenda no disponible"
+          message={error}
+          actionLabel="Reintentar"
+          onAction={() => load()}
+          icon="alert-circle-outline"
+        />
+      ) : filteredItems.length === 0 ? (
+        <ScreenState
+          title="Sin reservas que mostrar"
+          message={
+            query.trim()
+              ? `No hay coincidencias para "${query}".`
+              : 'No hay reservas registradas para esta fecha y filtros seleccionados.'
+          }
+          icon="calendar-blank-outline"
+        />
       ) : (
-        <View style={styles.timeline}>{items.map((item) => <ReservationRow key={item.id} reservation={item} />)}</View>
+        <View style={styles.reservationList}>
+          {filteredItems.map((item, index) => (
+            <ReservationRow key={item.id} reservation={item} isLast={index === filteredItems.length - 1} />
+          ))}
+        </View>
       )}
 
-        <Pressable onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })} style={styles.fab} accessibilityRole="button" accessibilityLabel="Nueva reserva">
-          <MaterialCommunityIcons name="plus" size={27} color={colors.white} />
-          <Text style={styles.fabText}>Nueva reserva</Text>
-        </Pressable>
+      {/* Spacer so the bottom of the list is never obscured by the FAB */}
+      <View style={styles.bottomListSpacer} />
+
+      {/* 7. Floating Action Button (FAB) */}
+      <Pressable
+        onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
+        style={({ pressed }) => [
+          styles.fab,
+          isCompact ? styles.fabCompact : styles.fabWide,
+          pressed && styles.fabPressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Crear nueva reserva"
+      >
+        <MaterialCommunityIcons name="plus" size={22} color={colors.white} />
+        <Text style={styles.fabText}>Nueva reserva</Text>
+      </Pressable>
     </AppShell>
   );
 }
 
-function ReservationRow({ reservation }: { reservation: Reservation }) {
-  const tableText = reservation.mesas?.length ? reservation.mesas.map((table) => `M${table.id}`).join(' · ') : 'Mesas en detalle';
+// ==========================================
+// SUBCOMPONENTS
+// ==========================================
+
+function FilterChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
   return (
-      <Pressable onPress={() => router.push({ pathname: '/reserva', params: { id: String(reservation.id) } })} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="link">
-        <View style={styles.timeRail}><Text style={styles.time}>{reservation.hora_local}</Text><View style={styles.timelineMark} /></View>
-        <View style={styles.rowBody}>
-          <View style={styles.rowHeading}><Text style={styles.name}>{reservation.nombre}</Text><Status status={reservation.estado} /></View>
-          <Text style={styles.meta}>{reservation.personas} pax · {reservation.ubicacion.nombre} · {tableText}</Text>
-          <Text style={styles.phone}>{reservation.telefono}</Text>
-        </View>
-        <MaterialCommunityIcons name="chevron-right" size={24} color={colors.muted} />
-      </Pressable>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [
+        styles.filterChip,
+        active && styles.filterChipActive,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{label}</Text>
+    </Pressable>
   );
 }
 
-function Status({ status }: { status: ReservationStatus }) {
-  const labels = { confirmada: 'Activa', finalizada: 'Finalizada', cancelada: 'Cancelada' };
-  return <View style={[styles.status, styles[`status_${status}`]]}><Text style={[styles.statusText, styles[`statusText_${status}`]]}>{labels[status]}</Text></View>;
+function ReservationRow({
+  reservation,
+  isLast,
+}: {
+  reservation: Reservation;
+  isLast: boolean;
+}) {
+  // Real tables display: e.g. "M1 + M2 (8p)" or "Sin mesa asignada"
+  const tableDisplay =
+    reservation.mesas && reservation.mesas.length > 0
+      ? reservation.mesas.map((m) => `Mesa ${m.id} (${m.capacidad}p)`).join(' + ')
+      : reservation.estado === 'cancelada'
+      ? 'Sin mesa asignada'
+      : 'Sin mesa asignada';
+
+  const isCancelled = reservation.estado === 'cancelada';
+  const isFinished = reservation.estado === 'finalizada';
+
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/reserva', params: { id: String(reservation.id) } })}
+      style={({ pressed }) => [
+        styles.rowItem,
+        isLast && styles.rowItemLast,
+        isCancelled && styles.rowItemCancelled,
+        isFinished && styles.rowItemFinished,
+        pressed && styles.rowItemPressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`Reserva de ${reservation.nombre}, ${reservation.personas} personas a las ${reservation.hora_local}`}
+    >
+      {/* Time Column */}
+      <View style={styles.rowTimeCol}>
+        <Text style={[styles.rowTimeText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
+          {reservation.hora_local}
+        </Text>
+        <View
+          style={[
+            styles.rowTimePill,
+            reservation.estado === 'confirmada' && styles.rowTimePillActive,
+            isFinished && styles.rowTimePillNeutral,
+            isCancelled && styles.rowTimePillDanger,
+          ]}
+        />
+      </View>
+
+      {/* Center Details */}
+      <View style={styles.rowDetailsCol}>
+        <View style={styles.rowTopRow}>
+          <Text
+            style={[styles.rowGuestName, (isCancelled || isFinished) && styles.rowTextCancelled]}
+            numberOfLines={1}
+          >
+            {reservation.nombre}
+          </Text>
+          <StatusBadge status={reservation.estado} />
+        </View>
+
+        {/* Info badges line */}
+        <View style={styles.rowMetaRow}>
+          <View style={styles.metaItem}>
+            <MaterialCommunityIcons name="account-group-outline" size={14} color={colors.inkSecondary} />
+            <Text style={[styles.metaText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
+              {reservation.personas} {reservation.personas === 1 ? 'persona' : 'personas'}
+            </Text>
+          </View>
+
+          <Text style={styles.metaDot}>·</Text>
+
+          <View style={styles.metaItem}>
+            <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.inkSecondary} />
+            <Text style={[styles.metaText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
+              {reservation.ubicacion?.nombre || 'Sala'}
+            </Text>
+          </View>
+
+          <Text style={styles.metaDot}>·</Text>
+
+          <View style={styles.metaItem}>
+            <MaterialCommunityIcons name="silverware-fork-knife" size={14} color={colors.primary} />
+            <Text style={[styles.metaTableText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
+              {tableDisplay}
+            </Text>
+          </View>
+        </View>
+
+        {/* Secondary Info: Phone */}
+        <View style={styles.rowPhoneRow}>
+          <MaterialCommunityIcons name="phone-outline" size={13} color={colors.muted} />
+          <Text style={[styles.rowPhoneText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
+            {formatPhone(reservation.telefono)}
+          </Text>
+        </View>
+      </View>
+
+      {/* Right chevron indicator */}
+      <View style={styles.rowChevron}>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={colors.mutedLight} />
+      </View>
+    </Pressable>
+  );
 }
 
-function Filter({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} aria-pressed={active} style={[styles.filter, active && styles.filterActive]}><Text style={[styles.filterText, active && styles.filterTextActive]}>{label}</Text></Pressable>;
-}
-
-function IconButton({ icon, label, onPress }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.iconButton}><MaterialCommunityIcons name={icon} size={25} color={colors.ink} /></Pressable>;
-}
+// ==========================================
+// STYLES
+// ==========================================
 
 const styles = StyleSheet.create({
-  toolbar: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', flexWrap: 'wrap' },
-  dateControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  iconButton: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.paper },
-  today: { minHeight: touchTarget, paddingHorizontal: spacing.lg, justifyContent: 'center' },
-  todayText: { color: colors.ink, fontWeight: '800' },
-  searchWrap: { flex: 1, minWidth: 220, minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, borderRadius: radius.md, paddingHorizontal: spacing.md },
-  search: { flex: 1, color: colors.ink, fontSize: 16, outlineStyle: 'none' } as any,
-  filters: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', marginTop: spacing.md },
-  filter: { minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
-  filterActive: { backgroundColor: colors.charcoal, borderColor: colors.charcoal },
-  filterText: { color: colors.muted, fontSize: 13, fontWeight: '700', textTransform: 'capitalize' },
-  filterTextActive: { color: colors.ivory },
-  summary: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line, marginTop: spacing.lg },
-  summaryStrong: { color: colors.ink, fontWeight: '900' }, summaryText: { color: colors.muted }, summaryDot: { color: colors.copper },
-  updated: { marginLeft: 'auto', color: colors.muted, fontSize: 12 },
-  timeline: { borderTopWidth: 1, borderTopColor: colors.line },
-  row: { minHeight: 96, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line, gap: spacing.md, paddingVertical: spacing.md },
-  rowPressed: { backgroundColor: colors.ivoryDeep },
-  timeRail: { width: 66, alignSelf: 'stretch', alignItems: 'flex-start', justifyContent: 'center' },
-  time: { color: colors.ink, fontSize: 19, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  timelineMark: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 3, backgroundColor: colors.copper },
-  rowBody: { flex: 1, gap: spacing.xs },
-  rowHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  name: { color: colors.ink, fontSize: 17, fontWeight: '800' },
-  meta: { color: colors.muted, fontSize: 14 }, phone: { color: colors.ink, fontSize: 13 },
-  status: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
-  status_confirmada: { backgroundColor: '#DCEBDD' }, status_finalizada: { backgroundColor: colors.ivoryDeep }, status_cancelada: { backgroundColor: '#F0DAD7' },
-  statusText: { fontSize: 11, fontWeight: '800' }, statusText_confirmada: { color: colors.success }, statusText_finalizada: { color: colors.muted }, statusText_cancelada: { color: colors.danger },
-  fab: { position: 'absolute', right: spacing.xl, bottom: 92, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.copper, paddingHorizontal: spacing.lg, borderRadius: radius.pill, shadowColor: colors.charcoal, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
-  fabText: { color: colors.white, fontSize: 15, fontWeight: '900' },
+  pressed: {
+    opacity: 0.75,
+  },
+
+  // 1. Week Section
+  weekSection: {
+    marginBottom: spacing.sm,
+  },
+  weekBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: spacing.xs + 2,
+    borderWidth: 1,
+    borderColor: colors.line,
+    minHeight: 62,
+    ...shadows.sm,
+  },
+  weekNavArrow: {
+    width: 40,
+    height: 50,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+  } as any,
+  daysRow: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xs,
+    gap: 4,
+  },
+  dayTab: {
+    flex: 1,
+    minHeight: 50,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 5,
+    cursor: 'pointer',
+  } as any,
+  dayTabToday: {
+    borderWidth: 1.5,
+    borderColor: colors.primaryBorder,
+  },
+  dayTabSelected: {
+    backgroundColor: colors.charcoal,
+  },
+  dayShortText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: colors.muted,
+    letterSpacing: 0.2,
+  },
+  dayNumberText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+    marginTop: 1,
+  },
+  dayTextSelected: {
+    color: colors.white,
+  },
+  todayIndicatorDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.primary,
+    marginTop: 2,
+  },
+  todayIndicatorDotSelected: {
+    backgroundColor: colors.primary,
+  },
+  dotPlaceholder: {
+    width: 4,
+    height: 4,
+    marginTop: 2,
+  },
+  calendarTriggerWrapper: {
+    position: 'relative',
+    width: 42,
+    height: 50,
+    marginLeft: spacing.xs,
+  },
+  calendarBtn: {
+    width: 42,
+    height: 50,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+  },
+  calendarOverlayPressable: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  hiddenNativeDateInput: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    opacity: 0,
+    cursor: 'pointer',
+    zIndex: 10,
+    borderWidth: 0,
+    padding: 0,
+    margin: 0,
+  },
+
+  // 2. Shifts
+  shiftsContainer: {
+    flexDirection: 'row',
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: radius.md,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginBottom: spacing.md,
+    minHeight: 44,
+  },
+  shiftTab: {
+    flex: 1,
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+  },
+  shiftTabActive: {
+    backgroundColor: colors.primary,
+    ...shadows.sm,
+  },
+  shiftTabText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+  },
+  shiftTabTextActive: {
+    color: colors.white,
+    fontWeight: '700',
+  },
+
+  // 3. Search Bar
+  searchContainer: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  searchIcon: {
+    marginRight: spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: typography.fontFamily,
+    fontSize: 14,
+    color: colors.ink,
+    minHeight: 40,
+    outlineStyle: 'none',
+  } as any,
+  searchClearBtn: {
+    padding: spacing.xs,
+  },
+
+  // 4. Filters Row (Status Left, Location Right)
+  filtersRowContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    flexWrap: 'wrap',
+    marginBottom: spacing.md,
+  },
+  statusFiltersGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    flexWrap: 'wrap',
+  },
+  locationFiltersGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    flexWrap: 'wrap',
+    marginLeft: 'auto',
+  },
+  locationGroupLabel: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.muted,
+    marginRight: 2,
+  },
+  filterChip: {
+    minHeight: 32,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipActive: {
+    backgroundColor: colors.charcoal,
+    borderColor: colors.charcoal,
+  },
+  filterChipText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+  },
+  filterChipTextActive: {
+    color: colors.white,
+    fontWeight: '700',
+  },
+
+  // 5. Stats Metrics Bar
+  statsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  statsMetrics: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  statsNumber: {
+    fontFamily: typography.fontFamily,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  statsLabel: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.muted,
+  },
+  statsDot: {
+    color: colors.primary,
+    fontWeight: '900',
+    marginHorizontal: 4,
+  },
+
+  // 6. Reservation List & Rows
+  reservationList: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    overflow: 'hidden',
+    ...shadows.sm,
+  },
+  rowItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md + 4,
+    paddingHorizontal: spacing.lg + 2,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.lineSubtle,
+    backgroundColor: colors.surface,
+    minHeight: 86,
+    gap: spacing.sm,
+    cursor: 'pointer',
+  } as any,
+  rowItemLast: {
+    borderBottomWidth: 0,
+  },
+  rowItemCancelled: {
+    backgroundColor: '#FAFAFA',
+    opacity: 0.78,
+  },
+  rowItemFinished: {
+    backgroundColor: colors.neutralBg,
+  },
+  rowItemPressed: {
+    backgroundColor: colors.surfaceHighlight,
+  },
+  rowTimeCol: {
+    width: 64,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  rowTimeText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  rowTimePill: {
+    width: 28,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: colors.line,
+  },
+  rowTimePillActive: {
+    backgroundColor: colors.primary,
+  },
+  rowTimePillNeutral: {
+    backgroundColor: colors.neutral,
+  },
+  rowTimePillDanger: {
+    backgroundColor: colors.danger,
+  },
+  rowDetailsCol: {
+    flex: 1,
+    gap: 5,
+    paddingLeft: spacing.xs,
+  },
+  rowTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  rowGuestName: {
+    fontFamily: typography.fontFamily,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.ink,
+    flex: 1,
+  },
+  rowMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.inkSecondary,
+    fontWeight: '500',
+  },
+  metaTableText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  metaDot: {
+    color: colors.mutedLight,
+    fontSize: 11,
+  },
+  rowPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 1,
+  },
+  rowPhoneText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12.5,
+    color: colors.muted,
+    fontVariant: ['tabular-nums'],
+  },
+  rowTextCancelled: {
+    color: colors.muted,
+  },
+  rowChevron: {
+    paddingLeft: spacing.xs,
+  },
+
+  // 7. FAB
+  fab: {
+    position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any,
+    right: spacing.lg,
+    minHeight: 50,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    gap: spacing.xs + 2,
+    zIndex: 90,
+    ...shadows.fab,
+  },
+  fabCompact: {
+    bottom: 74,
+  },
+  fabWide: {
+    bottom: 28,
+  },
+  fabPressed: {
+    backgroundColor: colors.primaryActive,
+    transform: [{ scale: 0.97 }],
+  },
+  fabText: {
+    fontFamily: typography.fontFamily,
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  bottomListSpacer: {
+    height: 72,
+  },
 });

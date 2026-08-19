@@ -17,7 +17,14 @@ def obtener_herramientas_live():
     declaraciones = [
         types.FunctionDeclaration(
             name="comprobar_disponibilidad",
-            description="Comprueba si una fecha permite reservas y, si se indican también hora, personas y ubicación, si hay mesas libres. En cuanto el cliente diga una fecha, invócala aunque falten otros datos para descartar de inmediato días cerrados o pasados. ESTRICTAMENTE PROHIBIDO: Nunca inventes fechas, horas o número de personas; deja los campos no dichos en null o vacíos.",
+            description=(
+                "Comprueba si una fecha permite reservas y, solo con fecha, hora, personas y ubicación, "
+                "si hay mesas libres. En cuanto el cliente diga fecha y hora, invócala aunque falten "
+                "comensales o ubicación para descartar una fecha/hora pasada. "
+                "IMPORTANTE: si devuelve estado='datos_incompletos', NO significa que no haya "
+                "disponibilidad ni que el restaurante esté cerrado: pregunta únicamente los campos de "
+                "datos_faltantes usando pregunta_cliente. Nunca inventes fechas, horas o comensales."
+            ),
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -111,7 +118,12 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         else:
             ok_fecha, fecha_o_error = _validar_fecha(fecha_iso)
             if not ok_fecha:
-                return {"disponible": False, "razon": fecha_o_error}
+                return {
+                    "estado": "fecha_invalida",
+                    "reserva_valida": False,
+                    "razon": fecha_o_error,
+                    "mensaje_cliente": "No es posible reservar para esa fecha.",
+                }
         if not hora or hora.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
             faltantes.append("la hora")
             hora = None
@@ -121,41 +133,62 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if not ubicacion or ubicacion.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
             faltantes.append("la ubicación en el local (comedor o terraza)")
             ubicacion = None
+
+        # La fecha y la hora ya permiten rechazar una reserva pasada. Debe
+        # hacerse antes de pedir el resto de datos: de otro modo el modelo
+        # confunde «faltan datos» con «no hay disponibilidad».
+        if fecha_iso and hora:
+            ok_fh, val_fh = _validar_fecha_y_hora(fecha_iso, hora)
+            if not ok_fh:
+                hora_pasada = "ya ha transcurrido" in str(val_fh).lower()
+                return {
+                    "estado": "fecha_hora_pasada" if hora_pasada else "hora_invalida",
+                    "reserva_valida": False,
+                    "razon": val_fh,
+                    "mensaje_cliente": (
+                        "La hora solicitada para hoy ya ha pasado. Podemos buscar otra hora futura o mañana."
+                        if hora_pasada
+                        else "Esa hora no está dentro del horario de reservas. Podemos buscar otra hora."
+                    ),
+                }
+            hora = val_fh
             
         if faltantes:
             str_falta = " y ".join(faltantes) if len(faltantes) <= 2 else ", ".join(faltantes[:-1]) + f" y {faltantes[-1]}"
             return {
-                "disponible": False,
-                "exito": False,
-                "razon": (
-                    f"No puedes comprobar disponibilidad porque falta por concretar {str_falta}. "
-                    "ESTÁ ESTRICTAMENTE PROHIBIDO asumir o inventar valores por defecto (como 21:00 o 2 personas) cuando el cliente no los ha pronunciado explícitamente en voz. "
-                    f"Pídele amablemente en voz al cliente que te indique {str_falta} y ESPERA su respuesta verbal antes de volver a llamar a esta herramienta."
-                )
+                "estado": "datos_incompletos",
+                "reserva_valida": True,
+                "datos_faltantes": faltantes,
+                "pregunta_cliente": f"Para comprobar la disponibilidad, necesito {str_falta}.",
+                "instruccion": "No digas que no hay disponibilidad ni que la cocina está cerrada. Formula únicamente pregunta_cliente.",
             }
         
         ok_pers, val_pers = _validar_personas(personas)
         if not ok_pers:
             return {"disponible": False, "razon": val_pers}
         
-        ok_fh, val_fh = _validar_fecha_y_hora(fecha_iso, hora)
-        if not ok_fh:
-            return {"disponible": False, "razon": val_fh}
-        hora = val_fh  # Hora corregida AM→PM si aplica
-        
         try:
             ubicacion_normalizada = normalizar_ubicacion(ubicacion)
             ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
                     
             if not ubi_id:
-                return {"disponible": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS)}
+                return {
+                    "estado": "ubicacion_invalida",
+                    "reserva_valida": False,
+                    "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS),
+                }
 
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
             if mesas:
-                return {"disponible": True, "mensaje": "Hay disponibilidad."}
+                return {"estado": "disponible", "disponible": True, "mensaje_cliente": "Hay disponibilidad."}
             
             alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
-            return {"disponible": False, "razon": f"No hay mesas libres a esa hora en {ubicacion}.", "alternativas": alternativas}
+            return {
+                "estado": "sin_disponibilidad",
+                "disponible": False,
+                "razon": f"No hay mesas libres a esa hora en {ubicacion}.",
+                "alternativas": alternativas,
+            }
         except Exception as e:
             return {"error": str(e)}
 

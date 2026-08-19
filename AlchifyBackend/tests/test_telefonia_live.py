@@ -84,6 +84,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._marca_final_enviada_en = None
         controlador._cierre_confirmado = False
         controlador._finalizada_en = None
+        controlador._historial_estado = "en_curso"
         controlador._timeout_cuelgue_task = None
         controlador._inicio_llamada = 0
         controlador._primer_frame_enviado = False
@@ -156,6 +157,14 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(controlador.activo)
         self.assertTrue(controlador.ws.application_state.cuelgue_requerido)
+
+    async def test_cuelgue_del_bot_marca_historial_completado(self):
+        controlador = self.crear_controlador_parcial()
+
+        await controlador._colgar()
+
+        self.assertEqual(controlador._historial_estado, "completada")
+        self.assertTrue(controlador._cierre_confirmado)
 
     async def test_handler_ignora_start_duplicado_y_reenvia_media(self):
         payload = base64.b64encode(b"\xff" * 160).decode("ascii")

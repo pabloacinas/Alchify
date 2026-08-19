@@ -152,6 +152,38 @@ class PostgresRepository:
             inicio = inicio.replace(tzinfo=self._timezone)
         return inicio >= datetime.now(self._timezone)
 
+    def finalizar_reservas_vencidas(self, ahora: datetime | None = None) -> int:
+        """Finaliza reservas confirmadas cuya hora de llegada ya ha pasado.
+
+        La comparación se hace con instantes con zona horaria, por lo que se
+        mantiene correcta tanto en horario de verano como para registros
+        almacenados en UTC. También recorta las ocupaciones de mesa para que
+        queden disponibles inmediatamente.
+        """
+        instante = ahora or datetime.now(timezone.utc)
+        if instante.tzinfo is None:
+            instante = instante.replace(tzinfo=timezone.utc)
+
+        with self._session_scope() as session:
+            vencidas = session.execute(
+                select(Reserva)
+                .where(Reserva.estado == "confirmada", Reserva.inicio <= instante)
+                .with_for_update()
+            ).scalars().all()
+
+            for reserva in vencidas:
+                corte = min(instante, reserva.fin)
+                if corte <= reserva.inicio:
+                    corte = reserva.inicio + timedelta(microseconds=1)
+                reserva.estado = "finalizada"
+                reserva.finalizada_en = instante
+                session.execute(
+                    update(ReservaMesa)
+                    .where(ReservaMesa.reserva_id == reserva.id)
+                    .values(fin=corte)
+                )
+            return len(vencidas)
+
     def _seleccionar_mesas(
         self,
         session: Session,
@@ -508,6 +540,40 @@ class PostgresRepository:
                 mesas=self._mesas_de_reserva(session, reserva.id),
             )
 
+    @staticmethod
+    def _mesa_to_dict(mesa: Mesa) -> Dict[str, Any]:
+        return {
+            "id": mesa.id,
+            "ubicacion_id": mesa.ubicacion_id,
+            "capacidad": mesa.capacidad,
+            "activa": mesa.activa,
+        }
+
+    def _mesas_de_reserva(self, session: Session, reserva_id: int) -> List[Mesa]:
+        return session.execute(
+            select(Mesa)
+            .join(ReservaMesa, ReservaMesa.mesa_id == Mesa.id)
+            .where(ReservaMesa.reserva_id == reserva_id)
+            .order_by(Mesa.id.asc())
+        ).scalars().all()
+
+    def obtener_reserva_por_id(self, reserva_id: int) -> Optional[Dict[str, Any]]:
+        """Obtiene una reserva administrativa, incluida si está cancelada."""
+        with self._session_scope() as session:
+            row = session.execute(
+                select(Reserva, Ubicacion)
+                .join(Ubicacion, Ubicacion.id == Reserva.ubicacion_id)
+                .where(Reserva.id == reserva_id)
+            ).one_or_none()
+            if row is None:
+                return None
+            reserva, ubicacion = row
+            return self._reserva_to_dict(
+                reserva,
+                ubicacion=ubicacion,
+                mesas=self._mesas_de_reserva(session, reserva.id),
+            )
+
     def listar_reservas(
         self,
         desde: datetime,
@@ -553,8 +619,24 @@ class PostgresRepository:
             ).all()
             hay_mas = len(filas) > limit
             filas = filas[:limit]
+            reserva_ids = [reserva.id for reserva, _ in filas]
+            mesas_por_reserva: Dict[int, List[Mesa]] = {}
+            if reserva_ids:
+                relaciones = session.execute(
+                    select(ReservaMesa.reserva_id, Mesa)
+                    .join(Mesa, Mesa.id == ReservaMesa.mesa_id)
+                    .where(ReservaMesa.reserva_id.in_(reserva_ids))
+                    .order_by(Mesa.id.asc())
+                ).all()
+                for res_id, mesa in relaciones:
+                    mesas_por_reserva.setdefault(res_id, []).append(mesa)
+
             items = [
-                self._reserva_to_dict(reserva, ubicacion=ubicacion)
+                self._reserva_to_dict(
+                    reserva,
+                    ubicacion=ubicacion,
+                    mesas=mesas_por_reserva.get(reserva.id, []),
+                )
                 for reserva, ubicacion in filas
             ]
             siguiente = None

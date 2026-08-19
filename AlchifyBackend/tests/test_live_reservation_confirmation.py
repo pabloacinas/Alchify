@@ -38,6 +38,41 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         self.assertIn("PROHIBIDO MODIFICAR", result["razon"])
         self.db.modificar_reserva_confirmada.assert_not_called()
 
+    @patch("alchify.voice.live.tools._validar_fecha_y_hora")
+    @patch("alchify.voice.live.tools._validar_fecha")
+    def test_past_time_is_reported_before_requesting_missing_fields(self, validate_date, validate_date_time):
+        validate_date.return_value = (True, datetime(2026, 8, 19))
+        validate_date_time.return_value = (False, "La hora indicada para hoy ya ha transcurrido.")
+
+        result = ejecutar_herramienta_live(
+            "comprobar_disponibilidad",
+            {"fecha": "2026-08-19", "hora": "22:00"},
+            self.gestor,
+        )
+
+        self.assertEqual(result["estado"], "fecha_hora_pasada")
+        self.assertFalse(result["reserva_valida"])
+        self.assertIn("ya ha pasado", result["mensaje_cliente"])
+        self.db.encontrar_combinacion_mesas_disponibles.assert_not_called()
+
+    @patch("alchify.voice.live.tools._validar_fecha_y_hora")
+    @patch("alchify.voice.live.tools._validar_fecha")
+    def test_missing_fields_are_not_reported_as_no_availability(self, validate_date, validate_date_time):
+        validate_date.return_value = (True, datetime(2026, 8, 19))
+        validate_date_time.return_value = (True, "22:45")
+
+        result = ejecutar_herramienta_live(
+            "comprobar_disponibilidad",
+            {"fecha": "2026-08-19", "hora": "22:45"},
+            self.gestor,
+        )
+
+        self.assertEqual(result["estado"], "datos_incompletos")
+        self.assertTrue(result["reserva_valida"])
+        self.assertNotIn("disponible", result)
+        self.assertEqual(result["datos_faltantes"], ["el número de comensales", "la ubicación en el local (comedor o terraza)"])
+        self.db.encontrar_combinacion_mesas_disponibles.assert_not_called()
+
     @patch("alchify.messaging.service.enviar_cancelacion_async")
     def test_confirmed_cancel_sends_receipt_through_active_channel(self, send_cancellation):
         self.db.obtener_reserva_por_codigo.return_value = {
