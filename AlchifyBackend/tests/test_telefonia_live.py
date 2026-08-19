@@ -1,7 +1,9 @@
 import asyncio
 import base64
 import json
+import logging
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio, es_silencio_mulaw
@@ -241,6 +243,16 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
 
 class TestTelefoniaLiveLogging(unittest.TestCase):
+    def test_formatea_el_log_en_hora_de_madrid(self):
+        formatter = telefonia_logger._RestaurantTimeFormatter(
+            "[%(asctime)s] %(message)s",
+            datefmt="%H:%M:%S",
+        )
+        record = logging.makeLogRecord({"msg": "prueba", "levelno": logging.INFO})
+        record.created = datetime(2026, 8, 19, 22, 34, tzinfo=timezone.utc).timestamp()
+
+        self.assertEqual(formatter.format(record), "[00:34:00] prueba")
+
     def test_logger_por_llamada_conserva_el_log_crudo(self):
         logger = telefonia_logger.get_call_logger(
             "+34600111222",

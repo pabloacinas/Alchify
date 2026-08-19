@@ -3,12 +3,13 @@ import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 
 import { api } from '@/lib/api';
 
-type User = { id: number; username: string; active: boolean };
+type User = { id: number; username: string; active: boolean; avatar_base64?: string | null };
 type AuthValue = {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateUserAvatar: (base64: string | null) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -44,6 +45,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading,
     async login(username, password) { setUser(await api.login(username, password)); },
     async logout() { await api.logout(); setUser(null); },
+    async updateUserAvatar(base64) {
+      await api.updateAvatar(base64);
+      if (user) {
+        setUser({ ...user, avatar_base64: base64 });
+      }
+    }
   }), [loading, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

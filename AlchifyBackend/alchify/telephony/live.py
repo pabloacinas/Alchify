@@ -7,6 +7,7 @@ import re
 import time
 import unicodedata
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
@@ -125,6 +126,7 @@ FORMATO DE HORA AL HABLAR:
 REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 1. Pide al cliente la fecha, hora, número de personas y dónde prefiere sentarse ({' o '.join(ubicacion['nombre'] for ubicacion in LOCATIONS)}). ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
 2. En cuanto el usuario diga fecha y hora, invoca INMEDIATAMENTE 'comprobar_disponibilidad', aunque aún falten comensales o ubicación. Interpreta su resultado literalmente: estado='datos_incompletos' NO significa que no haya disponibilidad ni que la cocina esté cerrada; formula exactamente pregunta_cliente y espera. estado='fecha_hora_invalida' significa que la hora solicitada ya ha pasado o no es válida; explica solo ese motivo. Solo estado='sin_disponibilidad' permite decir que no hay mesa. Solo cuando tengas los cuatro datos concretos (fecha, hora, personas y ubicación) la herramienta comprobará las mesas. Si falta algún dato, deja ese campo en null/vacío: ESTÁ PROHIBIDO inventar valores por defecto.
+2.1. Si comprobar_disponibilidad devuelve estado='fecha_invalida', la respuesta contiene fecha_actual, que es el reloj real del restaurante. Si el cliente había pedido "hoy", corrige la fecha a fecha_actual y vuelve a comprobar inmediatamente la misma hora. Nunca digas que la hora ha pasado en este caso.
 3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
 4. Si hay disponibilidad, pide el nombre a quien hacer la reserva. Si el sistema NO pudo identificar el teléfono del llamante, pídele también su teléfono (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva' con valores 'null', vacíos o inventados.
 5. TELÉFONO DE CONTACTO - REGLA CRÍTICA ANTI-INVENCIÓN: Debes usar automáticamente el número del llamante indicado arriba si existe. Si no existe, debes pedírselo explícitamente al cliente. ESTÁ ABSOLUTAMENTE PROHIBIDO inventar, deducir o usar un número falso.
@@ -226,7 +228,9 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
     def _registrar_linea_conversacion(self, emisor: str, texto: str) -> None:
         texto_limpio = str(texto or "").strip()
         if texto_limpio:
-            marca_tiempo = datetime.now().strftime("%H:%M:%S")
+            marca_tiempo = datetime.now(
+                ZoneInfo(Config.RESTAURANT_TIMEZONE)
+            ).strftime("%H:%M:%S")
             self._log_conversacion.append(f"[{marca_tiempo}] {emisor}: {texto_limpio}")
 
     async def finalizar_historial(

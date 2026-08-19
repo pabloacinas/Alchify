@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import * as ImagePicker from 'expo-image-picker';
-import { useAvatar } from '@/hooks/use-avatar';
 import { AvatarCropperModal } from '@/components/ui/avatar-cropper';
 import { useAuth } from '@/auth/auth-context';
 import { AppShell } from '@/components/app-shell';
@@ -12,14 +11,14 @@ import { ApiError, api } from '@/lib/api';
 import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 
 export default function AccountScreen() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUserAvatar } = useAuth();
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  const { avatarUri, saveAvatar } = useAvatar(user?.username);
+  const avatarUri = user?.avatar_base64;
   const [cropImageUri, setCropImageUri] = useState<string | null>(null);
   const [cropImageDims, setCropImageDims] = useState({ width: 0, height: 0 });
 
@@ -191,7 +190,7 @@ export default function AccountScreen() {
           originalHeight={cropImageDims.height}
           onCancel={() => setCropImageUri(null)}
           onSave={(uri) => {
-            saveAvatar(uri);
+            updateUserAvatar(uri);
             setCropImageUri(null);
           }}
         />

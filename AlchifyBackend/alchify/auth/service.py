@@ -32,7 +32,12 @@ class AuthService:
 
     @staticmethod
     def _public_user(user: AppUser) -> dict:
-        return {"id": int(user.id), "username": user.username, "active": bool(user.active)}
+        return {
+            "id": int(user.id), 
+            "username": user.username, 
+            "active": bool(user.active),
+            "avatar_base64": user.avatar_base64
+        }
 
     def login(self, username: str, password: str) -> dict:
         username = username.strip().lower()
@@ -134,3 +139,17 @@ class AuthService:
                 .where(RefreshSession.user_id == user_id, RefreshSession.revoked_at.is_(None))
                 .values(revoked_at=datetime.now(timezone.utc))
             )
+
+    def get_user(self, user_id: int) -> dict:
+        with get_db_session() as session:
+            user = session.get(AppUser, user_id)
+            if user is None:
+                raise AuthenticationError("usuario_no_encontrado", "El usuario no existe.", 404)
+            return self._public_user(user)
+
+    def update_avatar(self, user_id: int, avatar_base64: str | None) -> None:
+        with get_db_session() as session:
+            user = session.get(AppUser, user_id)
+            if user is None:
+                raise AuthenticationError("usuario_no_encontrado", "El usuario no existe.", 404)
+            user.avatar_base64 = avatar_base64

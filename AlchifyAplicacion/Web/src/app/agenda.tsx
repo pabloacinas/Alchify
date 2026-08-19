@@ -47,6 +47,8 @@ export default function AgendaScreen() {
   const [error, setError] = useState('');
 
   const dateInputRef = useRef<any>(null);
+  const locationsRef = useRef<Location[]>([]);
+  const locationsLoadedRef = useRef(false);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -60,8 +62,12 @@ export default function AgendaScreen() {
 
         const [reservations, configuredLocations] = await Promise.all([
           api.reservations(params),
-          locations.length ? Promise.resolve(locations) : api.locations(),
+          locationsLoadedRef.current ? Promise.resolve(locationsRef.current) : api.locations(),
         ]);
+        if (!locationsLoadedRef.current) {
+          locationsRef.current = configuredLocations;
+          locationsLoadedRef.current = true;
+        }
         setItems(reservations.items);
         setLocations(configuredLocations);
       } catch (reason) {
@@ -70,7 +76,7 @@ export default function AgendaScreen() {
         setLoading(false);
       }
     },
-    [date, location, locations, query, status]
+    [date, location, query, status]
   );
 
   useEffect(() => {

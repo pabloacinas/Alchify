@@ -1,7 +1,21 @@
 """Logger por llamada con copia textual para persistir en PostgreSQL."""
 
 import logging
-import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from alchify.config import Config
+
+
+class _RestaurantTimeFormatter(logging.Formatter):
+    """Formatea cada registro en la zona local del restaurante."""
+
+    def formatTime(self, record, datefmt=None):
+        instante = datetime.fromtimestamp(
+            record.created,
+            ZoneInfo(Config.RESTAURANT_TIMEZONE),
+        )
+        return instante.strftime(datefmt or "%Y-%m-%d %H:%M:%S")
 
 
 class _CallLogBufferHandler(logging.Handler):
@@ -28,14 +42,16 @@ def get_call_logger(telefono, call_suffix=None):
     safe_telefono = "".join(c for c in str(telefono or "") if c.isalnum() or c in "+")
     if not safe_telefono:
         safe_telefono = "desconocido"
-    call_suffix = call_suffix or time.strftime("%Y-%m-%d_%H-%M-%S")
+    call_suffix = call_suffix or datetime.now(
+        ZoneInfo(Config.RESTAURANT_TIMEZONE)
+    ).strftime("%Y-%m-%d_%H-%M-%S")
     logger = logging.getLogger(f"Call_{safe_telefono}_{call_suffix}")
     logger.setLevel(logging.INFO)
 
     if logger.hasHandlers():
         logger.handlers.clear()
 
-    formatter = logging.Formatter("[%(asctime)s] %(message)s", datefmt="%H:%M:%S")
+    formatter = _RestaurantTimeFormatter("[%(asctime)s] %(message)s", datefmt="%H:%M:%S")
 
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(formatter)

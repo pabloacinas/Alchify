@@ -94,17 +94,21 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 
 export const api = {
   async login(username: string, password: string) {
-    const data = await request<any>('/api/v1/auth/login', {
+    const data = await request<{
+      access_token: string;
+      refresh_token?: string | null;
+      user: { id: number; username: string; active: boolean; avatar_base64?: string | null };
+    }>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password, client_type: Platform.OS === 'web' ? 'web' : 'native' }),
     }, false);
     accessToken = data.access_token;
     await saveRefreshToken(data.refresh_token);
-    return data.user as { id: number; username: string; active: boolean };
+    return data.user;
   },
   async restore() {
     if (!accessToken && !await refreshSession()) return null;
-    return request<{ id: number; username: string; active: boolean }>('/api/v1/auth/me');
+    return request<{ id: number; username: string; active: boolean; avatar_base64?: string | null }>('/api/v1/auth/me');
   },
   async logout() {
     const token = await readRefreshToken();
@@ -117,6 +121,9 @@ export const api = {
   },
   changePassword(current_password: string, new_password: string) {
     return request('/api/v1/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });
+  },
+  updateAvatar(avatar_base64: string | null) {
+    return request<void>('/api/v1/auth/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatar_base64 }) });
   },
   reservations(params: Record<string, string>) {
     return request<{ items: Reservation[]; next_cursor: string | null }>(`/api/v1/reservas?${new URLSearchParams(params)}`);

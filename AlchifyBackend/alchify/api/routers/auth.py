@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Cookie, Depends, Response, status
 
 from alchify.api.dependencies import UserContext, get_user_context
-from alchify.api.schemas.auth import ChangePasswordRequest, LoginRequest, RefreshRequest, TokenResponse, UserResponse
+from alchify.api.schemas.auth import ChangePasswordRequest, LoginRequest, RefreshRequest, TokenResponse, UserResponse, UpdateAvatarRequest
 from alchify.auth.service import AuthService
 from alchify.config import Config
 
@@ -71,8 +71,12 @@ def logout(
 
 
 @router.get("/me", response_model=UserResponse)
-def me(context: UserContext = Depends(get_user_context)) -> UserResponse:
-    return UserResponse(id=int(context.subject), username=context.username or "", active=True)
+def me(context: UserContext = Depends(get_user_context)) -> dict:
+    return AuthService().get_user(int(context.subject))
+
+@router.patch("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
+def update_avatar(payload: UpdateAvatarRequest, context: UserContext = Depends(get_user_context)) -> None:
+    AuthService().update_avatar(int(context.subject), payload.avatar_base64)
 
 
 @router.post("/cambiar-password", status_code=status.HTTP_204_NO_CONTENT)

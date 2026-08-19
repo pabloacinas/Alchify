@@ -3,6 +3,7 @@
 import datetime
 from zoneinfo import ZoneInfo
 
+from alchify.config import Config
 from restaurant.config import (
     ASSISTANT_NAME,
     LOCATIONS,
@@ -12,7 +13,7 @@ from restaurant.config import (
 
 def crear_system_prompt(contexto_carta, contexto_horario, modo_voz_live=False):
     """Devuelve el prompt principal conservando el contrato conversacional actual."""
-    now = datetime.datetime.now(ZoneInfo("Europe/Madrid"))
+    now = datetime.datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE))
     fecha_hora_actual = now.strftime("%Y-%m-%d %H:%M:%S (hora local de España)")
     dia_semana = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"][now.weekday()]
     ubicaciones = " y ".join(ubicacion["nombre"] for ubicacion in LOCATIONS)

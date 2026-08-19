@@ -15,7 +15,6 @@ Este servidor se expone a internet con ngrok para la demo:
 """
 import asyncio
 import json
-import time
 import traceback
 from pathlib import Path
 
@@ -37,6 +36,7 @@ from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_c
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 import unicodedata
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 
 # =========================
@@ -52,7 +52,8 @@ RESERVAS_WHATSAPP = DB_WHATSAPP
 
 
 def _log(msg):
-    print(f"[{time.strftime('%H:%M:%S')}] [TELEFONIA SERVER] {msg}", flush=True)
+    hora_local = datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).strftime("%H:%M:%S")
+    print(f"[{hora_local}] [TELEFONIA SERVER] {msg}", flush=True)
 
 
 # =========================

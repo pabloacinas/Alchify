@@ -100,6 +100,7 @@ class AppUser(Base):
     id = Column(BigInteger, Identity(always=False), primary_key=True)
     username = Column(String(80), nullable=False, unique=True)
     password_hash = Column(String(255), nullable=False)
+    avatar_base64 = Column(Text, nullable=True)
     active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     failed_login_attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
     locked_until = Column(DateTime(timezone=True), nullable=True)

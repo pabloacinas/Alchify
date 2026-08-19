@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from google.genai import types
 
 from alchify.config import Config
@@ -118,11 +119,21 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         else:
             ok_fecha, fecha_o_error = _validar_fecha(fecha_iso)
             if not ok_fecha:
+                fecha_actual = datetime.now(
+                    ZoneInfo(Config.RESTAURANT_TIMEZONE)
+                ).strftime("%Y-%m-%d")
                 return {
                     "estado": "fecha_invalida",
                     "reserva_valida": False,
                     "razon": fecha_o_error,
-                    "mensaje_cliente": "No es posible reservar para esa fecha.",
+                    "fecha_solicitada": fecha_iso,
+                    "fecha_actual": fecha_actual,
+                    "mensaje_cliente": (
+                        f"La fecha solicitada ({fecha_iso}) ya ha pasado. "
+                        f"La fecha local actual es {fecha_actual}. Si el cliente dijo "
+                        "'hoy', corrige la fecha a fecha_actual y vuelve a comprobar "
+                        "la misma hora; no digas que la hora ha pasado."
+                    ),
                 }
         if not hora or hora.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
             faltantes.append("la hora")

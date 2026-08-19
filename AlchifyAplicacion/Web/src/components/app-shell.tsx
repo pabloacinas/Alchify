@@ -16,7 +16,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 import { api } from '@/lib/api';
 import { useAuth } from '@/auth/auth-context';
-import { useAvatar } from '@/hooks/use-avatar';
 
 const navItems = [
   { href: '/agenda', label: 'Agenda', icon: 'calendar-month-outline' as const, activeIcon: 'calendar-month' as const },
@@ -175,7 +174,7 @@ export function AppShell({
 
 function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
   const { user } = useAuth();
-  const { avatarUri } = useAvatar(user?.username);
+  const avatarUri = user?.avatar_base64;
 
   return (
     <View style={styles.sidebar}>
@@ -265,7 +264,7 @@ function BottomNav({
   bottomInset: number;
 }) {
   const { user } = useAuth();
-  const { avatarUri } = useAvatar(user?.username);
+  const avatarUri = user?.avatar_base64;
 
   return (
     <View

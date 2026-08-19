@@ -25,10 +25,15 @@ class ChangePasswordRequest(AuthModel):
     new_password: str = Field(min_length=10, max_length=200)
 
 
+class UpdateAvatarRequest(AuthModel):
+    avatar_base64: str | None = None
+
+
 class UserResponse(BaseModel):
     id: int
     username: str
     active: bool
+    avatar_base64: str | None = None
 
 
 class TokenResponse(BaseModel):

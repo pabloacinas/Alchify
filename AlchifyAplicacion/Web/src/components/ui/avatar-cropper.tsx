@@ -122,7 +122,10 @@ export function AvatarCropperModal({
         { format: ImageManipulator.SaveFormat.PNG, base64: true }
       );
       
-      onSave(manipResult.uri);
+      if (!manipResult.base64) {
+        throw new Error('No se pudo codificar la imagen recortada.');
+      }
+      onSave(`data:image/png;base64,${manipResult.base64}`);
     } catch (e) {
       console.error("Error cropping image:", e);
     } finally {
