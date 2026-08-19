@@ -1,7 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import * as ImagePicker from 'expo-image-picker';
+import { useAvatar } from '@/hooks/use-avatar';
+import { AvatarCropperModal } from '@/components/ui/avatar-cropper';
 import { useAuth } from '@/auth/auth-context';
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, Field, PrimaryButton, SectionCard } from '@/components/ui';
@@ -16,6 +19,23 @@ export default function AccountScreen() {
   const [repeat, setRepeat] = useState('');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const { avatarUri, saveAvatar } = useAvatar(user?.username);
+  const [cropImageUri, setCropImageUri] = useState<string | null>(null);
+  const [cropImageDims, setCropImageDims] = useState({ width: 0, height: 0 });
+
+  async function pickImage() {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false, // We use our custom cropper
+      quality: 1,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setCropImageUri(asset.uri);
+      setCropImageDims({ width: asset.width, height: asset.height });
+    }
+  }
 
   async function changePassword() {
     if (next.length < 10) {
@@ -44,9 +64,21 @@ export default function AccountScreen() {
         {/* 1. Restaurant Profile Card */}
         <SectionCard>
           <View style={styles.profileRow}>
-            <View style={styles.avatarWrap}>
-              <Text style={styles.avatarInitial}>A</Text>
-            </View>
+            <Pressable 
+              onPress={pickImage} 
+              style={({ pressed }) => [styles.avatarWrap, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Cambiar foto de perfil"
+            >
+              {avatarUri ? (
+                <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+              ) : (
+                <Text style={styles.avatarInitial}>{user?.username?.charAt(0).toUpperCase() || 'A'}</Text>
+              )}
+              <View style={styles.avatarEditOverlay}>
+                <MaterialCommunityIcons name="camera-plus" size={14} color={colors.white} />
+              </View>
+            </Pressable>
             <View style={styles.profileInfo}>
               <Text style={styles.restaurantName}>Alchi Burger</Text>
               <Text style={styles.profileUsername}>Usuario: @{user?.username || 'alchiburger'}</Text>
@@ -149,6 +181,21 @@ export default function AccountScreen() {
           </View>
         </SectionCard>
       </View>
+
+      {/* Avatar Cropper Modal */}
+      {cropImageUri ? (
+        <AvatarCropperModal
+          visible={!!cropImageUri}
+          imageUri={cropImageUri}
+          originalWidth={cropImageDims.width}
+          originalHeight={cropImageDims.height}
+          onCancel={() => setCropImageUri(null)}
+          onSave={(uri) => {
+            saveAvatar(uri);
+            setCropImageUri(null);
+          }}
+        />
+      ) : null}
     </AppShell>
   );
 }
@@ -176,7 +223,7 @@ const styles = StyleSheet.create({
   avatarWrap: {
     width: 56,
     height: 56,
-    borderRadius: radius.md,
+    borderRadius: 28,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -187,6 +234,24 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '900',
     color: colors.white,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 28,
+  },
+  avatarEditOverlay: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    backgroundColor: colors.ink,
+    borderRadius: 12,
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.surface,
   },
   profileInfo: {
     flex: 1,

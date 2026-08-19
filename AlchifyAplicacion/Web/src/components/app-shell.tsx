@@ -15,11 +15,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 import { api } from '@/lib/api';
+import { useAuth } from '@/auth/auth-context';
+import { useAvatar } from '@/hooks/use-avatar';
 
 const navItems = [
   { href: '/agenda', label: 'Agenda', icon: 'calendar-month-outline' as const, activeIcon: 'calendar-month' as const },
   { href: '/notificaciones', label: 'Avisos', icon: 'bell-outline' as const, activeIcon: 'bell' as const },
-  { href: '/cuenta', label: 'Cuenta', icon: 'storefront-outline' as const, activeIcon: 'storefront' as const },
 ] as const;
 
 export function BrandLogo({ size = 32, textVariant = 'light' }: { size?: number; textVariant?: 'light' | 'dark' }) {
@@ -173,17 +174,14 @@ export function AppShell({
 // ==========================================
 
 function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
+  const { user } = useAuth();
+  const { avatarUri } = useAvatar(user?.username);
+
   return (
     <View style={styles.sidebar}>
-      {/* Brand & Account */}
+      {/* Brand */}
       <View style={styles.sidebarHeader}>
         <BrandLogo size={36} textVariant="light" />
-        <View style={styles.sidebarAccountBadge}>
-          <MaterialCommunityIcons name="store" size={14} color={colors.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.sidebarAccountName} numberOfLines={1}>
-            Alchi Burger
-          </Text>
-        </View>
       </View>
 
       {/* Nav List */}
@@ -222,9 +220,32 @@ function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
         })}
       </View>
 
-      {/* Sidebar minimal brand mark */}
+      {/* Sidebar Account / Footer */}
       <View style={styles.sidebarFooter}>
-        <Text style={styles.sidebarFooterText}>Gestión de sala</Text>
+        <Pressable
+          onPress={() => router.navigate('/cuenta')}
+          accessibilityRole="link"
+          style={({ pressed }) => [styles.sidebarAccountBadge, pressed && styles.pressed]}
+        >
+          {avatarUri ? (
+            <Image
+              source={{ uri: avatarUri }}
+              style={styles.sidebarAvatar}
+            />
+          ) : (
+            <View style={styles.sidebarAvatarPlaceholder}>
+              <Text style={styles.sidebarAvatarInitial}>{user?.username?.charAt(0).toUpperCase() || 'A'}</Text>
+            </View>
+          )}
+          <View style={styles.sidebarAccountInfo}>
+            <Text style={styles.sidebarAccountName} numberOfLines={1}>
+              {user?.username ? `@${user.username}` : 'Alchi Burger'}
+            </Text>
+            <Text style={styles.sidebarAccountRole} numberOfLines={1}>
+              Cuenta
+            </Text>
+          </View>
+        </Pressable>
       </View>
     </View>
   );
@@ -243,6 +264,9 @@ function BottomNav({
   unread: number;
   bottomInset: number;
 }) {
+  const { user } = useAuth();
+  const { avatarUri } = useAvatar(user?.username);
+
   return (
     <View
       style={[
@@ -283,6 +307,36 @@ function BottomNav({
           </Pressable>
         );
       })}
+
+      {/* Account Tab on Mobile */}
+      <Pressable
+        key="/cuenta"
+        onPress={() => router.navigate('/cuenta')}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: pathname === '/cuenta' }}
+        style={({ pressed }) => [
+          styles.bottomNavItem,
+          pressed && styles.bottomNavItemPressed,
+        ]}
+      >
+        <View style={[styles.bottomIconWrap, pathname === '/cuenta' && styles.bottomIconWrapActive]}>
+          {avatarUri ? (
+             <Image
+               source={{ uri: avatarUri }}
+               style={[styles.bottomAvatar, pathname === '/cuenta' && styles.bottomAvatarActive]}
+             />
+          ) : (
+            <MaterialCommunityIcons
+              name={pathname === '/cuenta' ? 'account-circle' : 'account-circle-outline'}
+              size={22}
+              color={pathname === '/cuenta' ? colors.primary : '#A39D95'}
+            />
+          )}
+        </View>
+        <Text style={[styles.bottomNavLabel, pathname === '/cuenta' && styles.bottomNavLabelActive]}>
+          Cuenta
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -342,18 +396,45 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surfaceDark,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.sm,
+    padding: spacing.sm,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderDark,
+    gap: spacing.sm,
+  },
+  sidebarAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  sidebarAvatarPlaceholder: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sidebarAvatarInitial: {
+    fontFamily: typography.brandFontFamily,
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  sidebarAccountInfo: {
+    flex: 1,
+    gap: 2,
   },
   sidebarAccountName: {
     fontFamily: typography.fontFamily,
     color: '#D4CDC3',
     fontSize: 13,
-    fontWeight: '600',
-    flex: 1,
+    fontWeight: '700',
+  },
+  sidebarAccountRole: {
+    fontFamily: typography.fontFamily,
+    color: colors.muted,
+    fontSize: 11,
   },
   sidebarNav: {
     flex: 1,
@@ -406,12 +487,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.borderDark,
-  },
-  sidebarFooterText: {
-    fontFamily: typography.fontFamily,
-    color: '#6E665C',
-    fontSize: 11,
-    fontWeight: '500',
   },
 
   // Mobile Header
@@ -605,5 +680,16 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: 9,
     fontWeight: '800',
+  },
+  bottomAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    opacity: 0.7,
+  },
+  bottomAvatarActive: {
+    opacity: 1,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
 });
