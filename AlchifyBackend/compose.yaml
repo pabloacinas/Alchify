@@ -52,6 +52,8 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@alchify.co}
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+      TRANSFER_CALLER_ID: ${TRANSFER_CALLER_ID:-}
+      TRANSFER_TIMEOUT_SECONDS: ${TRANSFER_TIMEOUT_SECONDS:-25}
     ports:
       - "8080:8080"
     depends_on:

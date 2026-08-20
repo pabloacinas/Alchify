@@ -94,6 +94,30 @@ def obtener_herramientas_live():
             }
         )
     ]
+    if Config.TRANSFER_ENABLED:
+        declaraciones.append(
+            types.FunctionDeclaration(
+                name="transferir_a_camarero",
+                description=(
+                    "Transfiere la llamada en curso a un camarero o encargado real del "
+                    "restaurante. Úsala SOLO si el cliente pide explícitamente hablar con "
+                    "una persona, un humano, un camarero o un encargado, o si su petición "
+                    "no puede resolverse con ninguna otra herramienta (quejas, pedidos "
+                    "especiales, eventos privados, objetos perdidos, etc.). No la ofrezcas "
+                    "de forma proactiva ni la uses para reservar, modificar, cancelar o "
+                    "consultar carta/horario: eso lo resuelves tú directamente. No prometas "
+                    "el traspaso antes de invocarla; el propio sistema anuncia la espera."
+                ),
+                parameters_json_schema={
+                    "type": "object",
+                    "properties": {
+                        "motivo": {"type": "string", "description": "Resumen breve de por qué el cliente quiere hablar con una persona"},
+                        "confirmado_por_cliente": {"type": "boolean", "description": "Obligatorio a true: el cliente ha pedido explícitamente que le pasen con una persona real"}
+                    },
+                    "required": ["motivo", "confirmado_por_cliente"]
+                }
+            )
+        )
     return [types.Tool(function_declarations=declaraciones)]
 
 def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
@@ -410,6 +434,22 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {"exito": False, "mensaje": "Error al procesar la modificación en el sistema."}
         except Exception as e:
             return {"error": str(e)}
+
+    elif nombre == "transferir_a_camarero":
+        if not args.get("confirmado_por_cliente"):
+            return {
+                "exito": False,
+                "razon": "PROHIBIDO TRANSFERIR TODAVÍA. El cliente debe haber pedido explícitamente hablar con una persona real antes de invocar esta herramienta con confirmado_por_cliente=true.",
+            }
+        if not Config.TRANSFER_ENABLED:
+            return {
+                "exito": False,
+                "mensaje_cliente": "Ahora mismo no puedo pasarte con nadie, pero puedo ayudarte yo con reservas, carta y horarios.",
+            }
+        return {
+            "exito": True,
+            "mensaje_cliente": "Te paso con un compañero del restaurante, no cuelgues.",
+        }
 
     return {"error": "Herramienta desconocida"}
 

@@ -106,7 +106,9 @@ El repositorio incluye un `compose.override.yaml` local (ignorado por Git) que
 monta en el contenedor, en modo solo lectura:
 
 - el archivo ADC de Google Cloud;
-- `private_secrets.py`, con el proyecto y las credenciales de Twilio.
+- `private_secrets.py`, con el proyecto y las credenciales de Twilio (incluye
+  `TWILIO_TRANSFER_PHONE_NUMBER`, el número del camarero al que se redirige la
+  llamada cuando el cliente pide hablar con una persona real).
 
 Configura en `.env` la ruta del ADC del host:
 

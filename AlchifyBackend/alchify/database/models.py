@@ -225,6 +225,8 @@ class Llamada(Base):
     finalizada_en = Column(DateTime(timezone=True), nullable=True)
     estado = Column(String, nullable=False, server_default=text("'en_curso'"))
     codigo_reserva = Column(String, nullable=True)
+    call_sid = Column(String, nullable=True)
+    transferida_a = Column(String, nullable=True)
     log_crudo = Column(Text, nullable=True)
     log_real = Column(Text, nullable=True)
     latencia_saludo_inicial_s = Column(Numeric(10, 2), nullable=True)
@@ -235,7 +237,7 @@ class Llamada(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "estado IN ('en_curso', 'completada', 'error', 'abandonada')",
+            "estado IN ('en_curso', 'completada', 'error', 'abandonada', 'transferida')",
             name="llamadas_estado_check",
         ),
         CheckConstraint("numero_turnos >= 0", name="llamadas_numero_turnos_check"),

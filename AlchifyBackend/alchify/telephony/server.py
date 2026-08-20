@@ -17,6 +17,7 @@ import asyncio
 import json
 import traceback
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -168,12 +169,13 @@ async def whatsapp_reply(request: Request):
 
 def _twiml_stream(host, telefono):
     """Devuelve el TwiML que ordena a Twilio abrir el stream de audio bidireccional."""
-    wss_url = f"wss://{host}/media"
+    wss_url = f"wss://{escape(host)}/media"
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         "<Response>"
         f"<Connect><Stream url=\"{wss_url}\">"
-        f"<Parameter name=\"telefono\" value=\"{telefono}\" />"
+        f"<Parameter name=\"telefono\" value=\"{escape(str(telefono))}\" />"
+        f"<Parameter name=\"host\" value=\"{escape(host)}\" />"
         "</Stream></Connect>"
         "</Response>"
     )
@@ -194,6 +196,32 @@ async def voice(request: Request):
     host = Config.TELEFONIA_PUBLIC_HOST or request.url.hostname
     _log(f"Llamada entrante de {telefono}; respondiendo TwiML con stream a wss://{host}/media")
     return PlainTextResponse(_twiml_stream(host, telefono), media_type="application/xml")
+
+
+@app.api_route("/voice/transfer-status", methods=["POST"])
+async def voice_transfer_status(request: Request):
+    """Webhook que Twilio invoca tras intentar el <Dial> de transferencia a un camarero."""
+    form = await request.form()
+    estado_dial = (form.get("DialCallStatus") or "").lower()
+    telefono = form.get("From") or "desconocido"
+
+    if estado_dial == "completed":
+        _log(f"[Transferencia] Llamada con {telefono} atendida por un camarero.")
+        return PlainTextResponse(
+            '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>',
+            media_type="application/xml",
+        )
+
+    _log(f"[Transferencia] Nadie respondió la transferencia de {telefono} (DialCallStatus={estado_dial!r}).")
+    disculpa = (
+        "Lo siento, ahora mismo no hay nadie disponible para atenderte. "
+        "Puedes volver a llamar más tarde. Gracias por tu paciencia."
+    )
+    return PlainTextResponse(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f"<Response><Say language=\"es-ES\">{escape(disculpa)}</Say><Hangup/></Response>",
+        media_type="application/xml",
+    )
 
 
 @app.websocket("/media")

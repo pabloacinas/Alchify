@@ -94,6 +94,10 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._turno_iniciado_en = None
         controlador.historial = None
         controlador.llamada_id = None
+        controlador.call_sid = "CA123"
+        controlador.public_host = "demo.ngrok.io"
+        controlador._accion_final = None
+        controlador._transferida_a = None
         controlador._log_conversacion = []
         controlador.activo = True
         controlador.log = MagicMock()
@@ -167,6 +171,54 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(controlador._historial_estado, "completada")
         self.assertTrue(controlador._cierre_confirmado)
+
+    async def test_tool_response_transferir_marca_accion_final(self):
+        controlador = self.crear_controlador_parcial()
+        call_mock = MagicMock()
+        call_mock.name = "transferir_a_camarero"
+        resp_mock = MagicMock()
+        resp_mock.response = {"exito": True}
+
+        await controlador._on_tool_response(call_mock, resp_mock)
+
+        self.assertEqual(controlador._accion_final, "transferir")
+        self.assertTrue(controlador._cuelgue_pendiente)
+        self.assertTrue(controlador._esperando_despedida)
+
+    async def test_colgar_transfiere_la_llamada_cuando_accion_es_transferir(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._accion_final = "transferir"
+
+        with patch("alchify.telephony.live.redirigir_llamada", return_value=True) as redirigir_mock, \
+             patch("alchify.telephony.live.Config") as config_mock:
+            config_mock.TRANSFER_PHONE_NUMBER = "+34600111222"
+            await controlador._colgar()
+
+        redirigir_mock.assert_called_once_with(
+            "CA123", action_url="https://demo.ngrok.io/voice/transfer-status"
+        )
+        self.assertEqual(controlador._historial_estado, "transferida")
+        self.assertEqual(controlador._transferida_a, "+34600111222")
+        self.assertTrue(controlador._cierre_confirmado)
+
+    async def test_colgar_marca_error_si_falla_la_transferencia(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._accion_final = "transferir"
+
+        with patch("alchify.telephony.live.redirigir_llamada", return_value=False):
+            await controlador._colgar()
+
+        self.assertEqual(controlador._historial_estado, "error")
+
+    async def test_barge_in_durante_transferencia_invoca_colgar(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._cuelgue_pendiente = True
+        controlador._accion_final = "transferir"
+        controlador._colgar = AsyncMock()
+
+        await controlador._on_interrupted()
+
+        controlador._colgar.assert_awaited_once()
 
     async def test_handler_ignora_start_duplicado_y_reenvia_media(self):
         payload = base64.b64encode(b"\xff" * 160).decode("ascii")

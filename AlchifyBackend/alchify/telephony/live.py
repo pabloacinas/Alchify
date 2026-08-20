@@ -27,6 +27,7 @@ from .audio import (
 )
 from .history import CallHistoryMetrics, ConversationAuditService
 from .logger import close_call_logger, get_call_logger, obtener_log_crudo
+from .transfer import redirigir_llamada
 
 
 _FIN = object()
@@ -47,6 +48,8 @@ class ControladorTelefoniaLive:
         logger=print,
         historial: ConversationAuditService | None = None,
         llamada_id: int | None = None,
+        call_sid: str | None = None,
+        public_host: str | None = None,
     ):
         self.ws = ws
         self.stream_sid = stream_sid
@@ -61,6 +64,8 @@ class ControladorTelefoniaLive:
         self._tool_response_at = None
         self.historial = historial
         self.llamada_id = llamada_id
+        self.call_sid = call_sid
+        self.public_host = public_host
         self._turno_iniciado_en = None
         self._latencias_turno_s = []
         self._latencia_saludo_inicial_s = None
@@ -69,6 +74,10 @@ class ControladorTelefoniaLive:
         self._cierre_confirmado = False
         self._finalizada_en = None
         self._log_conversacion = []
+        # Acción a ejecutar cuando termine la despedida: None (aún sin decidir),
+        # "colgar" o "transferir" a una persona real.
+        self._accion_final = None
+        self._transferida_a = None
 
         self._entrada = asyncio.Queue()
         self._salida = asyncio.Queue()
@@ -110,6 +119,12 @@ class ControladorTelefoniaLive:
             "Deberás pedirle explícitamente un número de teléfono de contacto (9 dígitos), además de su nombre."
         )
 
+        _bloque_transferencia = (
+            """10. TRANSFERENCIA A UNA PERSONA REAL: Si el cliente pide explícitamente hablar con un camarero, un encargado, una persona o un humano, o su petición no encaja en ninguna otra herramienta (queja, pedido especial, evento privado, objeto perdido), usa la herramienta 'transferir_a_camarero' con confirmado_por_cliente=true. No la ofrezcas de forma proactiva ni la uses para reservar, consultar, modificar o cancelar: esas gestiones las resuelves tú. No prometas el traspaso antes de invocarla ni digas frases de despedida adicionales; el sistema ya anuncia la espera al ejecutarla."""
+            if Config.TRANSFER_ENABLED
+            else ""
+        )
+
         instrucciones_agente = f"""{system_instruction}
 
 REGLAS ESTRICTAS DE SALUDO INICIAL Y NATURALIDAD CONVERSACIONAL (TELEFONÍA EN VIVO):
@@ -138,6 +153,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
    - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
    - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídelo si no lo ha dicho) o localízalo primero con 'consultar_reserva'. Antes de ejecutar 'cancelar_reserva', resume fecha, hora, personas y zona de la reserva, pregunta claramente si confirma la cancelación y ESPERA una respuesta afirmativa. Solo entonces invoca la herramienta con datos_confirmados=true. Tras cancelar con éxito, informa del resguardo enviado por el canal de mensajería activo, despídete y cuelga.
    - Para MODIFICAR: solicita el código actual y los nuevos datos de fecha, hora, comensales y zona si cambia. Comprueba primero la disponibilidad con 'comprobar_disponibilidad'. Si existe disponibilidad, repite al cliente todos los nuevos datos y pregunta si confirma el cambio; ESPERA una respuesta afirmativa. Solo entonces invoca 'modificar_reserva' con datos_confirmados=true, informa del nuevo resguardo enviado por el canal de mensajería activo, despídete y cuelga.
+{_bloque_transferencia}
 """
 
         system_instruction = instrucciones_agente
@@ -261,6 +277,8 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 log_crudo=log_crudo,
                 log_real=log_real,
                 finalizada_en=self._finalizada_en,
+                transferida_a=self._transferida_a,
+                call_sid=self.call_sid,
             )
         except Exception as error:
             self.log(f"[HISTORIAL] No se pudo cerrar la llamada: {error}")
@@ -306,7 +324,10 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         })
         self.log(f"[LIVE] Barge-in: audio pendiente descartado ({self.telefono}).")
         if self._cuelgue_pendiente and not self._mark_enviado:
-            self.log("[LIVE] Barge-in durante despedida. Colgando inmediatamente.")
+            if self._accion_final == "transferir":
+                self.log("[LIVE] Barge-in durante despedida. Transfiriendo de inmediato.")
+            else:
+                self.log("[LIVE] Barge-in durante despedida. Colgando inmediatamente.")
             await self._colgar()
 
     async def _on_input_transcription(self, texto, final):
@@ -363,6 +384,11 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             )
         
         if function_call.name in ("crear_reserva", "modificar_reserva", "cancelar_reserva") and resultado.get("exito"):
+            self._accion_final = "colgar"
+            self._cuelgue_pendiente = True
+            self._esperando_despedida = True
+        elif function_call.name == "transferir_a_camarero" and resultado.get("exito"):
+            self._accion_final = "transferir"
             self._cuelgue_pendiente = True
             self._esperando_despedida = True
 
@@ -373,8 +399,21 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
     async def _colgar(self):
         self.activo = False
         self._cierre_confirmado = True
-        self._historial_estado = "completada"
         self._finalizada_en = datetime.now(timezone.utc)
+
+        if self._accion_final == "transferir" and self.call_sid:
+            self.log(f"[LIVE] Transfiriendo llamada de {self.telefono} a un camarero.")
+            action_url = f"https://{self.public_host}/voice/transfer-status" if self.public_host else None
+            transferida = await asyncio.to_thread(redirigir_llamada, self.call_sid, action_url=action_url)
+            if transferida:
+                self._historial_estado = "transferida"
+                self._transferida_a = Config.TRANSFER_PHONE_NUMBER
+            else:
+                self.log(f"[LIVE] Fallo al transferir la llamada de {self.telefono}; se cuelga.")
+                self._historial_estado = "error"
+        else:
+            self._historial_estado = "completada"
+
         self.log(f"[LIVE] Cerrando llamada de {self.telefono}.")
         await self._enviar_json({"event": "clear", "streamSid": self.stream_sid})
         self.ws.application_state.cuelgue_requerido = True
@@ -524,16 +563,19 @@ async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=p
                 stream_sid = start.get("streamSid") or datos.get("streamSid")
                 params = start.get("customParameters", {}) or {}
                 telefono = params.get("From") or params.get("telefono") or "desconocido"
+                call_sid = start.get("callSid") or params.get("callSid")
+                public_host = params.get("host")
                 
                 call_logger = get_call_logger(telefono)
                 logger = lambda msg: call_logger.info(msg)
                 
-                logger(f"[LIVE] Start recibido: streamSid={stream_sid}, telefono={telefono}")
+                logger(f"[LIVE] Start recibido: streamSid={stream_sid}, telefono={telefono}, callSid={call_sid}")
 
                 try:
                     llamada_id = await asyncio.to_thread(
                         historial.iniciar_llamada,
                         telefono=telefono,
+                        call_sid=call_sid,
                     )
                 except Exception as error:
                     logger(f"[HISTORIAL] No se pudo iniciar el historial: {error}")
@@ -548,6 +590,8 @@ async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=p
                     logger=logger,
                     historial=historial,
                     llamada_id=llamada_id,
+                    call_sid=call_sid,
+                    public_host=public_host,
                 )
                 
                 tarea_ejecucion = asyncio.create_task(controlador.ejecutar())

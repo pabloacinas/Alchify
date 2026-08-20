@@ -42,10 +42,12 @@ class ConversationAuditService:
         self,
         *,
         telefono: str,
+        call_sid: str | None = None,
     ) -> int:
         with get_db_session() as session:
             llamada = Llamada(
                 telefono=str(telefono or "desconocido"),
+                call_sid=call_sid or None,
             )
             session.add(llamada)
             session.flush()
@@ -79,6 +81,8 @@ class ConversationAuditService:
         log_crudo: str | None,
         log_real: str | None,
         finalizada_en: datetime | None = None,
+        transferida_a: str | None = None,
+        call_sid: str | None = None,
     ) -> None:
         with get_db_session() as session:
             llamada = session.get(Llamada, llamada_id)
@@ -88,6 +92,10 @@ class ConversationAuditService:
             llamada.estado = estado
             llamada.log_crudo = log_crudo or None
             llamada.log_real = log_real or None
+            if transferida_a:
+                llamada.transferida_a = transferida_a
+            if call_sid and not llamada.call_sid:
+                llamada.call_sid = call_sid
             llamada.latencia_saludo_inicial_s = (
                 round(metrics.saludo_inicial_s, 2)
                 if metrics.saludo_inicial_s is not None

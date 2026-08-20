@@ -18,6 +18,7 @@ try:
     _TWILIO_SMS_FROM_NUMBER = getattr(private_secrets, "TWILIO_SMS_FROM_NUMBER", "")
     _TWILIO_WHATSAPP_FROM_NUMBER = getattr(private_secrets, "TWILIO_WHATSAPP_FROM_NUMBER", "")
     _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = getattr(private_secrets, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
+    _TWILIO_TRANSFER_PHONE_NUMBER = getattr(private_secrets, "TWILIO_TRANSFER_PHONE_NUMBER", "")
 except ImportError:
     _GCP_PROJECT_ID = ""
     _GCP_LOCATION = "us-central1"
@@ -26,6 +27,7 @@ except ImportError:
     _TWILIO_SMS_FROM_NUMBER = ""
     _TWILIO_WHATSAPP_FROM_NUMBER = ""
     _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = ""
+    _TWILIO_TRANSFER_PHONE_NUMBER = ""
 
 """
 Configuración del Asistente Alchi
@@ -70,7 +72,7 @@ class Config:
     RESTAURANT_TIMEZONE = os.getenv("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La aplicación solo declara readiness contra el esquema que conoce. Las
     # migraciones se ejecutan fuera del proceso web antes de publicar tráfico.
-    EXPECTED_SCHEMA_REVISION = "90ef90e754b8"
+    EXPECTED_SCHEMA_REVISION = "f1a2b3c4d5e6"
 
     # =========================
     # APLICACIÓN / AUTENTICACIÓN
@@ -133,6 +135,17 @@ class Config:
     WHATSAPP_ENABLED = True
     WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
     DEBUG_RESERVAS = True
+
+    # =========================
+    # TRANSFERENCIA A PERSONA REAL (Twilio Voice)
+    # =========================
+    # Número del camarero/encargado al que se redirige la llamada en curso.
+    # Vacío desactiva la función: la herramienta ni siquiera se ofrece al modelo.
+    TRANSFER_PHONE_NUMBER = _TWILIO_TRANSFER_PHONE_NUMBER
+    # Identificador de llamante que verá el camarero; reutiliza el número Twilio de SMS/Voz.
+    TRANSFER_CALLER_ID = os.getenv("TRANSFER_CALLER_ID", "") or _TWILIO_SMS_FROM_NUMBER
+    TRANSFER_TIMEOUT_SECONDS = int(os.getenv("TRANSFER_TIMEOUT_SECONDS", "25"))
+    TRANSFER_ENABLED = bool(TRANSFER_PHONE_NUMBER)
 
     # =========================
     # VOZ: SERVIDOR REAL DE TELEFONÍA (Twilio Voice)
