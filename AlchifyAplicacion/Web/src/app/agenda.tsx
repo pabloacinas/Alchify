@@ -120,6 +120,15 @@ export default function AgendaScreen() {
   );
 
   const weekDays = useMemo(() => getWeekDays(date), [date]);
+  const compactDays = useMemo(
+    () =>
+      [-2, -1, 0, 1, 2].map((offset) => {
+        const centeredDate = addDays(date, offset);
+        return getWeekDays(centeredDate).find((dayItem) => dayItem.date === centeredDate)!;
+      }),
+    [date]
+  );
+  const visibleDays = isCompact ? compactDays : weekDays;
   const relativeLabel = dateRelativeLabel(date);
   const formattedFriendlyDate = friendlyDate(date);
 
@@ -149,16 +158,20 @@ export default function AgendaScreen() {
           {/* Previous Day/Week */}
           <Pressable
             onPress={() => setDate(addDays(date, -1))}
-            style={({ pressed }) => [styles.weekNavArrow, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.weekNavArrow,
+              isCompact && styles.weekNavArrowCompact,
+              pressed && styles.pressed,
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Día anterior"
           >
             <MaterialCommunityIcons name="chevron-left" size={24} color={colors.ink} />
           </Pressable>
 
-          {/* 7 Days of the Week */}
+          {/* Five centered days on mobile; the full week remains unchanged on desktop. */}
           <View style={styles.daysRow}>
-            {weekDays.map((dayItem) => {
+            {visibleDays.map((dayItem) => {
               const isSelected = dayItem.date === date;
               return (
                 <Pressable
@@ -166,6 +179,7 @@ export default function AgendaScreen() {
                   onPress={() => setDate(dayItem.date)}
                   style={[
                     styles.dayTab,
+                    isCompact && styles.dayTabCompact,
                     isSelected && styles.dayTabSelected,
                     dayItem.isToday && !isSelected && styles.dayTabToday,
                   ]}
@@ -196,7 +210,11 @@ export default function AgendaScreen() {
           {/* Next Day/Week */}
           <Pressable
             onPress={() => setDate(addDays(date, 1))}
-            style={({ pressed }) => [styles.weekNavArrow, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.weekNavArrow,
+              isCompact && styles.weekNavArrowCompact,
+              pressed && styles.pressed,
+            ]}
             accessibilityRole="button"
             accessibilityLabel="Día siguiente"
           >
@@ -294,50 +312,93 @@ export default function AgendaScreen() {
         ) : null}
       </View>
 
-      {/* 4. Filters Bar: Status on Left, Location on Right */}
-      <View style={styles.filtersRowContainer}>
-        {/* Left: Status Filters (Confirmadas por defecto, Canceladas, Todas) */}
-        <View style={styles.statusFiltersGroup}>
-          <FilterChip
-            label="Confirmadas"
-            active={status === 'confirmada'}
-            onPress={() => setStatus(status === 'confirmada' ? 'todas' : 'confirmada')}
-          />
-          <FilterChip
-            label="Canceladas"
-            active={status === 'cancelada'}
-            onPress={() => setStatus(status === 'cancelada' ? 'todas' : 'cancelada')}
-          />
-          <FilterChip
-            label="Finalizadas"
-            active={status === 'finalizada'}
-            onPress={() => setStatus(status === 'finalizada' ? 'todas' : 'finalizada')}
-          />
-          <FilterChip
-            label="Todas"
-            active={status === 'todas'}
-            onPress={() => setStatus('todas')}
-          />
-        </View>
-
-        {/* Right: Location Filters (Comedor / Terraza) */}
-        <View style={styles.locationFiltersGroup}>
-          <Text style={styles.locationGroupLabel}>Zona:</Text>
-          <FilterChip
-            label="Todas"
-            active={location === 'todas'}
-            onPress={() => setLocation('todas')}
-          />
-          {locations.map((loc) => (
+      {/* 4. Filters Bar: desktop chips stay intact; mobile uses aligned segmented rows. */}
+      {isCompact ? (
+        <View style={[styles.filtersRowContainer, styles.filtersRowContainerCompact]}>
+          <MobileFilterRow label="Estado">
             <FilterChip
-              key={loc.id}
-              label={loc.nombre}
-              active={location === loc.id}
-              onPress={() => setLocation(location === loc.id ? 'todas' : loc.id)}
+              label="Confirmadas"
+              active={status === 'confirmada'}
+              onPress={() => setStatus(status === 'confirmada' ? 'todas' : 'confirmada')}
+              compact
             />
-          ))}
+            <FilterChip
+              label="Canceladas"
+              active={status === 'cancelada'}
+              onPress={() => setStatus(status === 'cancelada' ? 'todas' : 'cancelada')}
+              compact
+            />
+            <FilterChip
+              label="Finalizadas"
+              active={status === 'finalizada'}
+              onPress={() => setStatus(status === 'finalizada' ? 'todas' : 'finalizada')}
+              compact
+            />
+            <FilterChip
+              label="Todas"
+              active={status === 'todas'}
+              onPress={() => setStatus('todas')}
+              compact
+            />
+          </MobileFilterRow>
+
+          <MobileFilterRow label="Zona">
+            <FilterChip
+              label="Todas"
+              active={location === 'todas'}
+              onPress={() => setLocation('todas')}
+              compact
+            />
+            {locations.map((loc) => (
+              <FilterChip
+                key={loc.id}
+                label={loc.nombre}
+                active={location === loc.id}
+                onPress={() => setLocation(location === loc.id ? 'todas' : loc.id)}
+                compact
+              />
+            ))}
+          </MobileFilterRow>
         </View>
-      </View>
+      ) : (
+        <View style={styles.filtersRowContainer}>
+          <View style={styles.statusFiltersGroup}>
+            <FilterChip
+              label="Confirmadas"
+              active={status === 'confirmada'}
+              onPress={() => setStatus(status === 'confirmada' ? 'todas' : 'confirmada')}
+            />
+            <FilterChip
+              label="Canceladas"
+              active={status === 'cancelada'}
+              onPress={() => setStatus(status === 'cancelada' ? 'todas' : 'cancelada')}
+            />
+            <FilterChip
+              label="Finalizadas"
+              active={status === 'finalizada'}
+              onPress={() => setStatus(status === 'finalizada' ? 'todas' : 'finalizada')}
+            />
+            <FilterChip label="Todas" active={status === 'todas'} onPress={() => setStatus('todas')} />
+          </View>
+
+          <View style={styles.locationFiltersGroup}>
+            <Text style={styles.locationGroupLabel}>Zona:</Text>
+            <FilterChip
+              label="Todas"
+              active={location === 'todas'}
+              onPress={() => setLocation('todas')}
+            />
+            {locations.map((loc) => (
+              <FilterChip
+                key={loc.id}
+                label={loc.nombre}
+                active={location === loc.id}
+                onPress={() => setLocation(location === loc.id ? 'todas' : loc.id)}
+              />
+            ))}
+          </View>
+        </View>
+      )}
 
       {/* 5. Metrics Summary */}
       <View style={styles.statsBar}>
@@ -351,6 +412,18 @@ export default function AgendaScreen() {
           </Text>
         </View>
       </View>
+
+      {isCompact ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
+          style={({ pressed }) => [styles.fab, styles.fabInFlow, pressed && styles.fabPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Crear nueva reserva"
+        >
+          <MaterialCommunityIcons name="plus" size={22} color={colors.white} />
+          <Text style={styles.fabText}>Nueva reserva</Text>
+        </Pressable>
+      ) : null}
 
       {/* 6. Main Content List */}
       {loading ? (
@@ -385,23 +458,21 @@ export default function AgendaScreen() {
         </View>
       )}
 
-      {/* Spacer so the bottom of the list is never obscured by the FAB */}
-      <View style={styles.bottomListSpacer} />
+      {/* Desktop keeps room for its floating action; mobile places the action in flow. */}
+      {!isCompact ? <View style={styles.bottomListSpacer} /> : null}
 
       {/* 7. Floating Action Button (FAB) */}
-      <Pressable
-        onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
-        style={({ pressed }) => [
-          styles.fab,
-          isCompact ? styles.fabCompact : styles.fabWide,
-          pressed && styles.fabPressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Crear nueva reserva"
-      >
-        <MaterialCommunityIcons name="plus" size={22} color={colors.white} />
-        <Text style={styles.fabText}>Nueva reserva</Text>
-      </Pressable>
+      {!isCompact ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
+          style={({ pressed }) => [styles.fab, styles.fabWide, pressed && styles.fabPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Crear nueva reserva"
+        >
+          <MaterialCommunityIcons name="plus" size={22} color={colors.white} />
+          <Text style={styles.fabText}>Nueva reserva</Text>
+        </Pressable>
+      ) : null}
     </AppShell>
   );
 }
@@ -410,14 +481,32 @@ export default function AgendaScreen() {
 // SUBCOMPONENTS
 // ==========================================
 
+function MobileFilterRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.mobileFilterRow}>
+      <Text style={styles.mobileFilterLabel}>{label}</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.mobileFilterScroll}
+        contentContainerStyle={styles.mobileFilterSegments}
+      >
+        {children}
+      </ScrollView>
+    </View>
+  );
+}
+
 function FilterChip({
   label,
   active,
   onPress,
+  compact = false,
 }: {
   label: string;
   active: boolean;
   onPress: () => void;
+  compact?: boolean;
 }) {
   return (
     <Pressable
@@ -426,11 +515,21 @@ function FilterChip({
       accessibilityState={{ selected: active }}
       style={({ pressed }) => [
         styles.filterChip,
+        compact && styles.filterSegment,
         active && styles.filterChipActive,
+        compact && active && styles.filterSegmentActive,
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{label}</Text>
+      <Text
+        style={[
+          styles.filterChipText,
+          compact && styles.filterSegmentText,
+          active && styles.filterChipTextActive,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -571,6 +670,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     cursor: 'pointer',
   } as any,
+  weekNavArrowCompact: {
+    display: 'none',
+  },
   daysRow: {
     flex: 1,
     flexDirection: 'row',
@@ -588,6 +690,10 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     cursor: 'pointer',
   } as any,
+  dayTabCompact: {
+    minWidth: 44,
+    minHeight: 54,
+  },
   dayTabToday: {
     borderWidth: 1.5,
     borderColor: colors.primaryBorder,
@@ -736,6 +842,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     marginBottom: spacing.md,
   },
+  filtersRowContainerCompact: {
+    alignItems: 'stretch',
+    gap: spacing.sm,
+  },
   statusFiltersGroup: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -755,6 +865,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.muted,
     marginRight: 2,
+  },
+  mobileFilterRow: {
+    width: '100%',
+    flexWrap: 'nowrap',
+    gap: spacing.sm,
+    marginLeft: 0,
+  },
+  mobileFilterLabel: {
+    width: 48,
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.inkSecondary,
+  },
+  mobileFilterScroll: {
+    flex: 1,
+  },
+  mobileFilterSegments: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
   },
   filterChip: {
     minHeight: 32,
@@ -779,6 +912,22 @@ const styles = StyleSheet.create({
   filterChipTextActive: {
     color: colors.white,
     fontWeight: '700',
+  },
+  filterSegment: {
+    minHeight: 44,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: 0,
+    borderWidth: 0,
+    borderRightWidth: 1,
+    borderRightColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  filterSegmentActive: {
+    backgroundColor: colors.charcoal,
+    borderRightColor: colors.charcoal,
+  },
+  filterSegmentText: {
+    fontSize: 11.5,
   },
 
   // 5. Stats Metrics Bar
@@ -955,9 +1104,14 @@ const styles = StyleSheet.create({
     zIndex: 90,
     ...shadows.fab,
   },
-  fabCompact: {
-    bottom: 74,
-  },
+  fabInFlow: {
+    position: 'relative',
+    right: 'auto',
+    width: '100%',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+    minHeight: touchTarget,
+  } as any,
   fabWide: {
     bottom: 28,
   },
