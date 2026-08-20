@@ -602,6 +602,7 @@ class PostgresRepository:
                     Reserva.nombre.ilike(patron),
                     Reserva.telefono.ilike(patron),
                     Reserva.telefono_normalizado.ilike(patron),
+                    Reserva.codigo_confirmacion.ilike(patron),
                 )
             )
         if cursor:

@@ -91,6 +91,18 @@ export function getServiceShift(timeStr: string): 'comida' | 'cena' {
   return hours < 17 ? 'comida' : 'cena';
 }
 
+/** Reservation windows exposed by the restaurant's kitchen schedule. */
+export const RESERVATION_SERVICE_WINDOWS = [
+  ['13:00', '15:30'],
+  ['20:30', '23:00'],
+] as const;
+
+/** Returns true when a local HH:MM value can be used to create a reservation. */
+export function isReservationServiceTime(timeStr: string) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(timeStr)) return false;
+  return RESERVATION_SERVICE_WINDOWS.some(([start, end]) => timeStr >= start && timeStr <= end);
+}
+
 export type DayInfo = {
   date: string;
   dayShort: string;

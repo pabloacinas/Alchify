@@ -38,7 +38,7 @@ export default function AgendaScreen() {
   const [query, setQuery] = useState('');
   // Mostrar todos los estados por defecto: una reserva que acaba de terminar
   // pasa a "finalizada" y debe seguir siendo visible en la agenda.
-  const [status, setStatus] = useState<StatusFilter>('todas');
+  const [status, setStatus] = useState<StatusFilter>('confirmada');
   const [location, setLocation] = useState('todas');
   const [shift, setShift] = useState<ShiftFilter>('todos');
   const [locations, setLocations] = useState<Location[]>([]);
@@ -47,6 +47,7 @@ export default function AgendaScreen() {
   const [error, setError] = useState('');
 
   const dateInputRef = useRef<any>(null);
+  const dayScrollRef = useRef<ScrollView>(null);
   const locationsRef = useRef<Location[]>([]);
   const locationsLoadedRef = useRef(false);
 
@@ -120,17 +121,41 @@ export default function AgendaScreen() {
   );
 
   const weekDays = useMemo(() => getWeekDays(date), [date]);
-  const compactDays = useMemo(
-    () =>
-      [-2, -1, 0, 1, 2].map((offset) => {
-        const centeredDate = addDays(date, offset);
-        return getWeekDays(centeredDate).find((dayItem) => dayItem.date === centeredDate)!;
-      }),
-    [date]
-  );
+  const compactDays = useMemo(() => {
+    const SHORT_NAMES = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+    const [y, m] = date.split('-').map(Number);
+    const numDays = new Date(y, m, 0).getDate();
+    return Array.from({ length: numDays }, (_, index) => {
+      const d = index + 1;
+      const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const jsDate = new Date(y, m - 1, d);
+      return {
+        date: iso,
+        dayShort: SHORT_NAMES[jsDate.getDay()],
+        dayNumber: d,
+        isToday: iso === localIsoDate(),
+      };
+    });
+  }, [date]);
   const visibleDays = isCompact ? compactDays : weekDays;
   const relativeLabel = dateRelativeLabel(date);
   const formattedFriendlyDate = friendlyDate(date);
+
+  useEffect(() => {
+    if (!isCompact) return;
+    const selectedIndex = visibleDays.findIndex((dayItem) => dayItem.date === date);
+    if (selectedIndex < 0) return;
+    const DAY_WIDTH = 56;
+    const GAP = 4;
+    const ITEM_TOTAL = DAY_WIDTH + GAP;
+    const timer = setTimeout(() => {
+      dayScrollRef.current?.scrollTo({
+        x: Math.max(0, selectedIndex * ITEM_TOTAL - width / 2 + DAY_WIDTH / 2),
+        animated: false,
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [date, isCompact, visibleDays, width]);
 
   const handleOpenCalendar = () => {
     if (Platform.OS === 'web' && dateInputRef.current) {
@@ -152,8 +177,41 @@ export default function AgendaScreen() {
       title="Agenda"
       subtitle={relativeLabel ? `${relativeLabel} · ${formattedFriendlyDate}` : formattedFriendlyDate}
     >
-      {/* 1. Week Days Strip Navigation */}
+      {/* 1. Calendar control and day strip */}
       <View style={styles.weekSection}>
+        <View style={[styles.calendarRow, isCompact && { top: -68 }]}>
+          <View style={styles.calendarTriggerWrapper}>
+            <View style={styles.calendarBtn} pointerEvents="none">
+              <MaterialCommunityIcons name="calendar-month-outline" size={33} color={colors.primary} />
+            </View>
+            {Platform.OS === 'web' ? (
+              <input
+                ref={dateInputRef}
+                type="date"
+                value={date}
+                min={localIsoDate()}
+                onChange={(e) => {
+                  if (e.target.value) setDate(e.target.value);
+                }}
+                onClick={(e) => {
+                  try {
+                    (e.currentTarget as any).showPicker?.();
+                  } catch (_) { }
+                }}
+                tabIndex={0}
+                aria-label="Elegir fecha del calendario"
+                style={styles.hiddenNativeDateInput as any}
+              />
+            ) : (
+              <Pressable
+                onPress={handleOpenCalendar}
+                style={styles.calendarOverlayPressable}
+                accessibilityRole="button"
+                accessibilityLabel="Elegir fecha del calendario"
+              />
+            )}
+          </View>
+        </View>
         <View style={styles.weekBar}>
           {/* Previous Day/Week */}
           <Pressable
@@ -169,43 +227,91 @@ export default function AgendaScreen() {
             <MaterialCommunityIcons name="chevron-left" size={24} color={colors.ink} />
           </Pressable>
 
-          {/* Five centered days on mobile; the full week remains unchanged on desktop. */}
-          <View style={styles.daysRow}>
-            {visibleDays.map((dayItem) => {
-              const isSelected = dayItem.date === date;
-              return (
-                <Pressable
-                  key={dayItem.date}
-                  onPress={() => setDate(dayItem.date)}
-                  style={[
-                    styles.dayTab,
-                    isCompact && styles.dayTabCompact,
-                    isSelected && styles.dayTabSelected,
-                    dayItem.isToday && !isSelected && styles.dayTabToday,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${dayItem.dayShort} ${dayItem.dayNumber}`}
-                >
-                  <Text style={[styles.dayShortText, isSelected && styles.dayTextSelected]}>
-                    {dayItem.dayShort}
-                  </Text>
-                  <Text style={[styles.dayNumberText, isSelected && styles.dayTextSelected]}>
-                    {dayItem.dayNumber}
-                  </Text>
-                  {dayItem.isToday ? (
-                    <View
+          {isCompact ? (
+            <View style={styles.daysScrollWrapper}>
+              <ScrollView
+                ref={dayScrollRef}
+                horizontal
+                nestedScrollEnabled
+                directionalLockEnabled
+                showsHorizontalScrollIndicator={false}
+                style={styles.daysScroll}
+                contentContainerStyle={styles.daysRowCompact}
+                accessibilityLabel="Días del calendario"
+              >
+                {visibleDays.map((dayItem) => {
+                  const isSelected = dayItem.date === date;
+                  return (
+                    <Pressable
+                      key={dayItem.date}
+                      onPress={() => setDate(dayItem.date)}
                       style={[
-                        styles.todayIndicatorDot,
-                        isSelected && styles.todayIndicatorDotSelected,
+                        styles.dayTab,
+                        styles.dayTabCompact,
+                        isSelected && styles.dayTabSelected,
+                        dayItem.isToday && !isSelected && styles.dayTabToday,
                       ]}
-                    />
-                  ) : (
-                    <View style={styles.dotPlaceholder} />
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
+                      accessibilityRole="button"
+                      accessibilityLabel={`${dayItem.dayShort} ${dayItem.dayNumber}`}
+                    >
+                      <Text style={[styles.dayShortText, isSelected && styles.dayTextSelected]}>
+                        {dayItem.dayShort}
+                      </Text>
+                      <Text style={[styles.dayNumberText, isSelected && styles.dayTextSelected]}>
+                        {dayItem.dayNumber}
+                      </Text>
+                      {dayItem.isToday ? (
+                        <View
+                          style={[
+                            styles.todayIndicatorDot,
+                            isSelected && styles.todayIndicatorDotSelected,
+                          ]}
+                        />
+                      ) : (
+                        <View style={styles.dotPlaceholder} />
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : (
+            <View style={styles.daysRow}>
+              {visibleDays.map((dayItem) => {
+                const isSelected = dayItem.date === date;
+                return (
+                  <Pressable
+                    key={dayItem.date}
+                    onPress={() => setDate(dayItem.date)}
+                    style={[
+                      styles.dayTab,
+                      isSelected && styles.dayTabSelected,
+                      dayItem.isToday && !isSelected && styles.dayTabToday,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${dayItem.dayShort} ${dayItem.dayNumber}`}
+                  >
+                    <Text style={[styles.dayShortText, isSelected && styles.dayTextSelected]}>
+                      {dayItem.dayShort}
+                    </Text>
+                    <Text style={[styles.dayNumberText, isSelected && styles.dayTextSelected]}>
+                      {dayItem.dayNumber}
+                    </Text>
+                    {dayItem.isToday ? (
+                      <View
+                        style={[
+                          styles.todayIndicatorDot,
+                          isSelected && styles.todayIndicatorDotSelected,
+                        ]}
+                      />
+                    ) : (
+                      <View style={styles.dotPlaceholder} />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
 
           {/* Next Day/Week */}
           <Pressable
@@ -220,39 +326,6 @@ export default function AgendaScreen() {
           >
             <MaterialCommunityIcons name="chevron-right" size={24} color={colors.ink} />
           </Pressable>
-
-          {/* Functional Calendar Picker Button */}
-          <View style={styles.calendarTriggerWrapper}>
-            <View style={styles.calendarBtn} pointerEvents="none">
-              <MaterialCommunityIcons name="calendar-month-outline" size={22} color={colors.primary} />
-            </View>
-            {Platform.OS === 'web' ? (
-              <input
-                ref={dateInputRef}
-                type="date"
-                value={date}
-                min={localIsoDate()}
-                onChange={(e) => {
-                  if (e.target.value) setDate(e.target.value);
-                }}
-                onClick={(e) => {
-                  try {
-                    (e.currentTarget as any).showPicker?.();
-                  } catch (_) {}
-                }}
-                tabIndex={0}
-                aria-label="Elegir fecha del calendario"
-                style={styles.hiddenNativeDateInput as any}
-              />
-            ) : (
-              <Pressable
-                onPress={handleOpenCalendar}
-                style={styles.calendarOverlayPressable}
-                accessibilityRole="button"
-                accessibilityLabel="Elegir fecha del calendario"
-              />
-            )}
-          </View>
         </View>
       </View>
 
@@ -363,6 +436,7 @@ export default function AgendaScreen() {
       ) : (
         <View style={styles.filtersRowContainer}>
           <View style={styles.statusFiltersGroup}>
+            <Text style={styles.locationGroupLabel}>Estado</Text>
             <FilterChip
               label="Confirmadas"
               active={status === 'confirmada'}
@@ -382,7 +456,7 @@ export default function AgendaScreen() {
           </View>
 
           <View style={styles.locationFiltersGroup}>
-            <Text style={styles.locationGroupLabel}>Zona:</Text>
+            <Text style={styles.locationGroupLabel}>Zona</Text>
             <FilterChip
               label="Todas"
               active={location === 'todas'}
@@ -546,8 +620,8 @@ function ReservationRow({
     reservation.mesas && reservation.mesas.length > 0
       ? reservation.mesas.map((m) => `Mesa ${m.id} (${m.capacidad}p)`).join(' + ')
       : reservation.estado === 'cancelada'
-      ? 'Sin mesa asignada'
-      : 'Sin mesa asignada';
+        ? 'Sin mesa asignada'
+        : 'Sin mesa asignada';
 
   const isCancelled = reservation.estado === 'cancelada';
   const isFinished = reservation.estado === 'finalizada';
@@ -591,6 +665,15 @@ function ReservationRow({
           </Text>
           <StatusBadge status={reservation.estado} />
         </View>
+
+        {reservation.codigo_confirmacion ? (
+          <View style={styles.rowCodeRow}>
+            <MaterialCommunityIcons name="ticket-confirmation-outline" size={14} color={colors.primary} />
+            <Text style={[styles.rowCodeText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
+              {reservation.codigo_confirmacion}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Info badges line */}
         <View style={styles.rowMetaRow}>
@@ -649,6 +732,15 @@ const styles = StyleSheet.create({
   // 1. Week Section
   weekSection: {
     marginBottom: spacing.sm,
+    position: 'relative',
+  },
+  calendarRow: {
+    position: 'absolute',
+    top: -72.5,
+    right: 0,
+    zIndex: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   weekBar: {
     flexDirection: 'row',
@@ -659,6 +751,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     minHeight: 62,
+    overflow: 'hidden',
     ...shadows.sm,
   },
   weekNavArrow: {
@@ -680,6 +773,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     gap: 4,
   },
+  daysScrollWrapper: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  daysScroll: {
+    flex: 1,
+  },
+  daysRowCompact: {
+    flexDirection: 'row',
+    flexGrow: 0,
+    justifyContent: 'flex-start',
+    alignItems: 'stretch',
+    paddingHorizontal: spacing.xs,
+    gap: 4,
+  },
   dayTab: {
     flex: 1,
     minHeight: 50,
@@ -691,7 +799,10 @@ const styles = StyleSheet.create({
     cursor: 'pointer',
   } as any,
   dayTabCompact: {
-    minWidth: 44,
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 56,
+    width: 56,
     minHeight: 54,
   },
   dayTabToday: {
@@ -736,13 +847,13 @@ const styles = StyleSheet.create({
   },
   calendarTriggerWrapper: {
     position: 'relative',
-    width: 42,
-    height: 50,
+    width: 60,
+    height: 58,
     marginLeft: spacing.xs,
   },
   calendarBtn: {
-    width: 42,
-    height: 50,
+    width: 58,
+    height: 58,
     borderRadius: radius.sm,
     backgroundColor: colors.primarySubtle,
     alignItems: 'center',
@@ -1082,6 +1193,18 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: colors.muted,
     fontVariant: ['tabular-nums'],
+  },
+  rowCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 1,
+  },
+  rowCodeText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
   },
   rowTextCancelled: {
     color: colors.muted,

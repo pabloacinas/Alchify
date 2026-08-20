@@ -4,7 +4,7 @@ import { validateReservation } from '../src/lib/reservation-validation';
 import type { ReservationInput } from '../src/types/api';
 
 const valid: ReservationInput = {
-  fecha: '2026-08-20', hora: '14:00', personas: 4, nombre: 'Ana', telefono: '600100100',
+  fecha: '2099-08-20', hora: '14:00', personas: 4, nombre: 'Ana', telefono: '600100100',
   ubicacion_id: '1', modo_asignacion: 'automatica', mesa_ids: [], notificar: false,
 };
 
@@ -17,6 +17,13 @@ describe('reservation validation', () => {
 
   it('rejects malformed time before calling the API', () => {
     expect(validateReservation({ ...valid, hora: '25:90' })).toContain('HH:MM');
+  });
+
+  it('accepts custom minutes only inside the meal and dinner service windows', () => {
+    expect(validateReservation({ ...valid, hora: '14:17' })).toBeNull();
+    expect(validateReservation({ ...valid, hora: '20:42' })).toBeNull();
+    expect(validateReservation({ ...valid, hora: '18:00' })).toContain('horario de comida');
+    expect(validateReservation({ ...valid, hora: '23:01' })).toContain('horario de comida');
   });
 
   it('rejects reservations whose local Madrid slot has already passed', () => {

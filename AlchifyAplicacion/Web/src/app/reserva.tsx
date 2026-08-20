@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
@@ -33,23 +33,25 @@ import {
   friendlyDate,
   isToday,
   isTomorrow,
+  isReservationServiceTime,
   localIsoDate,
 } from '@/lib/dates';
 import { validateReservation } from '@/lib/reservation-validation';
-import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
+import { colors, radius, spacing, typography } from '@/theme/tokens';
 import type { Location, Reservation, ReservationInput, TableAvailability } from '@/types/api';
 
-const QUICK_TIME_SLOTS = [
-  '13:30',
-  '14:00',
-  '14:30',
-  '15:00',
-  '15:30',
-  '20:30',
-  '21:00',
-  '21:30',
-  '22:00',
-];
+const TIME_SECTIONS = [
+  {
+    label: 'Comida',
+    range: '',
+    slots: ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30'],
+  },
+  {
+    label: 'Cena',
+    range: '',
+    slots: ['20:30', '21:00', '21:30', '22:00', '22:30', '23:00'],
+  },
+] as const;
 
 const initialInput = (date?: string): ReservationInput => ({
   fecha: date || localIsoDate(),
@@ -67,11 +69,15 @@ export default function ReservationScreen() {
   const params = useLocalSearchParams<{ id?: string; mode?: string; date?: string }>();
   const id = params.id ? Number(params.id) : undefined;
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isCompact = width < 840;
   const dateInputRef = useRef<any>(null);
 
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [isEditing, setIsEditing] = useState(Boolean(params.mode === 'edit' || !id));
   const [input, setInput] = useState<ReservationInput>(() => initialInput(params.date));
+  const [customTime, setCustomTime] = useState('14:00');
+  const [timeError, setTimeError] = useState('');
   const [locations, setLocations] = useState<Location[]>([]);
   const [tables, setTables] = useState<TableAvailability[]>([]);
   const [loading, setLoading] = useState(Boolean(id));
@@ -103,6 +109,8 @@ export default function ReservationScreen() {
           mesa_ids: detail.mesas.map((table) => table.id),
           notificar: false,
         });
+        setCustomTime(detail.hora_local);
+        setTimeError('');
         if (!params.mode && detail.estado !== 'confirmada') {
           setIsEditing(false);
         }
@@ -115,7 +123,8 @@ export default function ReservationScreen() {
   }, [id, params.mode]);
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(() => load(), 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   // Load availability when manual assignment is active
@@ -151,10 +160,34 @@ export default function ReservationScreen() {
   );
   const capacityDeficit = input.modo_asignacion === 'manual' ? assignedCapacity - input.personas : 0;
 
+  function selectTime(hora: string) {
+    setInput((current) => ({ ...current, hora }));
+    setCustomTime(hora);
+    setTimeError('');
+  }
+
+  function handleCustomTimeChange(value: string) {
+    setCustomTime(value);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      setTimeError('Escribe la hora con formato HH:MM.');
+      return;
+    }
+    if (!isReservationServiceTime(value)) {
+      setTimeError('Solo se puede reservar de 13:00 a 15:30 o de 20:30 a 23:00.');
+      return;
+    }
+    setInput((current) => ({ ...current, hora: value }));
+    setTimeError('');
+  }
+
   // Persist / Save reservation
   async function persist(force = false) {
     setError('');
     setSuccess('');
+    if (timeError || customTime !== input.hora) {
+      setError('Elige una hora dentro del horario de comida o cena.');
+      return;
+    }
     const validation = validateReservation(input);
     if (validation) {
       setError(validation);
@@ -205,9 +238,14 @@ export default function ReservationScreen() {
     const execute = async () => {
       setSaving(true);
       try {
-        const updated = await api.cancelReservation(id, input.notificar);
+        const updated = await api.cancelReservation(id, true);
         setReservation(updated);
-        setSuccess('Reserva cancelada correctamente.');
+        const channel = updated.aviso_cliente?.canal === 'sms' ? 'SMS' : 'WhatsApp';
+        setSuccess(
+          updated.aviso_cliente?.aceptado
+            ? `Reserva cancelada correctamente. Confirmación enviada por ${channel}.`
+            : 'Reserva cancelada correctamente. No se pudo enviar la confirmación al cliente.'
+        );
         setIsEditing(false);
       } catch (reason) {
         setError(reason instanceof ApiError ? reason.message : 'No se pudo cancelar la reserva.');
@@ -251,19 +289,6 @@ export default function ReservationScreen() {
       { text: 'Volver', style: 'cancel' },
       { text: 'Finalizar', onPress: execute },
     ]);
-  }
-
-  // Quick Action: Call phone
-  function handleCall(phone: string) {
-    Linking.openURL(`tel:${phone.replace(/\s+/g, '')}`).catch(() => undefined);
-  }
-
-  // Quick Action: WhatsApp
-  function handleWhatsApp(phone: string, name: string) {
-    const cleaned = phone.replace(/\D/g, '');
-    const fullNumber = cleaned.startsWith('34') ? cleaned : `34${cleaned}`;
-    const text = encodeURIComponent(`Hola ${name}, te escribimos de Alchi Burger sobre tu reserva.`);
-    Linking.openURL(`https://wa.me/${fullNumber}?text=${text}`).catch(() => undefined);
   }
 
   const handleOpenCalendar = () => {
@@ -363,6 +388,17 @@ export default function ReservationScreen() {
               </View>
             </View>
 
+            {/* Código privado visible para el equipo dentro de la aplicación */}
+            <View style={styles.fichaItem}>
+              <View style={styles.fichaIconWrap}>
+                <MaterialCommunityIcons name="ticket-confirmation-outline" size={20} color={colors.primary} />
+              </View>
+              <View>
+                <Text style={styles.fichaLabel}>Código de reserva</Text>
+                <Text style={styles.fichaCode}>{reservation.codigo_confirmacion}</Text>
+              </View>
+            </View>
+
             {/* Personas */}
             <View style={styles.fichaItem}>
               <View style={styles.fichaIconWrap}>
@@ -398,37 +434,14 @@ export default function ReservationScreen() {
               </View>
             </View>
 
-            {/* Teléfono y Acciones de Contacto */}
-            <View style={styles.fichaItemFull}>
+            {/* Teléfono de contacto */}
+            <View style={styles.fichaItem}>
               <View style={styles.fichaIconWrap}>
                 <MaterialCommunityIcons name="phone-outline" size={20} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.fichaLabel}>Teléfono de contacto</Text>
                 <Text style={styles.fichaPhone}>{formatPhone(reservation.telefono)}</Text>
-              </View>
-
-              {/* Quick Communication Actions */}
-              <View style={styles.contactActions}>
-                <Pressable
-                  onPress={() => handleCall(reservation.telefono)}
-                  style={({ pressed }) => [styles.contactBtn, pressed && styles.pressed]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Llamar al cliente"
-                >
-                  <MaterialCommunityIcons name="phone" size={18} color={colors.primary} />
-                  <Text style={styles.contactBtnText}>Llamar</Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => handleWhatsApp(reservation.telefono, reservation.nombre)}
-                  style={({ pressed }) => [styles.contactBtn, pressed && styles.pressed]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Abrir chat de WhatsApp"
-                >
-                  <MaterialCommunityIcons name="whatsapp" size={18} color="#25D366" />
-                  <Text style={styles.contactBtnText}>WhatsApp</Text>
-                </Pressable>
               </View>
             </View>
           </View>
@@ -438,7 +451,7 @@ export default function ReservationScreen() {
         {reservation.estado === 'confirmada' ? (
           <View style={styles.actionsBar}>
             <PrimaryButton
-              label="Editar reserva"
+              label={isCompact ? 'Editar' : 'Editar reserva'}
               icon="pencil-outline"
               onPress={() => setIsEditing(true)}
               style={{ flex: 1 }}
@@ -487,7 +500,6 @@ export default function ReservationScreen() {
           <SectionCard title="Cliente">
             <Field
               label="Nombre del cliente"
-              placeholder="Ej. Carmen Navarro"
               value={input.nombre}
               onChangeText={(nombre) => setInput({ ...input, nombre })}
               autoCapitalize="words"
@@ -498,7 +510,6 @@ export default function ReservationScreen() {
 
             <Field
               label="Teléfono de contacto"
-              placeholder="Ej. 684 633 443"
               value={input.telefono}
               onChangeText={(telefono) => setInput({ ...input, telefono })}
               keyboardType="phone-pad"
@@ -530,101 +541,150 @@ export default function ReservationScreen() {
         {/* Columna 2: Fecha, Hora y Mesas */}
         <View style={styles.formCol}>
           <SectionCard title="Fecha y Hora">
-            {/* Quick Date Presets */}
-            <Text style={styles.fieldLabel}>Fecha de la reserva</Text>
-            <View style={styles.quickDateRow}>
-              <Pressable
-                onPress={() => setInput({ ...input, fecha: localIsoDate() })}
-                style={[styles.quickDateBtn, isToday(input.fecha) && styles.quickDateBtnActive]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.quickDateBtnText, isToday(input.fecha) && styles.quickDateBtnTextActive]}>
-                  Hoy
-                </Text>
-              </Pressable>
+            {/* Labels */}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.fieldLabel}>Fecha de la reserva</Text>
+              <Text style={styles.fieldLabel}>Hora de llegada</Text>
+            </View>
 
-              <Pressable
-                onPress={() => setInput({ ...input, fecha: addDays(localIsoDate(), 1) })}
-                style={[styles.quickDateBtn, isTomorrow(input.fecha) && styles.quickDateBtnActive]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.quickDateBtnText, isTomorrow(input.fecha) && styles.quickDateBtnTextActive]}>
-                  Mañana
-                </Text>
-              </Pressable>
-
-              <View style={styles.calendarTriggerWrapper}>
-                <View
-                  style={[
-                    styles.calendarTriggerBtn,
-                    !isToday(input.fecha) && !isTomorrow(input.fecha) && styles.quickDateBtnActive,
-                  ]}
-                  pointerEvents="none"
+            {/* Controls */}
+            <View style={styles.dateTimeControls}>
+              <View style={styles.quickDateRow}>
+                <Pressable
+                  onPress={() => setInput({ ...input, fecha: localIsoDate() })}
+                  style={[styles.quickDateBtn, isToday(input.fecha) && styles.quickDateBtnActive]}
+                  accessibilityRole="button"
                 >
-                  <MaterialCommunityIcons
-                    name="calendar-month-outline"
-                    size={18}
-                    color={!isToday(input.fecha) && !isTomorrow(input.fecha) ? colors.white : colors.inkSecondary}
-                    style={{ marginRight: 6 }}
-                  />
-                  <Text
-                    style={[
-                      styles.quickDateBtnText,
-                      !isToday(input.fecha) && !isTomorrow(input.fecha) && styles.quickDateBtnTextActive,
-                    ]}
-                  >
-                    {!isToday(input.fecha) && !isTomorrow(input.fecha) ? input.fecha : 'Elegir fecha'}
+                  <Text style={[styles.quickDateBtnText, isToday(input.fecha) && styles.quickDateBtnTextActive]}>
+                    Hoy
                   </Text>
-                </View>
+                </Pressable>
 
+                <Pressable
+                  onPress={() => setInput({ ...input, fecha: addDays(localIsoDate(), 1) })}
+                  style={[styles.quickDateBtn, isTomorrow(input.fecha) && styles.quickDateBtnActive]}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.quickDateBtnText, isTomorrow(input.fecha) && styles.quickDateBtnTextActive]}>
+                    Mañana
+                  </Text>
+                </Pressable>
+
+                <View style={styles.calendarTriggerWrapper}>
+                  <View
+                    style={[
+                      styles.calendarTriggerBtn,
+                      !isToday(input.fecha) && !isTomorrow(input.fecha) && styles.quickDateBtnActive,
+                      { paddingHorizontal: !isToday(input.fecha) && !isTomorrow(input.fecha) ? spacing.md : spacing.sm }
+                    ]}
+                    pointerEvents="none"
+                  >
+                    <MaterialCommunityIcons
+                      name="calendar-month-outline"
+                      size={18}
+                      color={!isToday(input.fecha) && !isTomorrow(input.fecha) ? colors.white : colors.inkSecondary}
+                    />
+                    {!isToday(input.fecha) && !isTomorrow(input.fecha) ? (
+                      <Text
+                        style={[
+                          styles.quickDateBtnText,
+                          styles.quickDateBtnTextActive,
+                          { marginLeft: 6 }
+                        ]}
+                      >
+                        {input.fecha}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  {Platform.OS === 'web' ? (
+                    <input
+                      ref={dateInputRef}
+                      type="date"
+                      value={input.fecha}
+                      min={localIsoDate()}
+                      onChange={(e) => {
+                        if (e.target.value) setInput({ ...input, fecha: e.target.value });
+                      }}
+                      onClick={(e) => {
+                        try {
+                          (e.currentTarget as any).showPicker?.();
+                        } catch { }
+                      }}
+                      tabIndex={0}
+                      aria-label="Abrir calendario"
+                      style={styles.hiddenNativeInput as any}
+                    />
+                  ) : (
+                    <Pressable
+                      onPress={handleOpenCalendar}
+                      style={styles.calendarOverlayPressable}
+                      accessibilityRole="button"
+                      accessibilityLabel="Abrir calendario"
+                    />
+                  )}
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.customTimeField,
+                  isCompact && styles.customTimeFieldCompact,
+                  timeError && styles.customTimeFieldError,
+                ]}
+              >
+                <MaterialCommunityIcons name="clock-edit-outline" size={18} color={timeError ? colors.danger : colors.primary} />
                 {Platform.OS === 'web' ? (
                   <input
-                    ref={dateInputRef}
-                    type="date"
-                    value={input.fecha}
-                    min={localIsoDate()}
-                    onChange={(e) => {
-                      if (e.target.value) setInput({ ...input, fecha: e.target.value });
-                    }}
-                    onClick={(e) => {
-                      try {
-                        (e.currentTarget as any).showPicker?.();
-                      } catch (_) {}
-                    }}
-                    tabIndex={0}
-                    aria-label="Abrir calendario"
-                    style={styles.hiddenNativeInput as any}
+                    type="time"
+                    value={customTime}
+                    min="13:00"
+                    max="23:00"
+                    step="60"
+                    onChange={(event) => handleCustomTimeChange(event.target.value)}
+                    aria-label="Hora personalizada de llegada"
+                    style={styles.customTimeInput as any}
                   />
                 ) : (
-                  <Pressable
-                    onPress={handleOpenCalendar}
-                    style={styles.calendarOverlayPressable}
-                    accessibilityRole="button"
-                    accessibilityLabel="Abrir calendario"
+                  <TextInput
+                    value={customTime}
+                    onChangeText={handleCustomTimeChange}
+                    keyboardType="numbers-and-punctuation"
+                    maxLength={5}
+                    accessibilityLabel="Hora personalizada de llegada"
+                    style={styles.customTimeInput}
                   />
                 )}
               </View>
             </View>
+            {timeError ? <Text style={styles.timeErrorText}>{timeError}</Text> : null}
 
-            {/* Time Slot Selector */}
-            <Text style={[styles.fieldLabel, { marginTop: spacing.md }]}>Hora de llegada</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeSlotRow}>
-              {QUICK_TIME_SLOTS.map((slot) => {
-                const isSelected = input.hora === slot;
-                return (
-                  <Pressable
-                    key={slot}
-                    onPress={() => setInput({ ...input, hora: slot })}
-                    style={[styles.timeSlotChip, isSelected && styles.timeSlotChipActive]}
-                    accessibilityRole="button"
-                  >
-                    <Text style={[styles.timeSlotText, isSelected && styles.timeSlotTextActive]}>
-                      {slot}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            {TIME_SECTIONS.map((section) => (
+              <View key={section.label} style={styles.timeSection}>
+                <View style={styles.timeSectionHeader}>
+                  <Text style={styles.timeSectionLabel}>{section.label}</Text>
+                  <Text style={styles.timeSectionRange}>{section.range}</Text>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeSlotRow}>
+                  {section.slots.map((slot) => {
+                    const isSelected = input.hora === slot;
+                    return (
+                      <Pressable
+                        key={slot}
+                        onPress={() => selectTime(slot)}
+                        style={[styles.timeSlotChip, isSelected && styles.timeSlotChipActive]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                      >
+                        <Text style={[styles.timeSlotText, isSelected && styles.timeSlotTextActive]}>
+                          {slot}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ))}
           </SectionCard>
 
           <SectionCard title="Asignación de Mesa">
@@ -725,8 +785,8 @@ export default function ReservationScreen() {
                                     isSelected
                                       ? styles.tableStatusSelected
                                       : isUnavailable
-                                      ? styles.tableStatusUnavailable
-                                      : styles.tableStatusAvailable,
+                                        ? styles.tableStatusUnavailable
+                                        : styles.tableStatusAvailable,
                                   ]}
                                 >
                                   {isSelected ? 'Elegida' : isUnavailable ? 'Ocupada' : 'Libre'}
@@ -766,7 +826,7 @@ export default function ReservationScreen() {
               <View style={{ flex: 1, paddingRight: spacing.md }}>
                 <Text style={styles.switchTitle}>Enviar confirmación al cliente</Text>
                 <Text style={styles.switchSubtitle}>
-                  El cliente recibirá los datos de su reserva por el canal configurado (WhatsApp / SMS).
+                  El cliente recibirá los datos de su reserva por el canal configurado.
                 </Text>
               </View>
               <Switch
@@ -831,13 +891,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.xs,
   },
-  fichaItemFull: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    paddingVertical: spacing.xs,
-    flexWrap: 'wrap',
-  },
   fichaIconWrap: {
     width: 40,
     height: 40,
@@ -858,34 +911,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.ink,
   },
+  fichaCode: {
+    fontFamily: typography.fontFamily,
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.primary,
+  },
   fichaPhone: {
     fontFamily: typography.fontFamily,
     fontSize: 16,
     fontWeight: '800',
     color: colors.ink,
     fontVariant: ['tabular-nums'],
-  },
-  contactActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  contactBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    gap: 6,
-  },
-  contactBtnText: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
   },
   actionsBar: {
     flexDirection: 'row',
@@ -979,6 +1016,82 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.xs + 2,
     paddingVertical: 2,
+  },
+  timeFieldHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  customTimeField: {
+    minHeight: 40,
+    minWidth: 118,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySubtle,
+  },
+  customTimeFieldCompact: {
+    minWidth: 132,
+    width: 132,
+  },
+  customTimeFieldError: {
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerBg,
+  },
+  dateTimeControls: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginTop: spacing.xs,
+  },
+  customTimeInput: {
+    minHeight: 36,
+    flex: 1,
+    padding: 0,
+    borderWidth: 0,
+    outlineStyle: 'none',
+    fontFamily: typography.fontFamily,
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  } as any,
+  timeHelperText: {
+    display: 'none',
+  },
+  timeErrorText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.danger,
+    fontWeight: '600',
+    marginTop: spacing.xs,
+  },
+  timeSection: {
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  timeSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  timeSectionLabel: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  timeSectionRange: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    color: colors.muted,
+    fontVariant: ['tabular-nums'],
   },
   timeSlotChip: {
     minHeight: 38,
