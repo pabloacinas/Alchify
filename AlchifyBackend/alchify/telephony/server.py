@@ -35,6 +35,8 @@ from alchify.llm.client import obtener_cliente
 from alchify.reservations.service import ServicioReservasReal
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
+from alchify.telephony.history import ConversationAuditService
+from alchify.telephony.transfer import construir_twiml_transferencia
 import unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -50,6 +52,7 @@ CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
 # repositorio abre una sesión breve por operación y no conserva conexiones.
 DB_WHATSAPP = ServicioReservasReal()
 RESERVAS_WHATSAPP = DB_WHATSAPP
+HISTORIAL_LLAMADAS = ConversationAuditService()
 
 
 def _log(msg):
@@ -168,15 +171,22 @@ async def whatsapp_reply(request: Request):
 
 
 def _twiml_stream(host, telefono):
-    """Devuelve el TwiML que ordena a Twilio abrir el stream de audio bidireccional."""
+    """Devuelve el TwiML que abre el stream de audio y, al desconectarse, pide a
+    /voice/post-stream la siguiente acción (colgar o transferir a un camarero).
+
+    Twilio solo obedece el <Redirect> cuando el <Connect><Stream> termina de forma
+    controlada (p. ej. cerrando el WebSocket desde nuestro lado); no se puede
+    redirigir esta llamada por la API REST mientras el stream sigue conectado.
+    """
     wss_url = f"wss://{escape(host)}/media"
+    redirect_url = f"https://{escape(host)}/voice/post-stream"
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         "<Response>"
         f"<Connect><Stream url=\"{wss_url}\">"
         f"<Parameter name=\"telefono\" value=\"{escape(str(telefono))}\" />"
-        f"<Parameter name=\"host\" value=\"{escape(host)}\" />"
         "</Stream></Connect>"
+        f"<Redirect method=\"POST\">{redirect_url}</Redirect>"
         "</Response>"
     )
 
@@ -196,6 +206,36 @@ async def voice(request: Request):
     host = Config.TELEFONIA_PUBLIC_HOST or request.url.hostname
     _log(f"Llamada entrante de {telefono}; respondiendo TwiML con stream a wss://{host}/media")
     return PlainTextResponse(_twiml_stream(host, telefono), media_type="application/xml")
+
+
+@app.api_route("/voice/post-stream", methods=["POST"])
+async def voice_post_stream(request: Request):
+    """Webhook que Twilio invoca justo al desconectarse el <Stream> de audio.
+
+    Decide si la llamada debe colgarse o transferirse a un camarero según el
+    estado que el controlador de la llamada dejó guardado en la base de datos
+    antes de cerrar el WebSocket (no se puede saber de otra forma, ya que el
+    proceso que atendió el audio pudo ejecutarse en otra instancia).
+    """
+    form = await request.form()
+    call_sid = form.get("CallSid")
+    host = Config.TELEFONIA_PUBLIC_HOST or request.url.hostname
+
+    estado = await asyncio.to_thread(HISTORIAL_LLAMADAS.obtener_estado_por_call_sid, call_sid) if call_sid else None
+    numero_destino = estado.get("transferida_a") if estado else None
+
+    if estado and estado.get("estado") == "transferida" and numero_destino:
+        _log(f"[Transferencia] Cerrado el stream de {call_sid}; marcando a {numero_destino}.")
+        twiml = construir_twiml_transferencia(
+            numero_destino,
+            action_url=f"https://{host}/voice/transfer-status",
+        )
+        return PlainTextResponse(twiml, media_type="application/xml")
+
+    return PlainTextResponse(
+        '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>',
+        media_type="application/xml",
+    )
 
 
 @app.api_route("/voice/transfer-status", methods=["POST"])

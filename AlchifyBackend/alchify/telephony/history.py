@@ -53,6 +53,27 @@ class ConversationAuditService:
             session.flush()
             return llamada.id
 
+    def obtener_estado_por_call_sid(self, call_sid: str) -> dict | None:
+        """Consulta el estado persistido de una llamada por su CallSid de Twilio.
+
+        La usa el webhook ``/voice/post-stream`` para decidir si debe colgar o
+        transferir la llamada, ya que Twilio solo permite avanzar de TwiML tras
+        desconectar el stream, momento en el que este proceso puede ya no ser
+        el mismo que gestionó la conversación.
+        """
+        if not call_sid:
+            return None
+        with get_db_session() as session:
+            llamada = (
+                session.query(Llamada)
+                .filter(Llamada.call_sid == call_sid)
+                .order_by(Llamada.id.desc())
+                .first()
+            )
+            if llamada is None:
+                return None
+            return {"estado": llamada.estado, "transferida_a": llamada.transferida_a}
+
     def guardar_reserva(
         self,
         llamada_id: int,

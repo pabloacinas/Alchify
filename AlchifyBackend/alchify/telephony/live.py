@@ -27,7 +27,6 @@ from .audio import (
 )
 from .history import CallHistoryMetrics, ConversationAuditService
 from .logger import close_call_logger, get_call_logger, obtener_log_crudo
-from .transfer import redirigir_llamada
 
 
 _FIN = object()
@@ -49,7 +48,6 @@ class ControladorTelefoniaLive:
         historial: ConversationAuditService | None = None,
         llamada_id: int | None = None,
         call_sid: str | None = None,
-        public_host: str | None = None,
     ):
         self.ws = ws
         self.stream_sid = stream_sid
@@ -65,7 +63,6 @@ class ControladorTelefoniaLive:
         self.historial = historial
         self.llamada_id = llamada_id
         self.call_sid = call_sid
-        self.public_host = public_host
         self._turno_iniciado_en = None
         self._latencias_turno_s = []
         self._latencia_saludo_inicial_s = None
@@ -404,16 +401,15 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         self._cierre_confirmado = True
         self._finalizada_en = datetime.now(timezone.utc)
 
-        if self._accion_final == "transferir" and self.call_sid:
-            self.log(f"[LIVE] Transfiriendo llamada de {self.telefono} a un camarero.")
-            action_url = f"https://{self.public_host}/voice/transfer-status" if self.public_host else None
-            transferida = await asyncio.to_thread(redirigir_llamada, self.call_sid, action_url=action_url)
-            if transferida:
-                self._historial_estado = "transferida"
-                self._transferida_a = Config.TRANSFER_PHONE_NUMBER
-            else:
-                self.log(f"[LIVE] Fallo al transferir la llamada de {self.telefono}; se cuelga.")
-                self._historial_estado = "error"
+        if self._accion_final == "transferir":
+            # Twilio solo puede redirigir esta llamada a través del <Redirect>
+            # que sigue al <Connect><Stream> en /voice, una vez el WebSocket se
+            # cierra; la API REST no permite modificar una llamada mientras el
+            # stream sigue conectado. El webhook /voice/post-stream consulta
+            # este estado para decidir el <Dial> hacia el camarero.
+            self.log(f"[LIVE] Cerrando el stream de {self.telefono} para transferir la llamada a un camarero.")
+            self._historial_estado = "transferida"
+            self._transferida_a = Config.TRANSFER_PHONE_NUMBER
         else:
             self._historial_estado = "completada"
 
@@ -567,7 +563,6 @@ async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=p
                 params = start.get("customParameters", {}) or {}
                 telefono = params.get("From") or params.get("telefono") or "desconocido"
                 call_sid = start.get("callSid") or params.get("callSid")
-                public_host = params.get("host")
                 
                 call_logger = get_call_logger(telefono)
                 logger = lambda msg: call_logger.info(msg)
@@ -594,7 +589,6 @@ async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=p
                     historial=historial,
                     llamada_id=llamada_id,
                     call_sid=call_sid,
-                    public_host=public_host,
                 )
                 
                 tarea_ejecucion = asyncio.create_task(controlador.ejecutar())

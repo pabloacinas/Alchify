@@ -1,8 +1,10 @@
 """Transferencia de una llamada en curso a una persona real (Twilio Voice).
 
-Redirige el ``Call`` activo mediante la API REST de Twilio mientras el
-``<Stream>`` con Gemini Live sigue conectado; Twilio corta el stream y
-ejecuta el nuevo TwiML sobre la misma llamada, sin que el cliente cuelgue.
+Twilio no permite modificar por API REST una llamada mientras sigue conectada
+a un ``<Connect><Stream>``: solo retoma el TwiML de ``/voice`` cuando ese
+stream se desconecta de forma controlada (cerrando el WebSocket). Por eso el
+webhook ``/voice/post-stream`` -y no este módulo- es quien decide el
+siguiente TwiML; aquí solo se construye el ``<Dial>`` hacia el camarero.
 """
 from xml.sax.saxutils import escape, quoteattr
 
@@ -38,50 +40,3 @@ def construir_twiml_transferencia(
         "</Dial>"
         "</Response>"
     )
-
-
-def redirigir_llamada(
-    call_sid: str,
-    *,
-    numero_destino: str | None = None,
-    caller_id: str | None = None,
-    timeout: int | None = None,
-    anuncio: str | None = None,
-    action_url: str | None = None,
-) -> bool:
-    """Redirige una llamada activa de Twilio a ``numero_destino``.
-
-    Se ejecuta de forma síncrona (bloqueante); llamar siempre desde
-    ``asyncio.to_thread`` para no bloquear el bucle de audio.
-    """
-
-    numero_destino = numero_destino or Config.TRANSFER_PHONE_NUMBER
-    sid = Config.TWILIO_ACCOUNT_SID
-    token = Config.TWILIO_AUTH_TOKEN
-
-    if not (call_sid and numero_destino and sid and token):
-        print("[Transferencia] Faltan datos (call_sid, número destino o credenciales Twilio). Transferencia omitida.")
-        return False
-
-    try:
-        from twilio.rest import Client
-    except ImportError:
-        print("[Transferencia] Falta la librería 'twilio'. Instala con: pip install twilio")
-        return False
-
-    twiml = construir_twiml_transferencia(
-        numero_destino,
-        caller_id=caller_id,
-        timeout=timeout,
-        anuncio=anuncio,
-        action_url=action_url,
-    )
-
-    try:
-        client = Client(sid, token)
-        client.calls(call_sid).update(twiml=twiml)
-        print(f"[Transferencia] Llamada {call_sid} redirigida a {numero_destino}.")
-        return True
-    except Exception as error:
-        print(f"[Transferencia] Error al redirigir la llamada {call_sid}: {error}")
-        return False

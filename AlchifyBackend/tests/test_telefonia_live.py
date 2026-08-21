@@ -95,7 +95,6 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador.historial = None
         controlador.llamada_id = None
         controlador.call_sid = "CA123"
-        controlador.public_host = "demo.ngrok.io"
         controlador._accion_final = None
         controlador._transferida_a = None
         controlador._log_conversacion = []
@@ -185,30 +184,17 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(controlador._cuelgue_pendiente)
         self.assertTrue(controlador._esperando_despedida)
 
-    async def test_colgar_transfiere_la_llamada_cuando_accion_es_transferir(self):
+    async def test_colgar_marca_transferida_cuando_accion_es_transferir(self):
         controlador = self.crear_controlador_parcial()
         controlador._accion_final = "transferir"
 
-        with patch("alchify.telephony.live.redirigir_llamada", return_value=True) as redirigir_mock, \
-             patch("alchify.telephony.live.Config") as config_mock:
+        with patch("alchify.telephony.live.Config") as config_mock:
             config_mock.TRANSFER_PHONE_NUMBER = "+34600111222"
             await controlador._colgar()
 
-        redirigir_mock.assert_called_once_with(
-            "CA123", action_url="https://demo.ngrok.io/voice/transfer-status"
-        )
         self.assertEqual(controlador._historial_estado, "transferida")
         self.assertEqual(controlador._transferida_a, "+34600111222")
         self.assertTrue(controlador._cierre_confirmado)
-
-    async def test_colgar_marca_error_si_falla_la_transferencia(self):
-        controlador = self.crear_controlador_parcial()
-        controlador._accion_final = "transferir"
-
-        with patch("alchify.telephony.live.redirigir_llamada", return_value=False):
-            await controlador._colgar()
-
-        self.assertEqual(controlador._historial_estado, "error")
 
     async def test_barge_in_durante_transferencia_invoca_colgar(self):
         controlador = self.crear_controlador_parcial()

@@ -23,6 +23,7 @@ LOCAL_TESTS = [
     "tests/test_integracion.py",
     "tests/test_telefonia_live.py",
     "tests/test_telefonia_transfer.py",
+    "tests/test_telefonia_server_voice.py",
     "tests/test_live_transfer_tool.py",
     "tests/test_restaurant_adaptation.py",
     "tests/test_live_reservation_confirmation.py",
