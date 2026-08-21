@@ -31,6 +31,7 @@ from .logger import close_call_logger, get_call_logger, obtener_log_crudo
 
 _FIN = object()
 _MARCA_FIN = object()
+_MARCA_REANUDAR_ESCUCHA = object()
 
 
 class ControladorTelefoniaLive:
@@ -89,6 +90,13 @@ class ControladorTelefoniaLive:
         self._silencio_final_pendiente = []
         self._frames_audio_final_enviados = 0
         self._saludo_completado = False
+        # La entrada de Twilio nunca se acumula mientras Alchi está hablando.
+        # Se habilita únicamente tras recibir el ``mark`` que confirma que el
+        # último audio enviado ya se ha reproducido al cliente.
+        self._escuchando_usuario = False
+        self._turno_audio_emitido = False
+        self._contador_marcas_escucha = 0
+        self._marca_escucha_pendiente = None
         self._mark_enviado = False
         self._mark_nombre = f"alchi-fin-{stream_sid}"
         self._marca_final_enviada_en = None
@@ -171,11 +179,30 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         )
 
     def recibir_mulaw(self, datos_mulaw):
-        if not self.activo or not datos_mulaw:
+        if not self.activo or not self._escuchando_usuario or not datos_mulaw:
             return
         pcm_16k = self._codec_entrada.convertir(datos_mulaw)
         if pcm_16k:
             self._entrada.put_nowait(pcm_16k)
+
+    def _vaciar_entrada(self):
+        """Descarta audio recibido fuera de la ventana de escucha."""
+        while True:
+            try:
+                self._entrada.get_nowait()
+            except asyncio.QueueEmpty:
+                return
+
+    def _bloquear_escucha_usuario(self):
+        self._escuchando_usuario = False
+        self._vaciar_entrada()
+
+    def _habilitar_escucha_usuario(self):
+        if not self.activo or self._cuelgue_pendiente:
+            return
+        self._vaciar_entrada()
+        self._escuchando_usuario = True
+        self.log("[LIVE] Audio de cliente habilitado tras finalizar la locución de Alchi.")
 
     def detener(self):
         if not self.activo:
@@ -188,8 +215,8 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             item = await self._entrada.get()
             if item is _FIN:
                 return
-            if not self._saludo_completado:
-                # Bloquear audio del usuario/ruido hacia Gemini hasta que termine su saludo inicial
+            if not self._escuchando_usuario:
+                # Nunca reenviar audio que haya llegado mientras Alchi hablaba.
                 continue
             yield item
 
@@ -284,6 +311,9 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             self.log(f"[HISTORIAL] No se pudo cerrar la llamada: {error}")
 
     async def _on_audio(self, pcm_24k):
+        # En cuanto empieza la respuesta, cerrar la entrada y descartar tanto
+        # frames nuevos como cualquier resto pendiente del turno anterior.
+        self._bloquear_escucha_usuario()
         if self._esperando_despedida:
             self._esperando_despedida = False
 
@@ -301,6 +331,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         if es_audio_final:
             self._audio_terminal_iniciado = True
         for frame in self._codec_salida.convertir(pcm_24k):
+            self._turno_audio_emitido = True
             if es_audio_final:
                 self._encolar_audio_final(frame)
             else:
@@ -349,7 +380,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
     def _on_turn_complete(self):
         if not self._saludo_completado:
             self._marcar_saludo_listo()
-            self.log("[LIVE] Saludo inicial por LLM completado. Habilitando micrófono e interrupciones.")
+            self.log("[LIVE] Saludo inicial por LLM completado.")
         if self._cuelgue_pendiente and not self._esperando_despedida and not self._mark_enviado:
             silencio_descartado_ms = len(self._silencio_final_pendiente) * 20
             if silencio_descartado_ms:
@@ -362,6 +393,23 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 f"{self._frames_audio_final_enviados * 20}ms."
             )
             self._enviar_mark_cuelgue()
+        elif not self._cuelgue_pendiente:
+            self._enviar_marca_reanudar_escucha()
+
+    def _enviar_marca_reanudar_escucha(self):
+        """Programa la reapertura del micrófono al terminar el audio audible."""
+        if self._marca_escucha_pendiente is not None:
+            return
+        if not self._turno_audio_emitido:
+            # Un turno sin audio no tiene nada que esperar en Twilio.
+            self._habilitar_escucha_usuario()
+            return
+        self._turno_audio_emitido = False
+        self._contador_marcas_escucha += 1
+        self._marca_escucha_pendiente = (
+            f"alchi-listen-{self.stream_sid}-{self._contador_marcas_escucha}"
+        )
+        self._encolar_frame(_MARCA_REANUDAR_ESCUCHA)
 
     async def _on_tool_response(self, function_call, function_response):
         resultado = function_response.response or {}
@@ -443,6 +491,15 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                         self._timeout_cuelgue_task = asyncio.create_task(self._forzar_cuelgue())
                     continue
 
+                if frame is _MARCA_REANUDAR_ESCUCHA:
+                    if self._marca_escucha_pendiente:
+                        await self._enviar_json({
+                            "event": "mark",
+                            "streamSid": self.stream_sid,
+                            "mark": {"name": self._marca_escucha_pendiente},
+                        })
+                    continue
+
                 payload = base64.b64encode(frame).decode("utf-8")
                 msg = {
                     "event": "media",
@@ -461,12 +518,6 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 self.log(f"[LIVE] Error en envío a Twilio: {e}")
                 break
 
-    async def _desbloquear_saludo(self, duracion_s):
-        await asyncio.sleep(duracion_s)
-        if not self._saludo_completado and self.activo:
-            self._marcar_saludo_listo()
-            self.log("[LIVE] Reproducción del saludo pregrabado completada. Habilitando micrófono e interrupciones.")
-
     async def ejecutar(self):
         self.log(f"[LIVE] Iniciando sesión para {self.telefono}.")
 
@@ -475,11 +526,12 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             frames_saludo = cargar_saludo_mulaw(Config.LIVE_VOICE_NAME)
             if frames_saludo:
                 duracion_ms = len(frames_saludo) * 20
-                duracion_s = duracion_ms / 1000.0
                 self.log(f"[LIVE] Emitiendo saludo inicial pregrabado a Twilio ({duracion_ms}ms)...")
                 for frame in frames_saludo:
                     self._encolar_frame(frame)
-                asyncio.create_task(self._desbloquear_saludo(duracion_s))
+                self._marcar_saludo_listo()
+                self._turno_audio_emitido = True
+                self._enviar_marca_reanudar_escucha()
                 # Esperar a que la cola de salida se vacíe para garantizar que Twilio reciba TODOS
                 # los frames antes de que conectar() con Google pueda bloquear el event loop
                 while not self._salida.empty() and self.activo:
@@ -532,6 +584,9 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 detalle = f" ({espera_s:.2f}s tras el marcador)" if espera_s is not None else ""
                 self.log(f"[LIVE] Twilio confirmó la reproducción del audio final{detalle}.")
                 await self._colgar()
+            elif nombre_mark == self._marca_escucha_pendiente:
+                self._marca_escucha_pendiente = None
+                self._habilitar_escucha_usuario()
         elif evento == "stop":
             self.log("[LIVE] Stream detenido por Twilio.")
             self.detener()

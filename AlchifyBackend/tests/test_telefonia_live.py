@@ -81,6 +81,10 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._silencio_final_pendiente = []
         controlador._frames_audio_final_enviados = 0
         controlador._saludo_completado = True
+        controlador._escuchando_usuario = False
+        controlador._turno_audio_emitido = False
+        controlador._contador_marcas_escucha = 0
+        controlador._marca_escucha_pendiente = None
         controlador._mark_enviado = False
         controlador._mark_nombre = "alchi-fin-stream-1"
         controlador._marca_final_enviada_en = None
@@ -124,6 +128,27 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(await controlador._salida.get(), (3, b"a" * 160))
         self.assertEqual(await controlador._salida.get(), (3, b"b" * 160))
+
+    async def test_descarta_audio_entrante_mientras_alchi_habla(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._codec_entrada = MagicMock()
+
+        controlador.recibir_mulaw(b"audio")
+
+        controlador._codec_entrada.convertir.assert_not_called()
+        self.assertTrue(controlador._entrada.empty())
+
+    async def test_mark_de_fin_de_locucion_habilita_entrada(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._marca_escucha_pendiente = "alchi-listen-stream-1-1"
+
+        await controlador.procesar_evento_twilio({
+            "event": "mark",
+            "mark": {"name": "alchi-listen-stream-1-1"},
+        })
+
+        self.assertTrue(controlador._escuchando_usuario)
+        self.assertIsNone(controlador._marca_escucha_pendiente)
 
     async def test_accion_terminal_espera_audio_antes_del_mark(self):
         controlador = self.crear_controlador_parcial()
