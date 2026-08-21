@@ -19,11 +19,15 @@ def construir_twiml_transferencia(
     anuncio: str | None = None,
     action_url: str | None = None,
 ) -> str:
-    """Devuelve el TwiML que anuncia el traspaso y marca al número del camarero."""
+    """Devuelve el TwiML que marca al número del camarero.
+
+    Sin ``anuncio`` no se añade ningún ``<Say>``: Alchi ya se despide con su
+    propia voz antes de que el stream se desconecte, y añadir aquí un aviso
+    con la voz de Twilio produciría un mensaje duplicado con otra voz.
+    """
 
     caller_id = caller_id or Config.TRANSFER_CALLER_ID
     timeout = timeout or Config.TRANSFER_TIMEOUT_SECONDS
-    anuncio = anuncio or "Te paso con un compañero del restaurante, un momento."
 
     dial_attrs = f'answerOnBridge="true" timeout="{int(timeout)}"'
     if caller_id:
@@ -31,10 +35,12 @@ def construir_twiml_transferencia(
     if action_url:
         dial_attrs += f' action={quoteattr(action_url)} method="POST"'
 
+    say_tag = f"<Say language=\"es-ES\">{escape(anuncio)}</Say>" if anuncio else ""
+
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         "<Response>"
-        f"<Say language=\"es-ES\">{escape(anuncio)}</Say>"
+        f"{say_tag}"
         f"<Dial {dial_attrs}>"
         f"<Number>{escape(numero_destino)}</Number>"
         "</Dial>"
