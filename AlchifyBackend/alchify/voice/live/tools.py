@@ -99,20 +99,24 @@ def obtener_herramientas_live():
             types.FunctionDeclaration(
                 name="transferir_a_camarero",
                 description=(
-                    "Transfiere la llamada en curso a un camarero o encargado real del "
-                    "restaurante. Úsala SOLO si el cliente pide explícitamente hablar con "
-                    "una persona, un humano, un camarero o un encargado, o si su petición "
-                    "no puede resolverse con ninguna otra herramienta (quejas, pedidos "
-                    "especiales, eventos privados, objetos perdidos, etc.). No la ofrezcas "
-                    "de forma proactiva ni la uses para reservar, modificar, cancelar o "
-                    "consultar carta/horario: eso lo resuelves tú directamente. No prometas "
-                    "el traspaso antes de invocarla; el propio sistema anuncia la espera."
+                    "Transfiere de inmediato la llamada en curso a un camarero o encargado "
+                    "real del restaurante mediante un número configurado en el sistema. "
+                    "TIENES esta capacidad técnica: úsala en cuanto el cliente pida, con "
+                    "cualquier formulación, hablar con una persona, un humano, un camarero "
+                    "o un encargado; no hace falta que dé ningún motivo ni que lo confirmes "
+                    "dos veces. También úsala si su petición no puede resolverse con "
+                    "ninguna otra herramienta (quejas, pedidos especiales, eventos "
+                    "privados, objetos perdidos, etc.). No la ofrezcas de forma proactiva "
+                    "ni la uses para reservar, modificar, cancelar o consultar carta/"
+                    "horario: eso lo resuelves tú directamente. No preguntes el motivo si "
+                    "el cliente no lo ha dado; invéntate un resumen genérico y transfiere "
+                    "ya. No prometas el traspaso sin invocarla en el mismo turno."
                 ),
                 parameters_json_schema={
                     "type": "object",
                     "properties": {
-                        "motivo": {"type": "string", "description": "Resumen breve de por qué el cliente quiere hablar con una persona"},
-                        "confirmado_por_cliente": {"type": "boolean", "description": "Obligatorio a true: el cliente ha pedido explícitamente que le pasen con una persona real"}
+                        "motivo": {"type": "string", "description": "Resumen breve de por qué el cliente quiere hablar con una persona; usa algo genérico como 'solicita hablar con una persona' si no lo ha explicado"},
+                        "confirmado_por_cliente": {"type": "boolean", "description": "Obligatorio a true: el cliente ha pedido hablar con una persona real"}
                     },
                     "required": ["motivo", "confirmado_por_cliente"]
                 }

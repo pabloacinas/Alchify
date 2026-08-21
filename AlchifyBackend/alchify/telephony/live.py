@@ -120,7 +120,10 @@ class ControladorTelefoniaLive:
         )
 
         _bloque_transferencia = (
-            """10. TRANSFERENCIA A UNA PERSONA REAL: Si el cliente pide explícitamente hablar con un camarero, un encargado, una persona o un humano, o su petición no encaja en ninguna otra herramienta (queja, pedido especial, evento privado, objeto perdido), usa la herramienta 'transferir_a_camarero' con confirmado_por_cliente=true. No la ofrezcas de forma proactiva ni la uses para reservar, consultar, modificar o cancelar: esas gestiones las resuelves tú. No prometas el traspaso antes de invocarla ni digas frases de despedida adicionales; el sistema ya anuncia la espera al ejecutarla."""
+            "CAPACIDAD DE TRANSFERENCIA A PERSONA REAL: Tienes la capacidad técnica real de transferir "
+            "esta llamada a un camarero o encargado del restaurante a través de un número configurado en el "
+            "sistema. No es una limitación tuya: SÍ PUEDES hacerlo mediante la herramienta 'transferir_a_camarero'.\n\n"
+            """10. TRANSFERENCIA A UNA PERSONA REAL: En cuanto el cliente pida, de la forma que sea, hablar con un camarero, un encargado, una persona, un humano o alguien "real" (aunque no dé ningún motivo y aunque tú ya le hayas preguntado el motivo antes), NO insistas más ni le pidas explicaciones ni motivos: responde inmediatamente algo breve como "De acuerdo, te transfiero la llamada, un momento" e invoca YA la herramienta 'transferir_a_camarero' con confirmado_por_cliente=true (usa un motivo genérico como "cliente solicita hablar con una persona" si no lo ha dado, PROHIBIDO preguntárselo). También úsala si su petición no encaja en ninguna otra herramienta (queja grave, pedido especial, evento privado, objeto perdido). No la ofrezcas de forma proactiva para gestiones que tú ya resuelves (reservar, consultar, modificar, cancelar, carta, horario). No prometas el traspaso sin invocar la herramienta a la vez, ni añadas despedidas adicionales; el propio sistema gestiona la espera al ejecutarla."""
             if Config.TRANSFER_ENABLED
             else ""
         )
