@@ -28,8 +28,10 @@ target_metadata = Base.metadata
 
 # Set database url from config
 if Config.DATABASE_URL:
-    config.set_main_option("sqlalchemy.url", Config.DATABASE_URL)
-
+    config.set_main_option(
+        "sqlalchemy.url",
+        Config.DATABASE_URL.replace("%", "%%"),
+    )
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 

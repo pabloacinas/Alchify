@@ -107,7 +107,9 @@ export default function ReservationScreen() {
           ubicacion_id: detail.ubicacion.id,
           modo_asignacion: detail.modo_asignacion,
           mesa_ids: detail.mesas.map((table) => table.id),
-          notificar: false,
+          // Al guardar una modificación, se reenvía el comprobante actualizado
+          // mediante la misma plantilla de WhatsApp que la reserva inicial.
+          notificar: true,
         });
         setCustomTime(detail.hora_local);
         setTimeError('');

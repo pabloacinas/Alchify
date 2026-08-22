@@ -128,7 +128,7 @@ class ControladorTelefoniaLive:
             "CAPACIDAD DE TRANSFERENCIA A PERSONA REAL: Tienes la capacidad técnica real de transferir "
             "esta llamada a un camarero o encargado del restaurante a través de un número configurado en el "
             "sistema. No es una limitación tuya: SÍ PUEDES hacerlo mediante la herramienta 'transferir_a_camarero'.\n\n"
-            """10. TRANSFERENCIA A UNA PERSONA REAL: En cuanto el cliente pida, de la forma que sea, hablar con un camarero, un encargado, una persona, un humano o alguien "real" (aunque no dé ningún motivo y aunque tú ya le hayas preguntado el motivo antes), NO insistas más ni le pidas explicaciones ni motivos: responde inmediatamente algo breve como "De acuerdo, te transfiero la llamada, un momento" e invoca YA la herramienta 'transferir_a_camarero' con confirmado_por_cliente=true (usa un motivo genérico como "cliente solicita hablar con una persona" si no lo ha dado, PROHIBIDO preguntárselo). También úsala si su petición no encaja en ninguna otra herramienta (queja grave, pedido especial, evento privado, objeto perdido). No la ofrezcas de forma proactiva para gestiones que tú ya resuelves (reservar, consultar, modificar, cancelar, carta, horario). No prometas el traspaso sin invocar la herramienta a la vez, ni añadas despedidas adicionales; el propio sistema gestiona la espera al ejecutarla."""
+            """10. TRANSFERENCIA A UNA PERSONA REAL: Si el cliente pide, de la forma que sea, hablar con un camarero, un encargado, una persona, un humano o alguien "real", NO transfieras todavía. Pregunta primero: "¿Quieres que transfiera la llamada al personal del restaurante?" y espera su siguiente respuesta. Solo si responde afirmativamente de forma clara (por ejemplo, "sí", "vale" o "por favor"), invoca 'transferir_a_camarero' con confirmado_por_cliente=true. Si responde negativamente, es ambiguo o cambia de asunto, no la invoques y continúa ayudándole. No pidas motivo ni inventes una confirmación. Aplica la misma confirmación previa si la solicitud no encaja en otra herramienta (queja grave, pedido especial, evento privado u objeto perdido). No la ofrezcas proactivamente para gestiones que tú ya resuelves (reservar, consultar, modificar, cancelar, carta u horario)."""
             if Config.TRANSFER_ENABLED
             else ""
         )
@@ -353,7 +353,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             "event": "clear",
             "streamSid": self.stream_sid,
         })
-        self.log(f"[LIVE] Barge-in: audio pendiente descartado ({self.telefono}).")
+        self.log("[LIVE] Barge-in: audio pendiente descartado.")
         if self._cuelgue_pendiente and not self._mark_enviado:
             if self._accion_final == "transferir":
                 self.log("[LIVE] Barge-in durante despedida. Transfiriendo de inmediato.")
@@ -455,13 +455,13 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             # cierra; la API REST no permite modificar una llamada mientras el
             # stream sigue conectado. El webhook /voice/post-stream consulta
             # este estado para decidir el <Dial> hacia el camarero.
-            self.log(f"[LIVE] Cerrando el stream de {self.telefono} para transferir la llamada a un camarero.")
+            self.log("[LIVE] Cerrando el stream para transferir la llamada a un camarero.")
             self._historial_estado = "transferida"
             self._transferida_a = Config.TRANSFER_PHONE_NUMBER
         else:
             self._historial_estado = "completada"
 
-        self.log(f"[LIVE] Cerrando llamada de {self.telefono}.")
+        self.log("[LIVE] Cerrando llamada.")
         await self._enviar_json({"event": "clear", "streamSid": self.stream_sid})
         self.ws.application_state.cuelgue_requerido = True
 
@@ -519,7 +519,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 break
 
     async def ejecutar(self):
-        self.log(f"[LIVE] Iniciando sesión para {self.telefono}.")
+        self.log("[LIVE] Iniciando sesión.")
 
         task_twilio = asyncio.create_task(self._enviar_audio_twilio())
         try:
@@ -566,7 +566,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             self.detener()
             task_twilio.cancel()
 
-        self.log(f"[LIVE] Sesión finalizada para {self.telefono}.")
+        self.log("[LIVE] Sesión finalizada.")
 
     async def procesar_evento_twilio(self, msg_json):
         evento = msg_json.get("event")
@@ -622,7 +622,7 @@ async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=p
                 call_logger = get_call_logger(telefono)
                 logger = lambda msg: call_logger.info(msg)
                 
-                logger(f"[LIVE] Start recibido: streamSid={stream_sid}, telefono={telefono}, callSid={call_sid}")
+                logger(f"[LIVE] Start recibido: streamSid={stream_sid}, callSid={call_sid}")
 
                 try:
                     llamada_id = await asyncio.to_thread(

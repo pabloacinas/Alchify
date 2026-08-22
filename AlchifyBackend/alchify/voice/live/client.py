@@ -18,7 +18,7 @@ def obtener_cliente_live():
         _cliente_live = genai.Client(
             vertexai=True,
             project=Config.GCP_PROJECT_ID,
-            location=Config.GCP_LOCATION,
+            location=Config.GEMINI_LIVE_LOCATION,
             http_options=types.HttpOptions(api_version="v1beta1"),
         )
     return _cliente_live

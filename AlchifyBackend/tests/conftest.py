@@ -9,6 +9,25 @@ from urllib.parse import urlsplit
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def bloquear_envios_externos_en_pruebas(monkeypatch):
+    """Impide que cualquier prueba contacte con Twilio u otro destinatario real.
+
+    Las pruebas deben validar la petición al adaptador mediante mocks, nunca
+    enviar SMS o WhatsApp. Se cubren tanto los adaptadores como el alias que
+    usa directamente el webhook de WhatsApp.
+    """
+    from alchify.messaging import sms, whatsapp
+    from alchify.telephony import server as telefonia_server
+
+    def envio_bloqueado(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(whatsapp, "_enviar", envio_bloqueado)
+    monkeypatch.setattr(sms, "_enviar", envio_bloqueado)
+    monkeypatch.setattr(telefonia_server, "whatsapp_enviar_directo", envio_bloqueado)
+
+
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", "").strip()
 if TEST_DATABASE_URL:
     # Debe establecerse antes de importar Config/engine en los módulos de tests.

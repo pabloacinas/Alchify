@@ -1,7 +1,6 @@
 """Servicios de persistencia y operaciones de reserva."""
 
 from datetime import datetime
-import threading
 
 from alchify.database.repository import PostgresRepository
 
@@ -35,21 +34,18 @@ class ServicioReservasReal:
         return self.db.encontrar_combinacion_mesas_disponibles(*args, **kwargs)
 
     @staticmethod
-    def _despachar_notificaciones_async(origen: str) -> None:
+    def _despachar_notificaciones(origen: str) -> None:
         if origen == "aplicacion":
             return
 
-        def dispatch() -> None:
-            try:
-                from alchify.notifications.service import NotificationService
+        try:
+            from alchify.notifications.service import NotificationService
 
-                NotificationService().dispatch_pending(limit=20)
-            except Exception:
-                # La cola ya está confirmada en PostgreSQL; el endpoint interno
-                # retomará el envío sin afectar la operación de reserva.
-                return
-
-        threading.Thread(target=dispatch, daemon=True).start()
+            NotificationService().dispatch_pending(limit=20)
+        except Exception:
+            # La cola ya está confirmada en PostgreSQL; el endpoint interno
+            # retomará el envío sin afectar la operación de reserva.
+            return
 
     def buscar_huecos_alternativos(self, *args, **kwargs):
         self._finalizar_reservas_vencidas()
@@ -59,7 +55,7 @@ class ServicioReservasReal:
         self._finalizar_reservas_vencidas()
         result = self.db.crear_reserva_confirmada(*args, **kwargs)
         if isinstance(result, dict) and result.get("ok"):
-            self._despachar_notificaciones_async(kwargs.get("origen", "asistente_textual"))
+            self._despachar_notificaciones(kwargs.get("origen", "asistente_textual"))
         return result
 
     def obtener_reserva_por_codigo(self, *args, **kwargs):
@@ -78,14 +74,14 @@ class ServicioReservasReal:
         self._finalizar_reservas_vencidas()
         result = self.db.cancelar_reserva(*args, **kwargs)
         if result == "cancelada":
-            self._despachar_notificaciones_async(kwargs.get("origen", "asistente_textual"))
+            self._despachar_notificaciones(kwargs.get("origen", "asistente_textual"))
         return result
 
     def modificar_reserva_confirmada(self, *args, **kwargs):
         self._finalizar_reservas_vencidas()
         result = self.db.modificar_reserva_confirmada(*args, **kwargs)
         if isinstance(result, dict) and result.get("ok"):
-            self._despachar_notificaciones_async(kwargs.get("origen", "asistente_textual"))
+            self._despachar_notificaciones(kwargs.get("origen", "asistente_textual"))
         return result
 
     # Consultas explícitas para la API administrativa. Mantenerlas en la

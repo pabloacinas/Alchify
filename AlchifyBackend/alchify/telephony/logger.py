@@ -32,6 +32,22 @@ class _CallLogBufferHandler(logging.Handler):
         return "\n".join(self._lines)
 
 
+class _CallConsoleFilter(logging.Filter):
+    """Evita duplicar conversaciones y resultados sensibles en Cloud Logging."""
+
+    _SENSITIVE_MARKERS = (
+        "[LIVE] Usuario:",
+        "[LIVE] Alchi:",
+        "[LIVE] Herramienta",
+    )
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if Config.LOG_CALL_CONTENT:
+            return True
+        message = record.getMessage()
+        return not any(marker in message for marker in self._SENSITIVE_MARKERS)
+
+
 def get_call_logger(telefono, call_suffix=None):
     """Crea un logger de llamada para consola y para la columna ``log_crudo``.
 
@@ -55,6 +71,7 @@ def get_call_logger(telefono, call_suffix=None):
 
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(formatter)
+    console_handler.addFilter(_CallConsoleFilter())
     logger.addHandler(console_handler)
 
     buffer_handler = _CallLogBufferHandler()

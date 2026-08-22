@@ -1,160 +1,207 @@
+"""Configuración central del backend.
+
+En Cloud Run todos los valores llegan mediante variables de entorno o Secret
+Manager. ``private_secrets.py`` se conserva únicamente como compatibilidad para
+el desarrollo local y nunca se incluye en las imágenes Docker.
+"""
+
 import os
 from pathlib import Path
+from urllib.parse import quote, urlencode
+
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_GEMINI_TEXT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_LIVE_MODEL = "gemini-live-2.5-flash-native-audio"
+DEFAULT_GEMINI_TEXT_LOCATION = "eu"
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv(_PROJECT_ROOT / ".env")
 except ImportError:
     pass
 
 try:
-    import private_secrets
-    _GCP_PROJECT_ID = getattr(private_secrets, "GCP_PROJECT_ID", "")
-    _GCP_LOCATION = getattr(private_secrets, "GCP_LOCATION", "us-central1")
-    _TWILIO_ACCOUNT_SID = getattr(private_secrets, "TWILIO_ACCOUNT_SID", "")
-    _TWILIO_AUTH_TOKEN = getattr(private_secrets, "TWILIO_AUTH_TOKEN", "")
-    _TWILIO_SMS_FROM_NUMBER = getattr(private_secrets, "TWILIO_SMS_FROM_NUMBER", "")
-    _TWILIO_WHATSAPP_FROM_NUMBER = getattr(private_secrets, "TWILIO_WHATSAPP_FROM_NUMBER", "")
-    _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = getattr(private_secrets, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
-    _TWILIO_TRANSFER_PHONE_NUMBER = getattr(private_secrets, "TWILIO_TRANSFER_PHONE_NUMBER", "")
+    import private_secrets as _private_secrets
 except ImportError:
-    _GCP_PROJECT_ID = ""
-    _GCP_LOCATION = "us-central1"
-    _TWILIO_ACCOUNT_SID = ""
-    _TWILIO_AUTH_TOKEN = ""
-    _TWILIO_SMS_FROM_NUMBER = ""
-    _TWILIO_WHATSAPP_FROM_NUMBER = ""
-    _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = ""
-    _TWILIO_TRANSFER_PHONE_NUMBER = ""
+    _private_secrets = None
 
-"""
-Configuración del Asistente Alchi
-Parámetros del sistema y conexión con Vertex AI + Gemini
-"""
+
+def _setting(name: str, default: str = "") -> str:
+    """Lee primero el entorno y usa el archivo local solo como compatibilidad."""
+    value = os.getenv(name)
+    if value is not None and value.strip():
+        return value.strip()
+    if _private_secrets is not None:
+        return str(getattr(_private_secrets, name, default)).strip()
+    return default
+
+
+def _integer(name: str, default: int) -> int:
+    try:
+        return int(_setting(name, str(default)))
+    except ValueError as error:
+        raise ValueError(f"{name} debe ser un entero válido.") from error
+
+
+def _boolean(name: str, default: bool) -> bool:
+    raw = _setting(name, "true" if default else "false").lower()
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{name} debe ser true o false.")
+
+
+def _database_url() -> str | None:
+    """Construye una URL PostgreSQL local o por socket de Cloud SQL."""
+    explicit_url = _setting("DATABASE_URL")
+    if explicit_url:
+        return explicit_url
+
+    user = _setting("DB_USER")
+    password = _setting("DB_PASSWORD")
+    database = _setting("DB_NAME")
+    connection_name = _setting("INSTANCE_CONNECTION_NAME")
+    if not all((user, password, database, connection_name)):
+        return None
+
+    credentials = f"{quote(user, safe='')}:{quote(password, safe='')}"
+    query = urlencode({"host": f"/cloudsql/{connection_name}"})
+    return f"postgresql+psycopg://{credentials}@/{quote(database, safe='')}?{query}"
 
 
 class Config:
-    """
-    Clase de configuración para el asistente Alchi.
-    Centraliza todos los parámetros configurables.
-    """
+    """Parámetros del sistema, tipados y configurables por entorno."""
 
-    # =========================
-    # GOOGLE CLOUD / GEMINI
-    # =========================
-    GCP_PROJECT_ID = _GCP_PROJECT_ID
-    GCP_LOCATION = _GCP_LOCATION
-    GEMINI_TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
-    GEMINI_LIVE_MODEL = os.getenv(
+    APP_ENV = _setting("APP_ENV", "development").lower()
+
+    # Google Cloud / Gemini. Texto y Live tienen regiones disponibles distintas.
+    GCP_PROJECT_ID = _setting("GCP_PROJECT_ID")
+    GCP_LOCATION = _setting("GCP_LOCATION", "europe-southwest1")
+    GEMINI_TEXT_LOCATION = _setting("GEMINI_TEXT_LOCATION", DEFAULT_GEMINI_TEXT_LOCATION)
+    GEMINI_LIVE_LOCATION = _setting("GEMINI_LIVE_LOCATION", GCP_LOCATION)
+    GEMINI_TEXT_MODEL = _setting("GEMINI_TEXT_MODEL", DEFAULT_GEMINI_TEXT_MODEL)
+    GEMINI_LIVE_MODEL = _setting(
         "GEMINI_LIVE_MODEL",
-        "gemini-live-2.5-flash-native-audio",
+        DEFAULT_GEMINI_LIVE_MODEL,
     )
     GEMINI_MODEL = GEMINI_TEXT_MODEL
 
+    TEMPERATURE = float(_setting("GEMINI_TEMPERATURE", "0.7"))
+    MAX_TOKENS = _integer("GEMINI_MAX_TOKENS", 800)
+    MAX_MENSAJES_HISTORIAL = _integer("MAX_MENSAJES_HISTORIAL", 20)
 
-    # =========================
-    # CONFIGURACIÓN MODELO
-    # =========================
-    TEMPERATURE = 0.7
-    MAX_TOKENS = 800
-    
-    # Ventana deslizante del historial.
-    # Esta limitación era clave con modelos locales pequeños; con Gemini puede
-    # relajarse si se quiere priorizar memoria conversacional sobre coste/latencia.
-    MAX_MENSAJES_HISTORIAL = 20
-    
-    # =========================
-    # CONFIGURACIÓN POSTGRESQL
-    # =========================
-    DATABASE_URL = os.getenv("DATABASE_URL")
-    RESTAURANT_TIMEZONE = os.getenv("RESTAURANT_TIMEZONE", "Europe/Madrid")
-    # La aplicación solo declara readiness contra el esquema que conoce. Las
-    # migraciones se ejecutan fuera del proceso web antes de publicar tráfico.
+    # PostgreSQL.
+    DATABASE_URL = _database_url()
+    RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
     EXPECTED_SCHEMA_REVISION = "f1a2b3c4d5e6"
+    DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
+    DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
+    DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
+    DB_POOL_RECYCLE = _integer("DB_POOL_RECYCLE", 1800)
+    PORT = _integer("PORT", 8080)
 
-    # =========================
-    # APLICACIÓN / AUTENTICACIÓN
-    # =========================
-    APP_JWT_SECRET = os.getenv("APP_JWT_SECRET", "alchify-local-jwt-secret-change-me")
+    # Aplicación y autenticación.
+    APP_JWT_SECRET = _setting("APP_JWT_SECRET", "alchify-local-jwt-secret-change-me")
     APP_JWT_ALGORITHM = "HS256"
-    AUTH_ACCESS_MINUTES = int(os.getenv("AUTH_ACCESS_MINUTES", "15"))
-    AUTH_REFRESH_HOURS = int(os.getenv("AUTH_REFRESH_HOURS", "12"))
-    AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "false").strip().lower() in {"1", "true", "yes"}
+    AUTH_ACCESS_MINUTES = _integer("AUTH_ACCESS_MINUTES", 15)
+    AUTH_REFRESH_HOURS = _integer("AUTH_REFRESH_HOURS", 12)
+    AUTH_COOKIE_SECURE = _boolean("AUTH_COOKIE_SECURE", False)
     CORS_ALLOWED_ORIGINS = tuple(
         origin.strip()
-        for origin in os.getenv(
+        for origin in _setting(
             "CORS_ALLOWED_ORIGINS",
             "http://localhost:8081,http://localhost:19006,http://localhost:3000,https://app.alchify.co",
         ).split(",")
         if origin.strip()
     )
-    INTERNAL_DISPATCH_SECRET = os.getenv("INTERNAL_DISPATCH_SECRET", "alchify-local-dispatch-secret")
-    VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
-    VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
-    VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:admin@alchify.co")
-    EXPO_ACCESS_TOKEN = os.getenv("EXPO_ACCESS_TOKEN", "")
-    
-    try:
-        DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
-        DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "2"))
-        DB_POOL_TIMEOUT = int(os.getenv("DB_POOL_TIMEOUT", "10"))
-        DB_POOL_RECYCLE = int(os.getenv("DB_POOL_RECYCLE", "1800"))
-        PORT = int(os.getenv("PORT", "8080"))
-    except ValueError as e:
-        raise ValueError("Los valores de configuración del pool y puerto deben ser enteros válidos.") from e
+    INTERNAL_DISPATCH_SECRET = _setting(
+        "INTERNAL_DISPATCH_SECRET",
+        "alchify-local-dispatch-secret",
+    )
 
-    # =========================
-    # VOZ GLOBAL (Gemini Live)
-    # =========================
-    # Gemini Live usa PCM16 mono: entrada a 16 kHz y salida a 24 kHz.
-    LIVE_LANGUAGE = os.getenv("GEMINI_LIVE_LANGUAGE", "es-ES")
-    LIVE_VOICE_NAME = os.getenv("GEMINI_LIVE_VOICE", "Umbriel")
+    RESTAURANT_CONTACT_EMAIL = _setting("RESTAURANT_CONTACT_EMAIL", "admin@alchify.co")
+    VAPID_PUBLIC_KEY = _setting("VAPID_PUBLIC_KEY")
+    VAPID_PRIVATE_KEY = _setting("VAPID_PRIVATE_KEY")
+    VAPID_SUBJECT = _setting("VAPID_SUBJECT", f"mailto:{RESTAURANT_CONTACT_EMAIL}")
+    EXPO_ACCESS_TOKEN = _setting("EXPO_ACCESS_TOKEN")
+
+    # Voz global.
+    LIVE_LANGUAGE = _setting("GEMINI_LIVE_LANGUAGE", "es-ES")
+    LIVE_VOICE_NAME = _setting("GEMINI_LIVE_VOICE", "Umbriel")
     LIVE_INPUT_SAMPLE_RATE = 16000
     LIVE_OUTPUT_SAMPLE_RATE = 24000
     LIVE_INPUT_CHUNK_MS = 20
-    # Índice o nombre aceptado por sounddevice. Vacío usa el predeterminado del SO.
-    AUDIO_OUTPUT_DEVICE = os.getenv("AUDIO_OUTPUT_DEVICE", "").strip()
+    AUDIO_OUTPUT_DEVICE = _setting("AUDIO_OUTPUT_DEVICE")
 
-    # =========================
-    # MENSAJERÍA (Twilio SMS/WhatsApp)
-    # =========================
-    # Opciones: "sms" o "whatsapp"
-    MESSAGE_MODEL = os.getenv("MESSAGE_MODEL", "whatsapp")
-    
-    # Credenciales de Twilio cargadas desde private_secrets.py (no versionado)
-    TWILIO_ACCOUNT_SID = _TWILIO_ACCOUNT_SID
-    TWILIO_AUTH_TOKEN = _TWILIO_AUTH_TOKEN
-    TWILIO_SMS_FROM_NUMBER = _TWILIO_SMS_FROM_NUMBER
-    TWILIO_WHATSAPP_FROM_NUMBER = _TWILIO_WHATSAPP_FROM_NUMBER
-    TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = _TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE
-    
-    SMS_ENABLED = True
-    SMS_DEFAULT_COUNTRY_CODE = "+34"
-    WHATSAPP_ENABLED = True
-    WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
-    DEBUG_RESERVAS = True
+    # Twilio SMS / WhatsApp.
+    MESSAGE_MODEL = _setting("MESSAGE_CHANNEL", _setting("MESSAGE_MODEL", "whatsapp")).lower()
+    TWILIO_ACCOUNT_SID = _setting("TWILIO_ACCOUNT_SID")
+    TWILIO_AUTH_TOKEN = _setting("TWILIO_AUTH_TOKEN")
+    TWILIO_SMS_FROM_NUMBER = _setting("TWILIO_SMS_FROM_NUMBER")
+    TWILIO_WHATSAPP_FROM_NUMBER = _setting("TWILIO_WHATSAPP_FROM_NUMBER")
+    TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = _setting(
+        "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE"
+    )
+    TWILIO_WHATSAPP_CONTENT_SID_CANCELACION = _setting(
+        "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION"
+    )
+    SMS_ENABLED = _boolean("SMS_ENABLED", True)
+    SMS_DEFAULT_COUNTRY_CODE = _setting("SMS_DEFAULT_COUNTRY_CODE", "+34")
+    WHATSAPP_ENABLED = _boolean("WHATSAPP_ENABLED", True)
+    WHATSAPP_DEFAULT_COUNTRY_CODE = _setting("WHATSAPP_DEFAULT_COUNTRY_CODE", "+34")
+    DEBUG_RESERVAS = _boolean("DEBUG_RESERVAS", APP_ENV != "production")
+    LOG_CALL_CONTENT = _boolean("LOG_CALL_CONTENT", APP_ENV != "production")
 
-    # =========================
-    # TRANSFERENCIA A PERSONA REAL (Twilio Voice)
-    # =========================
-    # Número del camarero/encargado al que se redirige la llamada en curso.
-    # Vacío desactiva la función: la herramienta ni siquiera se ofrece al modelo.
-    TRANSFER_PHONE_NUMBER = _TWILIO_TRANSFER_PHONE_NUMBER
-    # Identificador de llamante que verá el camarero; reutiliza el número Twilio de SMS/Voz.
-    TRANSFER_CALLER_ID = os.getenv("TRANSFER_CALLER_ID", "") or _TWILIO_SMS_FROM_NUMBER
-    TRANSFER_TIMEOUT_SECONDS = int(os.getenv("TRANSFER_TIMEOUT_SECONDS", "25"))
+    # Telefonía y transferencia.
+    TRANSFER_PHONE_NUMBER = _setting("TWILIO_TRANSFER_PHONE_NUMBER")
+    TRANSFER_CALLER_ID = _setting("TRANSFER_CALLER_ID") or TWILIO_SMS_FROM_NUMBER
+    TRANSFER_TIMEOUT_SECONDS = _integer("TRANSFER_TIMEOUT_SECONDS", 25)
     TRANSFER_ENABLED = bool(TRANSFER_PHONE_NUMBER)
-
-    # =========================
-    # VOZ: SERVIDOR REAL DE TELEFONÍA (Twilio Voice)
-    # =========================
-    # Parámetros técnicos de Twilio (envía/recibe audio mu-law (PCMU) mono a 8 kHz en frames de 20 ms)
+    TWILIO_VALIDATE_SIGNATURES = _boolean("TWILIO_VALIDATE_SIGNATURES", APP_ENV == "production")
     TELEFONIA_SAMPLE_RATE = 8000
     TELEFONIA_FRAME_BYTES = 160
-    # Host público (wss) para el <Stream> de Twilio. Si se deja vacío, el
-    # servidor lo deduce de la cabecera Host de la petición entrante (ngrok).
-    TELEFONIA_PUBLIC_HOST = ""
-    # Puerto local del servidor de telefonía (el que expones con ngrok).
-    TELEFONIA_PORT = 5050
+    TELEFONIA_PUBLIC_HOST = _setting("TELEFONIA_PUBLIC_HOST")
+    TELEFONIA_PORT = _integer("TELEFONIA_PORT", 5050)
+
+    @classmethod
+    def validate_runtime(cls) -> None:
+        """Impide publicar una revisión productiva con valores locales o incompletos."""
+        if cls.APP_ENV != "production":
+            return
+
+        required = {
+            "DATABASE_URL o DB_*/INSTANCE_CONNECTION_NAME": cls.DATABASE_URL,
+            "GCP_PROJECT_ID": cls.GCP_PROJECT_ID,
+            "APP_JWT_SECRET": cls.APP_JWT_SECRET,
+            "INTERNAL_DISPATCH_SECRET": cls.INTERNAL_DISPATCH_SECRET,
+            "TWILIO_ACCOUNT_SID": cls.TWILIO_ACCOUNT_SID,
+            "TWILIO_AUTH_TOKEN": cls.TWILIO_AUTH_TOKEN,
+        }
+        if cls.MESSAGE_MODEL == "sms":
+            required["TWILIO_SMS_FROM_NUMBER"] = cls.TWILIO_SMS_FROM_NUMBER
+        elif cls.MESSAGE_MODEL == "whatsapp":
+            required["TWILIO_WHATSAPP_FROM_NUMBER"] = cls.TWILIO_WHATSAPP_FROM_NUMBER
+        else:
+            raise RuntimeError("MESSAGE_CHANNEL debe ser 'sms' o 'whatsapp'.")
+
+        missing = [name for name, value in required.items() if not value]
+        insecure = []
+        if cls.APP_JWT_SECRET == "alchify-local-jwt-secret-change-me":
+            insecure.append("APP_JWT_SECRET")
+        if cls.INTERNAL_DISPATCH_SECRET == "alchify-local-dispatch-secret":
+            insecure.append("INTERNAL_DISPATCH_SECRET")
+        if not cls.AUTH_COOKIE_SECURE:
+            insecure.append("AUTH_COOKIE_SECURE=true")
+        if not cls.TWILIO_VALIDATE_SIGNATURES:
+            insecure.append("TWILIO_VALIDATE_SIGNATURES=true")
+
+        if missing or insecure:
+            details = []
+            if missing:
+                details.append("faltan: " + ", ".join(missing))
+            if insecure:
+                details.append("configuración insegura: " + ", ".join(insecure))
+            raise RuntimeError("Configuración de producción inválida (" + "; ".join(details) + ").")

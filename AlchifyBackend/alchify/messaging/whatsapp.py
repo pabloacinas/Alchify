@@ -27,7 +27,7 @@ def _quitar_acentos(texto):
     return ''.join(c for c in unicodedata.normalize('NFD', str(texto)) if unicodedata.category(c) != 'Mn')
 
 
-def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
+def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion):
     nombre_limpio = _quitar_acentos(nombre)
     return WHATSAPP_RESERVATION_TEMPLATE.format(
         nombre=nombre_limpio,
@@ -35,6 +35,7 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
         hora=hora,
         personas=personas,
         codigo=codigo_confirmacion,
+        ubicacion=ubicacion,
     )
 
 
@@ -81,7 +82,7 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
         print(f"[WhatsApp] Error de proveedor: {type(e).__name__}")
 
 
-def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
+def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
     """Envía el resguardo antes de devolver el control al runtime."""
     if not Config.WHATSAPP_ENABLED:
         print("[TEST/WhatsApp DESACTIVADO] Envío de comprobante omitido.")
@@ -104,19 +105,20 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
             "2": str(fecha),
             "3": str(hora),
             "4": str(personas),
-            "5": str(codigo_confirmacion)
+            "5": str(codigo_confirmacion),
+            "6": str(ubicacion),
         })
         envio = (destino, None, content_sid, variables)
     else:
         envio = (
             destino,
-            _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion),
+            _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion),
         )
     _enviar(*envio)
 
 
 def enviar_cancelacion_async(telefono, nombre=None):
-    """Envía la cancelación antes de devolver el control al runtime."""
+    """Envía el resguardo de cancelación antes de devolver el control al runtime."""
     if not Config.WHATSAPP_ENABLED:
         print(f"\n[TEST/WhatsApp DESACTIVADO] Cancelación de reserva enviada\n")
         return
@@ -124,6 +126,17 @@ def enviar_cancelacion_async(telefono, nombre=None):
     destino = _normalizar_telefono(telefono)
     if not destino:
         print("[WhatsApp] Teléfono no válido para envío.")
+        return
+
+    content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION", "")
+    remitente = getattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "")
+    es_sandbox = "4155238886" in str(remitente)
+
+    # Fuera del Sandbox, la plantilla aprobada permite enviar la cancelación
+    # también cuando no hay una ventana de conversación de 24 horas abierta.
+    if content_sid and not es_sandbox:
+        variables = json.dumps({"1": str(_quitar_acentos(nombre))})
+        _enviar(destino, None, content_sid, variables)
         return
 
     _enviar(destino, _construir_mensaje_cancelada(nombre))

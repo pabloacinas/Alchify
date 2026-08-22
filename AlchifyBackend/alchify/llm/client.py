@@ -12,7 +12,7 @@ def obtener_cliente():
         _cliente_instancia = genai.Client(
             vertexai=True,
             project=Config.GCP_PROJECT_ID,
-            location=Config.GCP_LOCATION,
+            location=Config.GEMINI_TEXT_LOCATION,
             http_options=HttpOptions(api_version="v1"),
         )
     return _cliente_instancia

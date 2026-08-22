@@ -64,14 +64,34 @@ def test_api_crud_es_atomico_idempotente_y_con_aviso_fallido(client, db_session,
         "ubicacion_id": "1",
     }
 
-    monkeypatch.setattr(
-        "alchify.reservations.management_service.solicitar_comprobante_reserva",
-        lambda *args: {
+    comprobantes = []
+    cancelaciones = []
+
+    def solicitar_comprobante(*args):
+        comprobantes.append(args)
+        return {
             "solicitado": True,
             "aceptado": False,
             "canal": "whatsapp",
             "error": "envio_no_programado",
-        },
+        }
+
+    def solicitar_cancelacion(*args):
+        cancelaciones.append(args)
+        return {
+            "solicitado": True,
+            "aceptado": False,
+            "canal": "whatsapp",
+            "error": "envio_no_programado",
+        }
+
+    monkeypatch.setattr(
+        "alchify.reservations.management_service.solicitar_comprobante_reserva",
+        solicitar_comprobante,
+    )
+    monkeypatch.setattr(
+        "alchify.reservations.management_service.solicitar_cancelacion",
+        solicitar_cancelacion,
     )
     creada = client.post("/api/v1/reservas", json={**payload, "notificar": True})
     assert creada.status_code == 201, creada.text
@@ -92,15 +112,20 @@ def test_api_crud_es_atomico_idempotente_y_con_aviso_fallido(client, db_session,
 
     modificada = client.patch(
         f"/api/v1/reservas/{reserva_id}",
-        json={"personas": 3},
+        json={"personas": 3, "notificar": True},
     )
     assert modificada.status_code == 200, modificada.text
     assert modificada.json()["personas"] == 3
     assert modificada.json()["codigo_confirmacion"] == detalle["codigo_confirmacion"]
+    assert modificada.json()["aviso_cliente"]["canal"] == "whatsapp"
+    assert len(comprobantes) == 2
+    assert comprobantes[-1][3:5] == (3, "+34 600 100 200")
 
-    cancelada = client.post(f"/api/v1/reservas/{reserva_id}/cancelacion")
+    cancelada = client.post(f"/api/v1/reservas/{reserva_id}/cancelacion", json={"notificar": True})
     assert cancelada.status_code == 200, cancelada.text
     assert cancelada.json()["estado"] == "cancelada"
+    assert cancelada.json()["aviso_cliente"]["canal"] == "whatsapp"
+    assert cancelaciones == [("+34 600 100 200", "Panel API")]
 
     segunda_cancelacion = client.post(f"/api/v1/reservas/{reserva_id}/cancelacion")
     assert segunda_cancelacion.status_code == 200, segunda_cancelacion.text

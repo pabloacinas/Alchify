@@ -2,13 +2,13 @@
 from alchify.config import Config
 from . import sms, whatsapp
 
-def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
+def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
     """Enruta el envío de comprobante según MESSAGE_MODEL configurado."""
     model = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower()
     if model == "sms":
-        sms.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion)
+        sms.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion)
     else:
-        whatsapp.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion)
+        whatsapp.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion)
 
 def enviar_cancelacion_async(telefono, nombre=None):
     """Enruta el envío de cancelación según MESSAGE_MODEL configurado."""
@@ -31,13 +31,13 @@ def _estado_canal(telefono):
     return model, modulo, None
 
 
-def solicitar_comprobante_reserva(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
+def solicitar_comprobante_reserva(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
     """Intenta programar un aviso y devuelve un resultado serializable para la API."""
     model, _modulo, error = _estado_canal(telefono)
     if error:
         return {"solicitado": True, "aceptado": False, "canal": model, "error": error}
     try:
-        enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion)
+        enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion)
         return {"solicitado": True, "aceptado": True, "canal": model, "error": None}
     except Exception:
         return {"solicitado": True, "aceptado": False, "canal": model, "error": "envio_no_programado"}

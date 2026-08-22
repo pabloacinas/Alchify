@@ -103,12 +103,14 @@ de nuevo `migrate` antes de levantar el backend.
 ## Credenciales para llamadas reales
 
 El repositorio incluye un `compose.override.yaml` local (ignorado por Git) que
-monta en el contenedor, en modo solo lectura:
+monta el archivo ADC de Google Cloud en modo solo lectura. También mantiene el
+montaje de `private_secrets.py` como compatibilidad temporal, aunque la opción
+recomendada es trasladar esos valores a `.env` usando los nombres documentados
+en `.env.example`.
 
-- el archivo ADC de Google Cloud;
-- `private_secrets.py`, con el proyecto y las credenciales de Twilio (incluye
-  `TWILIO_TRANSFER_PHONE_NUMBER`, el número del camarero al que se redirige la
-  llamada cuando el cliente pide hablar con una persona real).
+Como mínimo, para llamadas reales configura `GCP_PROJECT_ID`, las variables
+`TWILIO_*` y `MESSAGE_CHANNEL`. Las variables de entorno siempre tienen
+prioridad sobre el archivo Python local.
 
 Configura en `.env` la ruta del ADC del host:
 
@@ -126,7 +128,7 @@ Después recrea el backend para aplicar los montajes:
 
 ```powershell
 docker compose up -d --force-recreate backend
-docker compose exec backend sh -c "test -r /run/secrets/google-adc.json && test -r /app/private_secrets.py && echo secrets-mounted"
+docker compose exec backend sh -c "test -r /run/secrets/google-adc.json && echo adc-mounted"
 ```
 
 El estado saludable del backend no comprueba que Gemini haya podido iniciar;

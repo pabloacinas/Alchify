@@ -21,7 +21,9 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Crea `private_secrets.py` junto a este README para las credenciales de Google Cloud y Twilio. El archivo no se versiona.
+Copia `.env.example` como `.env` y completa la configuración local. Las
+variables de entorno tienen prioridad; `private_secrets.py` se admite únicamente
+como compatibilidad local temporal y nunca se incluye en las imágenes Docker.
 
 ## Ejecución
 

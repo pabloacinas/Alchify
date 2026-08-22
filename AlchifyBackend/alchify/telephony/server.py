@@ -23,6 +23,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from contextlib import asynccontextmanager
+from twilio.request_validator import RequestValidator
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
@@ -66,6 +67,7 @@ def _log(msg):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    Config.validate_runtime()
     yield
     from alchify.database.engine import dispose_engine
     dispose_engine()
@@ -118,6 +120,40 @@ def _normalizar_texto(texto):
     return sin_acentos.upper()
 
 
+def _host_publico(connection) -> str:
+    configured = Config.TELEFONIA_PUBLIC_HOST.strip().removeprefix("https://").removeprefix("http://")
+    if configured:
+        return configured.rstrip("/")
+    return connection.headers.get("x-forwarded-host") or connection.url.netloc
+
+
+def _url_publica_twilio(connection, *, websocket=False) -> str:
+    scheme = "wss" if websocket else "https"
+    if Config.APP_ENV != "production" and not Config.TELEFONIA_PUBLIC_HOST:
+        scheme = connection.url.scheme
+    url = f"{scheme}://{_host_publico(connection)}{connection.url.path}"
+    if connection.url.query:
+        url += f"?{connection.url.query}"
+    return url
+
+
+async def _formulario_twilio_validado(request: Request):
+    form = await request.form()
+    if not Config.TWILIO_VALIDATE_SIGNATURES:
+        return form
+
+    signature = request.headers.get("x-twilio-signature", "")
+    validator = RequestValidator(Config.TWILIO_AUTH_TOKEN)
+    if not validator.validate(_url_publica_twilio(request), dict(form), signature):
+        raise HTTPException(status_code=403, detail="Invalid Twilio signature")
+    return form
+
+
+def _telefono_enmascarado(telefono) -> str:
+    raw = str(telefono or "")
+    return f"***{raw[-3:]}" if len(raw) >= 3 else "***"
+
+
 @app.api_route("/whatsapp/reply", methods=["GET", "POST"])
 async def whatsapp_reply(request: Request):
     """Webhook que Twilio invoca cuando el usuario responde al WhatsApp de reserva.
@@ -125,12 +161,12 @@ async def whatsapp_reply(request: Request):
     Procesa la palabra CANCELAR para anular una reserva activa directamente en la base de datos.
     Configurar en Twilio: Messaging > WhatsApp Sandbox > "When a message comes in" → https://<ngrok>/whatsapp/reply
     """
-    form = await request.form()
+    form = await _formulario_twilio_validado(request)
     numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
     body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
     respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR"
     
-    _log(f"[WhatsApp Reply] De: {numero_raw} | Texto: {body!r} | Normalizado: {respuesta_texto}")
+    _log(f"[WhatsApp Reply] Mensaje recibido de {_telefono_enmascarado(numero_raw)}")
 
     # Buscar reserva activa/confirmada por teléfono
     reserva = DB_WHATSAPP.obtener_reserva_activa_por_telefono(numero_raw)
@@ -146,17 +182,17 @@ async def whatsapp_reply(request: Request):
         
         resultado_cancelacion = DB_WHATSAPP.cancelar_reserva(reserva["id"], origen="whatsapp")
         if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
-            _log(f"[WhatsApp Reply] Reserva cancelada: {reserva['nombre']}")
+            _log("[WhatsApp Reply] Reserva cancelada.")
             enviar_cancelacion_async(reserva["telefono"], reserva.get("nombre"))
         elif resultado_cancelacion == "ya_cancelada":
-            _log(f"[WhatsApp Reply] Reserva ya cancelada: {reserva['nombre']}")
+            _log("[WhatsApp Reply] La reserva ya estaba cancelada.")
         else:
             whatsapp_enviar_directo(destino,
                 "Ha ocurrido un error al cancelar tu reserva. Llámanos para solucionarlo."
             )
             _log("[WhatsApp Reply] Error al cancelar reserva.")
     else:
-        _log(f"[WhatsApp Reply] Texto no reconocido: {body!r}")
+        _log("[WhatsApp Reply] Texto no reconocido.")
         if reserva:
             whatsapp_enviar_directo(destino,
                 "Tu reserva ya está confirmada. Si deseas anularla, responde CANCELAR. Para otras gestiones, llámanos por teléfono."
@@ -195,16 +231,17 @@ def _twiml_stream(host, telefono):
 async def voice(request: Request):
     """Webhook que Twilio invoca cuando entra una llamada."""
     if request.method == "POST":
-        form = await request.form()
+        form = await _formulario_twilio_validado(request)
         telefono = form.get("From") or form.get("Caller")
     else:
+        await _formulario_twilio_validado(request)
         telefono = request.query_params.get("From") or request.query_params.get("Caller")
         
     if not telefono:
         telefono = "desconocido"
     
-    host = Config.TELEFONIA_PUBLIC_HOST or request.url.hostname
-    _log(f"Llamada entrante de {telefono}; respondiendo TwiML con stream a wss://{host}/media")
+    host = _host_publico(request)
+    _log(f"Llamada entrante de {_telefono_enmascarado(telefono)}; preparando Media Stream.")
     return PlainTextResponse(_twiml_stream(host, telefono), media_type="application/xml")
 
 
@@ -217,15 +254,15 @@ async def voice_post_stream(request: Request):
     antes de cerrar el WebSocket (no se puede saber de otra forma, ya que el
     proceso que atendió el audio pudo ejecutarse en otra instancia).
     """
-    form = await request.form()
+    form = await _formulario_twilio_validado(request)
     call_sid = form.get("CallSid")
-    host = Config.TELEFONIA_PUBLIC_HOST or request.url.hostname
+    host = _host_publico(request)
 
     estado = await asyncio.to_thread(HISTORIAL_LLAMADAS.obtener_estado_por_call_sid, call_sid) if call_sid else None
     numero_destino = estado.get("transferida_a") if estado else None
 
     if estado and estado.get("estado") == "transferida" and numero_destino:
-        _log(f"[Transferencia] Cerrado el stream de {call_sid}; marcando a {numero_destino}.")
+        _log(f"[Transferencia] Cerrado el stream {call_sid}; iniciando transferencia.")
         twiml = construir_twiml_transferencia(
             numero_destino,
             action_url=f"https://{host}/voice/transfer-status",
@@ -241,18 +278,18 @@ async def voice_post_stream(request: Request):
 @app.api_route("/voice/transfer-status", methods=["POST"])
 async def voice_transfer_status(request: Request):
     """Webhook que Twilio invoca tras intentar el <Dial> de transferencia a un camarero."""
-    form = await request.form()
+    form = await _formulario_twilio_validado(request)
     estado_dial = (form.get("DialCallStatus") or "").lower()
     telefono = form.get("From") or "desconocido"
 
     if estado_dial == "completed":
-        _log(f"[Transferencia] Llamada con {telefono} atendida por un camarero.")
+        _log(f"[Transferencia] Llamada de {_telefono_enmascarado(telefono)} atendida.")
         return PlainTextResponse(
             '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>',
             media_type="application/xml",
         )
 
-    _log(f"[Transferencia] Nadie respondió la transferencia de {telefono} (DialCallStatus={estado_dial!r}).")
+    _log(f"[Transferencia] Sin respuesta para {_telefono_enmascarado(telefono)} (estado={estado_dial!r}).")
     disculpa = (
         "Lo siento, ahora mismo no hay nadie disponible para atenderte. "
         "Puedes volver a llamar más tarde. Gracias por tu paciencia."
@@ -267,6 +304,12 @@ async def voice_transfer_status(request: Request):
 @app.websocket("/media")
 async def media(ws: WebSocket):
     """Canal de audio en tiempo real con Twilio (Media Streams y Gemini Live)."""
+    if Config.TWILIO_VALIDATE_SIGNATURES:
+        signature = ws.headers.get("x-twilio-signature", "")
+        validator = RequestValidator(Config.TWILIO_AUTH_TOKEN)
+        if not validator.validate(_url_publica_twilio(ws, websocket=True), {}, signature):
+            await ws.close(code=1008)
+            return
     await ws.accept()
 
     try:

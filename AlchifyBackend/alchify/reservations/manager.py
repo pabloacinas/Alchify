@@ -207,6 +207,10 @@ class GestorReservas:
                     personas=self.datos["personas"],
                     telefono=self.datos["telefono"],
                     codigo_confirmacion=codigo_confirmacion,
+                    ubicacion=next(
+                        (ubicacion["nombre"] for ubicacion in LOCATIONS if ubicacion["id"] == self.datos["ubicacion"]),
+                        self.datos["ubicacion"],
+                    ),
                 )
                 
                 from alchify.config import Config
@@ -440,6 +444,14 @@ class GestorReservas:
                         personas=p_actual,
                         telefono=self.reserva_mc["telefono"],
                         codigo_confirmacion=nuevo_codigo,
+                        ubicacion=next(
+                            (
+                                ubicacion["nombre"]
+                                for ubicacion in LOCATIONS
+                                if ubicacion["id"] == self.reserva_mc.get("ubicacion_id")
+                            ),
+                            self.reserva_mc.get("ubicacion_id", ""),
+                        ),
                     )
                     self.reset()
                     from alchify.config import Config

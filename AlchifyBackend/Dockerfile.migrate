@@ -18,3 +18,5 @@ COPY restaurant ./restaurant
 ENV PYTHONPATH=/app
 RUN chown -R alchify:alchify /app
 USER alchify
+
+CMD ["sh", "-c", "alembic upgrade head && python -m alchify.database.seed"]

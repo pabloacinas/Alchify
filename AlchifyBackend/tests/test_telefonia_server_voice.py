@@ -2,7 +2,9 @@
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from twilio.request_validator import RequestValidator
 
+from alchify.config import Config
 from alchify.telephony.server import app
 
 
@@ -70,3 +72,32 @@ def test_transfer_status_se_disculpa_si_nadie_contesta():
     assert response.status_code == 200
     assert "<Say" in response.text
     assert "<Hangup/>" in response.text
+
+
+def test_voice_rechaza_webhook_sin_firma_cuando_validacion_esta_activa(monkeypatch):
+    monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", True)
+    monkeypatch.setattr(Config, "TWILIO_AUTH_TOKEN", "test-token")
+    client = TestClient(app)
+
+    response = client.post("/voice", data={"From": "+34600111222"})
+
+    assert response.status_code == 403
+
+
+def test_voice_acepta_firma_twilio_valida(monkeypatch):
+    monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", True)
+    monkeypatch.setattr(Config, "TWILIO_AUTH_TOKEN", "test-token")
+    params = {"From": "+34600111222"}
+    signature = RequestValidator("test-token").compute_signature(
+        "http://testserver/voice",
+        params,
+    )
+    client = TestClient(app)
+
+    response = client.post(
+        "/voice",
+        data=params,
+        headers={"X-Twilio-Signature": signature},
+    )
+
+    assert response.status_code == 200

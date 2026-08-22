@@ -99,24 +99,20 @@ def obtener_herramientas_live():
             types.FunctionDeclaration(
                 name="transferir_a_camarero",
                 description=(
-                    "Transfiere de inmediato la llamada en curso a un camarero o encargado "
-                    "real del restaurante mediante un número configurado en el sistema. "
-                    "TIENES esta capacidad técnica: úsala en cuanto el cliente pida, con "
-                    "cualquier formulación, hablar con una persona, un humano, un camarero "
-                    "o un encargado; no hace falta que dé ningún motivo ni que lo confirmes "
-                    "dos veces. También úsala si su petición no puede resolverse con "
-                    "ninguna otra herramienta (quejas, pedidos especiales, eventos "
-                    "privados, objetos perdidos, etc.). No la ofrezcas de forma proactiva "
-                    "ni la uses para reservar, modificar, cancelar o consultar carta/"
-                    "horario: eso lo resuelves tú directamente. No preguntes el motivo si "
-                    "el cliente no lo ha dado; invéntate un resumen genérico y transfiere "
-                    "ya. No prometas el traspaso sin invocarla en el mismo turno."
+                    "Transfiere la llamada en curso a un camarero o encargado real del "
+                    "restaurante mediante un número configurado. Antes de usarla, DEBES "
+                    "preguntar literalmente o de forma equivalente: '¿Quieres que "
+                    "transfiera la llamada al personal del restaurante?' y esperar una "
+                    "respuesta afirmativa clara del cliente. Úsala solo después de esa "
+                    "confirmación, nunca inmediatamente tras una primera solicitud. "
+                    "No la ofrezcas de forma proactiva ni la uses para reservar, modificar, "
+                    "cancelar o consultar carta/horario."
                 ),
                 parameters_json_schema={
                     "type": "object",
                     "properties": {
                         "motivo": {"type": "string", "description": "Resumen breve de por qué el cliente quiere hablar con una persona; usa algo genérico como 'solicita hablar con una persona' si no lo ha explicado"},
-                        "confirmado_por_cliente": {"type": "boolean", "description": "Obligatorio a true: el cliente ha pedido hablar con una persona real"}
+                        "confirmado_por_cliente": {"type": "boolean", "description": "Obligatorio a true únicamente si, después de que le hayas preguntado si quiere transferir la llamada al personal del restaurante, el cliente ha respondido afirmativamente de forma clara."}
                     },
                     "required": ["motivo", "confirmado_por_cliente"]
                 }
@@ -303,7 +299,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 codigo = resultado.get("codigo_confirmacion") or codigo
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 from alchify.messaging.service import enviar_comprobante_reserva_async
-                enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo)
+                enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo, ubicacion_normalizada["nombre"])
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
                 return {"exito": True, "mensaje": f"Reserva confirmada y registrada con éxito. Se ha enviado un comprobante por {msg_envio} al cliente con el código {codigo}.", "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
@@ -431,7 +427,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             if exito_mod:
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 from alchify.messaging.service import enviar_comprobante_reserva_async
-                enviar_comprobante_reserva_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo)
+                ubicacion_comprobante = (ubicacion_normalizada or normalizar_ubicacion(res.get("ubicacion_id")) or {}).get("nombre", "")
+                enviar_comprobante_reserva_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo, ubicacion_comprobante)
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
                 return {"exito": True, "mensaje": f"Reserva modificada y confirmada con éxito. Se ha enviado un resguardo por {msg_envio} al cliente.", "nuevo_codigo": nuevo_codigo, "reserva_id": reserva_id}
@@ -443,7 +440,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if not args.get("confirmado_por_cliente"):
             return {
                 "exito": False,
-                "razon": "PROHIBIDO TRANSFERIR TODAVÍA. El cliente debe haber pedido explícitamente hablar con una persona real antes de invocar esta herramienta con confirmado_por_cliente=true.",
+                "razon": "PROHIBIDO TRANSFERIR TODAVÍA. Primero pregunta al cliente si quiere que transfieras la llamada al personal del restaurante y espera una respuesta afirmativa clara antes de invocar esta herramienta con confirmado_por_cliente=true.",
             }
         if not Config.TRANSFER_ENABLED:
             return {

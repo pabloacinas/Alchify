@@ -1,6 +1,5 @@
 """Envío de SMS de confirmación de reserva vía Twilio (asíncrono)."""
 import re
-import threading
 import unicodedata
 
 from alchify.config import Config
@@ -27,15 +26,32 @@ def _quitar_acentos(texto):
     return ''.join(c for c in unicodedata.normalize('NFD', str(texto)) if unicodedata.category(c) != 'Mn')
 
 
-def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
-    nombre_limpio = _quitar_acentos(nombre)
-    return SMS_RESERVATION_TEMPLATE.format(
+_GSM7_SIN_ESCAPE = frozenset(
+    "\n\r" + "".join(chr(codepoint) for codepoint in range(32, 127) if chr(codepoint) not in "^{}\\[]~|")
+)
+_SMS_UN_SEGMENTO_GSM7 = 160
+
+
+def _texto_gsm7(texto):
+    """Normaliza a caracteres GSM-7 de un solo byte y evita UCS-2."""
+    sin_acentos = _quitar_acentos(texto)
+    return "".join(caracter for caracter in sin_acentos if caracter in _GSM7_SIN_ESCAPE)
+
+
+def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion):
+    # Se acotan los campos libres para preservar todos los datos esenciales
+    # dentro de los 160 caracteres de un SMS GSM-7.
+    nombre_limpio = _texto_gsm7(nombre)[:32] or "cliente"
+    ubicacion_limpia = _texto_gsm7(ubicacion)[:24] or "el restaurante"
+    mensaje = SMS_RESERVATION_TEMPLATE.format(
         fecha=fecha,
         hora=hora,
         personas=personas,
         nombre=nombre_limpio,
         codigo=codigo_confirmacion,
+        ubicacion=ubicacion_limpia,
     )
+    return _texto_gsm7(mensaje)[:_SMS_UN_SEGMENTO_GSM7]
 
 def _construir_mensaje_cancelada():
     return SMS_CANCELLATION_MESSAGE
@@ -59,46 +75,36 @@ def _enviar(numero_destino, mensaje):
     try:
         client = Client(sid, token)
         msg = client.messages.create(body=mensaje, from_=remitente, to=numero_destino)
-        print(f"[SMS] Enviado a {numero_destino} (sid={msg.sid})")
+        print(f"[SMS] Enviado correctamente (sid={msg.sid})")
     except Exception as e:
-        print(f"[SMS] Error enviando a {numero_destino}: {e}")
+        print(f"[SMS] Error de proveedor: {type(e).__name__}")
 
 
-def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
-    """Envía un resguardo por SMS indicando los datos confirmados y el código de reserva."""
+def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
+    """Envía el resguardo antes de devolver el control al runtime."""
     if not Config.SMS_ENABLED:
-        print(f"\n[TEST/SMS DESACTIVADO] Comprobante para {nombre} ({fecha} a las {hora}), Código: {codigo_confirmacion}\n")
+        print("[TEST/SMS DESACTIVADO] Envío de comprobante omitido.")
         return
 
     destino = _normalizar_telefono(telefono)
     if not destino:
-        print(f"[SMS] Teléfono no válido para envío: {telefono!r}")
+        print("[SMS] Teléfono no válido para envío.")
         return
 
-    mensaje = _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion)
-    hilo = threading.Thread(
-        target=_enviar,
-        args=(destino, mensaje),
-        daemon=True,
-    )
-    hilo.start()
+    mensaje = _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion)
+    _enviar(destino, mensaje)
 
 
 def enviar_cancelacion_async(telefono, nombre=None):
-    """Envía un SMS corto confirmando la cancelación."""
+    """Envía la cancelación antes de devolver el control al runtime."""
     if not Config.SMS_ENABLED:
-        print(f"\n[TEST/SMS DESACTIVADO] Cancelacion para {telefono}\n")
+        print("[TEST/SMS DESACTIVADO] Envío de cancelación omitido.")
         return
 
     destino = _normalizar_telefono(telefono)
     if not destino:
-        print(f"[SMS] Teléfono no válido para envío: {telefono!r}")
+        print("[SMS] Teléfono no válido para envío.")
         return
 
     mensaje = _construir_mensaje_cancelada()
-    hilo = threading.Thread(
-        target=_enviar,
-        args=(destino, mensaje),
-        daemon=True,
-    )
-    hilo.start()
+    _enviar(destino, mensaje)

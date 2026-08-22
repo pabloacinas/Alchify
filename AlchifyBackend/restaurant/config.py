@@ -1,15 +1,27 @@
 """Datos y reglas específicas de Alchi Burger.
 
 Este módulo es la única fuente de verdad para la personalización de un
-restaurante. No carga configuraciones dinámicas: cada restaurante conserva su
-propio repositorio y edita estos valores directamente.
+restaurante. Los valores escalares admiten variables de entorno; el inventario,
+los documentos y los audios continúan versionados con cada restaurante.
 """
 
+import os
 from pathlib import Path
 
 
-RESTAURANT_NAME = "Alchi Burger"
-ASSISTANT_NAME = "Alchi"
+def _integer(name, default):
+    try:
+        return int(os.getenv(name, str(default)))
+    except ValueError as error:
+        raise ValueError(f"{name} debe ser un entero válido.") from error
+
+
+def _text(name, default):
+    return os.getenv(name, "").strip() or default
+
+
+RESTAURANT_NAME = _text("RESTAURANT_NAME", "Alchi Burger")
+ASSISTANT_NAME = _text("ASSISTANT_NAME", "Alchi")
 
 LOCATIONS = (
     {"id": "1", "nombre": "Comedor"},
@@ -36,8 +48,8 @@ TABLES = (
     {"id": 15, "ubicacion_id": "2", "capacidad": 4},
 )
 
-RESERVATION_DURATION_HOURS = 1
-MAX_PARTY_SIZE = 40
+RESERVATION_DURATION_HOURS = _integer("RESERVATION_DURATION_HOURS", 1)
+MAX_PARTY_SIZE = _integer("MAX_PARTY_SIZE", 40)
 
 RESOURCES_DIR = Path(__file__).resolve().parent / "resources"
 MENU_PDF_PATH = RESOURCES_DIR / "carta.pdf"
@@ -80,20 +92,31 @@ def greeting_audio_path(voice_name):
     """Devuelve el saludo pregrabado disponible para una voz, si existe."""
     return GREETING_AUDIO_BY_VOICE.get(str(voice_name or "").lower())
 
-INITIAL_GREETING = "¡Hola! Bienvenido a Alchi Burger, ¿En qué puedo ayudarle?"
-RESERVATION_FAREWELL = "¡Muchas gracias por elegir Alchi Burger, hasta pronto!"
-PHONE_RESERVATION_FAREWELL = (
+INITIAL_GREETING = _text(
+    "INITIAL_GREETING",
+    f"¡Hola! Bienvenido a {RESTAURANT_NAME}, ¿En qué puedo ayudarle?",
+)
+RESERVATION_FAREWELL = _text(
+    "RESERVATION_FAREWELL",
+    f"¡Muchas gracias por elegir {RESTAURANT_NAME}, hasta pronto!",
+)
+PHONE_RESERVATION_FAREWELL = _text("PHONE_RESERVATION_FAREWELL", (
     "Estupendo, tu reserva queda confirmada. Te acabamos de enviar un resguardo "
-    "y el código de reserva a tu teléfono. ¡Muchas gracias por elegir Alchi "
-    "Burger y hasta pronto!"
+    f"y el código de reserva a tu teléfono. ¡Muchas gracias por elegir {RESTAURANT_NAME} "
+    "y hasta pronto!"
+))
+SMS_RESERVATION_TEMPLATE = _text("SMS_RESERVATION_TEMPLATE", (
+    f"{RESTAURANT_NAME}: Hola {{nombre}}. Tu mesa queda reservada el {{fecha}} a las {{hora}}, "
+    "para {personas} personas en {ubicacion}. Codigo {codigo}."
+))
+SMS_CANCELLATION_MESSAGE = _text(
+    "SMS_CANCELLATION_MESSAGE",
+    f"{RESTAURANT_NAME}: Reserva cancelada.",
 )
-SMS_RESERVATION_TEMPLATE = (
-    "Alchi Burger: Reserva ok. {fecha} {hora}, {personas}pax. "
-    "Titular:{nombre} Cod:{codigo}"
-)
-SMS_CANCELLATION_MESSAGE = "Alchi Burger: Reserva cancelada."
-WHATSAPP_RESERVATION_TEMPLATE = (
-    "🔥 ¡Reserva confirmada en Alchi Burger, {nombre}! Hemos reservado tu mesa "
-    "para el {fecha} a las {hora}, para {personas} personas.\n\n"
-    "Código de reserva: {codigo}\n\n¡Nos vemos en Alchi Burger!"
-)
+WHATSAPP_RESERVATION_TEMPLATE = _text("WHATSAPP_RESERVATION_TEMPLATE", (
+    f"🔥 ¡Reserva confirmada en {RESTAURANT_NAME}, {{nombre}}! Hemos reservado tu mesa para el "
+    "{fecha} a las {hora} ({personas} pax) en {ubicacion}.\n\n"
+    "Tu código de reserva es: *{codigo}*.\n\n"
+    "Si en algún momento necesitas anular tu reserva, simplemente responde *CANCELAR* a este mensaje.\n\n"
+    f"¡Nos vemos en {RESTAURANT_NAME}!"
+))

@@ -115,7 +115,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
 
         self.assertTrue(result["exito"])
         self.assertEqual(result["codigo"], "654321")
-        self.assertEqual(send_receipt.call_args.args[-1], "654321")
+        self.assertEqual(send_receipt.call_args.args[-2], "654321")
 
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")
     def test_modify_uses_the_code_returned_by_repository(self, send_receipt):
@@ -145,7 +145,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
 
         self.assertTrue(result["exito"])
         self.assertEqual(result["nuevo_codigo"], "654321")
-        self.assertEqual(send_receipt.call_args.args[-1], "654321")
+        self.assertEqual(send_receipt.call_args.args[-2], "654321")
 
 
 if __name__ == "__main__":

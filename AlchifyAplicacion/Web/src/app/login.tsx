@@ -18,8 +18,8 @@ import { ApiError } from '@/lib/api';
 import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 
 export default function LoginScreen() {
-  const [username, setUsername] = useState('alchiburger');
-  const [password, setPassword] = useState('alchiburger');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();

@@ -250,7 +250,7 @@ class ManagementService:
         if command.notificar:
             reserva["aviso_cliente"] = solicitar_comprobante_reserva(
                 reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
-                reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"],
+                reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"], reserva["ubicacion"]["nombre"],
             )
         return reserva
 
@@ -300,7 +300,7 @@ class ManagementService:
         if command.notificar:
             reserva["aviso_cliente"] = solicitar_comprobante_reserva(
                 reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
-                reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"],
+                reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"], reserva["ubicacion"]["nombre"],
             )
         return reserva
 
