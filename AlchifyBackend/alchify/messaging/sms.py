@@ -53,8 +53,9 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
     )
     return _texto_gsm7(mensaje)[:_SMS_UN_SEGMENTO_GSM7]
 
-def _construir_mensaje_cancelada():
-    return SMS_CANCELLATION_MESSAGE
+def _construir_mensaje_cancelada(nombre=None):
+    nombre_limpio = _texto_gsm7(nombre)[:32] or "cliente"
+    return _texto_gsm7(SMS_CANCELLATION_MESSAGE.format(nombre=nombre_limpio))[:_SMS_UN_SEGMENTO_GSM7]
 
 
 def _enviar(numero_destino, mensaje):
@@ -106,5 +107,5 @@ def enviar_cancelacion_async(telefono, nombre=None):
         print("[SMS] Teléfono no válido para envío.")
         return
 
-    mensaje = _construir_mensaje_cancelada()
+    mensaje = _construir_mensaje_cancelada(nombre)
     _enviar(destino, mensaje)

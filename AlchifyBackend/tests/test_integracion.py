@@ -174,10 +174,11 @@ class TestIntegracion:
 
     def test_int_06_webhook_cancelar(self):
         reserva_id = self._forzar_reserva_confirmada("whatsapp:+34600111222")
-        
+        reserva = self._get_reserva(reserva_id)
+
         response = self.client.post("/whatsapp/reply", data={
             "From": "whatsapp:+34600111222",
-            "Body": "CANCELAR"
+            "Body": f"CANCELAR {reserva['codigo_confirmacion']}"
         })
         assert response.status_code == 200
         
@@ -185,13 +186,31 @@ class TestIntegracion:
         assert res_db["estado"] == "cancelada"
         self.mock_cancelacion.assert_called_once()
 
-    def test_int_07_webhook_desconocido(self):
+    def test_int_06b_webhook_cancelar_sin_codigo_pide_codigo(self):
+        reserva_id = self._forzar_reserva_confirmada("whatsapp:+34600111222")
+
         response = self.client.post("/whatsapp/reply", data={
-            "From": "whatsapp:+34999999999",
+            "From": "whatsapp:+34600111222",
             "Body": "CANCELAR"
         })
         assert response.status_code == 200
-        self.mock_whatsapp_directo.assert_called_with("whatsapp:+34999999999", "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")
+
+        res_db = self._get_reserva(reserva_id)
+        assert res_db["estado"] == "confirmada"
+        self.mock_cancelacion.assert_not_called()
+        args = self.mock_whatsapp_directo.call_args[0]
+        assert "código de confirmación" in args[1]
+
+    def test_int_07_webhook_desconocido(self):
+        response = self.client.post("/whatsapp/reply", data={
+            "From": "whatsapp:+34999999999",
+            "Body": "CANCELAR AB1234"
+        })
+        assert response.status_code == 200
+        self.mock_whatsapp_directo.assert_called_with(
+            "whatsapp:+34999999999",
+            "No hemos encontrado ninguna reserva confirmada con ese código para este número de teléfono.",
+        )
 
     def test_int_08_webhook_basura(self):
         response = self.client.post("/whatsapp/reply", data={

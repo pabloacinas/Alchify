@@ -15,6 +15,7 @@ Este servidor se expone a internet con ngrok para la demo:
 """
 import asyncio
 import json
+import re
 import traceback
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -120,6 +121,16 @@ def _normalizar_texto(texto):
     return sin_acentos.upper()
 
 
+def _extraer_codigo_cancelacion(texto_normalizado):
+    """Extrae el código de confirmación indicado tras CANCELAR/ANULAR.
+
+    Exige el formato "CANCELAR <codigo>" para evitar cancelar por error la
+    primera reserva activa del teléfono cuando hay varias.
+    """
+    coincidencia = re.search(r"(?:CANCELAR|ANULAR)\s+([A-Z0-9]{4,8})", texto_normalizado)
+    return coincidencia.group(1) if coincidencia else None
+
+
 def _host_publico(connection) -> str:
     configured = Config.TELEFONIA_PUBLIC_HOST.strip().removeprefix("https://").removeprefix("http://")
     if configured:
@@ -158,28 +169,41 @@ def _telefono_enmascarado(telefono) -> str:
 async def whatsapp_reply(request: Request):
     """Webhook que Twilio invoca cuando el usuario responde al WhatsApp de reserva.
     
-    Procesa la palabra CANCELAR para anular una reserva activa directamente en la base de datos.
+    Procesa "CANCELAR <codigo>" para anular una reserva activa directamente en la base de datos.
     Configurar en Twilio: Messaging > WhatsApp Sandbox > "When a message comes in" → https://<ngrok>/whatsapp/reply
     """
     form = await _formulario_twilio_validado(request)
     numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
     body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
-    respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR"
+    respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR AB1234"
     
     _log(f"[WhatsApp Reply] Mensaje recibido de {_telefono_enmascarado(numero_raw)}")
 
-    # Buscar reserva activa/confirmada por teléfono
-    reserva = DB_WHATSAPP.obtener_reserva_activa_por_telefono(numero_raw)
+    # Buscar reserva activa/confirmada por teléfono (solo para el mensaje de ayuda)
+    reserva_activa = DB_WHATSAPP.obtener_reserva_activa_por_telefono(numero_raw)
     
     # Extraer número destino para respuestas
     destino = numero_raw  # ya viene en formato "whatsapp:+34..."
     
     if any(palabra in respuesta_texto for palabra in ["CANCELAR", "ANULAR"]):
-        if not reserva:
-            _log("[WhatsApp Reply] No hay reserva activa para cancelar.")
-            whatsapp_enviar_directo(destino, "No hemos encontrado ninguna reserva activa para cancelar con este número de teléfono.")
+        codigo = _extraer_codigo_cancelacion(respuesta_texto)
+        if not codigo:
+            _log("[WhatsApp Reply] Falta el código de confirmación para cancelar.")
+            whatsapp_enviar_directo(
+                destino,
+                "Para cancelar tu reserva indícanos el código de confirmación, por ejemplo: CANCELAR AB1234."
+            )
             return PlainTextResponse("")
-        
+
+        reserva = DB_WHATSAPP.obtener_reserva_por_codigo(codigo)
+        if not reserva or whatsapp_normalizar(reserva.get("telefono")) != whatsapp_normalizar(numero_raw):
+            _log("[WhatsApp Reply] Código de cancelación no válido para este teléfono.")
+            whatsapp_enviar_directo(
+                destino,
+                "No hemos encontrado ninguna reserva confirmada con ese código para este número de teléfono."
+            )
+            return PlainTextResponse("")
+
         resultado_cancelacion = DB_WHATSAPP.cancelar_reserva(reserva["id"], origen="whatsapp")
         if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
             _log("[WhatsApp Reply] Reserva cancelada.")
@@ -193,9 +217,9 @@ async def whatsapp_reply(request: Request):
             _log("[WhatsApp Reply] Error al cancelar reserva.")
     else:
         _log("[WhatsApp Reply] Texto no reconocido.")
-        if reserva:
+        if reserva_activa:
             whatsapp_enviar_directo(destino,
-                "Tu reserva ya está confirmada. Si deseas anularla, responde CANCELAR. Para otras gestiones, llámanos por teléfono."
+                "Tu reserva ya está confirmada. Si deseas anularla, responde CANCELAR seguido de tu código de confirmación. Para otras gestiones, llámanos por teléfono."
             )
         else:
             whatsapp_enviar_directo(destino,

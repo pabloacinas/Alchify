@@ -111,7 +111,7 @@ SMS_RESERVATION_TEMPLATE = _text("SMS_RESERVATION_TEMPLATE", (
 ))
 SMS_CANCELLATION_MESSAGE = _text(
     "SMS_CANCELLATION_MESSAGE",
-    f"{RESTAURANT_NAME}: Reserva cancelada.",
+    f"{RESTAURANT_NAME}: Reserva de {{nombre}} cancelada.",
 )
 WHATSAPP_RESERVATION_TEMPLATE = _text("WHATSAPP_RESERVATION_TEMPLATE", (
     f"🔥 ¡Reserva confirmada en {RESTAURANT_NAME}, {{nombre}}! Hemos reservado tu mesa para el "
