@@ -138,7 +138,17 @@ export default function ReservationScreen() {
       api
         .tableAvailability(input.fecha, input.hora, input.ubicacion_id, id)
         .then((result) => {
-          if (active) setTables(result.mesas);
+          if (!active) return;
+          setTables(result.mesas);
+          // Si al cambiar de hora alguna mesa previamente seleccionada ya no
+          // está disponible, se descarta para que el plano refleje el estado
+          // real de ocupación en el nuevo horario.
+          const availableIds = new Set(result.mesas.filter((mesa) => mesa.disponible).map((mesa) => mesa.id));
+          setInput((current) => {
+            const prunedIds = current.mesa_ids.filter((mesaId) => availableIds.has(mesaId));
+            if (prunedIds.length === current.mesa_ids.length) return current;
+            return { ...current, mesa_ids: prunedIds };
+          });
         })
         .catch((reason) => {
           if (active) setError(reason instanceof ApiError ? reason.message : 'Error al consultar mesas.');
@@ -218,6 +228,14 @@ export default function ReservationScreen() {
     try {
       const saved = id ? await api.updateReservation(id, input) : await api.createReservation(input);
       setReservation(saved);
+      // Sincroniza el input con lo que realmente quedó asignado en el
+      // backend (p.ej. tras asignación automática), para que si se vuelve
+      // a editar se refleje en el plano de asignación manual.
+      setInput((current) => ({
+        ...current,
+        modo_asignacion: saved.modo_asignacion,
+        mesa_ids: saved.mesas.map((mesa) => mesa.id),
+      }));
       setSuccess(
         saved.aviso_cliente?.solicitado && !saved.aviso_cliente.aceptado
           ? 'Reserva guardada. El aviso al cliente no pudo entregarse.'
@@ -384,7 +402,7 @@ export default function ReservationScreen() {
               <View style={styles.fichaIconWrap}>
                 <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary} />
               </View>
-              <View>
+              <View style={styles.fichaTextWrap}>
                 <Text style={styles.fichaLabel}>Horario de reserva</Text>
                 <Text style={styles.fichaValue}>{timeRangeDisplay}</Text>
               </View>
@@ -395,7 +413,7 @@ export default function ReservationScreen() {
               <View style={styles.fichaIconWrap}>
                 <MaterialCommunityIcons name="ticket-confirmation-outline" size={20} color={colors.primary} />
               </View>
-              <View>
+              <View style={styles.fichaTextWrap}>
                 <Text style={styles.fichaLabel}>Código de reserva</Text>
                 <Text style={styles.fichaCode}>{reservation.codigo_confirmacion}</Text>
               </View>
@@ -406,7 +424,7 @@ export default function ReservationScreen() {
               <View style={styles.fichaIconWrap}>
                 <MaterialCommunityIcons name="account-group-outline" size={20} color={colors.primary} />
               </View>
-              <View>
+              <View style={styles.fichaTextWrap}>
                 <Text style={styles.fichaLabel}>Comensales</Text>
                 <Text style={styles.fichaValue}>
                   {reservation.personas} {reservation.personas === 1 ? 'persona' : 'personas'}
@@ -419,7 +437,7 @@ export default function ReservationScreen() {
               <View style={styles.fichaIconWrap}>
                 <MaterialCommunityIcons name="map-marker-outline" size={20} color={colors.primary} />
               </View>
-              <View>
+              <View style={styles.fichaTextWrap}>
                 <Text style={styles.fichaLabel}>Ubicación</Text>
                 <Text style={styles.fichaValue}>{reservation.ubicacion?.nombre || 'Comedor'}</Text>
               </View>
@@ -430,7 +448,7 @@ export default function ReservationScreen() {
               <View style={styles.fichaIconWrap}>
                 <MaterialCommunityIcons name="silverware-fork-knife" size={20} color={colors.primary} />
               </View>
-              <View>
+              <View style={styles.fichaTextWrap}>
                 <Text style={styles.fichaLabel}>Mesas asignadas</Text>
                 <Text style={styles.fichaValue}>{tableText}</Text>
               </View>
@@ -441,7 +459,7 @@ export default function ReservationScreen() {
               <View style={styles.fichaIconWrap}>
                 <MaterialCommunityIcons name="phone-outline" size={20} color={colors.primary} />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={styles.fichaTextWrap}>
                 <Text style={styles.fichaLabel}>Teléfono de contacto</Text>
                 <Text style={styles.fichaPhone}>{formatPhone(reservation.telefono)}</Text>
               </View>
@@ -889,7 +907,7 @@ const styles = StyleSheet.create({
   },
   fichaItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     paddingVertical: spacing.xs,
   },
@@ -900,6 +918,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySubtle,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  fichaTextWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   fichaLabel: {
     fontFamily: typography.fontFamily,
@@ -912,6 +935,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: colors.ink,
+    flexWrap: 'wrap',
   },
   fichaCode: {
     fontFamily: typography.fontFamily,

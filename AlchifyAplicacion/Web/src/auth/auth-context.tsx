@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 
-import { api } from '@/lib/api';
+import { api, setSessionExpiredHandler } from '@/lib/api';
 
 type User = { id: number; username: string; active: boolean; avatar_base64?: string | null };
 type AuthValue = {
@@ -23,6 +23,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     api.restore().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    // Cuando el token de refresco expira o se invalida, cualquier petición
+    // en curso cierra la sesión automáticamente en lugar de mostrar un
+    // estado de error sin salida.
+    setSessionExpiredHandler(() => setUser(null));
+    return () => setSessionExpiredHandler(null);
   }, []);
 
   useEffect(() => {

@@ -31,6 +31,14 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 
+// Notifica a la app (auth-context) que la sesión ya no se pudo restaurar,
+// para forzar el logout y la redirección a login en lugar de dejar la
+// pantalla atascada en un error de "recargar" que nunca se recupera.
+let sessionExpiredHandler: (() => void) | null = null;
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  sessionExpiredHandler = handler;
+}
+
 async function saveRefreshToken(token?: string | null) {
   if (Platform.OS === 'web' || !token) return;
   await SecureStore.setItemAsync(REFRESH_KEY, token);
@@ -86,7 +94,10 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   if (IS_NGROK_API) headers.set('ngrok-skip-browser-warning', '1');
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' });
-  if (response.status === 401 && retry && await refreshSession()) return request<T>(path, init, false);
+  if (response.status === 401 && retry) {
+    if (await refreshSession()) return request<T>(path, init, false);
+    sessionExpiredHandler?.();
+  }
   if (!response.ok) throw await parseError(response);
   if (response.status === 204) return undefined as T;
   return response.json();

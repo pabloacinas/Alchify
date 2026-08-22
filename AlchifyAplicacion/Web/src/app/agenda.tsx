@@ -615,10 +615,10 @@ function ReservationRow({
   reservation: Reservation;
   isLast: boolean;
 }) {
-  // Real tables display: e.g. "M1 + M2 (8p)" or "Sin mesa asignada"
+  // Real tables display: e.g. "M1 (4p) + M2 (4p)" or "Sin mesa asignada"
   const tableDisplay =
     reservation.mesas && reservation.mesas.length > 0
-      ? reservation.mesas.map((m) => `Mesa ${m.id} (${m.capacidad}p)`).join(' + ')
+      ? reservation.mesas.map((m) => `M${m.id} (${m.capacidad}p)`).join(' + ')
       : reservation.estado === 'cancelada'
         ? 'Sin mesa asignada'
         : 'Sin mesa asignada';
@@ -693,14 +693,16 @@ function ReservationRow({
             </Text>
           </View>
 
-          <Text style={styles.metaDot}>·</Text>
+        </View>
 
-          <View style={styles.metaItem}>
-            <MaterialCommunityIcons name="silverware-fork-knife" size={14} color={colors.primary} />
-            <Text style={[styles.metaTableText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
-              {tableDisplay}
-            </Text>
-          </View>
+        {/* Tables row: separada para que no se corte con varias mesas */}
+        <View style={styles.metaItemFull}>
+          <MaterialCommunityIcons name="silverware-fork-knife" size={14} color={colors.primary} />
+          <Text
+            style={[styles.metaTableText, (isCancelled || isFinished) && styles.rowTextCancelled]}
+          >
+            {tableDisplay}
+          </Text>
         </View>
 
         {/* Secondary Info: Phone */}
@@ -1166,6 +1168,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  metaItemFull: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+    flexWrap: 'wrap',
+  },
   metaText: {
     fontFamily: typography.fontFamily,
     fontSize: 13,
@@ -1177,6 +1185,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.primary,
     fontWeight: '600',
+    flexShrink: 1,
+    flexWrap: 'wrap',
   },
   metaDot: {
     color: colors.mutedLight,
