@@ -116,7 +116,7 @@ SMS_CANCELLATION_MESSAGE = _text(
 WHATSAPP_RESERVATION_TEMPLATE = _text("WHATSAPP_RESERVATION_TEMPLATE", (
     f"🔥 ¡Reserva confirmada en {RESTAURANT_NAME}, {{nombre}}! Hemos reservado tu mesa para el "
     "{fecha} a las {hora} ({personas} pax) en {ubicacion}.\n\n"
-    "Tu código de reserva es: *{codigo}*.\n\n"
-    "Si en algún momento necesitas anular tu reserva, simplemente responde *CANCELAR* a este mensaje.\n\n"
+    "Tu código de reserva es: {codigo}.\n\n"
+    "Si en algún momento necesitas anular tu reserva, simplemente responde CANCELAR {codigo} a este mensaje.\n\n"
     f"¡Nos vemos en {RESTAURANT_NAME}!"
 ))

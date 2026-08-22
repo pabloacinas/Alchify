@@ -196,7 +196,9 @@ async def whatsapp_reply(request: Request):
             return PlainTextResponse("")
 
         reserva = DB_WHATSAPP.obtener_reserva_por_codigo(codigo)
-        if not reserva or whatsapp_normalizar(reserva.get("telefono")) != whatsapp_normalizar(numero_raw):
+        telefono_reserva = whatsapp_normalizar(reserva.get("telefono")) if reserva else None
+        telefono_remitente = whatsapp_normalizar(numero_raw)
+        if not reserva or not telefono_reserva or telefono_reserva != telefono_remitente:
             _log("[WhatsApp Reply] Código de cancelación no válido para este teléfono.")
             whatsapp_enviar_directo(
                 destino,

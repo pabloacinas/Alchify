@@ -173,7 +173,9 @@ class TestIntegracion:
         assert "Tu reserva ya está confirmada" in args[1]
 
     def test_int_06_webhook_cancelar(self):
-        reserva_id = self._forzar_reserva_confirmada("whatsapp:+34600111222")
+        # La reserva se guarda con el número que facilita el cliente, mientras
+        # Twilio entrega las respuestas como "whatsapp:+34...".
+        reserva_id = self._forzar_reserva_confirmada("600111222")
         reserva = self._get_reserva(reserva_id)
 
         response = self.client.post("/whatsapp/reply", data={

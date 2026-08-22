@@ -8,10 +8,17 @@ from restaurant.config import RESTAURANT_NAME, WHATSAPP_RESERVATION_TEMPLATE
 
 
 def _normalizar_telefono(telefono):
-    """Devuelve el número en formato E.164. Asume España (+34) si no hay prefijo."""
+    """Devuelve el número en formato E.164. Asume España (+34) si no hay prefijo.
+
+    Twilio identifica los mensajes entrantes de WhatsApp como
+    ``whatsapp:+<numero>``; admitir ese prefijo permite comparar el remitente
+    con el teléfono guardado de la reserva y reutilizar esta función para los
+    envíos.
+    """
     if not telefono:
         return None
-    limpio = re.sub(r"[\s\-\(\)]", "", str(telefono))
+    limpio = re.sub(r"^\s*whatsapp:\s*", "", str(telefono), flags=re.IGNORECASE)
+    limpio = re.sub(r"[\s\-\(\)]", "", limpio)
     if limpio.startswith("+"):
         return limpio
     if limpio.startswith("00"):
