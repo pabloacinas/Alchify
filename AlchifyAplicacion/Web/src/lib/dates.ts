@@ -97,6 +97,29 @@ export const RESERVATION_SERVICE_WINDOWS = [
   ['20:30', '23:00'],
 ] as const;
 
+/** Weekdays the restaurant is closed (0 = Monday … 6 = Sunday). */
+export const CLOSED_WEEKDAYS = [0, 1] as const;
+
+/** Returns true when the restaurant is closed on the given ISO date. */
+export function isClosedDay(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  // getDay(): 0 = Sunday; normalized so 0 = Monday to match the backend schedule.
+  const weekday = (new Date(year, month - 1, day).getDay() + 6) % 7;
+  return CLOSED_WEEKDAYS.includes(weekday as (typeof CLOSED_WEEKDAYS)[number]);
+}
+
+/** Returns true when the ISO date is before today at the restaurant. */
+export function isPastDay(value: string, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return value < localIsoDate(now);
+}
+
+/** Returns true when no new reservation can be created for the given date. */
+export function isReservationBlockedDay(value: string, now = new Date()) {
+  return isPastDay(value, now) || isClosedDay(value);
+}
+
 /** Returns true when a local HH:MM value can be used to create a reservation. */
 export function isReservationServiceTime(timeStr: string) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(timeStr)) return false;

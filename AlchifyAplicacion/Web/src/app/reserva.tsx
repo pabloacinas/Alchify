@@ -34,6 +34,7 @@ import {
   isToday,
   isTomorrow,
   isReservationServiceTime,
+  isReservationTimeInPast,
   localIsoDate,
 } from '@/lib/dates';
 import { validateReservation } from '@/lib/reservation-validation';
@@ -55,7 +56,7 @@ const TIME_SECTIONS = [
 
 const initialInput = (date?: string): ReservationInput => ({
   fecha: date || localIsoDate(),
-  hora: '14:00',
+  hora: '',
   personas: 2,
   nombre: '',
   telefono: '',
@@ -76,7 +77,7 @@ export default function ReservationScreen() {
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [isEditing, setIsEditing] = useState(Boolean(params.mode === 'edit' || !id));
   const [input, setInput] = useState<ReservationInput>(() => initialInput(params.date));
-  const [customTime, setCustomTime] = useState('14:00');
+  const [customTime, setCustomTime] = useState('');
   const [timeError, setTimeError] = useState('');
   const [locations, setLocations] = useState<Location[]>([]);
   const [tables, setTables] = useState<TableAvailability[]>([]);
@@ -163,8 +164,15 @@ export default function ReservationScreen() {
     };
   }, [id, input.fecha, input.hora, input.modo_asignacion, input.ubicacion_id]);
 
-  const assignedCapacity = useMemo(
-    () =>
+  // Al cambiar de fecha, una hora ya elegida puede quedar en el pasado.
+  useEffect(() => {
+    if (!input.hora || !isReservationTimeInPast(input.fecha, input.hora)) return;
+    setInput((current) => ({ ...current, hora: '' }));
+    setCustomTime('');
+    setTimeError('');
+  }, [input.fecha, input.hora]);
+
+  const assignedCapacity = useMemo(    () =>
       tables
         .filter((table) => input.mesa_ids.includes(table.id))
         .reduce((sum, table) => sum + table.capacidad, 0),
@@ -186,6 +194,10 @@ export default function ReservationScreen() {
     }
     if (!isReservationServiceTime(value)) {
       setTimeError('Solo se puede reservar de 13:00 a 15:30 o de 20:30 a 23:00.');
+      return;
+    }
+    if (isReservationTimeInPast(input.fecha, value)) {
+      setTimeError('Esa hora ya ha pasado, elige una posterior.');
       return;
     }
     setInput((current) => ({ ...current, hora: value }));
@@ -688,15 +700,27 @@ export default function ReservationScreen() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeSlotRow}>
                   {section.slots.map((slot) => {
                     const isSelected = input.hora === slot;
+                    const isPast = isReservationTimeInPast(input.fecha, slot);
                     return (
                       <Pressable
                         key={slot}
                         onPress={() => selectTime(slot)}
-                        style={[styles.timeSlotChip, isSelected && styles.timeSlotChipActive]}
+                        disabled={isPast}
+                        style={[
+                          styles.timeSlotChip,
+                          isSelected && styles.timeSlotChipActive,
+                          isPast && styles.timeSlotChipDisabled,
+                        ]}
                         accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
+                        accessibilityState={{ selected: isSelected, disabled: isPast }}
                       >
-                        <Text style={[styles.timeSlotText, isSelected && styles.timeSlotTextActive]}>
+                        <Text
+                          style={[
+                            styles.timeSlotText,
+                            isSelected && styles.timeSlotTextActive,
+                            isPast && styles.timeSlotTextDisabled,
+                          ]}
+                        >
                           {slot}
                         </Text>
                       </Pressable>
@@ -1133,6 +1157,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
+  timeSlotChipDisabled: {
+    backgroundColor: colors.surfaceSubtle,
+    borderColor: colors.line,
+    opacity: 0.45,
+    ...(Platform.OS === 'web' ? ({ cursor: 'not-allowed' } as any) : null),
+  },
   timeSlotText: {
     fontFamily: typography.fontFamily,
     fontSize: 14,
@@ -1142,6 +1172,10 @@ const styles = StyleSheet.create({
   },
   timeSlotTextActive: {
     color: colors.white,
+  },
+  timeSlotTextDisabled: {
+    color: colors.muted,
+    textDecorationLine: 'line-through',
   },
 
   // Assignment Modes

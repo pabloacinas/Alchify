@@ -33,4 +33,14 @@ describe('reservation validation', () => {
     );
     expect(validateReservation({ ...valid, fecha: '2026-08-19', hora: '22:30' }, now)).toBeNull();
   });
+
+  it('requires an explicit time because there is no default slot', () => {
+    expect(validateReservation({ ...valid, hora: '' })).toContain('Selecciona una hora');
+  });
+
+  it('rejects dates when the restaurant is closed', () => {
+    // 2026-08-24 es lunes y 2026-08-25 martes: días de cierre.
+    expect(validateReservation({ ...valid, fecha: '2026-08-24' })).toContain('cerrado');
+    expect(validateReservation({ ...valid, fecha: '2026-08-25' })).toContain('cerrado');
+  });
 });

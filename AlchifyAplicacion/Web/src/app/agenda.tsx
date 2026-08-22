@@ -23,6 +23,9 @@ import {
   friendlyDate,
   getServiceShift,
   getWeekDays,
+  isClosedDay,
+  isPastDay,
+  isReservationBlockedDay,
   localIsoDate,
 } from '@/lib/dates';
 import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
@@ -120,8 +123,14 @@ export default function AgendaScreen() {
     [items]
   );
 
-  const weekDays = useMemo(() => getWeekDays(date), [date]);
-  const compactDays = useMemo(() => {
+  const newReservationBlocked = isReservationBlockedDay(date);
+  const newReservationBlockedReason = isPastDay(date)
+    ? 'No se pueden crear reservas en días pasados.'
+    : isClosedDay(date)
+      ? 'El local está cerrado este día, no se pueden crear reservas.'
+      : '';
+
+  const weekDays = useMemo(() => getWeekDays(date), [date]);  const compactDays = useMemo(() => {
     const SHORT_NAMES = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
     const [y, m] = date.split('-').map(Number);
     const numDays = new Date(y, m, 0).getDate();
@@ -490,13 +499,24 @@ export default function AgendaScreen() {
       {isCompact ? (
         <Pressable
           onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
-          style={({ pressed }) => [styles.fab, styles.fabInFlow, pressed && styles.fabPressed]}
+          disabled={newReservationBlocked}
+          style={({ pressed }) => [
+            styles.fab,
+            styles.fabInFlow,
+            pressed && styles.fabPressed,
+            newReservationBlocked && styles.fabDisabled,
+          ]}
           accessibilityRole="button"
-          accessibilityLabel="Crear nueva reserva"
+          accessibilityState={{ disabled: newReservationBlocked }}
+          accessibilityLabel={newReservationBlocked ? newReservationBlockedReason : 'Crear nueva reserva'}
         >
           <MaterialCommunityIcons name="plus" size={22} color={colors.white} />
           <Text style={styles.fabText}>Nueva reserva</Text>
         </Pressable>
+      ) : null}
+
+      {newReservationBlocked ? (
+        <Text style={styles.newReservationBlockedText}>{newReservationBlockedReason}</Text>
       ) : null}
 
       {/* 6. Main Content List */}
@@ -539,9 +559,16 @@ export default function AgendaScreen() {
       {!isCompact ? (
         <Pressable
           onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
-          style={({ pressed }) => [styles.fab, styles.fabWide, pressed && styles.fabPressed]}
+          disabled={newReservationBlocked}
+          style={({ pressed }) => [
+            styles.fab,
+            styles.fabWide,
+            pressed && styles.fabPressed,
+            newReservationBlocked && styles.fabDisabled,
+          ]}
           accessibilityRole="button"
-          accessibilityLabel="Crear nueva reserva"
+          accessibilityState={{ disabled: newReservationBlocked }}
+          accessibilityLabel={newReservationBlocked ? newReservationBlockedReason : 'Crear nueva reserva'}
         >
           <MaterialCommunityIcons name="plus" size={22} color={colors.white} />
           <Text style={styles.fabText}>Nueva reserva</Text>
@@ -1251,6 +1278,18 @@ const styles = StyleSheet.create({
   fabPressed: {
     backgroundColor: colors.primaryActive,
     transform: [{ scale: 0.97 }],
+  },
+  fabDisabled: {
+    backgroundColor: colors.mutedLight,
+    opacity: 0.6,
+    ...(Platform.OS === 'web' ? ({ cursor: 'not-allowed' } as any) : null),
+  },
+  newReservationBlockedText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    color: colors.inkSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.md,
   },
   fabText: {
     fontFamily: typography.fontFamily,
