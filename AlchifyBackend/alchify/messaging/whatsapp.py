@@ -1,11 +1,10 @@
 """Envío de mensajes de confirmación de reserva vía Twilio WhatsApp (asíncrono)."""
 import re
-import threading
 import unicodedata
 import json
 
 from alchify.config import Config
-from restaurant.config import RESTAURANT_NAME
+from restaurant.config import RESTAURANT_NAME, WHATSAPP_RESERVATION_TEMPLATE
 
 
 def _normalizar_telefono(telefono):
@@ -30,12 +29,12 @@ def _quitar_acentos(texto):
 
 def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion):
     nombre_limpio = _quitar_acentos(nombre)
-    return (
-        f"🔥 ¡Reserva confirmada en {RESTAURANT_NAME}, {nombre_limpio}! Hemos reservado tu mesa para el "
-        f"{fecha} a las {hora} ({personas} pax).\n\n"
-        f"Tu código de reserva es: *{codigo_confirmacion}*.\n\n"
-        f"Si en algún momento necesitas anular tu reserva, simplemente responde *CANCELAR* a este mensaje.\n\n"
-        f"¡Nos vemos en {RESTAURANT_NAME}!"
+    return WHATSAPP_RESERVATION_TEMPLATE.format(
+        nombre=nombre_limpio,
+        fecha=fecha,
+        hora=hora,
+        personas=personas,
+        codigo=codigo_confirmacion,
     )
 
 
@@ -74,23 +73,23 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
                 from_=from_whatsapp,
                 to=to_whatsapp
             )
-            print(f"[WhatsApp Template] Enviado a {numero_destino} (sid={msg.sid}, content_sid={content_sid})")
+            print(f"[WhatsApp Template] Enviado correctamente (sid={msg.sid}, content_sid={content_sid})")
         else:
             msg = client.messages.create(body=mensaje, from_=from_whatsapp, to=to_whatsapp)
-            print(f"[WhatsApp] Enviado a {numero_destino} (sid={msg.sid})")
+            print(f"[WhatsApp] Enviado correctamente (sid={msg.sid})")
     except Exception as e:
-        print(f"[WhatsApp] Error enviando a {numero_destino}: {e}")
+        print(f"[WhatsApp] Error de proveedor: {type(e).__name__}")
 
 
 def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion):
-    """Envía el WhatsApp con el resguardo confirmando la reserva y el código."""
+    """Envía el resguardo antes de devolver el control al runtime."""
     if not Config.WHATSAPP_ENABLED:
-        print(f"\n[TEST/WhatsApp DESACTIVADO] Comprobante de reserva enviado a {nombre} para el {fecha} a las {hora}, código: {codigo_confirmacion}\n")
+        print("[TEST/WhatsApp DESACTIVADO] Envío de comprobante omitido.")
         return
 
     destino = _normalizar_telefono(telefono)
     if not destino:
-        print(f"[WhatsApp] Teléfono no válido para envío: {telefono!r}")
+        print("[WhatsApp] Teléfono no válido para envío.")
         return
 
     content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
@@ -107,34 +106,24 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
             "4": str(personas),
             "5": str(codigo_confirmacion)
         })
-        hilo = threading.Thread(
-            target=_enviar,
-            args=(destino, None, content_sid, variables),
-            daemon=True,
-        )
+        envio = (destino, None, content_sid, variables)
     else:
-        hilo = threading.Thread(
-            target=_enviar,
-            args=(destino, _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion)),
-            daemon=True,
+        envio = (
+            destino,
+            _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion),
         )
-    hilo.start()
+    _enviar(*envio)
 
 
 def enviar_cancelacion_async(telefono, nombre=None):
-    """Envía un WhatsApp confirmando la cancelación de la reserva."""
+    """Envía la cancelación antes de devolver el control al runtime."""
     if not Config.WHATSAPP_ENABLED:
         print(f"\n[TEST/WhatsApp DESACTIVADO] Cancelación de reserva enviada\n")
         return
 
     destino = _normalizar_telefono(telefono)
     if not destino:
-        print(f"[WhatsApp] Teléfono no válido para envío: {telefono!r}")
+        print("[WhatsApp] Teléfono no válido para envío.")
         return
 
-    hilo = threading.Thread(
-        target=_enviar,
-        args=(destino, _construir_mensaje_cancelada(nombre)),
-        daemon=True,
-    )
-    hilo.start()
+    _enviar(destino, _construir_mensaje_cancelada(nombre))
