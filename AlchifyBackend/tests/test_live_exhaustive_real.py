@@ -10,7 +10,6 @@ from sqlalchemy import delete
 from alchify.config import Config
 from alchify.database.models import Mesa
 from alchify.reservations import GestorReservas
-from alchify.core.context import procesar_pdf
 from alchify.core.prompts import crear_system_prompt
 from alchify.voice.live.tools import obtener_herramientas_live, ejecutar_herramienta_live
 from alchify.voice.live.client import obtener_cliente_live, crear_configuracion_live

@@ -31,7 +31,7 @@ from alchify.reservations.validators import (
     validar_fecha_live,
     validar_personas,
 )
-from restaurant.config import RESERVATION_DURATION_HOURS
+from alchify.restaurant.runtime import get_restaurant_config
 
 
 class ManagementService:
@@ -39,7 +39,7 @@ class ManagementService:
 
     def __init__(self, service: ServicioReservasReal | None = None) -> None:
         self.servicio = service or ServicioReservasReal()
-        self._timezone = ZoneInfo(Config.RESTAURANT_TIMEZONE)
+        self._timezone = ZoneInfo(get_restaurant_config().timezone)
 
     def _raise(self, code: str, message: str, details: Any = None) -> None:
         raise ReservationDomainError(code, message, details)
@@ -66,7 +66,7 @@ class ManagementService:
                 "fecha_hora_pasada",
                 "La fecha y hora indicadas ya han pasado en el restaurante.",
             )
-        if not hora_en_horario_cocina(hora):
+        if not hora_en_horario_cocina(hora, resultado.date()):
             self._raise("hora_fuera_de_horario", "La hora está fuera del horario del restaurante.")
         return inicio
 
@@ -85,7 +85,7 @@ class ManagementService:
 
     @staticmethod
     def _rango_utc(desde: date, hasta: date) -> tuple[datetime, datetime]:
-        timezone_restaurante = ZoneInfo(Config.RESTAURANT_TIMEZONE)
+        timezone_restaurante = ZoneInfo(get_restaurant_config().timezone)
         inicio_local = datetime.combine(desde, time.min, tzinfo=timezone_restaurante)
         fin_local = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=timezone_restaurante)
         return inicio_local.astimezone(timezone.utc), fin_local.astimezone(timezone.utc)
@@ -177,7 +177,7 @@ class ManagementService:
         aforo = self._validar_personas(personas)
         ubicacion = self._validar_ubicacion(ubicacion_id)
         inicio = self._validar_fecha_hora(fecha, hora)
-        fin = inicio + timedelta(hours=RESERVATION_DURATION_HOURS)
+        fin = inicio + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
         mesas = self.servicio.encontrar_combinacion_mesas_disponibles(
             inicio,
             fin,
@@ -344,7 +344,7 @@ class ManagementService:
     ) -> dict:
         ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
         inicio = self._validar_fecha_hora(fecha, hora)
-        fin = inicio + timedelta(hours=RESERVATION_DURATION_HOURS)
+        fin = inicio + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
         mesas = self.servicio.consultar_disponibilidad_mesas(
             inicio,
             fin,

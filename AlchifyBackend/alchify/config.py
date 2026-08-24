@@ -6,6 +6,7 @@ el desarrollo local y nunca se incluye en las imágenes Docker.
 """
 
 import os
+import re
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -76,6 +77,12 @@ class Config:
     """Parámetros del sistema, tipados y configurables por entorno."""
 
     APP_ENV = _setting("APP_ENV", "development").lower()
+    RESTAURANT_ID = _setting(
+        "RESTAURANT_ID",
+        "alchi-burger" if APP_ENV != "production" else "",
+    ).lower()
+    RESTAURANT_ASSETS_BUCKET = _setting("RESTAURANT_ASSETS_BUCKET")
+    RESTAURANT_ASSETS_DIR = _setting("RESTAURANT_ASSETS_DIR")
 
     # Google Cloud / Gemini. Texto y Live tienen regiones disponibles distintas.
     GCP_PROJECT_ID = _setting("GCP_PROJECT_ID")
@@ -95,8 +102,10 @@ class Config:
 
     # PostgreSQL.
     DATABASE_URL = _database_url()
+    # Compatibilidad para código ejecutado antes de cargar la configuración
+    # del restaurante. En runtime la zona autoritativa procede de PostgreSQL.
     RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
-    EXPECTED_SCHEMA_REVISION = "f1a2b3c4d5e6"
+    EXPECTED_SCHEMA_REVISION = "b3c4d5e6f7a8"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -177,6 +186,8 @@ class Config:
             "GCP_PROJECT_ID": cls.GCP_PROJECT_ID,
             "APP_JWT_SECRET": cls.APP_JWT_SECRET,
             "INTERNAL_DISPATCH_SECRET": cls.INTERNAL_DISPATCH_SECRET,
+            "RESTAURANT_ID": cls.RESTAURANT_ID,
+            "RESTAURANT_ASSETS_BUCKET": cls.RESTAURANT_ASSETS_BUCKET,
             "TWILIO_ACCOUNT_SID": cls.TWILIO_ACCOUNT_SID,
             "TWILIO_AUTH_TOKEN": cls.TWILIO_AUTH_TOKEN,
         }
@@ -187,6 +198,9 @@ class Config:
         else:
             raise RuntimeError("MESSAGE_CHANNEL debe ser 'sms' o 'whatsapp'.")
 
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", cls.RESTAURANT_ID or ""):
+            raise RuntimeError("RESTAURANT_ID debe ser un slug en minúsculas.")
+
         missing = [name for name, value in required.items() if not value]
         insecure = []
         if cls.APP_JWT_SECRET == "alchify-local-jwt-secret-change-me":
@@ -195,9 +209,6 @@ class Config:
             insecure.append("INTERNAL_DISPATCH_SECRET")
         if not cls.AUTH_COOKIE_SECURE:
             insecure.append("AUTH_COOKIE_SECURE=true")
-        if not cls.TWILIO_VALIDATE_SIGNATURES:
-            insecure.append("TWILIO_VALIDATE_SIGNATURES=true")
-
         if missing or insecure:
             details = []
             if missing:

@@ -4,17 +4,22 @@ import unittest
 from datetime import datetime
 
 from alchify.reservations.validators import validar_fecha_live
-from restaurant.schedule import load_schedule
+from alchify.restaurant.runtime import get_restaurant_config
 
 
 class TestSchedule(unittest.TestCase):
-    def test_extracts_closed_days_and_kitchen_periods_from_pdf(self):
-        schedule = load_schedule()
+    def test_loads_closed_days_and_kitchen_periods_from_database_snapshot(self):
+        config = get_restaurant_config()
+        open_days = {item.weekday for item in config.schedule_periods if item.period_type == "kitchen"}
+        periods = {
+            (item.start_time.strftime("%H:%M"), item.end_time.strftime("%H:%M"))
+            for item in config.schedule_periods if item.period_type == "kitchen"
+        }
 
-        self.assertEqual(schedule.closed_weekdays, frozenset({0, 1}))
+        self.assertEqual(frozenset(set(range(7)) - open_days), frozenset({0, 1}))
         self.assertEqual(
-            schedule.kitchen_periods,
-            (("13:00", "15:30"), ("20:30", "23:00")),
+            periods,
+            {("13:00", "15:30"), ("20:30", "23:00")},
         )
 
     def test_rejects_a_closed_day_before_requesting_a_time(self):

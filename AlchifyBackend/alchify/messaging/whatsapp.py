@@ -4,7 +4,7 @@ import unicodedata
 import json
 
 from alchify.config import Config
-from restaurant.config import RESTAURANT_NAME, WHATSAPP_RESERVATION_TEMPLATE
+from alchify.restaurant.runtime import get_restaurant_config
 
 
 def _normalizar_telefono(telefono):
@@ -36,7 +36,7 @@ def _quitar_acentos(texto):
 
 def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion):
     nombre_limpio = _quitar_acentos(nombre)
-    return WHATSAPP_RESERVATION_TEMPLATE.format(
+    return get_restaurant_config().whatsapp_reservation_template.format(
         nombre=nombre_limpio,
         fecha=fecha,
         hora=hora,

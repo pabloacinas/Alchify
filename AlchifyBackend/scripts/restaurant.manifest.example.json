@@ -1,0 +1,38 @@
+{
+  "id": "mi-restaurante",
+  "name": "Mi Restaurante",
+  "assistant_name": "Alma",
+  "timezone": "Europe/Madrid",
+  "language": "es-ES",
+  "reservation_duration_minutes": 90,
+  "max_party_size": 20,
+  "contact_email": "reservas@example.com",
+  "active": true,
+  "messages": {
+    "initial_greeting": "Hola, bienvenido a Mi Restaurante. ¿En qué puedo ayudarte?",
+    "reservation_farewell": "Gracias por reservar. Hasta pronto.",
+    "phone_reservation_farewell": "Tu reserva queda confirmada. Hasta pronto.",
+    "sms_reservation_template": "Mi Restaurante: {nombre}, reserva {fecha} {hora}, {personas} personas, {ubicacion}. Código {codigo}.",
+    "sms_cancellation_message": "Mi Restaurante: reserva de {nombre} cancelada.",
+    "whatsapp_reservation_template": "Reserva confirmada para {nombre}: {fecha} {hora}, {personas} personas, {ubicacion}. Código {codigo}."
+  },
+  "locations": [
+    {"id": "1", "name": "Sala"},
+    {"id": "2", "name": "Terraza"}
+  ],
+  "tables": [
+    {"id": 1, "location_id": "1", "capacity": 4, "active": true},
+    {"id": 2, "location_id": "2", "capacity": 2, "active": true}
+  ],
+  "schedule_periods": [
+    {"weekday": 0, "type": "opening", "start": "12:00", "end": "23:30"},
+    {"weekday": 0, "type": "kitchen", "start": "13:00", "end": "23:00"}
+  ],
+  "schedule_exceptions": [],
+  "resources": [
+    {"type": "system_prompt", "object_path": "prompts/system.md", "required": true},
+    {"type": "restaurant_instructions", "object_path": "instructions/restaurant.md"},
+    {"type": "context_document", "object_path": "context/menu.pdf", "required": true},
+    {"type": "greeting_audio", "object_path": "audio/greeting.wav", "required": true}
+  ]
+}

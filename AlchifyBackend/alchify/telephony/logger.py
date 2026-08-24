@@ -37,7 +37,7 @@ class _CallConsoleFilter(logging.Filter):
 
     _SENSITIVE_MARKERS = (
         "[LIVE] Usuario:",
-        "[LIVE] Alchi:",
+        "[LIVE] Asistente:",
         "[LIVE] Herramienta",
     )
 

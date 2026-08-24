@@ -8,6 +8,86 @@ from urllib.parse import urlsplit
 
 import pytest
 
+os.environ.setdefault("RESTAURANT_ID", "alchi-burger")
+os.environ.setdefault("INITIAL_APP_USERNAME", "alchiburger")
+os.environ.setdefault("INITIAL_APP_PASSWORD", "alchiburger")
+
+
+def _bootstrap_manifest() -> dict:
+    return {
+        "id": "alchi-burger", "name": "Alchi Burger", "assistant_name": "Alchi",
+        "timezone": "Europe/Madrid", "language": "es-ES",
+        "reservation_duration_minutes": 60, "max_party_size": 40,
+        "contact_email": "admin@alchify.co", "active": True,
+        "messages": {
+            "initial_greeting": "Hola", "reservation_farewell": "Adiós",
+            "phone_reservation_farewell": "Adiós",
+            "sms_reservation_template": "{codigo}", "sms_cancellation_message": "{nombre}",
+            "whatsapp_reservation_template": "{codigo}",
+        },
+        "locations": [{"id": "1", "name": "Comedor"}, {"id": "2", "name": "Terraza"}],
+        "tables": [
+            *({"id": item, "location_id": "1", "capacity": 4 if item <= 5 else 2} for item in range(1, 11)),
+            *({"id": item, "location_id": "2", "capacity": 4} for item in range(11, 16)),
+        ],
+        "schedule_periods": [
+            {"weekday": day, "type": kind, "start": start, "end": end}
+            for day in range(2, 7)
+            for kind, start, end in (
+                ("opening", "10:00", "17:00"), ("opening", "19:00", "00:00"),
+                ("kitchen", "13:00", "15:30"), ("kitchen", "20:30", "23:00"),
+            )
+        ],
+        "schedule_exceptions": [],
+        "resources": [
+            {"type": "system_prompt", "object_path": "prompts/system.md", "required": True},
+            {"type": "greeting_audio", "object_path": "audio/greeting.wav", "required": True},
+        ],
+    }
+
+
+def _test_wav() -> bytes:
+    import io
+    import wave
+    target = io.BytesIO()
+    with wave.open(target, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\x00\x00" * 160)
+    return target.getvalue()
+
+
+@pytest.fixture(autouse=True)
+def configurar_restaurante_runtime_de_prueba():
+    from datetime import time
+    from alchify.restaurant.runtime import (
+        RestaurantRuntimeConfig, SchedulePeriod, configure_restaurant,
+    )
+    periods = tuple(
+        SchedulePeriod(day, kind, time.fromisoformat(start), time.fromisoformat(end))
+        for day in range(2, 7)
+        for kind, start, end in (
+            ("opening", "10:00", "17:00"), ("opening", "19:00", "00:00"),
+            ("kitchen", "13:00", "15:30"), ("kitchen", "20:30", "23:00"),
+        )
+    )
+    configure_restaurant(RestaurantRuntimeConfig(
+        restaurant_id="alchi-burger", name="Alchi Burger", assistant_name="Alchi",
+        timezone="Europe/Madrid", language="es-ES", reservation_duration_minutes=60,
+        max_party_size=40, contact_email="admin@alchify.co",
+        initial_greeting="¡Hola! Bienvenido a Alchi Burger, ¿En qué puedo ayudarle?",
+        reservation_farewell="¡Muchas gracias por elegir Alchi Burger, hasta pronto!",
+        phone_reservation_farewell="Reserva confirmada. ¡Hasta pronto!",
+        sms_reservation_template="Alchi Burger: Hola {nombre}. Tu mesa queda reservada el {fecha} a las {hora}, para {personas} personas en {ubicacion}. Codigo {codigo}.",
+        sms_cancellation_message="Alchi Burger: Reserva de {nombre} cancelada.",
+        whatsapp_reservation_template="Reserva confirmada en Alchi Burger, {nombre}: {fecha} {hora}, {personas}, {ubicacion}. Tu código de reserva es: {codigo}. Si necesitas anularla, responde CANCELAR {codigo} a este mensaje.",
+        locations=({"id": "1", "nombre": "Comedor"}, {"id": "2", "nombre": "Terraza"}),
+        tables=(), schedule_periods=periods, schedule_exceptions=(),
+        system_prompt_template="Eres {assistant_name}, de {restaurant_name}. Ubicaciones: {locations}.\n{schedule_context}\n{documents_context}\n{specific_instructions}",
+        specific_instructions="", documents_context="carta", greeting_wav=_test_wav(),
+    ))
+
 
 @pytest.fixture(autouse=True)
 def bloquear_envios_externos_en_pruebas(monkeypatch):
@@ -19,6 +99,7 @@ def bloquear_envios_externos_en_pruebas(monkeypatch):
     """
     from alchify.messaging import sms, whatsapp
     from alchify.telephony import server as telefonia_server
+    from alchify.telephony.history import ConversationAuditService
 
     def envio_bloqueado(*_args, **_kwargs):
         return None
@@ -26,6 +107,7 @@ def bloquear_envios_externos_en_pruebas(monkeypatch):
     monkeypatch.setattr(whatsapp, "_enviar", envio_bloqueado)
     monkeypatch.setattr(sms, "_enviar", envio_bloqueado)
     monkeypatch.setattr(telefonia_server, "whatsapp_enviar_directo", envio_bloqueado)
+    monkeypatch.setattr(ConversationAuditService, "iniciar_llamada", lambda *_args, **_kwargs: None)
 
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", "").strip()
@@ -81,6 +163,7 @@ def db_session(db_engine):
     from sqlalchemy import text
     from alchify.database.engine import SessionLocal
     from alchify.database.seed import seed_database
+    from scripts.bootstrap_restaurant import bootstrap
 
     session = SessionLocal()
     try:
@@ -92,6 +175,7 @@ def db_session(db_engine):
             )
         )
         session.commit()
+        bootstrap(_bootstrap_manifest())
         seed_database(session_context=session)
         session.commit()
         yield session
@@ -133,6 +217,7 @@ def fresh_installation():
     from alchify.config import Config
     from alchify.database.engine import dispose_engine, engine
     from alchify.database.seed import seed_database
+    from scripts.bootstrap_restaurant import bootstrap
 
     if not TEST_DATABASE_URL:
         pytest.skip("Configura TEST_DATABASE_URL para ejecutar tests PostgreSQL.")
@@ -149,6 +234,7 @@ def fresh_installation():
     alembic_config = AlembicConfig(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     alembic_config.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
     command.upgrade(alembic_config, "head")
+    bootstrap(_bootstrap_manifest())
     seed_database()
 
     try:

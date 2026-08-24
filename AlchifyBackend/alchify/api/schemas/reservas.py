@@ -8,7 +8,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from restaurant.config import MAX_PARTY_SIZE
 
 
 _FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -43,7 +42,7 @@ class MesaInventarioResponse(MesaResponse):
 class ReservaCrear(APIModel):
     fecha: str = Field(description="Fecha local del restaurante en formato YYYY-MM-DD")
     hora: str = Field(description="Hora local del restaurante en formato HH:MM")
-    personas: int = Field(ge=1, le=MAX_PARTY_SIZE)
+    personas: int = Field(ge=1)
     nombre: str = Field(min_length=1, max_length=200)
     telefono: str = Field(min_length=1, max_length=80)
     ubicacion_id: str = Field(min_length=1, max_length=80)
@@ -86,7 +85,7 @@ class ReservaCrear(APIModel):
 class ReservaActualizar(APIModel):
     fecha: str | None = Field(default=None, description="Nueva fecha local YYYY-MM-DD")
     hora: str | None = Field(default=None, description="Nueva hora local HH:MM")
-    personas: int | None = Field(default=None, ge=1, le=MAX_PARTY_SIZE)
+    personas: int | None = Field(default=None, ge=1)
     ubicacion_id: str | None = Field(default=None, min_length=1, max_length=80)
     nombre: str | None = Field(default=None, min_length=1, max_length=200)
     telefono: str | None = Field(default=None, min_length=1, max_length=80)

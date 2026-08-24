@@ -28,10 +28,12 @@ def test_construye_database_url_para_socket_cloud_sql(monkeypatch):
     assert "host=%2Fcloudsql%2Fproject%3Aeurope-southwest1%3Ainstance" in url
 
 
-def test_produccion_rechaza_configuracion_insegura(monkeypatch):
+def test_produccion_permite_desactivar_firmas_twilio_expresamente(monkeypatch):
     monkeypatch.setattr(Config, "APP_ENV", "production")
     monkeypatch.setattr(Config, "DATABASE_URL", "postgresql+psycopg://configured")
     monkeypatch.setattr(Config, "GCP_PROJECT_ID", "project")
+    monkeypatch.setattr(Config, "RESTAURANT_ID", "alchi-burger")
+    monkeypatch.setattr(Config, "RESTAURANT_ASSETS_BUCKET", "alchi-burger-assets")
     monkeypatch.setattr(Config, "TWILIO_ACCOUNT_SID", "ACconfigured")
     monkeypatch.setattr(Config, "TWILIO_AUTH_TOKEN", "configured")
     monkeypatch.setattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "+34123456789")
@@ -41,5 +43,15 @@ def test_produccion_rechaza_configuracion_insegura(monkeypatch):
     monkeypatch.setattr(Config, "AUTH_COOKIE_SECURE", True)
     monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", False)
 
-    with pytest.raises(RuntimeError, match="TWILIO_VALIDATE_SIGNATURES"):
-        Config.validate_runtime()
+    Config.validate_runtime()
+
+
+def test_liveness_sigue_disponible_y_readiness_falla_si_configuracion_no_carga(monkeypatch):
+    from fastapi.testclient import TestClient
+    from alchify.telephony import server
+
+    monkeypatch.setattr(server, "STARTUP_ERROR", "RestaurantRuntimeError: recurso ausente")
+    client = TestClient(server.app)
+    assert client.get("/health/live").status_code == 200
+    assert client.get("/health/ready").status_code == 503
+    assert client.get("/api/v1/ubicaciones").status_code == 503

@@ -1,32 +1,142 @@
 from datetime import datetime
 from sqlalchemy import (
-    Column, String, Integer, Boolean, BigInteger, DateTime, Text,
-    ForeignKey, CheckConstraint, Index, func, text, PrimaryKeyConstraint, Computed, Identity, Numeric,
-    UniqueConstraint,
+    Column, String, Integer, Boolean, BigInteger, Date, Time, DateTime, Text,
+    ForeignKey, ForeignKeyConstraint, CheckConstraint, Index, func, text,
+    PrimaryKeyConstraint, Computed, Identity, Numeric, UniqueConstraint,
 )
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint
 
 Base = declarative_base()
 
+
+def _default_restaurant_id():
+    # Import tardío para que Alembic pueda importar metadata sin inicializar el
+    # runtime del restaurante.
+    from alchify.config import Config
+    return Config.RESTAURANT_ID
+
+
+class Restaurant(Base):
+    __tablename__ = "restaurantes"
+
+    id = Column(String(64), primary_key=True)
+    name = Column(String(160), nullable=False)
+    assistant_name = Column(String(80), nullable=False)
+    timezone = Column(String(64), nullable=False, server_default=text("'Europe/Madrid'"))
+    language = Column(String(16), nullable=False, server_default=text("'es-ES'"))
+    reservation_duration_minutes = Column(Integer, nullable=False, server_default=text("60"))
+    max_party_size = Column(Integer, nullable=False, server_default=text("40"))
+    contact_email = Column(String(255), nullable=False)
+    initial_greeting = Column(Text, nullable=False)
+    reservation_farewell = Column(Text, nullable=False)
+    phone_reservation_farewell = Column(Text, nullable=False)
+    sms_reservation_template = Column(Text, nullable=False)
+    sms_cancellation_message = Column(Text, nullable=False)
+    whatsapp_reservation_template = Column(Text, nullable=False)
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint("reservation_duration_minutes > 0", name="restaurants_duration_check"),
+        CheckConstraint("max_party_size > 0", name="restaurants_party_size_check"),
+    )
+
+
+class RestaurantSchedulePeriod(Base):
+    __tablename__ = "restaurant_schedule_periods"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    weekday = Column(Integer, nullable=False)
+    period_type = Column(String(16), nullable=False)
+    start_time = Column(Time, nullable=False)
+    end_time = Column(Time, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="schedule_period_weekday_check"),
+        CheckConstraint("period_type IN ('opening', 'kitchen')", name="schedule_period_type_check"),
+        UniqueConstraint("restaurant_id", "id", name="uq_schedule_period_restaurant_id"),
+        Index("ix_schedule_period_restaurant_day", "restaurant_id", "weekday", "period_type"),
+    )
+
+
+class RestaurantScheduleException(Base):
+    __tablename__ = "restaurant_schedule_exceptions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    service_date = Column(Date, nullable=False)
+    period_type = Column(String(16), nullable=False)
+    closed = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    start_time = Column(Time, nullable=True)
+    end_time = Column(Time, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("period_type IN ('opening', 'kitchen')", name="schedule_exception_type_check"),
+        CheckConstraint("closed OR (start_time IS NOT NULL AND end_time IS NOT NULL)", name="schedule_exception_values_check"),
+        UniqueConstraint("restaurant_id", "id", name="uq_schedule_exception_restaurant_id"),
+        Index("ix_schedule_exception_restaurant_date", "restaurant_id", "service_date", "period_type"),
+    )
+
+
+class RestaurantResource(Base):
+    __tablename__ = "restaurant_resources"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    resource_type = Column(String(32), nullable=False)
+    object_path = Column(Text, nullable=False)
+    content_type = Column(String(120), nullable=True)
+    sort_order = Column(Integer, nullable=False, server_default=text("0"))
+    required = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    sha256 = Column(String(64), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "resource_type IN ('system_prompt', 'restaurant_instructions', 'context_document', 'greeting_audio')",
+            name="restaurant_resource_type_check",
+        ),
+        UniqueConstraint("restaurant_id", "id", name="uq_restaurant_resource_restaurant_id"),
+        UniqueConstraint("restaurant_id", "resource_type", "object_path", name="uq_restaurant_resource_path"),
+        Index("ix_restaurant_resource_loading", "restaurant_id", "enabled", "sort_order"),
+    )
+
 class Ubicacion(Base):
     __tablename__ = "ubicaciones"
 
-    id = Column(String, primary_key=True)
-    nombre = Column(String, nullable=False, unique=True)
+    pk = Column(BigInteger, Identity(always=False), primary_key=True)
+    id = Column(String, nullable=False)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    nombre = Column(String, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("restaurant_id", "id", name="uq_ubicaciones_restaurant_id"),
+        UniqueConstraint("restaurant_id", "nombre", name="uq_ubicaciones_restaurant_nombre"),
+    )
 
 
 class Mesa(Base):
     __tablename__ = "mesas"
 
-    id = Column(BigInteger, Identity(always=False), primary_key=True)
-    ubicacion_id = Column(String, ForeignKey("ubicaciones.id"), nullable=False)
+    pk = Column(BigInteger, Identity(always=False), primary_key=True)
+    id = Column(BigInteger, nullable=False, server_default=text("next_restaurant_table_id()"))
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    ubicacion_id = Column(String, nullable=False)
     capacidad = Column(Integer, nullable=False)
     activa = Column(Boolean, nullable=False, default=True, server_default=text("true"))
 
     __table_args__ = (
         CheckConstraint("capacidad > 0", name="mesas_capacidad_check"),
-        Index("ix_mesas_ubicacion_activa", "ubicacion_id", "activa"),
+        UniqueConstraint("restaurant_id", "id", name="uq_mesas_restaurant_id"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "ubicacion_id"],
+            ["ubicaciones.restaurant_id", "ubicaciones.id"],
+            name="fk_mesas_restaurant_ubicacion",
+        ),
+        Index("ix_mesas_ubicacion_activa", "restaurant_id", "ubicacion_id", "activa"),
     )
 
 
@@ -34,7 +144,8 @@ class Reserva(Base):
     __tablename__ = "reservas"
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
-    ubicacion_id = Column(String, ForeignKey("ubicaciones.id"), nullable=False)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    ubicacion_id = Column(String, nullable=False)
     inicio = Column(DateTime(timezone=True), nullable=False)
     fin = Column(DateTime(timezone=True), nullable=False)
     personas = Column(Integer, nullable=False)
@@ -50,7 +161,7 @@ class Reserva(Base):
     modo_asignacion = Column(String, nullable=False, default="automatica", server_default=text("'automatica'"))
     origen = Column(String, nullable=False, default="aplicacion", server_default=text("'aplicacion'"))
     finalizada_en = Column(DateTime(timezone=True), nullable=True)
-    codigo_confirmacion = Column(String, nullable=False, unique=True)
+    codigo_confirmacion = Column(String, nullable=False)
     creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     actualizado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
@@ -63,17 +174,25 @@ class Reserva(Base):
             "origen IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')",
             name="reservas_origen_check",
         ),
-        Index("ix_reservas_busqueda_telefono", "telefono_normalizado", "estado", "inicio"),
-        Index("ix_reservas_busqueda_estado", "estado", "inicio"),
-        Index("ix_reservas_nombre", "nombre"),
+        UniqueConstraint("restaurant_id", "id", name="uq_reservas_restaurant_id"),
+        UniqueConstraint("restaurant_id", "codigo_confirmacion", name="uq_reservas_restaurant_codigo"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "ubicacion_id"],
+            ["ubicaciones.restaurant_id", "ubicaciones.id"],
+            name="fk_reservas_restaurant_ubicacion",
+        ),
+        Index("ix_reservas_busqueda_telefono", "restaurant_id", "telefono_normalizado", "estado", "inicio"),
+        Index("ix_reservas_busqueda_estado", "restaurant_id", "estado", "inicio"),
+        Index("ix_reservas_nombre", "restaurant_id", "nombre"),
     )
 
 
 class ReservaMesa(Base):
     __tablename__ = "reservas_mesas"
 
-    reserva_id = Column(BigInteger, ForeignKey("reservas.id", ondelete="CASCADE"), nullable=False)
-    mesa_id = Column(BigInteger, ForeignKey("mesas.id"), nullable=False)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    reserva_id = Column(BigInteger, nullable=False)
+    mesa_id = Column(BigInteger, nullable=False)
     inicio = Column(DateTime(timezone=True), nullable=False)
     fin = Column(DateTime(timezone=True), nullable=False)
 
@@ -82,9 +201,21 @@ class ReservaMesa(Base):
     periodo = Column(TSTZRANGE, Computed("tstzrange(inicio, fin, '[)')"))
 
     __table_args__ = (
-        PrimaryKeyConstraint("reserva_id", "mesa_id"),
+        PrimaryKeyConstraint("restaurant_id", "reserva_id", "mesa_id"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "reserva_id"],
+            ["reservas.restaurant_id", "reservas.id"],
+            name="fk_reservas_mesas_restaurant_reserva",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["restaurant_id", "mesa_id"],
+            ["mesas.restaurant_id", "mesas.id"],
+            name="fk_reservas_mesas_restaurant_mesa",
+        ),
         CheckConstraint("fin > inicio", name="reservas_mesas_fin_mayor_inicio"),
         ExcludeConstraint(
+            ("restaurant_id", "="),
             ("mesa_id", "="),
             ("periodo", "&&"),
             name="uq_mesas_sin_solapamiento"
@@ -98,7 +229,8 @@ class AppUser(Base):
     __tablename__ = "app_users"
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
-    username = Column(String(80), nullable=False, unique=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    username = Column(String(80), nullable=False)
     password_hash = Column(String(255), nullable=False)
     avatar_base64 = Column(Text, nullable=True)
     active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
@@ -109,6 +241,8 @@ class AppUser(Base):
 
     __table_args__ = (
         CheckConstraint("failed_login_attempts >= 0", name="app_users_failed_login_attempts_check"),
+        UniqueConstraint("restaurant_id", "id", name="uq_app_users_restaurant_id"),
+        UniqueConstraint("restaurant_id", "username", name="uq_app_users_restaurant_username"),
     )
 
 
@@ -118,7 +252,8 @@ class RefreshSession(Base):
     __tablename__ = "refresh_sessions"
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
-    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    user_id = Column(BigInteger, nullable=False)
     token_hash = Column(String(64), nullable=False, unique=True)
     expires_at = Column(DateTime(timezone=True), nullable=False)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
@@ -126,7 +261,14 @@ class RefreshSession(Base):
     last_used_at = Column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
-        Index("ix_refresh_sessions_user_active", "user_id", "expires_at", "revoked_at"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "user_id"],
+            ["app_users.restaurant_id", "app_users.id"],
+            name="fk_refresh_sessions_restaurant_user",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "id", name="uq_refresh_sessions_restaurant_id"),
+        Index("ix_refresh_sessions_user_active", "restaurant_id", "user_id", "expires_at", "revoked_at"),
     )
 
 
@@ -134,45 +276,80 @@ class NotificationEvent(Base):
     __tablename__ = "notification_events"
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
-    reservation_id = Column(BigInteger, ForeignKey("reservas.id", ondelete="SET NULL"), nullable=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    reservation_id = Column(BigInteger, nullable=True)
     event_type = Column(String(32), nullable=False)
     origin = Column(String(32), nullable=False)
     snapshot = Column(JSONB, nullable=False)
-    dedup_key = Column(String(120), nullable=False, unique=True)
+    dedup_key = Column(String(120), nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
         CheckConstraint("event_type IN ('alta', 'modificacion', 'cancelacion')", name="notification_events_type_check"),
         CheckConstraint("origin IN ('voz', 'asistente_textual', 'whatsapp')", name="notification_events_origin_check"),
-        Index("ix_notification_events_created", "created_at", "id"),
-        Index("ix_notification_events_reservation", "reservation_id"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "reservation_id"],
+            ["reservas.restaurant_id", "reservas.id"],
+            name="fk_notification_events_restaurant_reservation",
+        ),
+        UniqueConstraint("restaurant_id", "id", name="uq_notification_events_restaurant_id"),
+        UniqueConstraint("restaurant_id", "dedup_key", name="uq_notification_events_restaurant_dedup"),
+        Index("ix_notification_events_created", "restaurant_id", "created_at", "id"),
+        Index("ix_notification_events_reservation", "restaurant_id", "reservation_id"),
     )
 
 
 class NotificationRead(Base):
     __tablename__ = "notification_reads"
 
-    event_id = Column(BigInteger, ForeignKey("notification_events.id", ondelete="CASCADE"), nullable=False)
-    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    event_id = Column(BigInteger, nullable=False)
+    user_id = Column(BigInteger, nullable=False)
     read_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
-    __table_args__ = (PrimaryKeyConstraint("event_id", "user_id"),)
+    __table_args__ = (
+        PrimaryKeyConstraint("restaurant_id", "event_id", "user_id"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "event_id"],
+            ["notification_events.restaurant_id", "notification_events.id"],
+            name="fk_notification_reads_restaurant_event",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["restaurant_id", "user_id"],
+            ["app_users.restaurant_id", "app_users.id"],
+            name="fk_notification_reads_restaurant_user",
+            ondelete="CASCADE",
+        ),
+    )
 
 
 class PushSettings(Base):
     __tablename__ = "push_settings"
 
-    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    user_id = Column(BigInteger, primary_key=True)
     enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     sound = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "user_id"],
+            ["app_users.restaurant_id", "app_users.id"],
+            name="fk_push_settings_restaurant_user",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "user_id", name="uq_push_settings_restaurant_user"),
+    )
 
 
 class PushSubscription(Base):
     __tablename__ = "push_subscriptions"
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
-    user_id = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    user_id = Column(BigInteger, nullable=False)
     platform = Column(String(16), nullable=False)
     endpoint = Column(Text, nullable=False)
     p256dh = Column(Text, nullable=True)
@@ -183,10 +360,17 @@ class PushSubscription(Base):
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
-        UniqueConstraint("user_id", "endpoint", name="uq_push_subscriptions_user_endpoint"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "user_id"],
+            ["app_users.restaurant_id", "app_users.id"],
+            name="fk_push_subscriptions_restaurant_user",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "id", name="uq_push_subscriptions_restaurant_id"),
+        UniqueConstraint("restaurant_id", "user_id", "endpoint", name="uq_push_subscriptions_user_endpoint"),
         CheckConstraint("platform IN ('web', 'expo')", name="push_subscriptions_platform_check"),
         CheckConstraint("failure_count >= 0", name="push_subscriptions_failure_count_check"),
-        Index("ix_push_subscriptions_active", "active", "platform"),
+        Index("ix_push_subscriptions_active", "restaurant_id", "active", "platform"),
     )
 
 
@@ -194,8 +378,9 @@ class PushDelivery(Base):
     __tablename__ = "push_deliveries"
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
-    event_id = Column(BigInteger, ForeignKey("notification_events.id", ondelete="CASCADE"), nullable=False)
-    subscription_id = Column(BigInteger, ForeignKey("push_subscriptions.id", ondelete="CASCADE"), nullable=False)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    event_id = Column(BigInteger, nullable=False)
+    subscription_id = Column(BigInteger, nullable=False)
     status = Column(String(16), nullable=False, default="pending", server_default=text("'pending'"))
     attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
     next_attempt_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -206,10 +391,23 @@ class PushDelivery(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
-        UniqueConstraint("event_id", "subscription_id", name="uq_push_deliveries_event_subscription"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "event_id"],
+            ["notification_events.restaurant_id", "notification_events.id"],
+            name="fk_push_deliveries_restaurant_event",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["restaurant_id", "subscription_id"],
+            ["push_subscriptions.restaurant_id", "push_subscriptions.id"],
+            name="fk_push_deliveries_restaurant_subscription",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "id", name="uq_push_deliveries_restaurant_id"),
+        UniqueConstraint("restaurant_id", "event_id", "subscription_id", name="uq_push_deliveries_event_subscription"),
         CheckConstraint("status IN ('pending', 'retry', 'sent', 'dead')", name="push_deliveries_status_check"),
         CheckConstraint("attempts >= 0", name="push_deliveries_attempts_check"),
-        Index("ix_push_deliveries_due", "status", "next_attempt_at"),
+        Index("ix_push_deliveries_due", "restaurant_id", "status", "next_attempt_at"),
     )
 
 
@@ -219,7 +417,8 @@ class Llamada(Base):
     __tablename__ = "llamadas"
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
-    reserva_id = Column(BigInteger, ForeignKey("reservas.id", ondelete="SET NULL"), nullable=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    reserva_id = Column(BigInteger, nullable=True)
     telefono = Column(String, nullable=False)
     iniciada_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     finalizada_en = Column(DateTime(timezone=True), nullable=True)
@@ -241,6 +440,13 @@ class Llamada(Base):
             name="llamadas_estado_check",
         ),
         CheckConstraint("numero_turnos >= 0", name="llamadas_numero_turnos_check"),
-        Index("ix_llamadas_telefono_inicio", "telefono", "iniciada_en"),
-        Index("ix_llamadas_reserva_id", "reserva_id"),
+        ForeignKeyConstraint(
+            ["restaurant_id", "reserva_id"],
+            ["reservas.restaurant_id", "reservas.id"],
+            name="fk_llamadas_restaurant_reserva",
+        ),
+        UniqueConstraint("restaurant_id", "id", name="uq_llamadas_restaurant_id"),
+        Index("ix_llamadas_telefono_inicio", "restaurant_id", "telefono", "iniciada_en"),
+        Index("ix_llamadas_reserva_id", "restaurant_id", "reserva_id"),
     )
+

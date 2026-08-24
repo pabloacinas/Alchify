@@ -1,7 +1,7 @@
-"""Servidor de telefonía para Alchi (Twilio Voice + Media Streams con Gemini Live).
+"""Servidor de telefonía (Twilio Voice + Media Streams con Gemini Live).
 
 Permite recibir una llamada telefónica real (a través de un número de Twilio) y
-conversar con el asistente Alchi en tiempo real mediante Gemini Live.
+conversar con el asistente configurado en tiempo real mediante Gemini Live.
 
 Arquitectura:
     Móvil → Twilio (número) → POST /voice (TwiML) → WebSocket /media
@@ -22,7 +22,7 @@ from xml.sax.saxutils import escape
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from contextlib import asynccontextmanager
 from twilio.request_validator import RequestValidator
 
@@ -39,6 +39,7 @@ from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_c
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 from alchify.telephony.history import ConversationAuditService
 from alchify.telephony.transfer import construir_twiml_transferencia
+from alchify.restaurant import get_restaurant_config, initialize_restaurant_config
 import unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -48,18 +49,19 @@ from zoneinfo import ZoneInfo
 # Carga el contexto actual de carta y horario desde los PDF del restaurante.
 # =========================
 
-CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
+CARTA_MD, HORARIO_MD = "", ""
 
 # Instancia compartida del repositorio para el webhook de WhatsApp. El
 # repositorio abre una sesión breve por operación y no conserva conexiones.
-DB_WHATSAPP = ServicioReservasReal()
-RESERVAS_WHATSAPP = DB_WHATSAPP
+DB_WHATSAPP = None
+RESERVAS_WHATSAPP = None
 HISTORIAL_LLAMADAS = ConversationAuditService()
+STARTUP_ERROR = None
 
 
 def _log(msg):
     hora_local = datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).strftime("%H:%M:%S")
-    print(f"[{hora_local}] [TELEFONIA SERVER] {msg}", flush=True)
+    print(f"[{hora_local}] [restaurant_id={Config.RESTAURANT_ID}] [TELEFONIA SERVER] {msg}", flush=True)
 
 
 # =========================
@@ -68,7 +70,18 @@ def _log(msg):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Config.validate_runtime()
+    global CARTA_MD, HORARIO_MD, DB_WHATSAPP, RESERVAS_WHATSAPP, STARTUP_ERROR
+    try:
+        Config.validate_runtime()
+        _comprobar_base_de_datos()
+        initialize_restaurant_config()
+        CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
+        DB_WHATSAPP = ServicioReservasReal()
+        RESERVAS_WHATSAPP = DB_WHATSAPP
+        STARTUP_ERROR = None
+    except Exception as error:
+        STARTUP_ERROR = f"{type(error).__name__}: {error}"
+        _log(f"Arranque no preparado: {STARTUP_ERROR}")
     yield
     from alchify.database.engine import dispose_engine
     dispose_engine()
@@ -85,6 +98,13 @@ app.add_middleware(
 app.include_router(api_router)
 app.include_router(internal_router)
 register_exception_handlers(app)
+
+
+@app.middleware("http")
+async def reject_traffic_while_unready(request: Request, call_next):
+    if STARTUP_ERROR and request.url.path not in {"/health/live", "/health/ready"}:
+        return JSONResponse(status_code=503, content={"detail": "Service not ready"})
+    return await call_next(request)
 
 
 def _comprobar_base_de_datos():
@@ -106,7 +126,10 @@ async def health_live():
 @app.get("/health/ready")
 async def health_ready():
     try:
+        if STARTUP_ERROR:
+            raise RuntimeError(STARTUP_ERROR)
         await asyncio.wait_for(asyncio.to_thread(_comprobar_base_de_datos), timeout=3)
+        get_restaurant_config()
         return {"status": "ready"}
     except Exception:
         raise HTTPException(status_code=503, detail="Database not ready")
@@ -172,6 +195,7 @@ async def whatsapp_reply(request: Request):
     Procesa "CANCELAR <codigo>" para anular una reserva activa directamente en la base de datos.
     Configurar en Twilio: Messaging > WhatsApp Sandbox > "When a message comes in" → https://<ngrok>/whatsapp/reply
     """
+    repository = DB_WHATSAPP or ServicioReservasReal()
     form = await _formulario_twilio_validado(request)
     numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
     body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
@@ -180,7 +204,7 @@ async def whatsapp_reply(request: Request):
     _log(f"[WhatsApp Reply] Mensaje recibido de {_telefono_enmascarado(numero_raw)}")
 
     # Buscar reserva activa/confirmada por teléfono (solo para el mensaje de ayuda)
-    reserva_activa = DB_WHATSAPP.obtener_reserva_activa_por_telefono(numero_raw)
+    reserva_activa = repository.obtener_reserva_activa_por_telefono(numero_raw)
     
     # Extraer número destino para respuestas
     destino = numero_raw  # ya viene en formato "whatsapp:+34..."
@@ -195,7 +219,7 @@ async def whatsapp_reply(request: Request):
             )
             return PlainTextResponse("")
 
-        reserva = DB_WHATSAPP.obtener_reserva_por_codigo(codigo)
+        reserva = repository.obtener_reserva_por_codigo(codigo)
         telefono_reserva = whatsapp_normalizar(reserva.get("telefono")) if reserva else None
         telefono_remitente = whatsapp_normalizar(numero_raw)
         if not reserva or not telefono_reserva or telefono_reserva != telefono_remitente:
@@ -206,7 +230,7 @@ async def whatsapp_reply(request: Request):
             )
             return PlainTextResponse("")
 
-        resultado_cancelacion = DB_WHATSAPP.cancelar_reserva(reserva["id"], origen="whatsapp")
+        resultado_cancelacion = repository.cancelar_reserva(reserva["id"], origen="whatsapp")
         if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
             _log("[WhatsApp Reply] Reserva cancelada.")
             enviar_cancelacion_async(reserva["telefono"], reserva.get("nombre"))
@@ -329,6 +353,9 @@ async def voice_transfer_status(request: Request):
 
 @app.websocket("/media")
 async def media(ws: WebSocket):
+    if STARTUP_ERROR:
+        await ws.close(code=1013, reason="Service not ready")
+        return
     """Canal de audio en tiempo real con Twilio (Media Streams y Gemini Live)."""
     if Config.TWILIO_VALIDATE_SIGNATURES:
         signature = ws.headers.get("x-twilio-signature", "")

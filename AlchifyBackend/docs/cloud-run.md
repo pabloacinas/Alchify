@@ -1,324 +1,63 @@
-# Despliegue en Cloud Run y Cloud SQL
+# Cloud Run multi-restaurante
 
-Esta guía no ejecuta ni crea recursos automáticamente. Los comandos son una
-plantilla para PowerShell y deben completarse con los identificadores reales.
-
-## Arquitectura
-
-- Cloud Run Service: FastAPI, Twilio Voice/Media Streams y API administrativa.
-- Cloud Run Job: Alembic y seed, ejecutado antes de publicar una imagen nueva.
-- Cloud SQL PostgreSQL 16: persistencia operativa.
-- Secret Manager: contraseñas, tokens y claves privadas.
-- Cuenta de servicio: ADC para Vertex AI, sin archivos JSON en Cloud Run.
-
-El modelo de texto predeterminado es `gemini-3.5-flash-lite`. El modelo Live se
-mantiene en `gemini-live-2.5-flash-native-audio`.
-
-## 1. Variables de trabajo
+Se construye una imagen runtime y se reutiliza por digest en todos los
+restaurantes. Alembic se ejecuta una sola vez mediante un Job separado.
 
 ```powershell
-$ProjectId = "TU_PROJECT_ID"
+$ProjectId = "alchify"
 $Region = "europe-southwest1"
 $Repository = "alchify"
-$Service = "alchify-backend"
-$MigrationJob = "alchify-migrate"
-$SqlInstance = "alchify-postgres"
-$Tag = "v1"
-
-$RuntimeSaName = "alchify-runtime"
-$MigrationSaName = "alchify-migrate"
-$RuntimeSa = "$RuntimeSaName@$ProjectId.iam.gserviceaccount.com"
-$MigrationSa = "$MigrationSaName@$ProjectId.iam.gserviceaccount.com"
+$Tag = "v$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $Registry = "${Region}-docker.pkg.dev/$ProjectId/$Repository"
+$Image = "${Registry}/alchify-backend:$Tag"
+
+docker build -f Dockerfile -t $Image .
+docker push $Image
+$Digest = gcloud artifacts docker images describe $Image --format="value(image_summary.digest)"
+$RuntimeImage = "${Registry}/alchify-backend@$Digest"
 ```
 
-## 2. Proyecto y APIs
+## Migración global
+
+El Job usa un rol PostgreSQL administrativo, Cloud SQL Client y el secreto de
+base de datos. `Dockerfile.migrate` ejecuta exclusivamente `alembic upgrade head`.
 
 ```powershell
-gcloud auth login
-gcloud config set project $ProjectId
-gcloud config set run/region $Region
-
-gcloud services enable `
-  run.googleapis.com `
-  sqladmin.googleapis.com `
-  artifactregistry.googleapis.com `
-  secretmanager.googleapis.com `
-  aiplatform.googleapis.com `
-  cloudbuild.googleapis.com
-```
-
-## 3. Artifact Registry y cuentas de servicio
-
-```powershell
-gcloud artifacts repositories create $Repository `
-  --repository-format=docker `
-  --location=$Region
-
-gcloud auth configure-docker "${Region}-docker.pkg.dev"
-
-gcloud iam service-accounts create $RuntimeSaName `
-  --display-name="Alchify Cloud Run runtime"
-
-gcloud iam service-accounts create $MigrationSaName `
-  --display-name="Alchify database migrations"
-
-gcloud projects add-iam-policy-binding $ProjectId `
-  --member="serviceAccount:$RuntimeSa" `
-  --role="roles/cloudsql.client"
-
-gcloud projects add-iam-policy-binding $ProjectId `
-  --member="serviceAccount:$RuntimeSa" `
-  --role="roles/aiplatform.user"
-
-gcloud projects add-iam-policy-binding $ProjectId `
-  --member="serviceAccount:$MigrationSa" `
-  --role="roles/cloudsql.client"
-```
-
-Conceder `roles/secretmanager.secretAccessor` por secreto, no globalmente, a la
-cuenta que lo consuma.
-
-## 4. Cloud SQL
-
-Crear desde Cloud SQL en la consola:
-
-1. PostgreSQL 16 en `europe-southwest1`.
-2. Crear la base `alchify` y el usuario `alchify`.
-3. Activar backups, point-in-time recovery y protección contra eliminación.
-4. Para pruebas se puede usar disponibilidad zonal; para producción valorar HA.
-5. No añadir redes autorizadas si se usa la integración de Cloud Run.
-
-Obtener el connection name:
-
-```powershell
-$ConnectionName = gcloud sql instances describe $SqlInstance `
-  --format="value(connectionName)"
-```
-
-Opcionalmente, en Cloud SQL Studio:
-
-```sql
-ALTER DATABASE alchify SET timezone TO 'Europe/Madrid';
-```
-
-La aplicación construye la conexión por el socket
-`/cloudsql/PROJECT:REGION:INSTANCE` a partir de:
-
-- `DB_USER`
-- `DB_PASSWORD`
-- `DB_NAME`
-- `INSTANCE_CONNECTION_NAME`
-
-`DATABASE_URL` sigue teniendo prioridad para desarrollo local y compatibilidad.
-
-## 5. Secret Manager
-
-Crear desde la consola para no dejar valores en el historial de PowerShell:
-
-- `alchify-db-password`
-- `alchify-app-jwt-secret`
-- `alchify-internal-dispatch-secret`
-- `alchify-twilio-auth-token`
-- `alchify-initial-app-password`
-- `alchify-transfer-phone-number`, si se activa la transferencia
-- `alchify-vapid-private-key`, si se activa Web Push
-- `alchify-expo-access-token`, si Expo exige token
-
-Las referencias de variables de entorno deben fijar una versión numérica. Para
-rotar un secreto: crear una versión, desplegar una revisión referenciándola,
-verificar y después deshabilitar la versión anterior.
-
-## 6. Variables normales del servicio
-
-Configuración base recomendada:
-
-```text
-APP_ENV=production
-DB_USER=alchify
-DB_NAME=alchify
-INSTANCE_CONNECTION_NAME=PROJECT:REGION:INSTANCE
-RESTAURANT_TIMEZONE=Europe/Madrid
-DB_POOL_SIZE=5
-DB_MAX_OVERFLOW=2
-DB_POOL_TIMEOUT=10
-DB_POOL_RECYCLE=1800
-
-GCP_PROJECT_ID=PROJECT_ID
-GEMINI_TEXT_LOCATION=eu
-GEMINI_LIVE_LOCATION=europe-southwest1
-GEMINI_TEXT_MODEL=gemini-3.5-flash-lite
-GEMINI_LIVE_MODEL=gemini-live-2.5-flash-native-audio
-GEMINI_LIVE_LANGUAGE=es-ES
-GEMINI_LIVE_VOICE=Umbriel
-
-MESSAGE_CHANNEL=whatsapp
-TWILIO_ACCOUNT_SID=AC...
-TWILIO_SMS_FROM_NUMBER=+...
-TWILIO_WHATSAPP_FROM_NUMBER=+...
-TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE=HX...
-TWILIO_WHATSAPP_CONTENT_SID_CANCELACION=HX...
-TWILIO_VALIDATE_SIGNATURES=true
-SMS_ENABLED=true
-WHATSAPP_ENABLED=true
-SMS_DEFAULT_COUNTRY_CODE=+34
-WHATSAPP_DEFAULT_COUNTRY_CODE=+34
-
-RESTAURANT_NAME=Alchi Burger
-ASSISTANT_NAME=Alchi
-RESTAURANT_CONTACT_EMAIL=admin@alchify.co
-RESERVATION_DURATION_HOURS=1
-MAX_PARTY_SIZE=40
-
-AUTH_ACCESS_MINUTES=15
-AUTH_REFRESH_HOURS=12
-AUTH_COOKIE_SECURE=true
-CORS_ALLOWED_ORIGINS=https://app.alchify.co
-VAPID_PUBLIC_KEY=
-VAPID_SUBJECT=mailto:admin@alchify.co
-DEBUG_RESERVAS=false
-LOG_CALL_CONTENT=false
-TRANSFER_TIMEOUT_SECONDS=25
-```
-
-No configurar `GOOGLE_APPLICATION_CREDENTIALS`: el SDK usa la cuenta de
-servicio del runtime. Cloud Run proporciona `PORT` automáticamente.
-
-## 7. Imágenes
-
-Desde `AlchifyBackend`:
-
-```powershell
-docker build -f Dockerfile -t "${Registry}/alchify-backend:$Tag" .
 docker build -f Dockerfile.migrate -t "${Registry}/alchify-migrate:$Tag" .
-docker push "${Registry}/alchify-backend:$Tag"
 docker push "${Registry}/alchify-migrate:$Tag"
-```
-
-## 8. Job de migración
-
-`Dockerfile.migrate` ya ejecuta `alembic upgrade head` y el seed por defecto.
-
-```powershell
-gcloud run jobs deploy $MigrationJob `
+gcloud run jobs update alchify-migrate `
   --image="${Registry}/alchify-migrate:$Tag" `
-  --region=$Region `
-  --service-account=$MigrationSa `
-  --set-cloudsql-instances=$ConnectionName `
-  --set-env-vars="DB_NAME=alchify,DB_USER=alchify,INSTANCE_CONNECTION_NAME=$ConnectionName,INITIAL_APP_USERNAME=alchiburger" `
-  --set-secrets="DB_PASSWORD=alchify-db-password:VERSION,INITIAL_APP_PASSWORD=alchify-initial-app-password:VERSION" `
-  --tasks=1 `
-  --parallelism=1 `
-  --max-retries=0 `
-  --task-timeout=10m
-
-gcloud run jobs execute $MigrationJob --region=$Region --wait
+  --region=$Region
+gcloud run jobs execute alchify-migrate --region=$Region --wait
 ```
 
-No desplegar la revisión web si el Job falla.
-
-## 9. Servicio Cloud Run
-
-Primero se puede desplegar la imagen y completar variables/secretos desde
-`Cloud Run > Edit and deploy new revision > Containers > Variables and secrets`.
+## Servicio por restaurante
 
 ```powershell
+$RestaurantId = "alchi-burger"
+$Service = "alchify-$RestaurantId"
+$Bucket = "alchify-$RestaurantId-assets"
+$DbUser = "alchify_" + $RestaurantId.Replace("-", "_")
+
 gcloud run deploy $Service `
-  --image="${Registry}/alchify-backend:$Tag" `
+  --image=$RuntimeImage `
   --region=$Region `
-  --service-account=$RuntimeSa `
-  --allow-unauthenticated `
+  --service-account="$Service@$ProjectId.iam.gserviceaccount.com" `
   --add-cloudsql-instances=$ConnectionName `
-  --port=8080 `
-  --cpu=1 `
-  --memory=1Gi `
-  --concurrency=4 `
-  --min-instances=0 `
-  --max-instances=3 `
-  --timeout=3600 `
-  --no-use-http2
+  --update-env-vars="APP_ENV=production,RESTAURANT_ID=$RestaurantId,RESTAURANT_ASSETS_BUCKET=$Bucket,DB_NAME=alchify,DB_USER=$DbUser,INSTANCE_CONNECTION_NAME=$ConnectionName,AUTH_COOKIE_SECURE=true,TWILIO_VALIDATE_SIGNATURES=true" `
+  --update-secrets="DB_PASSWORD=${Service}-db-password:1,APP_JWT_SECRET=${Service}-jwt:1,INTERNAL_DISPATCH_SECRET=${Service}-dispatch:1,TWILIO_AUTH_TOKEN=${Service}-twilio-token:1"
 ```
 
-Referencias de secretos del servicio:
+Usar una cuenta de servicio y usuario PostgreSQL por restaurante. Conceder
+Storage Object Viewer solo sobre su bucket y Secret Accessor solo sobre sus
+secretos. No configurar `GOOGLE_APPLICATION_CREDENTIALS` en Cloud Run.
 
-```text
-DB_PASSWORD=alchify-db-password:VERSION
-APP_JWT_SECRET=alchify-app-jwt-secret:VERSION
-INTERNAL_DISPATCH_SECRET=alchify-internal-dispatch-secret:VERSION
-TWILIO_AUTH_TOKEN=alchify-twilio-auth-token:VERSION
-TWILIO_TRANSFER_PHONE_NUMBER=alchify-transfer-phone-number:VERSION
-VAPID_PRIVATE_KEY=alchify-vapid-private-key:VERSION
-EXPO_ACCESS_TOKEN=alchify-expo-access-token:VERSION
-```
+`TWILIO_VALIDATE_SIGNATURES` vale `true` por defecto en producción, pero puede
+establecerse explícitamente a `false` para desbloquear una integración mientras
+se corrige la URL pública de Twilio. Con ese valor los webhooks no autentican su
+origen y deben tratarse como una excepción temporal.
 
-Omitir los secretos de funciones no utilizadas. La validación de producción
-impide arrancar con JWT/dispatcher locales, cookies inseguras, firmas Twilio
-desactivadas o credenciales obligatorias ausentes.
+Después del despliegue comprobar `/health/live`, `/health/ready`, login, una
+reserva y una llamada real antes de migrar todo el tráfico.
 
-Configurar checks desde la consola:
-
-- startup HTTP: `/health/ready`, timeout 3 s, periodo 5 s;
-- liveness HTTP: `/health/live`;
-- readiness HTTP: `/health/ready`, si la función está disponible en la región.
-
-Una instancia puede abrir hasta `DB_POOL_SIZE + DB_MAX_OVERFLOW` conexiones. Con
-los valores anteriores y tres instancias, el máximo teórico del servicio es 21,
-más migraciones y administración.
-
-## 10. Twilio y clientes
-
-Obtener la URL:
-
-```powershell
-$ServiceUrl = gcloud run services describe $Service `
-  --region=$Region `
-  --format="value(status.url)"
-```
-
-En Twilio configurar mediante POST:
-
-- Voice webhook: `$ServiceUrl/voice`
-- WhatsApp incoming message: `$ServiceUrl/whatsapp/reply`
-
-El backend valida `X-Twilio-Signature`, incluido el handshake de `/media`.
-
-Actualizar el frontend:
-
-```text
-EXPO_PUBLIC_API_URL=https://URL-DEL-SERVICIO
-```
-
-La URL debe aparecer exactamente en `CORS_ALLOWED_ORIGINS` y producción debe
-usar `AUTH_COOKIE_SECURE=true`.
-
-El domain mapping directo de Cloud Run no está disponible en todas las regiones.
-Para `api.alchify.co` desde Madrid se puede usar inicialmente `run.app` o añadir
-después un balanceador HTTPS externo con serverless NEG y certificado gestionado.
-
-## 11. Verificación y cambios posteriores
-
-```powershell
-Invoke-RestMethod "$ServiceUrl/health/live"
-Invoke-RestMethod "$ServiceUrl/health/ready"
-gcloud run services logs read $Service --region=$Region --limit=100
-```
-
-Para cambiar una variable normal sin reconstruir la imagen:
-
-```powershell
-gcloud run services update $Service `
-  --region=$Region `
-  --update-env-vars="GEMINI_LIVE_VOICE=Umbriel,MESSAGE_CHANNEL=whatsapp"
-```
-
-Para cambiar un secreto, crear una nueva versión y actualizar la referencia:
-
-```powershell
-gcloud run services update $Service `
-  --region=$Region `
-  --update-secrets="TWILIO_AUTH_TOKEN=alchify-twilio-auth-token:NUEVA_VERSION"
-```
-
-Cada cambio crea una revisión de Cloud Run, pero no reconstruye la imagen.
-Carta, horario, audios, mesas, ubicaciones y código sí requieren una imagen
-nueva; los cambios de mesas/ubicaciones requieren además ejecutar el Job.
+Consulta [multi-restaurant.md](multi-restaurant.md) para onboarding y rollback.

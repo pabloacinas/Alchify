@@ -1,4 +1,4 @@
-"""Módulo de voz de Alchi Burger: interacción en tiempo real mediante Gemini Live."""
+"""Interacción de voz en tiempo real mediante Gemini Live."""
 
 __all__ = ["iniciar_bucle_voz_live"]
 

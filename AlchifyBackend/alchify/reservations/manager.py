@@ -9,8 +9,12 @@ from alchify.llm.chat import generar_respuesta
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import fecha_es_abierta, hora_en_horario_cocina
-from restaurant.schedule import closed_days_text
-from restaurant.config import LOCATIONS, RESERVATION_FAREWELL
+from alchify.restaurant.schedule import closed_days_text
+from alchify.restaurant.runtime import get_restaurant_config
+
+
+def _locations():
+    return get_restaurant_config().locations
 
 
 class GestorReservas:
@@ -49,7 +53,12 @@ class GestorReservas:
         """
         Valida si una hora está dentro de los turnos configurados de comida o cena.
         """
-        return hora_en_horario_cocina(hora_str)
+        fecha = self.datos.get("fecha") if hasattr(self, "datos") else None
+        try:
+            fecha = datetime.strptime(fecha, "%d/%m/%Y").date() if fecha else None
+        except (TypeError, ValueError):
+            fecha = None
+        return hora_en_horario_cocina(hora_str, fecha)
 
     def es_fecha_valida(self, fecha_str):
         """
@@ -208,7 +217,7 @@ class GestorReservas:
                     telefono=self.datos["telefono"],
                     codigo_confirmacion=codigo_confirmacion,
                     ubicacion=next(
-                        (ubicacion["nombre"] for ubicacion in LOCATIONS if ubicacion["id"] == self.datos["ubicacion"]),
+                        (ubicacion["nombre"] for ubicacion in _locations() if ubicacion["id"] == self.datos["ubicacion"]),
                         self.datos["ubicacion"],
                     ),
                 )
@@ -221,7 +230,7 @@ class GestorReservas:
                     f"Reserva confirmada con éxito para {self.datos['personas']} personas el {self.datos['fecha']} "
                     f"a las {self.datos['hora']}, a nombre de {self.datos['nombre']}. "
                     f"Te hemos enviado un comprobante por {msg_envio} con el código {codigo_confirmacion}. "
-                    + RESERVATION_FAREWELL
+                    + get_restaurant_config().reservation_farewell
                 )
                 self.reset()
                 self.ultimo_codigo_confirmacion = codigo_confirmacion
@@ -447,7 +456,7 @@ class GestorReservas:
                         ubicacion=next(
                             (
                                 ubicacion["nombre"]
-                                for ubicacion in LOCATIONS
+                                for ubicacion in _locations()
                                 if ubicacion["id"] == self.reserva_mc.get("ubicacion_id")
                             ),
                             self.reserva_mc.get("ubicacion_id", ""),
@@ -559,7 +568,7 @@ Devuelve SOLO un JSON válido con este esquema:
   "fecha": "dd/mm/yyyy" o null,
   "hora": "HH:MM" o null,
   "personas": numero o null,
-  "ubicacion": "comedor" o "terraza" o null,
+  "ubicacion": una de las ubicaciones configuradas o null,
   "nombre": "texto" o null,
   "telefono": "9 digitos" o null
 }}
@@ -1158,14 +1167,14 @@ Mensaje del cliente:
             return None
         
         ubi_limpio = ubicacion.lower().strip()
-        for ub in LOCATIONS:
+        for ub in _locations():
             if ub["id"] == ubi_limpio or ub["nombre"].lower() == ubi_limpio:
                 return ub["id"]
         return None
 
     def _extraer_ubicacion_regex(self, msg, estado_actual):
         msg_lower = msg.lower()
-        for ub in LOCATIONS:
+        for ub in _locations():
             nombre = ub["nombre"].lower()
             if re.search(rf"\b{re.escape(nombre)}\b", msg_lower):
                 if self.datos["ubicacion"] != ub["id"]:
@@ -1307,7 +1316,7 @@ Mensaje del cliente:
             
             # Buscar alternativas cross-ubicacion primero
             otras_mesas = []
-            otras_ubicaciones = [u for u in LOCATIONS if u["id"] != self.datos["ubicacion"]]
+            otras_ubicaciones = [u for u in _locations() if u["id"] != self.datos["ubicacion"]]
             for u in otras_ubicaciones:
                 otras_mesas_ub = self.servicio.encontrar_combinacion_mesas_disponibles(
                     self.servicio.normalizar_fecha(self.datos["fecha"]),
@@ -1339,7 +1348,7 @@ Mensaje del cliente:
             return "¿Para cuántas personas sería la reserva?"
 
         if self.estado == "PIDIENDO_UBICACION":
-            opciones = " o ".join([u["nombre"] for u in LOCATIONS])
+            opciones = " o ".join([u["nombre"] for u in _locations()])
             return f"¿Dónde prefieres sentarte? Tenemos {opciones}."
 
         if self.estado == "PIDIENDO_NOMBRE":
@@ -1349,7 +1358,7 @@ Mensaje del cliente:
             return "¿Me facilitas un teléfono de contacto?"
 
         if self.estado == "CONFIRMANDO_DATOS":
-            nombre_ubicacion = next((u["nombre"] for u in LOCATIONS if u["id"] == self.datos["ubicacion"]), self.datos["ubicacion"])
+            nombre_ubicacion = next((u["nombre"] for u in _locations() if u["id"] == self.datos["ubicacion"]), self.datos["ubicacion"])
             return (
                 f"Por favor, revisa tus datos:\n"
                 f"- Fecha: {self.datos['fecha']}\n"

@@ -4,7 +4,8 @@ cd C:\Users\Usuario\Desktop\AsistenteIA\Restaurantes\AlchiBurger\AlchifyBackend
 $ProjectId = "alchify"
 $Region = "europe-southwest1"
 $Repository = "alchify"
-$Service = "alchify-backend"
+$Service = "alchify-alchi-burger"
+$RestaurantId = "alchi-burger"
 $MigrationJob = "alchify-migrate"
 $Tag = "v$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 $Registry = "${Region}-docker.pkg.dev/$ProjectId/$Repository"
@@ -16,6 +17,7 @@ docker push "${Registry}/alchify-backend:$Tag"
 
 gcloud run deploy $Service `
   --image="${Registry}/alchify-backend:$Tag" `
+  --update-env-vars="RESTAURANT_ID=$RestaurantId,RESTAURANT_ASSETS_BUCKET=alchify-${RestaurantId}-assets" `
   --region=$Region
 
 #Actualizar base de datos y aplicar migracion

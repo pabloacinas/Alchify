@@ -17,9 +17,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copiar únicamente el runtime y los recursos del restaurante.
+# Copiar únicamente el runtime genérico.
 COPY alchify ./alchify
-COPY restaurant ./restaurant
 COPY scripts/generate_vapid_keys.py ./scripts/generate_vapid_keys.py
 
 # Cambiar permisos y cambiar al usuario no root

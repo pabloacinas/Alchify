@@ -2,9 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
-    # Mantiene la presentación de TIMESTAMPTZ en la hora configurada del restaurante.
-    # PostgreSQL sigue almacenando internamente los instantes en UTC.
-    command: ["postgres", "-c", "timezone=${RESTAURANT_TIMEZONE:-Europe/Madrid}"]
+    command: ["postgres", "-c", "timezone=UTC"]
     environment:
       POSTGRES_DB: alchify
       POSTGRES_USER: alchify
@@ -24,11 +22,9 @@ services:
       context: .
       dockerfile: Dockerfile.migrate
     restart: "no"
-    command: sh -c "alembic upgrade head && python -m alchify.database.seed"
+    command: alembic upgrade head
     environment:
       DATABASE_URL: ${BACKEND_DATABASE_URL:-postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify}
-      INITIAL_APP_USERNAME: ${INITIAL_APP_USERNAME:-alchiburger}
-      INITIAL_APP_PASSWORD: ${INITIAL_APP_PASSWORD:-alchiburger}
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,7 +37,9 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: ${BACKEND_DATABASE_URL:-postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify}
-      RESTAURANT_TIMEZONE: ${RESTAURANT_TIMEZONE:-Europe/Madrid}
+      RESTAURANT_ID: ${RESTAURANT_ID:-alchi-burger}
+      RESTAURANT_ASSETS_BUCKET: ${RESTAURANT_ASSETS_BUCKET:-}
+      RESTAURANT_ASSETS_DIR: ${RESTAURANT_ASSETS_DIR:-}
       PORT: 8080
       GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
       GCP_LOCATION: ${GCP_LOCATION:-europe-southwest1}
@@ -66,17 +64,6 @@ services:
       WHATSAPP_DEFAULT_COUNTRY_CODE: ${WHATSAPP_DEFAULT_COUNTRY_CODE:-+34}
       DEBUG_RESERVAS: ${DEBUG_RESERVAS:-true}
       LOG_CALL_CONTENT: ${LOG_CALL_CONTENT:-true}
-      RESTAURANT_NAME: ${RESTAURANT_NAME:-Alchi Burger}
-      ASSISTANT_NAME: ${ASSISTANT_NAME:-Alchi}
-      RESTAURANT_CONTACT_EMAIL: ${RESTAURANT_CONTACT_EMAIL:-admin@alchify.co}
-      RESERVATION_DURATION_HOURS: ${RESERVATION_DURATION_HOURS:-1}
-      MAX_PARTY_SIZE: ${MAX_PARTY_SIZE:-40}
-      INITIAL_GREETING: ${INITIAL_GREETING:-}
-      RESERVATION_FAREWELL: ${RESERVATION_FAREWELL:-}
-      PHONE_RESERVATION_FAREWELL: ${PHONE_RESERVATION_FAREWELL:-}
-      SMS_RESERVATION_TEMPLATE: ${SMS_RESERVATION_TEMPLATE:-}
-      SMS_CANCELLATION_MESSAGE: ${SMS_CANCELLATION_MESSAGE:-}
-      WHATSAPP_RESERVATION_TEMPLATE: ${WHATSAPP_RESERVATION_TEMPLATE:-}
       APP_JWT_SECRET: ${APP_JWT_SECRET:-alchify-local-jwt-secret-change-me}
       AUTH_ACCESS_MINUTES: ${AUTH_ACCESS_MINUTES:-15}
       AUTH_REFRESH_HOURS: ${AUTH_REFRESH_HOURS:-12}

@@ -1,0 +1,277 @@
+"""Carga coherente de la configuración de un restaurante desde BD y Storage."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import string
+import threading
+from contextlib import nullcontext
+from dataclasses import dataclass
+from datetime import date, time
+from pathlib import Path
+from typing import Callable
+
+from pypdf import PdfReader
+from sqlalchemy import select
+
+from alchify.config import Config
+from alchify.database.engine import get_db_session
+from alchify.database.models import (
+    Mesa,
+    Restaurant,
+    RestaurantResource,
+    RestaurantScheduleException,
+    RestaurantSchedulePeriod,
+    Ubicacion,
+)
+
+
+PROMPT_FIELDS = frozenset({
+    "restaurant_name", "assistant_name", "current_datetime", "weekday",
+    "locations", "schedule_context", "documents_context", "specific_instructions",
+})
+
+
+class RestaurantRuntimeError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class SchedulePeriod:
+    weekday: int
+    period_type: str
+    start_time: time
+    end_time: time
+
+
+@dataclass(frozen=True)
+class ScheduleException:
+    service_date: date
+    period_type: str
+    closed: bool
+    start_time: time | None
+    end_time: time | None
+
+
+@dataclass(frozen=True)
+class RestaurantRuntimeConfig:
+    restaurant_id: str
+    name: str
+    assistant_name: str
+    timezone: str
+    language: str
+    reservation_duration_minutes: int
+    max_party_size: int
+    contact_email: str
+    initial_greeting: str
+    reservation_farewell: str
+    phone_reservation_farewell: str
+    sms_reservation_template: str
+    sms_cancellation_message: str
+    whatsapp_reservation_template: str
+    locations: tuple[dict, ...]
+    tables: tuple[dict, ...]
+    schedule_periods: tuple[SchedulePeriod, ...]
+    schedule_exceptions: tuple[ScheduleException, ...]
+    system_prompt_template: str
+    specific_instructions: str
+    documents_context: str
+    greeting_wav: bytes
+
+
+_runtime: RestaurantRuntimeConfig | None = None
+_lock = threading.Lock()
+
+
+def _download_from_gcs(bucket_name: str, object_path: str) -> bytes:
+    try:
+        from google.cloud import storage
+    except ImportError as error:
+        raise RestaurantRuntimeError("google-cloud-storage no está instalado") from error
+    return storage.Client().bucket(bucket_name).blob(object_path).download_as_bytes()
+
+
+def _resource_reader() -> Callable[[str], bytes]:
+    local_dir = Config.RESTAURANT_ASSETS_DIR
+    if local_dir:
+        root = Path(local_dir).resolve()
+
+        def read_local(object_path: str) -> bytes:
+            target = (root / object_path).resolve()
+            if root not in target.parents:
+                raise RestaurantRuntimeError(f"Ruta de recurso no válida: {object_path}")
+            return target.read_bytes()
+        return read_local
+    if not Config.RESTAURANT_ASSETS_BUCKET:
+        raise RestaurantRuntimeError("RESTAURANT_ASSETS_BUCKET no está configurado")
+    return lambda object_path: _download_from_gcs(Config.RESTAURANT_ASSETS_BUCKET, object_path)
+
+
+def _text_from_resource(raw: bytes, object_path: str, content_type: str | None) -> str:
+    kind = (content_type or "").lower()
+    if object_path.lower().endswith(".pdf") or kind == "application/pdf":
+        try:
+            return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(raw)).pages).strip()
+        except Exception as error:
+            raise RestaurantRuntimeError(f"PDF ilegible: {object_path}") from error
+    try:
+        return raw.decode("utf-8").strip()
+    except UnicodeDecodeError as error:
+        raise RestaurantRuntimeError(f"Recurso de texto no UTF-8: {object_path}") from error
+
+
+def _validate_prompt(template: str) -> None:
+    if not template:
+        raise RestaurantRuntimeError("El prompt principal está vacío")
+    fields = {
+        field_name
+        for _, field_name, _, _ in string.Formatter().parse(template)
+        if field_name
+    }
+    unknown = fields - PROMPT_FIELDS
+    if unknown:
+        raise RestaurantRuntimeError("Placeholders de prompt desconocidos: " + ", ".join(sorted(unknown)))
+
+
+def _validate_wav(raw: bytes) -> None:
+    import wave
+    try:
+        with wave.open(io.BytesIO(raw), "rb") as wav:
+            if wav.getnchannels() not in (1, 2) or wav.getsampwidth() not in (1, 2, 3, 4):
+                raise RestaurantRuntimeError("Formato WAV de saludo no compatible")
+            if wav.getnframes() <= 0:
+                raise RestaurantRuntimeError("El WAV de saludo está vacío")
+    except RestaurantRuntimeError:
+        raise
+    except Exception as error:
+        raise RestaurantRuntimeError("El saludo no es un WAV válido") from error
+
+
+def load_restaurant_config(
+    *,
+    resource_reader: Callable[[str], bytes] | None = None,
+    session_context=None,
+) -> RestaurantRuntimeConfig:
+    """Carga y valida una instantánea; no publica estado parcial si falla."""
+
+    restaurant_id = Config.RESTAURANT_ID
+    context = nullcontext(session_context) if session_context is not None else get_db_session()
+    with context as session:
+        session.info["restaurant_id"] = restaurant_id
+        restaurant = session.execute(
+            select(Restaurant).where(Restaurant.id == restaurant_id)
+        ).scalar_one_or_none()
+        if restaurant is None:
+            raise RestaurantRuntimeError(f"Restaurante no encontrado: {restaurant_id}")
+        if not restaurant.active:
+            raise RestaurantRuntimeError(f"Restaurante inactivo: {restaurant_id}")
+        locations = session.execute(
+            select(Ubicacion).where(Ubicacion.restaurant_id == restaurant_id).order_by(Ubicacion.id)
+        ).scalars().all()
+        tables = session.execute(
+            select(Mesa).where(Mesa.restaurant_id == restaurant_id).order_by(Mesa.id)
+        ).scalars().all()
+        periods = session.execute(
+            select(RestaurantSchedulePeriod)
+            .where(RestaurantSchedulePeriod.restaurant_id == restaurant_id)
+            .order_by(RestaurantSchedulePeriod.weekday, RestaurantSchedulePeriod.period_type, RestaurantSchedulePeriod.start_time)
+        ).scalars().all()
+        exceptions = session.execute(
+            select(RestaurantScheduleException)
+            .where(RestaurantScheduleException.restaurant_id == restaurant_id)
+            .order_by(RestaurantScheduleException.service_date, RestaurantScheduleException.period_type, RestaurantScheduleException.start_time)
+        ).scalars().all()
+        resources = session.execute(
+            select(RestaurantResource)
+            .where(RestaurantResource.restaurant_id == restaurant_id, RestaurantResource.enabled.is_(True))
+            .order_by(RestaurantResource.sort_order, RestaurantResource.id)
+        ).scalars().all()
+
+        scalar_values = {
+            key: getattr(restaurant, key)
+            for key in (
+                "name", "assistant_name", "timezone", "language",
+                "reservation_duration_minutes", "max_party_size", "contact_email",
+                "initial_greeting", "reservation_farewell", "phone_reservation_farewell",
+                "sms_reservation_template", "sms_cancellation_message",
+                "whatsapp_reservation_template",
+            )
+        }
+
+    if not locations or not tables:
+        raise RestaurantRuntimeError("El restaurante debe tener ubicaciones y mesas configuradas")
+    if not any(period.period_type == "kitchen" for period in periods):
+        raise RestaurantRuntimeError("El restaurante no tiene horario de cocina")
+
+    reader = resource_reader or _resource_reader()
+    loaded: dict[str, list[tuple[RestaurantResource, bytes]]] = {}
+    for resource in resources:
+        try:
+            raw = reader(resource.object_path)
+        except Exception as error:
+            if resource.required:
+                raise RestaurantRuntimeError(f"No se pudo cargar el recurso obligatorio {resource.object_path}") from error
+            continue
+        if resource.sha256 and hashlib.sha256(raw).hexdigest().lower() != resource.sha256.lower():
+            raise RestaurantRuntimeError(f"Checksum incorrecto: {resource.object_path}")
+        loaded.setdefault(resource.resource_type, []).append((resource, raw))
+
+    prompts = loaded.get("system_prompt", [])
+    greetings = loaded.get("greeting_audio", [])
+    if len(prompts) != 1:
+        raise RestaurantRuntimeError("Debe existir exactamente un prompt principal habilitado")
+    if len(greetings) != 1:
+        raise RestaurantRuntimeError("Debe existir exactamente un saludo WAV habilitado")
+    prompt = _text_from_resource(prompts[0][1], prompts[0][0].object_path, prompts[0][0].content_type)
+    _validate_prompt(prompt)
+    greeting = greetings[0][1]
+    _validate_wav(greeting)
+    instructions = "\n\n".join(
+        _text_from_resource(raw, resource.object_path, resource.content_type)
+        for resource, raw in loaded.get("restaurant_instructions", [])
+    )
+    documents = "\n\n".join(
+        _text_from_resource(raw, resource.object_path, resource.content_type)
+        for resource, raw in loaded.get("context_document", [])
+    )
+
+    return RestaurantRuntimeConfig(
+        restaurant_id=restaurant_id,
+        locations=tuple({"id": item.id, "nombre": item.nombre} for item in locations),
+        tables=tuple({"id": item.id, "ubicacion_id": item.ubicacion_id, "capacidad": item.capacidad, "activa": item.activa} for item in tables),
+        schedule_periods=tuple(SchedulePeriod(p.weekday, p.period_type, p.start_time, p.end_time) for p in periods),
+        schedule_exceptions=tuple(ScheduleException(e.service_date, e.period_type, e.closed, e.start_time, e.end_time) for e in exceptions),
+        system_prompt_template=prompt,
+        specific_instructions=instructions,
+        documents_context=documents,
+        greeting_wav=greeting,
+        **scalar_values,
+    )
+
+
+def get_restaurant_config() -> RestaurantRuntimeConfig:
+    if _runtime is None:
+        raise RestaurantRuntimeError("La configuración del restaurante aún no se ha cargado")
+    return _runtime
+
+
+def configure_restaurant(config: RestaurantRuntimeConfig) -> None:
+    global _runtime
+    with _lock:
+        _runtime = config
+        # Compatibilidad temporal para consumidores técnicos que aún leen la
+        # zona desde Config; la fuente autoritativa sigue siendo la BD.
+        Config.RESTAURANT_TIMEZONE = config.timezone
+
+
+def initialize_restaurant_config() -> RestaurantRuntimeConfig:
+    config = load_restaurant_config()
+    configure_restaurant(config)
+    return config
+
+
+def reset_restaurant_config() -> None:
+    global _runtime
+    with _lock:
+        _runtime = None

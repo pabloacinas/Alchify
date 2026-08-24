@@ -11,10 +11,15 @@ from alchify.reservations.validators import (
     validar_fecha_hora_live as _validar_fecha_y_hora,
     validar_personas as _validar_personas,
 )
-from restaurant.config import LOCATIONS
+from alchify.restaurant.runtime import get_restaurant_config
+
+
+def _locations():
+    return get_restaurant_config().locations
 
 def obtener_herramientas_live():
     """Devuelve las herramientas nativas para Gemini Live."""
+    location_names = " o ".join(item["nombre"] for item in _locations())
     declaraciones = [
         types.FunctionDeclaration(
             name="comprobar_disponibilidad",
@@ -32,7 +37,7 @@ def obtener_herramientas_live():
                     "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD (si el cliente la dijo explícitamente; null si falta)"},
                     "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30) (si el cliente la dijo explícitamente; null si falta)"},
                     "personas": {"type": "integer", "description": "Número de personas (si el cliente lo dijo explícitamente; null si falta)"},
-                    "ubicacion": {"type": "string", "description": "Zona del restaurante elegida por el cliente (comedor o terraza) (si el cliente lo dijo explícitamente; null si falta)"}
+                    "ubicacion": {"type": "string", "description": f"Zona elegida por el cliente ({location_names}); null si falta"}
                 }
             }
         ),
@@ -45,7 +50,7 @@ def obtener_herramientas_live():
                     "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD"},
                     "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30)"},
                     "personas": {"type": "integer", "description": "Número de personas"},
-                    "ubicacion": {"type": "string", "description": "Zona del restaurante (comedor o terraza)"},
+                    "ubicacion": {"type": "string", "description": f"Zona del restaurante ({location_names})"},
                     "nombre": {"type": "string", "description": "Nombre de la persona que reserva"},
                     "telefono": {"type": "string", "description": "Teléfono de contacto de 9 dígitos sin spaces"},
                     "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true. ¿Ha confirmado el cliente expresamente que todos los datos (incluido su teléfono) son correctos tras habérselos leído tú en voz alta?"}
@@ -87,7 +92,7 @@ def obtener_herramientas_live():
                     "fecha": {"type": "string", "description": "Nueva fecha en formato YYYY-MM-DD"},
                     "hora": {"type": "string", "description": "Nueva hora en formato HH:MM"},
                     "personas": {"type": "integer", "description": "Nuevo número de personas"},
-                    "ubicacion": {"type": "string", "description": "Nueva zona del restaurante elegida por el cliente (comedor o terraza) opcional"},
+                    "ubicacion": {"type": "string", "description": f"Nueva zona del restaurante ({location_names}), opcional"},
                     "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true únicamente después de que el cliente haya confirmado explícitamente los nuevos datos resumidos."}
                 },
                 "required": ["codigo", "fecha", "hora", "personas", "datos_confirmados"]
@@ -166,7 +171,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             faltantes.append("el número de comensales")
             personas = None
         if not ubicacion or ubicacion.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
-            faltantes.append("la ubicación en el local (comedor o terraza)")
+            faltantes.append("la ubicación en el local (" + " o ".join(u["nombre"].lower() for u in _locations()) + ")")
             ubicacion = None
 
         # La fecha y la hora ya permiten rechazar una reserva pasada. Debe
@@ -210,7 +215,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 return {
                     "estado": "ubicacion_invalida",
                     "reserva_valida": False,
-                    "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS),
+                    "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in _locations()),
                 }
 
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
@@ -252,7 +257,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
                     
         if not ubi_id:
-            return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida o no fue proporcionada. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS)}
+            return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida o no fue proporcionada. Las opciones son: " + ", ".join(u["nombre"] for u in _locations())}
         
         nombre_limpio = str(nombre or "").strip()
         if not nombre_limpio or nombre_limpio.lower() in ["null", "none", "indefinido", "desconocido", "sin nombre", "anónimo", "anonimo", "cliente"]:
@@ -405,7 +410,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             ubicacion_normalizada = normalizar_ubicacion(ubicacion)
             ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
             if ubicacion and not ubi_id:
-                return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in LOCATIONS)}
+                return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in _locations())}
             
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, exclude_reserva_id=reserva_id, ubicacion_id=ubi_id)
             if not mesas:

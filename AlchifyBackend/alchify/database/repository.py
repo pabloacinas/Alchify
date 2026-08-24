@@ -33,7 +33,7 @@ from alchify.database.models import (
     ReservaMesa,
     Ubicacion,
 )
-from restaurant.config import RESERVATION_DURATION_HOURS
+from alchify.restaurant.runtime import get_restaurant_config
 
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,8 @@ class PostgresRepository:
         # La factory se inyecta en tests. En producción se usa el context manager
         # que crea una sesión y hace commit/rollback de forma uniforme.
         self._session_factory = session_factory or get_db_session
-        self._timezone = ZoneInfo(Config.RESTAURANT_TIMEZONE)
+        self.restaurant_id = Config.RESTAURANT_ID
+        self._timezone = ZoneInfo(get_restaurant_config().timezone)
 
     @contextmanager
     def _session_scope(self) -> Iterator[Session]:
@@ -56,12 +57,16 @@ class PostgresRepository:
         # debemos cerrarla al terminar cada operación (ni hacer rollback
         # implícito). El propietario de esa sesión controla su transacción.
         if isinstance(scope, Session):
+            scope.info["restaurant_id"] = self.restaurant_id
             yield scope
         elif hasattr(scope, "__enter__"):
             with scope as session:
+                session.info["restaurant_id"] = self.restaurant_id
                 yield session
         else:
             # Compatibilidad con fixtures que inyectan una Session directamente.
+            if hasattr(scope, "info"):
+                scope.info["restaurant_id"] = self.restaurant_id
             yield scope
 
     @staticmethod
@@ -98,7 +103,7 @@ class PostgresRepository:
         raise ValueError("La fecha debe ser YYYY-MM-DD o DD/MM/YYYY y la hora HH:MM.")
 
     def _a_hora_fin(self, inicio: datetime) -> datetime:
-        return inicio + timedelta(hours=RESERVATION_DURATION_HOURS)
+        return inicio + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
 
     def _crear_evento_notificacion(
         self,
@@ -125,6 +130,7 @@ class PostgresRepository:
             "estado": reserva.estado,
         }
         evento = NotificationEvent(
+            restaurant_id=self.restaurant_id,
             reservation_id=reserva.id,
             event_type=event_type,
             origin=origin,
@@ -135,16 +141,24 @@ class PostgresRepository:
         session.flush()
         suscripciones = session.execute(
             select(PushSubscription)
-            .join(PushSettings, PushSettings.user_id == PushSubscription.user_id)
-            .where(PushSubscription.active.is_(True), PushSettings.enabled.is_(True))
+            .join(PushSettings, and_(
+                PushSettings.restaurant_id == PushSubscription.restaurant_id,
+                PushSettings.user_id == PushSubscription.user_id,
+            ))
+            .where(
+                PushSubscription.restaurant_id == self.restaurant_id,
+                PushSubscription.active.is_(True),
+                PushSettings.enabled.is_(True),
+            )
         ).scalars().all()
         session.add_all(
-            [PushDelivery(event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
+            [PushDelivery(restaurant_id=self.restaurant_id, event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
         )
 
     def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:
-        duracion = RESERVATION_DURATION_HOURS if horas_duracion is None else horas_duracion
-        return inicio + timedelta(hours=duracion)
+        if horas_duracion is not None:
+            return inicio + timedelta(hours=horas_duracion)
+        return inicio + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
 
     def _es_reserva_vigente(self, reserva: Reserva) -> bool:
         inicio = reserva.inicio
@@ -167,7 +181,7 @@ class PostgresRepository:
         with self._session_scope() as session:
             vencidas = session.execute(
                 select(Reserva)
-                .where(Reserva.estado == "confirmada", Reserva.inicio <= instante)
+                .where(Reserva.restaurant_id == self.restaurant_id, Reserva.estado == "confirmada", Reserva.inicio <= instante)
                 .with_for_update()
             ).scalars().all()
 
@@ -179,7 +193,7 @@ class PostgresRepository:
                 reserva.finalizada_en = instante
                 session.execute(
                     update(ReservaMesa)
-                    .where(ReservaMesa.reserva_id == reserva.id)
+                    .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva.id)
                     .values(fin=corte)
                 )
             return len(vencidas)
@@ -195,7 +209,7 @@ class PostgresRepository:
         ubicacion_id: Optional[str] = None,
         bloquear: bool = False,
     ) -> List[Mesa]:
-        query = select(Mesa).where(Mesa.activa.is_(True)).order_by(Mesa.id.asc())
+        query = select(Mesa).where(Mesa.restaurant_id == self.restaurant_id, Mesa.activa.is_(True)).order_by(Mesa.id.asc())
         if ubicacion_id:
             query = query.where(Mesa.ubicacion_id == ubicacion_id)
         if bloquear:
@@ -203,7 +217,7 @@ class PostgresRepository:
 
         mesas_candidatas = session.execute(query).scalars().all()
         ocupadas = select(ReservaMesa.mesa_id).where(
-            and_(ReservaMesa.inicio < fin, ReservaMesa.fin > inicio)
+            and_(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.inicio < fin, ReservaMesa.fin > inicio)
         )
         if exclude_reserva_id is not None:
             ocupadas = ocupadas.where(ReservaMesa.reserva_id != exclude_reserva_id)
@@ -236,7 +250,7 @@ class PostgresRepository:
         ids = list(dict.fromkeys(int(mesa_id) for mesa_id in mesa_ids))
         if not ids:
             return [], "mesas_obligatorias"
-        query = select(Mesa).where(Mesa.id.in_(ids)).order_by(Mesa.id.asc())
+        query = select(Mesa).where(Mesa.restaurant_id == self.restaurant_id, Mesa.id.in_(ids)).order_by(Mesa.id.asc())
         if bloquear:
             query = query.with_for_update()
         mesas = session.execute(query).scalars().all()
@@ -345,6 +359,7 @@ class PostgresRepository:
                             sin_disponibilidad = True
                         else:
                             reserva = Reserva(
+                                restaurant_id=self.restaurant_id,
                                 ubicacion_id=zona,
                                 inicio=inicio,
                                 fin=fin,
@@ -365,6 +380,7 @@ class PostgresRepository:
                             session.add_all(
                                 [
                                     ReservaMesa(
+                                        restaurant_id=self.restaurant_id,
                                         reserva_id=reserva.id,
                                         mesa_id=mesa.id,
                                         inicio=inicio,
@@ -391,9 +407,9 @@ class PostgresRepository:
                     return {"ok": False, "reason": "error_persistencia"}
 
             if colision:
-                if colision in {"uq_mesas_sin_solapamiento", "reservas_codigo_confirmacion_key"}:
+                if colision in {"uq_mesas_sin_solapamiento", "uq_reservas_restaurant_codigo"}:
                     ultima_colision = colision
-                    codigo = None if colision == "reservas_codigo_confirmacion_key" else codigo
+                    codigo = None if colision == "uq_reservas_restaurant_codigo" else codigo
                     continue
                 logger.error("Error de integridad creando reserva: constraint=%s", colision or "desconocida")
                 return {"ok": False, "reason": "error_integridad"}
@@ -518,8 +534,8 @@ class PostgresRepository:
     def _mesas_de_reserva(self, session: Session, reserva_id: int) -> List[Mesa]:
         return session.execute(
             select(Mesa)
-            .join(ReservaMesa, ReservaMesa.mesa_id == Mesa.id)
-            .where(ReservaMesa.reserva_id == reserva_id)
+            .join(ReservaMesa, and_(ReservaMesa.restaurant_id == Mesa.restaurant_id, ReservaMesa.mesa_id == Mesa.id))
+            .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id)
             .order_by(Mesa.id.asc())
         ).scalars().all()
 
@@ -528,8 +544,8 @@ class PostgresRepository:
         with self._session_scope() as session:
             row = session.execute(
                 select(Reserva, Ubicacion)
-                .join(Ubicacion, Ubicacion.id == Reserva.ubicacion_id)
-                .where(Reserva.id == reserva_id)
+                .join(Ubicacion, and_(Ubicacion.restaurant_id == Reserva.restaurant_id, Ubicacion.id == Reserva.ubicacion_id))
+                .where(Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id)
             ).one_or_none()
             if row is None:
                 return None
@@ -552,8 +568,8 @@ class PostgresRepository:
     def _mesas_de_reserva(self, session: Session, reserva_id: int) -> List[Mesa]:
         return session.execute(
             select(Mesa)
-            .join(ReservaMesa, ReservaMesa.mesa_id == Mesa.id)
-            .where(ReservaMesa.reserva_id == reserva_id)
+            .join(ReservaMesa, and_(ReservaMesa.restaurant_id == Mesa.restaurant_id, ReservaMesa.mesa_id == Mesa.id))
+            .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id)
             .order_by(Mesa.id.asc())
         ).scalars().all()
 
@@ -562,8 +578,8 @@ class PostgresRepository:
         with self._session_scope() as session:
             row = session.execute(
                 select(Reserva, Ubicacion)
-                .join(Ubicacion, Ubicacion.id == Reserva.ubicacion_id)
-                .where(Reserva.id == reserva_id)
+                .join(Ubicacion, and_(Ubicacion.restaurant_id == Reserva.restaurant_id, Ubicacion.id == Reserva.ubicacion_id))
+                .where(Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id)
             ).one_or_none()
             if row is None:
                 return None
@@ -588,8 +604,8 @@ class PostgresRepository:
         """Lista reservas ordenadas de forma estable sin bloquear filas."""
         query = (
             select(Reserva, Ubicacion)
-            .join(Ubicacion, Ubicacion.id == Reserva.ubicacion_id)
-            .where(Reserva.inicio >= desde, Reserva.inicio < hasta)
+            .join(Ubicacion, and_(Ubicacion.restaurant_id == Reserva.restaurant_id, Ubicacion.id == Reserva.ubicacion_id))
+            .where(Reserva.restaurant_id == self.restaurant_id, Reserva.inicio >= desde, Reserva.inicio < hasta)
         )
         if estado:
             query = query.where(Reserva.estado == estado)
@@ -625,8 +641,8 @@ class PostgresRepository:
             if reserva_ids:
                 relaciones = session.execute(
                     select(ReservaMesa.reserva_id, Mesa)
-                    .join(Mesa, Mesa.id == ReservaMesa.mesa_id)
-                    .where(ReservaMesa.reserva_id.in_(reserva_ids))
+                    .join(Mesa, and_(Mesa.restaurant_id == ReservaMesa.restaurant_id, Mesa.id == ReservaMesa.mesa_id))
+                    .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id.in_(reserva_ids))
                     .order_by(Mesa.id.asc())
                 ).all()
                 for res_id, mesa in relaciones:
@@ -648,12 +664,17 @@ class PostgresRepository:
 
     def obtener_ubicacion(self, ubicacion_id: str) -> Optional[Dict[str, Any]]:
         with self._session_scope() as session:
-            ubicacion = session.get(Ubicacion, str(ubicacion_id))
+            ubicacion = session.execute(
+                select(Ubicacion).where(
+                    Ubicacion.restaurant_id == self.restaurant_id,
+                    Ubicacion.id == str(ubicacion_id),
+                )
+            ).scalar_one_or_none()
             if ubicacion is None:
                 return None
             mesas = session.execute(
                 select(Mesa)
-                .where(Mesa.ubicacion_id == ubicacion.id, Mesa.activa.is_(True))
+                .where(Mesa.restaurant_id == self.restaurant_id, Mesa.ubicacion_id == ubicacion.id, Mesa.activa.is_(True))
                 .order_by(Mesa.id.asc())
             ).scalars().all()
             return {
@@ -664,10 +685,10 @@ class PostgresRepository:
 
     def listar_ubicaciones(self) -> List[Dict[str, Any]]:
         with self._session_scope() as session:
-            ubicaciones = session.execute(select(Ubicacion).order_by(Ubicacion.id.asc())).scalars().all()
+            ubicaciones = session.execute(select(Ubicacion).where(Ubicacion.restaurant_id == self.restaurant_id).order_by(Ubicacion.id.asc())).scalars().all()
             mesas = session.execute(
                 select(Mesa)
-                .where(Mesa.activa.is_(True))
+                .where(Mesa.restaurant_id == self.restaurant_id, Mesa.activa.is_(True))
                 .order_by(Mesa.ubicacion_id.asc(), Mesa.id.asc())
             ).scalars().all()
             mesas_por_ubicacion: Dict[str, List[Dict[str, Any]]] = {}
@@ -684,7 +705,7 @@ class PostgresRepository:
 
     def listar_mesas(self, *, incluir_inactivas: bool = False) -> List[Dict[str, Any]]:
         with self._session_scope() as session:
-            query = select(Mesa).order_by(Mesa.ubicacion_id.asc(), Mesa.id.asc())
+            query = select(Mesa).where(Mesa.restaurant_id == self.restaurant_id).order_by(Mesa.ubicacion_id.asc(), Mesa.id.asc())
             if not incluir_inactivas:
                 query = query.where(Mesa.activa.is_(True))
             return [self._mesa_to_dict(mesa) for mesa in session.execute(query).scalars().all()]
@@ -701,13 +722,14 @@ class PostgresRepository:
         with self._session_scope() as session:
             mesas = session.execute(
                 select(Mesa)
-                .where(Mesa.ubicacion_id == ubicacion_id)
+                .where(Mesa.restaurant_id == self.restaurant_id, Mesa.ubicacion_id == ubicacion_id)
                 .order_by(Mesa.id.asc())
             ).scalars().all()
             conflictos_query = (
                 select(ReservaMesa, Reserva)
-                .join(Reserva, Reserva.id == ReservaMesa.reserva_id)
+                .join(Reserva, and_(Reserva.restaurant_id == ReservaMesa.restaurant_id, Reserva.id == ReservaMesa.reserva_id))
                 .where(
+                    ReservaMesa.restaurant_id == self.restaurant_id,
                     ReservaMesa.mesa_id.in_([mesa.id for mesa in mesas]),
                     ReservaMesa.inicio < fin,
                     ReservaMesa.fin > inicio,
@@ -749,7 +771,7 @@ class PostgresRepository:
         with self._session_scope() as session:
             reserva = session.execute(
                 select(Reserva).where(
-                    and_(Reserva.codigo_confirmacion == codigo, Reserva.estado == "confirmada")
+                    and_(Reserva.restaurant_id == self.restaurant_id, Reserva.codigo_confirmacion == codigo, Reserva.estado == "confirmada")
                 )
             ).scalar_one_or_none()
             return self._reserva_to_dict(reserva) if reserva and self._es_reserva_vigente(reserva) else None
@@ -760,7 +782,7 @@ class PostgresRepository:
         with self._session_scope() as session:
             reservas = session.execute(
                 select(Reserva)
-                .where(and_(Reserva.nombre.ilike(f"%{nombre.strip()}%"), Reserva.estado == "confirmada"))
+                .where(and_(Reserva.restaurant_id == self.restaurant_id, Reserva.nombre.ilike(f"%{nombre.strip()}%"), Reserva.estado == "confirmada"))
                 .order_by(Reserva.inicio.asc())
             ).scalars().all()
             return [self._reserva_to_dict(reserva) for reserva in reservas if self._es_reserva_vigente(reserva)]
@@ -774,6 +796,7 @@ class PostgresRepository:
                 select(Reserva)
                 .where(
                     and_(
+                        Reserva.restaurant_id == self.restaurant_id,
                         Reserva.telefono_normalizado == telefono_normalizado,
                         Reserva.estado == "confirmada",
                     )
@@ -788,7 +811,7 @@ class PostgresRepository:
     def cancelar_reserva(self, reserva_id: int, *, origen: str = "asistente_textual") -> str:
         with self._session_scope() as session:
             reserva = session.execute(
-                select(Reserva).where(Reserva.id == reserva_id).with_for_update()
+                select(Reserva).where(Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id).with_for_update()
             ).scalar_one_or_none()
             if reserva is None:
                 return "no_encontrada"
@@ -803,13 +826,13 @@ class PostgresRepository:
                 origin=origen,
                 mesas=mesas,
             )
-            session.execute(delete(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id))
+            session.execute(delete(ReservaMesa).where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id))
             return "cancelada"
 
     def finalizar_reserva(self, reserva_id: int, finalizada_en: datetime) -> str:
         with self._session_scope() as session:
             reserva = session.execute(
-                select(Reserva).where(Reserva.id == reserva_id).with_for_update()
+                select(Reserva).where(Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id).with_for_update()
             ).scalar_one_or_none()
             if reserva is None:
                 return "no_encontrada"
@@ -827,7 +850,7 @@ class PostgresRepository:
             reserva.finalizada_en = instante
             session.execute(
                 update(ReservaMesa)
-                .where(ReservaMesa.reserva_id == reserva_id)
+                .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id)
                 .values(fin=corte)
             )
             return "finalizada"
@@ -868,7 +891,7 @@ class PostgresRepository:
                 try:
                     with session.begin_nested():
                         reserva = session.execute(
-                            select(Reserva).where(Reserva.id == reserva_id).with_for_update()
+                            select(Reserva).where(Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id).with_for_update()
                         ).scalar_one_or_none()
                         if reserva is None or reserva.estado != "confirmada":
                             return {"ok": False, "reason": "no_encontrada"}
@@ -904,10 +927,10 @@ class PostgresRepository:
                             reserva.telefono_normalizado = self._normalizar_telefono(telefono)
                         reserva.modo_asignacion = modo_asignacion
                         reserva.codigo_confirmacion = codigo_intento
-                        session.execute(delete(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id))
+                        session.execute(delete(ReservaMesa).where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id))
                         session.add_all(
                             [
-                                ReservaMesa(reserva_id=reserva_id, mesa_id=mesa.id, inicio=inicio, fin=fin)
+                                ReservaMesa(restaurant_id=self.restaurant_id, reserva_id=reserva_id, mesa_id=mesa.id, inicio=inicio, fin=fin)
                                 for mesa in mesas
                             ]
                         )
@@ -928,9 +951,9 @@ class PostgresRepository:
                     return {"ok": False, "reason": "error_persistencia"}
 
             if colision:
-                if colision in {"uq_mesas_sin_solapamiento", "reservas_codigo_confirmacion_key"}:
+                if colision in {"uq_mesas_sin_solapamiento", "uq_reservas_restaurant_codigo"}:
                     ultima_colision = colision
-                    codigo = None if colision == "reservas_codigo_confirmacion_key" else codigo
+                    codigo = None if colision == "uq_reservas_restaurant_codigo" else codigo
                     continue
                 logger.error("Error de integridad modificando reserva: constraint=%s", colision or "desconocida")
                 return {"ok": False, "reason": "error_integridad"}

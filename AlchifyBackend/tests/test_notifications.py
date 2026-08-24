@@ -12,7 +12,7 @@ from alchify.database.repository import PostgresRepository
 from alchify.notifications.push import PushResult
 from alchify.notifications.service import NotificationService
 from alchify.telephony.server import app
-from restaurant.schedule import load_schedule
+from alchify.restaurant.runtime import get_restaurant_config
 
 
 @pytest.fixture
@@ -29,10 +29,10 @@ def client(db_session):
 
 def _future_open() -> tuple[str, str, datetime]:
     now = datetime.now(ZoneInfo("Europe/Madrid"))
-    schedule = load_schedule()
+    open_days = {item.weekday for item in get_restaurant_config().schedule_periods if item.period_type == "kitchen"}
     for offset in range(2, 30):
         day = (now + timedelta(days=offset)).date()
-        if day.weekday() not in schedule.closed_weekdays:
+        if day.weekday() in open_days:
             hour = schedule.kitchen_periods[-1][0]
             return day.isoformat(), hour, datetime.fromisoformat(f"{day.isoformat()}T{hour}:00").replace(
                 tzinfo=ZoneInfo("Europe/Madrid")

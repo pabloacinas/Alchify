@@ -5,6 +5,7 @@ import asyncio
 from alchify.config import Config
 from alchify.reservations import GestorReservas
 from alchify.voice.local_audio import MicrofonoStream, ReproductorPCM
+from alchify.restaurant.runtime import get_restaurant_config
 
 from .client import crear_configuracion_live, obtener_cliente_live
 from .orchestrator import LiveTurnOrchestrator
@@ -113,7 +114,7 @@ def iniciar_bucle_voz_live(
 ):
     """Punto de entrada síncrono para el modo de terminal existente."""
     print("\n" + "=" * 60)
-    print("  ASISTENTE ALCHI - GEMINI LIVE  ")
+    print(f"  ASISTENTE {get_restaurant_config().assistant_name.upper()} - GEMINI LIVE  ")
     print("=" * 60 + "\n")
     try:
         asyncio.run(

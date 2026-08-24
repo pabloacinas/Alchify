@@ -13,10 +13,10 @@ RUN pip install --no-cache-dir -r requirements-migration.txt
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY alchify ./alchify
-COPY restaurant ./restaurant
+COPY scripts/bootstrap_restaurant.py ./scripts/bootstrap_restaurant.py
 
 ENV PYTHONPATH=/app
 RUN chown -R alchify:alchify /app
 USER alchify
 
-CMD ["sh", "-c", "alembic upgrade head && python -m alchify.database.seed"]
+CMD ["alembic", "upgrade", "head"]

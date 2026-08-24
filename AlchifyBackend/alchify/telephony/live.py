@@ -16,7 +16,7 @@ from alchify.voice.live.client import crear_configuracion_live, obtener_cliente_
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 from alchify.voice.live.session import GeminiLiveSession
 from alchify.voice.live.tools import obtener_herramientas_live
-from restaurant.config import INITIAL_GREETING, LOCATIONS, PHONE_RESERVATION_FAREWELL
+from alchify.restaurant.runtime import get_restaurant_config
 
 from .audio import (
     LiveToTwilioAudio,
@@ -76,6 +76,7 @@ class ControladorTelefoniaLive:
         # "colgar" o "transferir" a una persona real.
         self._accion_final = None
         self._transferida_a = None
+        self.restaurant = get_restaurant_config()
 
         self._entrada = asyncio.Queue()
         self._salida = asyncio.Queue()
@@ -90,7 +91,7 @@ class ControladorTelefoniaLive:
         self._silencio_final_pendiente = []
         self._frames_audio_final_enviados = 0
         self._saludo_completado = False
-        # La entrada de Twilio nunca se acumula mientras Alchi está hablando.
+        # La entrada de Twilio nunca se acumula mientras el asistente habla.
         # Se habilita únicamente tras recibir el ``mark`` que confirma que el
         # último audio enviado ya se ha reproducido al cliente.
         self._escuchando_usuario = False
@@ -98,7 +99,7 @@ class ControladorTelefoniaLive:
         self._contador_marcas_escucha = 0
         self._marca_escucha_pendiente = None
         self._mark_enviado = False
-        self._mark_nombre = f"alchi-fin-{stream_sid}"
+        self._mark_nombre = f"assistant-fin-{stream_sid}"
         self._marca_final_enviada_en = None
         self._timeout_cuelgue_task = None
 
@@ -136,7 +137,7 @@ class ControladorTelefoniaLive:
         instrucciones_agente = f"""{system_instruction}
 
 REGLAS ESTRICTAS DE SALUDO INICIAL Y NATURALIDAD CONVERSACIONAL (TELEFONÍA EN VIVO):
-- SALUDO YA EMITIDO POR EL SISTEMA: Al iniciar esta llamada, el sistema telefónico ya le ha reproducido mecánicamente al cliente tu saludo oficial de bienvenida: "{INITIAL_GREETING}". ESA FRASE YA ESTÁ DICHA Y EL CLIENTE LA ACABA DE ESCUCHAR.
+- SALUDO YA EMITIDO POR EL SISTEMA: Al iniciar esta llamada, el sistema telefónico ya le ha reproducido mecánicamente al cliente tu saludo oficial de bienvenida: "{self.restaurant.initial_greeting}". ESA FRASE YA ESTÁ DICHA Y EL CLIENTE LA ACABA DE ESCUCHAR.
 - PROHIBIDO REPETIR EL SALUDO O LA BIENVENIDA: ESTÁ TOTALMENTE PROHIBIDO volver a saludar (no digas "hola", "buenas", "bienvenido", ni derivados) ni repetir introducciones en tus respuestas. Dado que el cliente ya escuchó el saludo de bienvenida, responde directamente yendo al grano de lo que solicita.
 - NATURALIDAD ANTE SALUDOS O INTERRUPCIONES: Si al empezar a hablar el cliente dice simplemente "Hola", "Buenas" o inicia el contacto de saludo, no le respondas saludando de nuevo. Contéstale directamente de forma fresca y muy breve preguntando por el servicio (por ejemplo: "Dime, ¿en qué te puedo ayudar?", "¿Qué querías pedir?", "¿Para qué día y hora deseas la reserva?"). Sé conciso y al grano sin repetir ningún saludo.
 
@@ -147,7 +148,7 @@ FORMATO DE HORA AL HABLAR:
 - Cuando el cliente diga una hora como "a las 9", "a las 10 y media", etc., SIEMPRE interpreta esas horas en el contexto de un restaurante: comidas (de 1 de la tarde a 3 y media) o cenas (de 8 y media a 11 de la noche). Por ejemplo, "a las 9" significa las 21:00 (cena), "a las 2" significa las 14:00 (comida). Nunca interpretes horas de madrugada o mañana temprana.
 
 REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
-1. Pide al cliente la fecha, hora, número de personas y dónde prefiere sentarse ({' o '.join(ubicacion['nombre'] for ubicacion in LOCATIONS)}). ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
+1. Pide al cliente la fecha, hora, número de personas y dónde prefiere sentarse ({' o '.join(ubicacion['nombre'] for ubicacion in self.restaurant.locations)}). ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
 2. En cuanto el usuario diga fecha y hora, invoca INMEDIATAMENTE 'comprobar_disponibilidad', aunque aún falten comensales o ubicación. Interpreta su resultado literalmente: estado='datos_incompletos' NO significa que no haya disponibilidad ni que la cocina esté cerrada; formula exactamente pregunta_cliente y espera. estado='fecha_hora_invalida' significa que la hora solicitada ya ha pasado o no es válida; explica solo ese motivo. Solo estado='sin_disponibilidad' permite decir que no hay mesa. Solo cuando tengas los cuatro datos concretos (fecha, hora, personas y ubicación) la herramienta comprobará las mesas. Si falta algún dato, deja ese campo en null/vacío: ESTÁ PROHIBIDO inventar valores por defecto.
 2.1. Si comprobar_disponibilidad devuelve estado='fecha_invalida', la respuesta contiene fecha_actual, que es el reloj real del restaurante. Si el cliente había pedido "hoy", corrige la fecha a fecha_actual y vuelve a comprobar inmediatamente la misma hora. Nunca digas que la hora ha pasado en este caso.
 3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
@@ -156,7 +157,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 6. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
 7. PASO OBLIGATORIO DE CONFIRMACIÓN DE DATOS: Cuando tengas TODOS los datos reales validados (fecha, hora, personas, ubicación, nombre y teléfono), ANTES de llamar a 'crear_reserva', DEBES REPETIR AL USUARIO TODOS LOS DATOS (incluyendo leer el número de teléfono dígito a dígito) para ver si son correctos. Por ejemplo: "Para confirmar, reserva para [personas] personas el día [fecha] a las [hora] en [ubicación], a nombre de [nombre] con número de teléfono [lee el número de 9 dígitos]. ¿Es correcto?". ES OBLIGATORIO QUE LEAS EL NÚMERO DE TELÉFONO EN VOZ ALTA. ¡ESPERA LA CONFIRMACIÓN AFIRMATIVA DEL CLIENTE!
 7.1. Si el cliente corrige o modifica algún dato durante este paso de confirmación, DEBES volver a repetirle todos los datos actualizados y volver a pedirle su confirmación afirmativa ANTES de continuar.
-8. Cuando el cliente confirme verbalmente que todos los datos son correctos (con un "sí" u otra afirmación clara), invoca la herramienta 'crear_reserva'. NUNCA la invoques si la última respuesta del cliente contenía una corrección de datos en lugar de una confirmación. Tras llamarla y si devuelve éxito, infórmale: "{PHONE_RESERVATION_FAREWELL}". Y despídete para colgar.
+8. Cuando el cliente confirme verbalmente que todos los datos son correctos (con un "sí" u otra afirmación clara), invoca la herramienta 'crear_reserva'. NUNCA la invoques si la última respuesta del cliente contenía una corrección de datos en lugar de una confirmación. Tras llamarla y si devuelve éxito, infórmale: "{self.restaurant.phone_reservation_farewell}". Y despídete para colgar.
 9. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
    - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
    - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídelo si no lo ha dicho) o localízalo primero con 'consultar_reserva'. Antes de ejecutar 'cancelar_reserva', resume fecha, hora, personas y zona de la reserva, pregunta claramente si confirma la cancelación y ESPERA una respuesta afirmativa. Solo entonces invoca la herramienta con datos_confirmados=true. Tras cancelar con éxito, informa del resguardo enviado por el canal de mensajería activo, despídete y cuelga.
@@ -202,7 +203,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             return
         self._vaciar_entrada()
         self._escuchando_usuario = True
-        self.log("[LIVE] Audio de cliente habilitado tras finalizar la locución de Alchi.")
+        self.log("[LIVE] Audio de cliente habilitado tras finalizar la locución del asistente.")
 
     def detener(self):
         if not self.activo:
@@ -216,7 +217,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             if item is _FIN:
                 return
             if not self._escuchando_usuario:
-                # Nunca reenviar audio que haya llegado mientras Alchi hablaba.
+                # Nunca reenviar audio que haya llegado mientras hablaba el asistente.
                 continue
             yield item
 
@@ -373,8 +374,9 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         if final:
             frase = "".join(self._transcripcion_salida).strip()
             if frase:
-                self.log(f"[LIVE] Alchi: {frase!r}")
-                self._registrar_linea_conversacion("Alchi", frase)
+                self.log(f"[LIVE] Asistente: {frase!r}")
+                restaurant = getattr(self, "restaurant", None) or get_restaurant_config()
+                self._registrar_linea_conversacion(restaurant.assistant_name, frase)
             self._transcripcion_salida.clear()
 
     def _on_turn_complete(self):
@@ -407,7 +409,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         self._turno_audio_emitido = False
         self._contador_marcas_escucha += 1
         self._marca_escucha_pendiente = (
-            f"alchi-listen-{self.stream_sid}-{self._contador_marcas_escucha}"
+            f"assistant-listen-{self.stream_sid}-{self._contador_marcas_escucha}"
         )
         self._encolar_frame(_MARCA_REANUDAR_ESCUCHA)
 
@@ -544,7 +546,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 else:
                     self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
                     await session.send_realtime_input(
-                        text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{INITIAL_GREETING}'"
+                        text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{self.restaurant.initial_greeting}'"
                     )
                 
                 await asyncio.gather(

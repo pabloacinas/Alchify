@@ -45,7 +45,10 @@ class AuthService:
         deferred_error: AuthenticationError | None = None
         result: dict | None = None
         with get_db_session() as session:
-            user = session.execute(select(AppUser).where(AppUser.username == username)).scalar_one_or_none()
+            user = session.execute(select(AppUser).where(
+                AppUser.restaurant_id == Config.RESTAURANT_ID,
+                AppUser.username == username,
+            )).scalar_one_or_none()
             if user is None or not user.active:
                 raise AuthenticationError("credenciales_invalidas", "Usuario o contraseña incorrectos.")
             locked_until = user.locked_until
@@ -66,12 +69,13 @@ class AuthService:
                 refresh_token = create_refresh_token()
                 session.add(
                     RefreshSession(
+                        restaurant_id=Config.RESTAURANT_ID,
                         user_id=user.id,
                         token_hash=hash_refresh_token(refresh_token),
                         expires_at=now + timedelta(hours=Config.AUTH_REFRESH_HOURS),
                     )
                 )
-                access_token, expires_in = create_access_token(user_id=user.id, username=user.username)
+                access_token, expires_in = create_access_token(user_id=user.id, username=user.username, restaurant_id=Config.RESTAURANT_ID)
                 result = {
                     "access_token": access_token,
                     "expires_in": expires_in,
@@ -88,7 +92,10 @@ class AuthService:
         token_hash = hash_refresh_token(raw_token)
         with get_db_session() as session:
             refresh_session = session.execute(
-                select(RefreshSession).where(RefreshSession.token_hash == token_hash).with_for_update()
+                select(RefreshSession).where(
+                    RefreshSession.restaurant_id == Config.RESTAURANT_ID,
+                    RefreshSession.token_hash == token_hash,
+                ).with_for_update()
             ).scalar_one_or_none()
             if (
                 refresh_session is None
@@ -105,12 +112,13 @@ class AuthService:
             new_refresh = create_refresh_token()
             session.add(
                 RefreshSession(
+                    restaurant_id=Config.RESTAURANT_ID,
                     user_id=user.id,
                     token_hash=hash_refresh_token(new_refresh),
                     expires_at=now + timedelta(hours=Config.AUTH_REFRESH_HOURS),
                 )
             )
-            access_token, expires_in = create_access_token(user_id=user.id, username=user.username)
+            access_token, expires_in = create_access_token(user_id=user.id, username=user.username, restaurant_id=Config.RESTAURANT_ID)
             return {
                 "access_token": access_token,
                 "expires_in": expires_in,
@@ -124,7 +132,7 @@ class AuthService:
         with get_db_session() as session:
             session.execute(
                 update(RefreshSession)
-                .where(RefreshSession.token_hash == hash_refresh_token(raw_token), RefreshSession.revoked_at.is_(None))
+                .where(RefreshSession.restaurant_id == Config.RESTAURANT_ID, RefreshSession.token_hash == hash_refresh_token(raw_token), RefreshSession.revoked_at.is_(None))
                 .values(revoked_at=datetime.now(timezone.utc))
             )
 
@@ -136,7 +144,7 @@ class AuthService:
             user.password_hash = hash_password(new_password)
             session.execute(
                 update(RefreshSession)
-                .where(RefreshSession.user_id == user_id, RefreshSession.revoked_at.is_(None))
+                .where(RefreshSession.restaurant_id == Config.RESTAURANT_ID, RefreshSession.user_id == user_id, RefreshSession.revoked_at.is_(None))
                 .values(revoked_at=datetime.now(timezone.utc))
             )
 

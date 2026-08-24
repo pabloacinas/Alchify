@@ -21,7 +21,7 @@ def construir_twiml_transferencia(
 ) -> str:
     """Devuelve el TwiML que marca al número del camarero.
 
-    Sin ``anuncio`` no se añade ningún ``<Say>``: Alchi ya se despide con su
+    Sin ``anuncio`` no se añade ningún ``<Say>``: el asistente ya se despide con su
     propia voz antes de que el stream se desconecte, y añadir aquí un aviso
     con la voz de Twilio produciría un mensaje duplicado con otra voz.
     """

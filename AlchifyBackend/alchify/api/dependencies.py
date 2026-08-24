@@ -14,6 +14,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from alchify.auth.security import decode_access_token
+from alchify.config import Config
 from alchify.auth.service import AuthenticationError
 from alchify.database.engine import get_db_session
 from alchify.database.models import AppUser
@@ -42,13 +43,15 @@ def get_user_context(
     try:
         payload = decode_access_token(credentials.credentials)
         user_id = int(payload["sub"])
+        if payload.get("restaurant_id") != Config.RESTAURANT_ID:
+            raise jwt.InvalidTokenError("Restaurante del token no válido")
     except (jwt.InvalidTokenError, KeyError, TypeError, ValueError) as error:
         raise AuthenticationError("sesion_invalida", "La sesión ha caducado.") from error
     with get_db_session() as session:
         user = session.get(AppUser, user_id)
         if user is None or not user.active:
             raise AuthenticationError("sesion_invalida", "La sesión ha caducado.")
-        return UserContext(subject=str(user.id), username=user.username, roles=frozenset({"restaurant"}))
+        return UserContext(restaurant_id=Config.RESTAURANT_ID, subject=str(user.id), username=user.username, roles=frozenset({"restaurant"}))
 
 
 def get_management_service() -> ManagementService:

@@ -1,37 +1,37 @@
 # Operaciones de esquema y configuración física
 
 Alembic es la única autoridad para crear o cambiar el esquema PostgreSQL.
-El servicio web no ejecuta DDL al arrancar y el seed solo sincroniza de forma
-idempotente la configuración versionada de `restaurant/config.py`.
+El servicio web no ejecuta DDL al arrancar. La configuración se aplica de forma
+idempotente desde un manifiesto externo y el seed solo crea el usuario inicial.
 
 ## Zona horaria
 
-El servicio `postgres` de Compose presenta los campos `TIMESTAMPTZ` en
-`RESTAURANT_TIMEZONE` (por defecto, `Europe/Madrid`). Los instantes se guardan
-de forma segura en UTC: una reserva a las 21:30 de Madrid en agosto se verá
-como `21:30:00+02`, no como una hora distinta. Para que el cambio se aplique a
-un contenedor ya creado, se debe recrear el servicio PostgreSQL.
+Cada restaurante guarda su zona IANA en `restaurantes.timezone`. Los instantes
+se persisten como `TIMESTAMPTZ` y las entradas/salidas se convierten usando el
+snapshot runtime, con independencia de la zona del servidor PostgreSQL.
 
 ## Instalación y migración
 
 ```powershell
 alembic upgrade head
+python scripts/bootstrap_restaurant.py manifest.json
 python -m alchify.database.seed
 ```
 
-En Compose y CI/CD estos comandos se ejecutan mediante la imagen `migrate`.
-No se debe ejecutar el Job de migración una vez por cada réplica web.
+En CI/CD la imagen `migrate` ejecuta únicamente Alembic. El bootstrap y el alta
+del usuario son operaciones administrativas separadas. No se ejecuta el Job de
+migración una vez por restaurante ni por réplica web.
 
 ## Cambios futuros de mesas y ubicaciones
 
-- Cambios de nombre o altas de mesas se revisan en `restaurant/config.py` y se
-  aplican mediante el seed idempotente.
+- Cambios de nombre o altas de mesas se realizan en PostgreSQL o reaplicando el
+  manifiesto, sin reconstruir la imagen.
 - Cambios estructurales, eliminación de ubicaciones, cambios de constraints o
   transformaciones que afecten datos se implementan como una nueva revisión
   Alembic revisada y reversible cuando sea posible.
-- El seed no elimina mesas ni ubicaciones existentes, para no romper el
-  historial de reservas. Una baja funcional se representa mediante `activa` o
-  una migración explícita con revisión operativa.
+- El bootstrap no elimina mesas ni ubicaciones existentes, para no romper el
+  historial. Una baja funcional se representa mediante `activa` o una
+  modificación administrativa explícita.
 - Antes de producción se ejecuta la migración en una base restaurada o de
   staging y se verifica `alembic current == alembic heads`.
 

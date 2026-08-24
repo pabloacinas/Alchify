@@ -1,105 +1,59 @@
 # AlchifyBackend
 
-Backend del asistente conversacional para un restaurante. El núcleo reutilizable vive en `alchify/`; la personalización de este repositorio vive en `restaurant/`.
+Backend conversacional multi-restaurante. Una sola imagen se despliega en un
+servicio de Cloud Run distinto por restaurante; cada servicio fija su tenant
+mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
 
-## Estructura
+## Fuentes de configuración
 
-- `alchify/`: LLM, reservas, voz, telefonía y persistencia PostgreSQL.
-- `restaurant/config.py`: nombre, saludo, zonas, límites y textos de marca. El horario operativo se lee de `restaurant/resources/horario.pdf`.
-- `restaurant/resources/`: carta y horario del restaurante.
-- `restaurant/assets/`: audios propios de telefonía.
-- `scripts/`: utilidades y la batería local.
-- `tests/`: pruebas unitarias, integración local y pruebas externas opt-in.
+- PostgreSQL: restaurantes, mensajes, horarios, ubicaciones, mesas y manifiesto de recursos.
+- Cloud Storage: prompt, instrucciones, documentos PDF/Markdown/texto y saludo WAV.
+- Secret Manager: credenciales de PostgreSQL, JWT, Twilio, push y secretos internos.
+- Cloud Run: identidad del restaurante, bucket y configuración técnica no sensible.
 
-## Instalación
+El runtime carga una instantánea completa al arrancar. Si falta una dependencia
+obligatoria, `/health/ready` no queda disponible. Los cambios se activan
+desplegando o reiniciando una revisión.
 
-Desde `AlchifyBackend`:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
-
-Copia `.env.example` como `.env` y completa la configuración local. Las
-variables de entorno tienen prioridad; `private_secrets.py` se admite únicamente
-como compatibilidad local temporal y nunca se incluye en las imágenes Docker.
-
-## Ejecución
+## Desarrollo
 
 ```powershell
-# Chat de texto
-python -m alchify.main --texto
-
-# Voz local con Gemini Live
-python -m alchify.main --voz
-
-# FastAPI/Twilio
-uvicorn alchify.telephony.server:app --port 5050
-```
-
-Para Twilio, expón el puerto con `ngrok http 5050` y configura el webhook de voz hacia `/voice`. El WebSocket de audio está en `/media` y WhatsApp en `/whatsapp/reply`.
-
-## Base de datos y pruebas
-
-La aplicación usa PostgreSQL y Alembic. Para desarrollo, Compose crea la base `alchify`; las pruebas de persistencia usan una base independiente llamada `alchify_test`.
-
-```powershell
-# Arrancar PostgreSQL y crear la base de pruebas una sola vez.
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-dev.txt
+Copy-Item .env.example .env
 docker compose up -d postgres
-docker compose exec postgres createdb -U alchify alchify_test
-
-# Migrar la base de pruebas y ejecutar la batería local.
-$env:TEST_DATABASE_URL = "postgresql+psycopg://alchify:alchify_local@localhost:5432/alchify_test"
-$env:DATABASE_URL = $env:TEST_DATABASE_URL
 alembic upgrade head
-python scripts/run_local_tests.py
-
-# Pruebas Gemini Live, solo bajo demanda.
-$env:RUN_EXTERNAL_TESTS = "1"
-python -m pytest -q tests/test_live_exhaustive_real.py tests/test_integracion.py
 ```
 
-### Stack Docker completo
+Para recursos locales se puede configurar `RESTAURANT_ASSETS_DIR`; producción
+exige `RESTAURANT_ASSETS_BUCKET` y usa Application Default Credentials.
 
-El arranque normal de Compose ejecuta `migrate` como paso finito y solo inicia
-`backend` si Alembic y el seed terminan correctamente. La aplicación queda en
-`http://localhost:8080`.
+El alta de un restaurante se realiza con un manifiesto, sin modificar código:
 
 ```powershell
-docker compose down -v
-docker compose build --no-cache backend migrate
-docker compose up -d
-docker compose ps
-Invoke-WebRequest http://localhost:8080/health/live
-Invoke-WebRequest http://localhost:8080/health/ready
-docker compose logs --no-color backend
+$env:RESTAURANT_ID = "mi-restaurante"
+python scripts/bootstrap_restaurant.py scripts/restaurant.manifest.example.json
+python -m alchify.database.seed
 ```
 
-Para detener el stack sin borrar los datos de PostgreSQL:
+El segundo comando solo crea el usuario inicial indicado por
+`INITIAL_APP_USERNAME` y `INITIAL_APP_PASSWORD`.
+
+## Ejecución y pruebas
 
 ```powershell
-docker compose down
+uvicorn alchify.telephony.server:app --host 0.0.0.0 --port 8080
+python -m pytest -q
 ```
 
-`docker compose down -v` elimina también el volumen local de PostgreSQL y solo
-debe usarse para repetir una instalación limpia.
+Las pruebas PostgreSQL requieren una URL cuyo nombre de base contenga `test` o
+`pytest`:
 
-La preparación para Cloud Run/Cloud SQL, incluyendo el Job independiente de
-migración, límites de pool, secretos, WebSocket y readiness compatible con el
-esquema, está en `docs/cloud-run.md`.
+```powershell
+$env:TEST_DATABASE_URL = "postgresql+psycopg://.../alchify_test"
+python -m pytest -q tests/test_postgresql_migration.py tests/test_multirestaurant.py
+```
 
-Para arrancar el stack local tras reiniciar el ordenador, consulta
-`docs/docker-arranque-local.md`.
-
-La política para cambios futuros del esquema, ubicaciones y mesas está en
-`docs/database-operations.md`.
-
-## Adaptar a otro restaurante
-
-1. Edita `restaurant/config.py`.
-2. Sustituye carta, horario y assets dentro de `restaurant/`.
-3. Configura secretos y Twilio.
-4. Ejecuta las migraciones y la batería local; si procede, las pruebas externas.
-
-No hace falta modificar `alchify/` para cambiar los elementos básicos del restaurante.
+Consulta [multi-restaurant.md](docs/multi-restaurant.md) para migración,
+onboarding, despliegue, seguridad y rollback.

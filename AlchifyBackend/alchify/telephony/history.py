@@ -13,6 +13,7 @@ from typing import Optional
 
 from alchify.database.engine import get_db_session
 from alchify.database.models import Llamada
+from alchify.config import Config
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class ConversationAuditService:
     ) -> int:
         with get_db_session() as session:
             llamada = Llamada(
+                restaurant_id=Config.RESTAURANT_ID,
                 telefono=str(telefono or "desconocido"),
                 call_sid=call_sid or None,
             )
@@ -66,7 +68,7 @@ class ConversationAuditService:
         with get_db_session() as session:
             llamada = (
                 session.query(Llamada)
-                .filter(Llamada.call_sid == call_sid)
+                .filter(Llamada.restaurant_id == Config.RESTAURANT_ID, Llamada.call_sid == call_sid)
                 .order_by(Llamada.id.desc())
                 .first()
             )
@@ -86,7 +88,10 @@ class ConversationAuditService:
         if reserva_id is None and not codigo_limpio:
             return
         with get_db_session() as session:
-            llamada = session.get(Llamada, llamada_id)
+            llamada = session.query(Llamada).filter(
+                Llamada.restaurant_id == Config.RESTAURANT_ID,
+                Llamada.id == llamada_id,
+            ).one_or_none()
             if llamada is not None:
                 if reserva_id is not None:
                     llamada.reserva_id = int(reserva_id)
@@ -106,7 +111,10 @@ class ConversationAuditService:
         call_sid: str | None = None,
     ) -> None:
         with get_db_session() as session:
-            llamada = session.get(Llamada, llamada_id)
+            llamada = session.query(Llamada).filter(
+                Llamada.restaurant_id == Config.RESTAURANT_ID,
+                Llamada.id == llamada_id,
+            ).one_or_none()
             if llamada is None:
                 return
             llamada.finalizada_en = finalizada_en or datetime.now(timezone.utc)

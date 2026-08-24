@@ -1,4 +1,4 @@
-"""Puente entre function calling de Gemini Live y el núcleo síncrono de Alchi."""
+"""Puente entre function calling de Gemini Live y el núcleo síncrono."""
 
 import asyncio
 from collections import OrderedDict

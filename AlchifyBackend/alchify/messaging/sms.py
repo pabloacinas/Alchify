@@ -3,7 +3,7 @@ import re
 import unicodedata
 
 from alchify.config import Config
-from restaurant.config import SMS_CANCELLATION_MESSAGE, SMS_RESERVATION_TEMPLATE
+from alchify.restaurant.runtime import get_restaurant_config
 
 
 def _normalizar_telefono(telefono):
@@ -43,7 +43,7 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
     # dentro de los 160 caracteres de un SMS GSM-7.
     nombre_limpio = _texto_gsm7(nombre)[:32] or "cliente"
     ubicacion_limpia = _texto_gsm7(ubicacion)[:24] or "el restaurante"
-    mensaje = SMS_RESERVATION_TEMPLATE.format(
+    mensaje = get_restaurant_config().sms_reservation_template.format(
         fecha=fecha,
         hora=hora,
         personas=personas,
@@ -55,7 +55,7 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
 
 def _construir_mensaje_cancelada(nombre=None):
     nombre_limpio = _texto_gsm7(nombre)[:32] or "cliente"
-    return _texto_gsm7(SMS_CANCELLATION_MESSAGE.format(nombre=nombre_limpio))[:_SMS_UN_SEGMENTO_GSM7]
+    return _texto_gsm7(get_restaurant_config().sms_cancellation_message.format(nombre=nombre_limpio))[:_SMS_UN_SEGMENTO_GSM7]
 
 
 def _enviar(numero_destino, mensaje):

@@ -2,9 +2,10 @@ import contextlib
 import logging
 from typing import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker, Session
 from alchify.config import Config
+from alchify.database import tenant as _tenant_guards  # registra eventos ORM
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,16 @@ else:
         bind=engine,
     )
 
+    @event.listens_for(SessionLocal, "after_begin")
+    def _set_restaurant_context(session, transaction, connection):
+        """Fija el tenant para los defaults PostgreSQL de identificadores locales."""
+
+        if connection.dialect.name == "postgresql":
+            connection.execute(
+                text("SELECT set_config('app.restaurant_id', :restaurant_id, true)"),
+                {"restaurant_id": Config.RESTAURANT_ID},
+            )
+
 
 @contextlib.contextmanager
 def get_db_session() -> Generator[Session, None, None]:
@@ -40,6 +51,7 @@ def get_db_session() -> Generator[Session, None, None]:
         raise RuntimeError("DATABASE_URL no está configurada.")
 
     session = SessionLocal()
+    session.info["restaurant_id"] = Config.RESTAURANT_ID
     try:
         yield session
         session.commit()

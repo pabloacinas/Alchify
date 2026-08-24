@@ -177,7 +177,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         await controlador._on_output_transcription("Reserva ", False)
         await controlador._on_output_transcription("confirmada.", True)
 
-        controlador.log.assert_called_once_with("[LIVE] Alchi: 'Reserva confirmada.'")
+        controlador.log.assert_called_once_with("[LIVE] Asistente: 'Reserva confirmada.'")
 
     async def test_mark_confirmado_cierra_llamada(self):
         controlador = self.crear_controlador_parcial()
@@ -322,7 +322,7 @@ class TestTelefoniaLiveLogging(unittest.TestCase):
             "2026-07-24_12-00-00",
         )
         logger.info("[LIVE] Usuario: 'quiero reservar'")
-        logger.info("[LIVE] Alchi: '¿Para qué fecha?'")
+        logger.info("[LIVE] Asistente: '¿Para qué fecha?'")
         contenido = telefonia_logger.obtener_log_crudo(logger)
         telefonia_logger.close_call_logger(logger)
 

@@ -12,15 +12,17 @@ from alchify.core.chat import chatear, procesar_turno
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.core.prompts import crear_system_prompt
 from alchify.llm.client import obtener_cliente
+from alchify.restaurant import initialize_restaurant_config
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Asistente Alchi")
+    parser = argparse.ArgumentParser(description="Asistente Alchify")
     parser.add_argument("--voz", action="store_true", help="Modo conversación en tiempo real por voz (Gemini Live para terminal)")
     parser.add_argument("--texto", action="store_true", help="Modo terminal por texto (por defecto)")
     args = parser.parse_args()
 
-    print("\nIniciando Alchi...")
+    initialize_restaurant_config()
+    print("\nIniciando asistente...")
     carta_md, horario_md = cargar_contexto_restaurante()
     if not carta_md:
         print("Error cargando carta.")

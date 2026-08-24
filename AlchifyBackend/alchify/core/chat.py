@@ -4,6 +4,7 @@ from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.llm.chat import generar_respuesta_stream
 from alchify.reservations import GestorReservas
+from alchify.restaurant.runtime import get_restaurant_config
 
 
 def procesar_turno(msg, cliente, carta_md, markdown_horario, gestor, historial, logger=None):
@@ -62,7 +63,8 @@ def procesar_turno(msg, cliente, carta_md, markdown_horario, gestor, historial, 
 def chatear(cliente, carta_md, markdown_horario):
     """Ejecuta el modo texto interactivo."""
     print("\n" + "=" * 60)
-    print("  ASISTENTE ALCHI  ")
+    assistant_name = get_restaurant_config().assistant_name
+    print(f"  ASISTENTE {assistant_name.upper()}  ")
     print("=" * 60 + "\n")
     gestor = GestorReservas(llm_client=cliente)
     historial = []
@@ -75,7 +77,7 @@ def chatear(cliente, carta_md, markdown_horario):
                 break
             if not mensaje:
                 continue
-            print("Alchi: ", end="", flush=True)
+            print(f"{assistant_name}: ", end="", flush=True)
             for chunk in procesar_turno(mensaje, cliente, carta_md, markdown_horario, gestor, historial):
                 print(chunk, end="", flush=True)
             print("\n")

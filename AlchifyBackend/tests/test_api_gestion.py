@@ -12,7 +12,7 @@ from sqlalchemy import select, update
 
 from alchify.database.models import Mesa, Reserva, ReservaMesa
 from alchify.telephony.server import app
-from restaurant.schedule import RestaurantSchedule, load_schedule
+from alchify.restaurant.runtime import SchedulePeriod, configure_restaurant, get_restaurant_config
 
 
 @pytest.fixture
@@ -29,12 +29,18 @@ def client(db_session):
 
 def _fecha_hora_abierta() -> tuple[str, str]:
     ahora = datetime.now(ZoneInfo("Europe/Madrid"))
-    horario = load_schedule()
+    config = get_restaurant_config()
+    open_days = {item.weekday for item in config.schedule_periods if item.period_type == "kitchen"}
     for offset in range(2, 30):
         candidata = (ahora + timedelta(days=offset)).date()
-        if candidata.weekday() in horario.closed_weekdays:
+        if candidata.weekday() not in open_days:
             continue
-        return candidata.isoformat(), horario.kitchen_periods[-1][0]
+        hour = next(
+            item.start_time.strftime("%H:%M")
+            for item in reversed(config.schedule_periods)
+            if item.period_type == "kitchen" and item.weekday == candidata.weekday()
+        )
+        return candidata.isoformat(), hour
     raise AssertionError("No se encontró un día abierto de prueba")
 
 
@@ -335,11 +341,16 @@ def test_api_rechaza_hora_pasada_del_dia_actual(client, db_session, monkeypatch)
     # El día actual del entorno puede ser un día de cierre; para probar
     # específicamente la comparación de hora, se mantiene el horario real y
     # se abre sólo el conjunto de días de la fixture.
-    horario = load_schedule()
-    monkeypatch.setattr(
-        "alchify.reservations.validators.load_schedule",
-        lambda: RestaurantSchedule(frozenset(), horario.kitchen_periods),
-    )
+    from dataclasses import replace
+    config = get_restaurant_config()
+    ranges = [(item.start_time, item.end_time) for item in config.schedule_periods if item.period_type == "kitchen" and item.weekday == 2]
+    configure_restaurant(replace(
+        config,
+        schedule_periods=tuple(
+            SchedulePeriod(day, "kitchen", start, end)
+            for day in range(7) for start, end in ranges
+        ),
+    ))
     ahora = datetime.now(ZoneInfo("Europe/Madrid"))
     response = client.post(
         "/api/v1/reservas",

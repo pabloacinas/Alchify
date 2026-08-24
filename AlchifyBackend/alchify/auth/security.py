@@ -23,13 +23,14 @@ def verify_password(password: str, encoded: str) -> bool:
     return _password_hash.verify(password, encoded)
 
 
-def create_access_token(*, user_id: int, username: str) -> tuple[str, int]:
+def create_access_token(*, user_id: int, username: str, restaurant_id: str | None = None) -> tuple[str, int]:
     now = datetime.now(timezone.utc)
     expires = now + timedelta(minutes=Config.AUTH_ACCESS_MINUTES)
     token = jwt.encode(
         {
             "sub": str(user_id),
             "username": username,
+            "restaurant_id": restaurant_id or Config.RESTAURANT_ID,
             "type": "access",
             "iat": now,
             "exp": expires,

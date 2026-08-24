@@ -11,6 +11,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from alchify.database.engine import get_db_session
+from alchify.config import Config
 from alchify.database.models import (
     NotificationEvent,
     NotificationRead,
@@ -111,8 +112,8 @@ class NotificationService:
                 raise ReservationDomainError("notificacion_no_encontrada", "La notificación no existe.")
             session.execute(
                 insert(NotificationRead)
-                .values(event_id=event_id, user_id=user_id)
-                .on_conflict_do_nothing(index_elements=["event_id", "user_id"])
+                .values(restaurant_id=Config.RESTAURANT_ID, event_id=event_id, user_id=user_id)
+                .on_conflict_do_nothing(index_elements=["restaurant_id", "event_id", "user_id"])
             )
 
     def mark_all_read(self, user_id: int) -> int:
@@ -128,8 +129,8 @@ class NotificationService:
             if event_ids:
                 session.execute(
                     insert(NotificationRead)
-                    .values([{"event_id": event_id, "user_id": user_id} for event_id in event_ids])
-                    .on_conflict_do_nothing(index_elements=["event_id", "user_id"])
+                    .values([{"restaurant_id": Config.RESTAURANT_ID, "event_id": event_id, "user_id": user_id} for event_id in event_ids])
+                    .on_conflict_do_nothing(index_elements=["restaurant_id", "event_id", "user_id"])
                 )
             return len(event_ids)
 
@@ -145,7 +146,7 @@ class NotificationService:
         with get_db_session() as session:
             settings = session.get(PushSettings, user_id)
             if settings is None:
-                settings = PushSettings(user_id=user_id)
+                settings = PushSettings(restaurant_id=Config.RESTAURANT_ID, user_id=user_id)
                 session.add(settings)
             settings.enabled = enabled
             settings.sound = sound
@@ -172,7 +173,7 @@ class NotificationService:
                 )
             ).scalar_one_or_none()
             if subscription is None:
-                subscription = PushSubscription(user_id=user_id, platform=platform, endpoint=endpoint)
+                subscription = PushSubscription(restaurant_id=Config.RESTAURANT_ID, user_id=user_id, platform=platform, endpoint=endpoint)
                 session.add(subscription)
             subscription.platform = platform
             subscription.p256dh = p256dh
@@ -181,7 +182,7 @@ class NotificationService:
             subscription.failure_count = 0
             settings = session.get(PushSettings, user_id)
             if settings is None:
-                session.add(PushSettings(user_id=user_id, enabled=True, sound=True))
+                session.add(PushSettings(restaurant_id=Config.RESTAURANT_ID, user_id=user_id, enabled=True, sound=True))
             else:
                 settings.enabled = True
             session.flush()
