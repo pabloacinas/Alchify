@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
+import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 import { api } from '@/lib/api';
 import { useAuth } from '@/auth/auth-context';
 
@@ -58,6 +58,7 @@ export function AppShell({
   const compact = width < 840;
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const { restaurant } = useAuth();
   const [liveUnread, setLiveUnread] = useState(unread);
 
   useEffect(() => {
@@ -121,7 +122,9 @@ export function AppShell({
             <View style={styles.mobileBrand}>
               <BrandLogo size={26} textVariant="light" />
               <View style={styles.mobileDot} />
-              <Text style={styles.mobileRestaurant}>Alchi Burger</Text>
+              <Text style={styles.mobileRestaurant} numberOfLines={1}>
+                {restaurant.location || restaurant.name}
+              </Text>
             </View>
             {pathname !== '/notificaciones' && displayedUnread > 0 ? (
               <Pressable
@@ -173,7 +176,7 @@ export function AppShell({
 // ==========================================
 
 function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
-  const { user } = useAuth();
+  const { user, restaurant } = useAuth();
   const avatarUri = user?.avatar_base64;
 
   return (
@@ -238,10 +241,10 @@ function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
           )}
           <View style={styles.sidebarAccountInfo}>
             <Text style={styles.sidebarAccountName} numberOfLines={1}>
-              {user?.username ? `@${user.username}` : 'Alchi Burger'}
+              {user?.username ? `@${user.username}` : restaurant.name}
             </Text>
             <Text style={styles.sidebarAccountRole} numberOfLines={1}>
-              Cuenta
+              {restaurant.location || 'Cuenta'}
             </Text>
           </View>
         </Pressable>

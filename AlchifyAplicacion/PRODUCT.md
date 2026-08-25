@@ -8,7 +8,7 @@ adaptive
 
 ## Stack
 
-Expo, React Native, TypeScript and Expo Router. The same source targets web first and later Android and iOS. The web artifact is a static export for `app.alchify.co` and consumes the independent API expected at `api.alchify.co`.
+Expo, React Native, TypeScript and Expo Router. The same source targets web first and later Android and iOS. The web artifact is a static export for `app.alchify.co` and connects to the independent API selected for each restaurant.
 
 ## Users
 
@@ -38,7 +38,8 @@ The app is not a generic booking dashboard: it operates directly on Alchify's li
 - Assistant-created, modified, and cancelled reservations generate persistent in-app events plus push delivery.
 - Push content may show guest name, phone, date, time, party size, location, and tables; confirmation codes stay private inside the authenticated app.
 - Web data is online-only. Reservation or guest data must not be persisted in offline caches.
-- The initial shared account is `alchiburger` with password `alchiburger`; the password is hashed and is not forced to change.
+- Staff only enter the shared username and password for their restaurant; the username selects its dedicated backend internally without exposing a customer list.
+- The authenticated restaurant is remembered to restore its session, and access and refresh tokens are isolated between restaurants.
 - Native push validation is deferred until Android/iOS credentials and builds exist.
 
 ## Brand Commitments

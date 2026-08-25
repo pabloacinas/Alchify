@@ -8,10 +8,10 @@ import { useAuth } from '@/auth/auth-context';
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, Field, PrimaryButton, SectionCard } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
+import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 
 export default function AccountScreen() {
-  const { user, logout, updateUserAvatar } = useAuth();
+  const { user, restaurant, logout, updateUserAvatar } = useAuth();
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -79,8 +79,10 @@ export default function AccountScreen() {
               </View>
             </Pressable>
             <View style={styles.profileInfo}>
-              <Text style={styles.restaurantName}>Alchi Burger</Text>
-              <Text style={styles.profileUsername}>Usuario: @{user?.username || 'alchiburger'}</Text>
+              <Text style={styles.restaurantName}>
+                {restaurant.name}{restaurant.location ? ` · ${restaurant.location}` : ''}
+              </Text>
+              <Text style={styles.profileUsername}>Usuario: @{user?.username || 'sin sesión'}</Text>
             </View>
           </View>
         </SectionCard>

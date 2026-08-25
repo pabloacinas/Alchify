@@ -9,13 +9,9 @@ import type {
   ReservationInput,
   TableAvailability,
 } from '@/types/api';
+import { defaultRestaurant, type RestaurantOption } from '../config/restaurants';
 
-const DEFAULT_API_URL = process.env.NODE_ENV === 'development'
-  ? 'http://localhost:8080'
-  : 'https://api.alchify.co';
-const API_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL).replace(/\/$/, '');
-const IS_NGROK_API = API_URL.includes('.ngrok-free.dev') || API_URL.includes('.ngrok.io');
-const REFRESH_KEY = 'alchify_refresh_token';
+const REFRESH_KEY_PREFIX = 'alchify_refresh_token';
 
 export class ApiError extends Error {
   constructor(
@@ -30,6 +26,29 @@ export class ApiError extends Error {
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+let activeRestaurant = defaultRestaurant;
+let restaurantGeneration = 0;
+
+function refreshKey() {
+  return `${REFRESH_KEY_PREFIX}:${activeRestaurant.id}`;
+}
+
+function apiUrl() {
+  return activeRestaurant.apiUrl.replace(/\/$/, '');
+}
+
+function isNgrokApi() {
+  const url = apiUrl();
+  return url.includes('.ngrok-free.dev') || url.includes('.ngrok.io');
+}
+
+export function configureApiRestaurant(restaurant: RestaurantOption) {
+  if (activeRestaurant.id === restaurant.id && activeRestaurant.apiUrl === restaurant.apiUrl) return;
+  activeRestaurant = restaurant;
+  accessToken = null;
+  refreshing = null;
+  restaurantGeneration += 1;
+}
 
 // Notifica a la app (auth-context) que la sesión ya no se pudo restaurar,
 // para forzar el logout y la redirección a login en lugar de dejar la
@@ -41,15 +60,15 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 
 async function saveRefreshToken(token?: string | null) {
   if (Platform.OS === 'web' || !token) return;
-  await SecureStore.setItemAsync(REFRESH_KEY, token);
+  await SecureStore.setItemAsync(refreshKey(), token);
 }
 
 async function readRefreshToken() {
-  return Platform.OS === 'web' ? null : SecureStore.getItemAsync(REFRESH_KEY);
+  return Platform.OS === 'web' ? null : SecureStore.getItemAsync(refreshKey());
 }
 
 async function clearRefreshToken() {
-  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(REFRESH_KEY);
+  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(refreshKey());
 }
 
 async function parseError(response: Response): Promise<ApiError> {
@@ -62,17 +81,22 @@ async function parseError(response: Response): Promise<ApiError> {
 
 async function refreshSession(): Promise<boolean> {
   if (refreshing) return refreshing;
-  refreshing = (async () => {
+  const generation = restaurantGeneration;
+  const restaurant = activeRestaurant;
+  const refreshPromise = (async () => {
     const token = await readRefreshToken();
-    const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+    const response = await fetch(`${restaurant.apiUrl}/api/v1/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        ...(IS_NGROK_API ? { 'ngrok-skip-browser-warning': '1' } : {}),
+        ...(restaurant.apiUrl.includes('.ngrok-free.dev') || restaurant.apiUrl.includes('.ngrok.io')
+          ? { 'ngrok-skip-browser-warning': '1' }
+          : {}),
       },
       body: JSON.stringify(token ? { refresh_token: token } : {}),
     });
+    if (generation !== restaurantGeneration) return false;
     if (!response.ok) {
       accessToken = null;
       await clearRefreshToken();
@@ -83,20 +107,22 @@ async function refreshSession(): Promise<boolean> {
     await saveRefreshToken(data.refresh_token);
     return true;
   })().finally(() => {
-    refreshing = null;
+    if (refreshing === refreshPromise) refreshing = null;
   });
-  return refreshing;
+  refreshing = refreshPromise;
+  return refreshPromise;
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const generation = restaurantGeneration;
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  if (IS_NGROK_API) headers.set('ngrok-skip-browser-warning', '1');
+  if (isNgrokApi()) headers.set('ngrok-skip-browser-warning', '1');
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
-  const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' });
+  const response = await fetch(`${apiUrl()}${path}`, { ...init, headers, credentials: 'include' });
   if (response.status === 401 && retry) {
     if (await refreshSession()) return request<T>(path, init, false);
-    sessionExpiredHandler?.();
+    if (generation === restaurantGeneration) sessionExpiredHandler?.();
   }
   if (!response.ok) throw await parseError(response);
   if (response.status === 204) return undefined as T;
@@ -185,4 +211,9 @@ export const api = {
   },
 };
 
-export function resetApiForTests() { accessToken = null; }
+export function resetApiForTests() {
+  accessToken = null;
+  refreshing = null;
+  activeRestaurant = defaultRestaurant;
+  restaurantGeneration = 0;
+}

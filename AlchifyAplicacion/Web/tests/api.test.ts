@@ -5,7 +5,7 @@ vi.mock('expo-secure-store', () => ({
   setItemAsync: vi.fn(), getItemAsync: vi.fn(), deleteItemAsync: vi.fn(),
 }));
 
-import { api, resetApiForTests } from '../src/lib/api';
+import { api, configureApiRestaurant, resetApiForTests } from '../src/lib/api';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -33,5 +33,40 @@ describe('API client', () => {
     await expect(api.unreadCount()).resolves.toEqual({ no_leidas: 3 });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(new Headers(fetchMock.mock.calls[2][1]?.headers).get('Authorization')).toBe('Bearer access-2');
+  });
+
+  it('sends requests to the backend selected for the restaurant', async () => {
+    configureApiRestaurant({
+      id: 'caprichos-salinas',
+      username: 'caprichos-salinas',
+      name: 'Caprichos',
+      location: 'Salinas',
+      apiUrl: 'https://salinas.example.test',
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ access_token: 'salinas-token', user: { id: 2, username: 'caprichos', active: true } }));
+
+    await api.login('caprichos', 'password');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://salinas.example.test/api/v1/auth/login');
+  });
+
+  it('does not reuse an access token after switching restaurants', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ access_token: 'alchi-token', user: { id: 1, username: 'alchi', active: true } }))
+      .mockResolvedValueOnce(json({ items: [], next_cursor: null }));
+    await api.login('alchi', 'password');
+
+    configureApiRestaurant({
+      id: 'caprichos-oviedo',
+      username: 'caprichos-oviedo',
+      name: 'Caprichos',
+      location: 'Oviedo',
+      apiUrl: 'https://oviedo.example.test',
+    });
+    await api.reservations({ desde: '2026-08-25', hasta: '2026-08-25' });
+
+    expect(fetchMock.mock.calls[1][0]).toContain('https://oviedo.example.test/api/v1/reservas');
+    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get('Authorization')).toBeNull();
   });
 });

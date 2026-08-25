@@ -9,7 +9,11 @@ npm install
 npm run web
 ```
 
-La API local se configura con `EXPO_PUBLIC_API_URL=http://localhost:8080` en un archivo `.env.local` no versionado.
+El acceso solo solicita usuario y contraseña. El usuario compartido del restaurante determina internamente el backend al que se envían el login y todas las operaciones posteriores. La aplicación no muestra el catálogo de clientes.
+
+El enrutamiento incorporado reconoce `alchiburger`, `caprichos-oviedo` y `caprichos-salinas`. Para desarrollo local, `EXPO_PUBLIC_API_URL=http://localhost:8080` cambia la URL de Alchi Burger. El último restaurante autenticado se recuerda únicamente para restaurar su sesión.
+
+Para sustituir el enrutamiento sin modificar código, define `EXPO_PUBLIC_RESTAURANTS_JSON` en `.env.local` usando el formato documentado en `.env.example`. Cada entrada asocia `username`, identidad visual y `apiUrl`. Estas variables son públicas y Expo las incorpora durante la compilación: nunca contienen contraseñas y cualquier cambio requiere volver a generar y desplegar la aplicación.
 
 ## Comprobaciones
 

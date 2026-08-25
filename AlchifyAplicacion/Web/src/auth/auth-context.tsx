@@ -1,12 +1,22 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { api, setSessionExpiredHandler } from '@/lib/api';
+import { ApiError, api, configureApiRestaurant, setSessionExpiredHandler } from '@/lib/api';
+import {
+  defaultRestaurant,
+  findRestaurant,
+  findRestaurantByUsername,
+  type RestaurantOption,
+} from '@/config/restaurants';
+
+const SELECTED_RESTAURANT_KEY = 'alchify_selected_restaurant';
 
 type User = { id: number; username: string; active: boolean; avatar_base64?: string | null };
 type AuthValue = {
   user: User | null;
   loading: boolean;
+  restaurant: RestaurantOption;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUserAvatar: (base64: string | null) => Promise<void>;
@@ -16,13 +26,25 @@ const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [restaurant, setRestaurant] = useState(defaultRestaurant);
   const [loading, setLoading] = useState(true);
   const pathname = usePathname();
   const searchParams = useGlobalSearchParams<Record<string, string | string[]>>();
   const router = useRouter();
 
   useEffect(() => {
-    api.restore().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
+    let active = true;
+    AsyncStorage.getItem(SELECTED_RESTAURANT_KEY)
+      .then((savedId) => {
+        const selected = findRestaurant(savedId);
+        configureApiRestaurant(selected);
+        if (active) setRestaurant(selected);
+        return api.restore();
+      })
+      .then((restoredUser) => { if (active) setUser(restoredUser); })
+      .catch(() => { if (active) setUser(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -51,7 +73,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthValue>(() => ({
     user,
     loading,
-    async login(username, password) { setUser(await api.login(username, password)); },
+    restaurant,
+    async login(username, password) {
+      const normalizedUsername = username.trim().toLowerCase();
+      const selected = findRestaurantByUsername(normalizedUsername);
+      if (!selected) {
+        throw new ApiError(401, 'credenciales_invalidas', 'Usuario o contraseña incorrectos.');
+      }
+      if (selected.id !== restaurant.id) configureApiRestaurant(selected);
+      setRestaurant(selected);
+      await AsyncStorage.setItem(SELECTED_RESTAURANT_KEY, selected.id);
+      setUser(await api.login(normalizedUsername, password));
+    },
     async logout() { await api.logout(); setUser(null); },
     async updateUserAvatar(base64) {
       await api.updateAvatar(base64);
@@ -59,7 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser({ ...user, avatar_base64: base64 });
       }
     }
-  }), [loading, user]);
+  }), [loading, restaurant, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
