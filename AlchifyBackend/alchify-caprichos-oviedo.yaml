@@ -1,0 +1,182 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/ingress-status: all
+    run.googleapis.com/maxScale: '20'
+    run.googleapis.com/urls: '["https://alchify-backend-200287125781.europe-southwest1.run.app","https://alchify-backend-os6f3lu2qa-no.a.run.app"]'
+  labels:
+    cloud.googleapis.com/location: europe-southwest1
+    run.googleapis.com/satisfiesPzs: 'true'
+  name: alchify-caprichos-oviedo
+  namespace: '200287125781'
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/maxScale: '1'
+        run.googleapis.com/client-name: gcloud
+        run.googleapis.com/client-version: 570.0.0
+        run.googleapis.com/cloudsql-instances: alchify:europe-southwest1:alchify-database
+        run.googleapis.com/startup-cpu-boost: 'true'
+      labels:
+        client.knative.dev/nonce: dipegcvrdb
+        run.googleapis.com/startupProbeType: Default
+    spec:
+      containerConcurrency: 4
+      containers:
+      - env:
+        - name: APP_ENV
+          value: production
+        - name: DB_USER
+          value: alchify
+        - name: DB_NAME
+          value: alchify
+        - name: INSTANCE_CONNECTION_NAME
+          value: alchify:europe-southwest1:alchify-database
+        - name: RESTAURANT_TIMEZONE
+          value: Europe/Madrid
+        - name: DB_POOL_SIZE
+          value: '2'
+        - name: DB_MAX_OVERFLOW
+          value: '1'
+        - name: DB_POOL_TIMEOUT
+          value: '10'
+        - name: DB_POOL_RECYCLE
+          value: '1800'
+        - name: GCP_PROJECT_ID
+          value: alchify
+        - name: GEMINI_TEXT_LOCATION
+          value: eu
+        - name: GEMINI_LIVE_LOCATION
+          value: europe-southwest1
+        - name: GEMINI_TEXT_MODEL
+          value: gemini-3.5-flash-lite
+        - name: GEMINI_LIVE_MODEL
+          value: gemini-live-2.5-flash-native-audio
+        - name: GEMINI_LIVE_LANGUAGE
+          value: es-ES
+        - name: GEMINI_LIVE_VOICE
+          value: Kore
+        - name: MESSAGE_CHANNEL
+          value: sms
+        - name: TWILIO_ACCOUNT_SID
+          value: AC051d641f727955f0f8da1c4362ad1f50
+        - name: TWILIO_SMS_FROM_NUMBER
+          value: '+18083538234'
+        - name: TWILIO_WHATSAPP_FROM_NUMBER
+          value: '+14155238886'
+        - name: TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE
+          value: HX70e386109f17dbdc0c78b9b104746ad2
+        - name: TWILIO_VALIDATE_SIGNATURES
+          value: 'false'
+        - name: SMS_ENABLED
+          value: 'true'
+        - name: WHATSAPP_ENABLED
+          value: 'true'
+        - name: SMS_DEFAULT_COUNTRY_CODE
+          value: '+34'
+        - name: WHATSAPP_DEFAULT_COUNTRY_CODE
+          value: '+34'
+        - name: RESTAURANT_NAME
+          value: Alchi Burger
+        - name: ASSISTANT_NAME
+          value: Alchi
+        - name: RESTAURANT_CONTACT_EMAIL
+          value: alchify.ai@gmail.com
+        - name: RESERVATION_DURATION_HOURS
+          value: '1'
+        - name: MAX_PARTY_SIZE
+          value: '40'
+        - name: AUTH_ACCESS_MINUTES
+          value: '15'
+        - name: AUTH_REFRESH_HOURS
+          value: '12'
+        - name: AUTH_COOKIE_SECURE
+          value: 'true'
+        - name: CORS_ALLOWED_ORIGINS
+          value: https://app.alchify.co
+        - name: VAPID_SUBJECT
+          value: mailto:alchify.ai@gmail.com
+        - name: DEBUG_RESERVAS
+          value: 'false'
+        - name: LOG_CALL_CONTENT
+          value: 'false'
+        - name: TRANSFER_TIMEOUT_SECONDS
+          value: '25'
+        - name: TELEFONIA_PUBLIC_HOST
+          value: alchify-backend-os6f3lu2qa-no.a.run.app
+        - name: VAPID_PUBLIC_KEY
+          value: BMNom-5mnXPOEACksvvMGT33YGLM9jz2YvQ8f9u7m7igdrycGdK-1MsjUpqRbOHUG6qLd0WFsk6_i9akY_jTcgg
+        - name: TWILIO_WHATSAPP_CONTENT_SID_CANCELACION
+          value: HX...
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: alchify-db-password
+        - name: APP_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: alchify-app-jwt-secret
+        - name: INTERNAL_DISPATCH_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: alchify-internal-dispatch-secret
+        - name: TWILIO_AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: alchify-twilio-auth-token
+        - name: TWILIO_TRANSFER_PHONE_NUMBER
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: alchify-transfer-phone-number
+        - name: VAPID_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: alchify-vapid-private-key
+        - name: RESTAURANT_ID
+          value: alchi-burger
+        - name: RESTAURANT_ASSETS_BUCKET
+          value: alchify-alchi-burger-assets
+        image: europe-southwest1-docker.pkg.dev/alchify/alchify/alchify-backend:multitenant-runtime-20260824-234104
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /health/live
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 1
+        name: alchify-caprichos-oviedo-1
+        ports:
+        - containerPort: 8080
+          name: http1
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /health/ready
+            port: 8080
+          periodSeconds: 5
+          successThreshold: 2
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+        startupProbe:
+          failureThreshold: 1
+          periodSeconds: 240
+          tcpSocket:
+            port: 8080
+          timeoutSeconds: 240
+      serviceAccountName: alchify-runtime@alchify.iam.gserviceaccount.com
+      timeoutSeconds: 3600
+  traffic:
+  - latestRevision: true
+    percent: 100
