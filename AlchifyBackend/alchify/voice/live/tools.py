@@ -43,7 +43,7 @@ def obtener_herramientas_live():
         ),
         types.FunctionDeclaration(
             name="crear_reserva",
-            description="Crea y confirma directamente una reserva en el sistema tras haber REPETIDO los datos recopilados al cliente y haber recibido su confirmación de que son correctos. Interpreta el sentido de la respuesta: puede ser una confirmación natural y no tiene que coincidir con una frase concreta. Si corrige, duda, rechaza o cambia un dato, no la invoques: actualiza los datos, repítelos y vuelve a pedir confirmación. Al ejecutarse, se asignan las mesas libres y se envía un comprobante o resguardo al móvil del cliente. ESTRICTAMENTE PROHIBIDO: Nunca inventes datos ni uses valores 'null', vacíos o números de teléfono falsos o de ejemplo (ej. 600000000).",
+            description="Crea y confirma definitivamente una reserva. ESTA HERRAMIENTA NO SIRVE PARA PEDIR DATOS NI PARA SOLICITAR LA CONFIRMACIÓN: no la invoques con datos_confirmados=false. Úsala exclusivamente después de tener fecha, hora, personas, ubicación, nombre y teléfono, haberlos repetido todos al cliente y haber recibido su aceptación. Interpreta el sentido de la respuesta: puede ser una confirmación natural y no tiene que coincidir con una frase concreta. Si corrige, duda, rechaza o cambia un dato, actualiza los datos, repítelos y vuelve a pedir confirmación sin invocar esta herramienta. ESTRICTAMENTE PROHIBIDO inventar datos o usar valores vacíos y teléfonos falsos o de ejemplo.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -52,8 +52,8 @@ def obtener_herramientas_live():
                     "personas": {"type": "integer", "description": "Número de personas"},
                     "ubicacion": {"type": "string", "description": f"Zona del restaurante ({location_names})"},
                     "nombre": {"type": "string", "description": "Nombre de la persona que reserva"},
-                    "telefono": {"type": "string", "description": "Teléfono de contacto de 9 dígitos sin spaces"},
-                    "datos_confirmados": {"type": "boolean", "description": "true sólo si, tras escuchar el resumen completo, interpretas que el cliente acepta todos los datos. La aceptación puede expresarse con lenguaje natural y no exige una frase literal. false si hay corrección, duda, rechazo, ruido o despedida."}
+                    "telefono": {"type": "string", "description": "Número de teléfono de contacto de 9 dígitos sin espacios. Nunca es un DNI ni un documento de identidad."},
+                    "datos_confirmados": {"type": "boolean", "description": "Debe ser true al invocar la herramienta. true sólo si, tras escuchar el resumen completo, interpretas que el cliente acepta todos los datos. Si hay corrección, duda, rechazo, ruido o despedida, no invoques crear_reserva."}
                 },
                 "required": ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono", "datos_confirmados"]
             }

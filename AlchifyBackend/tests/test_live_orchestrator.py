@@ -91,11 +91,48 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             resultado = await self.orchestrator.procesar(
                 "call-natural-confirmation",
                 "crear_reserva",
-                {"datos_confirmados": True, "ubicacion": "Comedor", "nombre": "Cliente"},
+                {
+                    "fecha": "2026-08-28", "hora": "22:00", "personas": 4,
+                    "ubicacion": "Comedor", "nombre": "Cliente",
+                    "telefono": "600111222", "datos_confirmados": True,
+                },
             )
 
         self.assertTrue(resultado["exito"])
         mock_exec.assert_called_once()
+
+    async def test_creacion_prematura_pide_el_nombre_en_vez_de_confirmacion_generica(self):
+        self.orchestrator.registrar_turno_cliente("En la terraza.")
+        resultado = await self.orchestrator.procesar(
+            "call-missing-name",
+            "crear_reserva",
+            {
+                "fecha": "2026-08-27", "hora": "16:30", "personas": 6,
+                "ubicacion": "Terraza", "telefono": "600111222",
+                "datos_confirmados": False,
+            },
+        )
+
+        self.assertEqual(resultado["estado"], "datos_incompletos")
+        self.assertEqual(resultado["pregunta_cliente"], "¿A nombre de quién quieres hacer la reserva?")
+        self.assertNotIn("confirma", resultado["pregunta_cliente"])
+
+    async def test_confirmacion_pendiente_devuelve_los_datos_que_hay_que_recitar(self):
+        self.orchestrator.registrar_turno_cliente("En la terraza.")
+        resultado = await self.orchestrator.procesar(
+            "call-summary-required",
+            "crear_reserva",
+            {
+                "fecha": "2026-08-27", "hora": "16:30", "personas": 6,
+                "ubicacion": "Terraza", "nombre": "María",
+                "telefono": "600111222", "datos_confirmados": False,
+            },
+        )
+
+        self.assertEqual(resultado["estado"], "confirmacion_pendiente")
+        self.assertEqual(resultado["datos_reserva"]["nombre"], "María")
+        self.assertNotIn("mensaje_cliente", resultado)
+        self.assertIn("TODOS", resultado["instruccion"])
 
     async def test_transferencia_exige_pregunta_tecnica_y_confirmacion_posterior(self):
         rechazada = await self.orchestrator.procesar(
@@ -159,7 +196,8 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         fecha_test = datetime.now() + timedelta(days=1)
         while fecha_test.weekday() in (0, 1):
             fecha_test += timedelta(days=1)
-        
+
+        self.orchestrator.registrar_turno_cliente("La reserva sería en Comedor.")
         resultado = await self.orchestrator.procesar(
             "call-real", 
             "comprobar_disponibilidad", 

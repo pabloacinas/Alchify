@@ -52,9 +52,9 @@ def _es_despedida_sin_confirmacion(texto):
     modelo y la declara mediante ``datos_confirmados``. Este filtro es sólo
     una barrera mínima contra el caso conocido de «Ciao» convertido en nombre.
     """
-    texto = _normalizar_texto_ubicacion(texto)
+    texto = re.sub(r"[^\w\s]", "", _normalizar_texto_ubicacion(texto)).strip()
     return bool(re.fullmatch(
-        r"(?:adios|adiós|hasta luego|hasta pronto|chao|ciao|buenas)", texto
+        r"(?:adios|hasta luego|hasta pronto|chao|ciao|buenas)", texto
     ))
 
 
@@ -159,17 +159,63 @@ class LiveTurnOrchestrator:
             argumentos["ubicacion"] = None
             return argumentos, None
         argumentos["ubicacion"] = seleccion["nombre"]
-        if nombre == "crear_reserva" and argumentos.get("datos_confirmados") is not True:
-            return argumentos, {
-                "exito": False,
-                "razon": "El modelo no ha determinado que el cliente haya confirmado los datos de la reserva.",
-                "mensaje_cliente": "Antes de confirmar la reserva, necesito que me confirmes que los datos son correctos.",
-            }
         if nombre == "crear_reserva" and _es_despedida_sin_confirmacion(self._ultimo_texto_cliente):
             return argumentos, {
                 "exito": False,
                 "razon": "El último turno del cliente es una despedida, no una confirmación de la reserva.",
                 "mensaje_cliente": "Antes de confirmar la reserva, necesito que me confirmes que los datos son correctos.",
+            }
+        if nombre == "crear_reserva":
+            etiquetas = {
+                "fecha": "la fecha",
+                "hora": "la hora",
+                "personas": "el número de comensales",
+                "nombre": "el nombre de la persona que reserva",
+                "telefono": "el teléfono de contacto",
+            }
+            datos_faltantes = [
+                etiqueta
+                for campo, etiqueta in etiquetas.items()
+                if argumentos.get(campo) is None
+                or not str(argumentos.get(campo)).strip()
+                or str(argumentos.get(campo)).strip().casefold() in {
+                    "null", "none", "desconocido", "indefinido"
+                }
+            ]
+            if datos_faltantes:
+                if datos_faltantes == ["el nombre de la persona que reserva"]:
+                    pregunta = "¿A nombre de quién quieres hacer la reserva?"
+                elif datos_faltantes == ["el teléfono de contacto"]:
+                    pregunta = "¿Cuál es el número de teléfono de contacto para la reserva?"
+                else:
+                    pregunta = (
+                        "Antes de preparar la confirmación final, necesito "
+                        + ", ".join(datos_faltantes[:-1])
+                        + (" y " if len(datos_faltantes) > 1 else "")
+                        + datos_faltantes[-1]
+                        + "."
+                    )
+                return argumentos, {
+                    "exito": False,
+                    "estado": "datos_incompletos",
+                    "datos_faltantes": datos_faltantes,
+                    "pregunta_cliente": pregunta,
+                    "instruccion": "Formula únicamente pregunta_cliente; no pidas todavía la confirmación final.",
+                }
+        if nombre == "crear_reserva" and argumentos.get("datos_confirmados") is not True:
+            return argumentos, {
+                "exito": False,
+                "estado": "confirmacion_pendiente",
+                "razon": "Aún no se ha recibido la aceptación del resumen completo.",
+                "datos_reserva": {
+                    campo: argumentos.get(campo)
+                    for campo in ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
+                },
+                "instruccion": (
+                    "No pidas una confirmación genérica. Presenta ahora TODOS los datos de datos_reserva "
+                    "en lenguaje natural, llama al campo telefono exclusivamente número de teléfono, "
+                    "léelo dígito a dígito y termina preguntando si todo es correcto. Espera la respuesta."
+                ),
             }
         return argumentos, None
 

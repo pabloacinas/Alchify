@@ -14,6 +14,7 @@ _CORE_RULES = """
 - Para confirmar que se sirve un producto o bebida, exige que figure explícitamente en el contexto. Que sea habitual, típico, probable o coherente con el tipo de restaurante no es evidencia. Si no aparece, di que no dispones de esa información y no lo presentes como disponible.
 - Las reservas solo se realizan dentro de los horarios de cocina configurados.
 - Antes de crear, modificar o cancelar una reserva, recopila y confirma explícitamente todos los datos requeridos.
+- Nunca pidas al cliente que confirme «los datos» sin enumerarlos inmediatamente antes. En reservas, el número recibido de la llamada es un teléfono: denomínalo siempre teléfono y nunca DNI, documento o identificación.
 - Usa las herramientas del sistema para consultar disponibilidad y persistir operaciones; nunca afirmes que una operación terminó si la herramienta no devolvió éxito.
 - Una preferencia genérica (por ejemplo, interior/exterior) no equivale a elegir una zona configurada: pide una elección explícita entre las zonas disponibles.
 - Tras usar una herramienta, respeta literalmente `mensaje_cliente` o `pregunta_cliente` si figura en su resultado y no añadas otra respuesta antes de ella.
