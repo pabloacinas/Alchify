@@ -19,7 +19,8 @@ def test_voice_incluye_redirect_a_post_stream():
     assert "/voice/post-stream" in response.text
 
 
-def test_post_stream_transfiere_si_el_estado_lo_indica():
+def test_post_stream_transfiere_si_el_estado_lo_indica(monkeypatch):
+    monkeypatch.setattr(Config, "TRANSFER_ENABLED", True)
     client = TestClient(app)
     estado = {"estado": "transferida", "transferida_a": "+34600111222"}
 
@@ -33,6 +34,21 @@ def test_post_stream_transfiere_si_el_estado_lo_indica():
     assert "<Dial" in response.text
     assert "<Number>+34600111222</Number>" in response.text
     assert "/voice/transfer-status" in response.text
+
+
+def test_post_stream_no_transfiere_si_la_opcion_esta_deshabilitada(monkeypatch):
+    monkeypatch.setattr(Config, "TRANSFER_ENABLED", False)
+    client = TestClient(app)
+    estado = {"estado": "transferida", "transferida_a": "+34600111222"}
+
+    with patch(
+        "alchify.telephony.server.HISTORIAL_LLAMADAS.obtener_estado_por_call_sid",
+        return_value=estado,
+    ):
+        response = client.post("/voice/post-stream", data={"CallSid": "CA123"})
+
+    assert "<Hangup/>" in response.text
+    assert "<Dial" not in response.text
 
 
 def test_post_stream_cuelga_si_no_hay_transferencia_pendiente():

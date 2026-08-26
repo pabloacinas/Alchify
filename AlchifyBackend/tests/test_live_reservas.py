@@ -40,6 +40,7 @@ def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
     monkeypatch.setattr(Config, "MESSAGE_MODEL", "SMS")
     orchestrator = _orchestrator(repository, db_session)
     fecha = proximo_dia_abierto()
+    orchestrator.registrar_turno_cliente("Quiero una reserva en Comedor.")
 
     with patch("alchify.messaging.service.enviar_comprobante_reserva_async") as envio:
         disponibilidad = asyncio.run(
@@ -50,6 +51,7 @@ def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
             )
         )
         assert disponibilidad.get("disponible") is True
+        orchestrator.registrar_turno_cliente("Sí, correcto.")
 
         creada = asyncio.run(
             orchestrator.procesar(

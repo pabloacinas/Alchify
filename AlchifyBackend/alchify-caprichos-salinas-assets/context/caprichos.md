@@ -17,3 +17,13 @@ La marca nació como un bar y evolucionó hacia una propuesta gastronómica en l
 ## Filosofía
 
 Caprichos define su propuesta como una alternativa al concepto clásico de hamburguesería. Busca un ambiente divertido, bonito, elegante y tranquilo, apto para distintos públicos y donde el producto sea el protagonista.
+
+## Ubicaciones para reservas
+-Comedor Interior: Comedor acondicionado dentro del local. Comedor espacioso, apto para grupos, reuniones familiares y eventos. Está en un primer nivel, es decir, hay que subir unas pequeñas escaleras, no obstante, se puede habilitar una entrada para personas con dificultades de movilidad. Baño propio
+
+-Comedor Exterior: Comedor cubierto habilitado en la terraza. Conserva la sensación de terraza, con la ventaja de estar protegido de las condiciones meteorológicas. No cuenta con baño propio, hay que utilizar el baño de la terraza, a unos pocos metros. No hay que subir escaleras, está a nivel del suelo.
+
+-Terraza: Amplia terraza acompañada de una gran zona césped trasero, ideal para los niños, ambiente informal. Las reservas solo se realizan en la zona asfaltada. Cuenta con baño habilitado en la terraza y amplios toldos.
+
+## Eventos especiales
+Se pueden organizar eventos especiales, como cumpleaños, comidas o cenas de empresa, reuniones de amigos, etc. Para esto, habría que hablar con el personal del local.

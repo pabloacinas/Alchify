@@ -126,10 +126,7 @@ class ControladorTelefoniaLive:
         )
 
         _bloque_transferencia = (
-            "CAPACIDAD DE TRANSFERENCIA A PERSONA REAL: Tienes la capacidad técnica real de transferir "
-            "esta llamada a un camarero o encargado del restaurante a través de un número configurado en el "
-            "sistema. No es una limitación tuya: SÍ PUEDES hacerlo mediante la herramienta 'transferir_a_camarero'.\n\n"
-            """10. TRANSFERENCIA A UNA PERSONA REAL: Si el cliente pide, de la forma que sea, hablar con un camarero, un encargado, una persona, un humano o alguien "real", NO transfieras todavía. Pregunta primero: "¿Quieres que transfiera la llamada al personal del restaurante?" y espera su siguiente respuesta. Solo si responde afirmativamente de forma clara (por ejemplo, "sí", "vale" o "por favor"), invoca 'transferir_a_camarero' con confirmado_por_cliente=true. Si responde negativamente, es ambiguo o cambia de asunto, no la invoques y continúa ayudándole. No pidas motivo ni inventes una confirmación. Aplica la misma confirmación previa si la solicitud no encaja en otra herramienta (queja grave, pedido especial, evento privado u objeto perdido). No la ofrezcas proactivamente para gestiones que tú ya resuelves (reservar, consultar, modificar, cancelar, carta u horario)."""
+            """10. TRANSFERENCIA A UNA PERSONA REAL: Está ESTRICTAMENTE PROHIBIDO transferir porque no entiendas al cliente, porque la conversación sea difícil, por ruido, por falta de información o por iniciativa propia. Solo considera esta opción cuando el cliente pida expresamente hablar con una persona, camarero, encargado o humano. En ese caso, NO formules la pregunta por tu cuenta ni transfieras: llama primero a 'solicitar_confirmacion_transferencia' y formula únicamente el mensaje que devuelva. Espera el turno siguiente. Solo si ese turno es una afirmación clara, llama a 'transferir_a_camarero'. Si es negativo, ambiguo, ruido o cambia de asunto, no transfieras y continúa ayudando. No la ofrezcas proactivamente para reservas, consultas, modificaciones, cancelaciones, carta u horario."""
             if Config.TRANSFER_ENABLED
             else ""
         )
@@ -157,7 +154,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
 6. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
 7. PASO OBLIGATORIO DE CONFIRMACIÓN DE DATOS: Cuando tengas TODOS los datos reales validados (fecha, hora, personas, ubicación, nombre y teléfono), ANTES de llamar a 'crear_reserva', DEBES REPETIR AL USUARIO TODOS LOS DATOS (incluyendo leer el número de teléfono dígito a dígito) para ver si son correctos. Por ejemplo: "Para confirmar, reserva para [personas] personas el día [fecha] a las [hora] en [ubicación], a nombre de [nombre] con número de teléfono [lee el número de 9 dígitos]. ¿Es correcto?". ES OBLIGATORIO QUE LEAS EL NÚMERO DE TELÉFONO EN VOZ ALTA. ¡ESPERA LA CONFIRMACIÓN AFIRMATIVA DEL CLIENTE!
 7.1. Si el cliente corrige o modifica algún dato durante este paso de confirmación, DEBES volver a repetirle todos los datos actualizados y volver a pedirle su confirmación afirmativa ANTES de continuar.
-8. Cuando el cliente confirme verbalmente que todos los datos son correctos (con un "sí" u otra afirmación clara), invoca la herramienta 'crear_reserva'. NUNCA la invoques si la última respuesta del cliente contenía una corrección de datos en lugar de una confirmación. Tras llamarla y si devuelve éxito, infórmale: "{self.restaurant.phone_reservation_farewell}". Y despídete para colgar.
+8. Cuando el cliente confirme verbalmente que todos los datos son correctos, interpreta el sentido de su respuesta: puede usar lenguaje natural y no tiene que pronunciar una frase cerrada ni repetir literalmente los datos. Si el sentido es aceptación de todo el resumen, invoca 'crear_reserva' con datos_confirmados=true. Si corrige, duda, rechaza, cambia un dato, hay ruido o se despide, no la invoques: atiende el cambio o vuelve a pedir confirmación. Tras llamarla y si devuelve éxito, indica el canal y el código que devuelva la herramienta (SMS o WhatsApp); no los sustituyas por una despedida genérica contradictoria. Después despídete para colgar.
 9. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
    - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
    - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídelo si no lo ha dicho) o localízalo primero con 'consultar_reserva'. Antes de ejecutar 'cancelar_reserva', resume fecha, hora, personas y zona de la reserva, pregunta claramente si confirma la cancelación y ESPERA una respuesta afirmativa. Solo entonces invoca la herramienta con datos_confirmados=true. Tras cancelar con éxito, informa del resguardo enviado por el canal de mensajería activo, despídete y cuelga.
@@ -339,32 +336,22 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 self._encolar_frame(frame)
 
     async def _on_interrupted(self):
-        if not self._saludo_completado:
-            self.log("[LIVE] Intento de barge-in ignorado durante el saludo inicial.")
-            return
-        self._generacion_audio += 1
-        self._codec_salida.reset()
-        self._silencio_final_pendiente.clear()
-        while True:
-            try:
-                self._salida.get_nowait()
-            except asyncio.QueueEmpty:
-                break
-        await self._enviar_json({
-            "event": "clear",
-            "streamSid": self.stream_sid,
-        })
-        self.log("[LIVE] Barge-in: audio pendiente descartado.")
-        if self._cuelgue_pendiente and not self._mark_enviado:
-            if self._accion_final == "transferir":
-                self.log("[LIVE] Barge-in durante despedida. Transfiriendo de inmediato.")
-            else:
-                self.log("[LIVE] Barge-in durante despedida. Colgando inmediatamente.")
-            await self._colgar()
+        # La sesión se configura con NO_INTERRUPTION. Si el proveedor emite
+        # esta señal de todos modos, nunca se limpia la cola de Twilio ni se
+        # corta la locución que ya está reproduciéndose.
+        self.log("[LIVE] Señal de interrupción ignorada (modo sin interrupciones).")
 
     async def _on_input_transcription(self, texto, final):
         if final and texto.strip():
+            # Cierra el turno en cuanto Gemini reconoce la frase final. Antes
+            # se hacía al llegar el primer audio de respuesta: durante esa
+            # ventana podían colarse frames del siguiente comentario del
+            # cliente y truncar la confirmación que empezaba a reproducirse.
+            self._bloquear_escucha_usuario()
             self._turno_iniciado_en = time.monotonic()
+            self.orchestrator.registrar_turno_cliente(texto)
+            if self.orchestrator.reserva_activa:
+                self.live.retener_siguiente_respuesta_para_herramienta()
             self.log(f"[LIVE] Usuario: {texto.strip()!r}")
             self._registrar_linea_conversacion("Cliente", texto)
 

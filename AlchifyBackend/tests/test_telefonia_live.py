@@ -102,21 +102,20 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._accion_final = None
         controlador._transferida_a = None
         controlador._log_conversacion = []
+        controlador.restaurant = MagicMock(assistant_name="Alchi")
         controlador.activo = True
         controlador.log = MagicMock()
         return controlador
 
-    async def test_barge_in_vacia_audio_y_envia_clear(self):
+    async def test_interrupcion_del_proveedor_no_corta_audio_ni_envia_clear(self):
         controlador = self.crear_controlador_parcial()
         controlador._salida.put_nowait((0, b"frame-antiguo"))
 
         await controlador._on_interrupted()
 
-        self.assertEqual(controlador._generacion_audio, 1)
-        self.assertTrue(controlador._salida.empty())
-        controlador._codec_salida.reset.assert_called_once_with()
-        mensaje = json.loads(controlador.ws.send_text.await_args.args[0])
-        self.assertEqual(mensaje, {"event": "clear", "streamSid": "stream-1"})
+        self.assertEqual(await controlador._salida.get(), (0, b"frame-antiguo"))
+        controlador._codec_salida.reset.assert_not_called()
+        controlador.ws.send_text.assert_not_awaited()
 
     async def test_audio_live_se_encola_con_generacion_actual(self):
         controlador = self.crear_controlador_parcial()
@@ -221,7 +220,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(controlador._transferida_a, "+34600111222")
         self.assertTrue(controlador._cierre_confirmado)
 
-    async def test_barge_in_durante_transferencia_invoca_colgar(self):
+    async def test_interrupcion_del_proveedor_no_cuelga_durante_transferencia(self):
         controlador = self.crear_controlador_parcial()
         controlador._cuelgue_pendiente = True
         controlador._accion_final = "transferir"
@@ -229,7 +228,19 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         await controlador._on_interrupted()
 
-        controlador._colgar.assert_awaited_once()
+        controlador._colgar.assert_not_awaited()
+
+    async def test_transcripcion_final_cierra_entrada_y_descarta_audio_pendiente(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._entrada.put_nowait(b"audio-pendiente")
+        controlador.orchestrator = MagicMock()
+        controlador.orchestrator.reserva_activa = False
+
+        await controlador._on_input_transcription("A nombre de María.", True)
+
+        self.assertFalse(controlador._escuchando_usuario)
+        self.assertTrue(controlador._entrada.empty())
 
     async def test_handler_ignora_start_duplicado_y_reenvia_media(self):
         payload = base64.b64encode(b"\xff" * 160).decode("ascii")

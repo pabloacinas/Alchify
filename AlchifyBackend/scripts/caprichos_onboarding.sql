@@ -65,8 +65,8 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO ubicaciones (restaurant_id, id, nombre) VALUES
     ('caprichos-oviedo', 'comedor', 'Comedor'),
     ('caprichos-oviedo', 'terraza', 'Terraza'),
-    ('caprichos-salinas', 'comedor-1', 'Comedor 1'),
-    ('caprichos-salinas', 'comedor-2', 'Comedor 2'),
+    ('caprichos-salinas', 'comedor-1', 'Comedor Interior'),
+    ('caprichos-salinas', 'comedor-2', 'Comedor Exterior'),
     ('caprichos-salinas', 'terraza', 'Terraza')
 ON CONFLICT (restaurant_id, id) DO UPDATE SET nombre = EXCLUDED.nombre;
 

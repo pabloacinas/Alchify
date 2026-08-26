@@ -21,6 +21,7 @@ class TestHerramientaTransferirACamarero(unittest.TestCase):
             nombres = [d.name for d in obtener_herramientas_live()[0].function_declarations]
 
         self.assertIn("transferir_a_camarero", nombres)
+        self.assertIn("solicitar_confirmacion_transferencia", nombres)
 
     def test_declara_la_confirmacion_previa_obligatoria(self):
         with patch("alchify.voice.live.tools.Config") as config_mock:
@@ -30,8 +31,7 @@ class TestHerramientaTransferirACamarero(unittest.TestCase):
                 if d.name == "transferir_a_camarero"
             )
 
-        self.assertIn("Antes de usarla, DEBES preguntar", declaracion.description)
-        self.assertIn("después de que le hayas preguntado", declaracion.parameters_json_schema["properties"]["confirmado_por_cliente"]["description"])
+        self.assertIn("solicitar_confirmacion_transferencia", declaracion.description)
 
     def test_exige_confirmacion_del_cliente_antes_de_transferir(self):
         resultado = ejecutar_herramienta_live(

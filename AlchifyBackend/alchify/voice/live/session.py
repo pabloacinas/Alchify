@@ -32,6 +32,18 @@ class GeminiLiveSession:
         self.session_handle = None
         self.require_tool_before_audio = require_tool_before_audio
         self._audio_authorized = not require_tool_before_audio
+        self._retener_audio_hasta_herramienta = False
+        self._audio_retenido = []
+
+    def retener_siguiente_respuesta_para_herramienta(self):
+        """Evita una locución previa cuando un turno de reserva invoca tools.
+
+        Sólo se activa para reservas desde el controlador telefónico. Para un
+        turno normal sin tool, el audio retenido se libera al terminar el
+        turno, conservando la baja latencia habitual fuera de reservas.
+        """
+        self._retener_audio_hasta_herramienta = True
+        self._audio_retenido.clear()
 
     def conectar(self):
         return self.cliente.aio.live.connect(model=self.model, config=self.config)
@@ -100,15 +112,28 @@ class GeminiLiveSession:
                         and inline_data.data
                         and self._audio_authorized
                     ):
-                        await _invocar(on_audio, inline_data.data)
+                        if self._retener_audio_hasta_herramienta:
+                            self._audio_retenido.append(inline_data.data)
+                        else:
+                            await _invocar(on_audio, inline_data.data)
 
             if contenido.turn_complete:
+                if self._retener_audio_hasta_herramienta:
+                    for audio in self._audio_retenido:
+                        await _invocar(on_audio, audio)
+                    self._audio_retenido.clear()
+                    self._retener_audio_hasta_herramienta = False
                 await _invocar(on_turn_complete)
 
         if mensaje.tool_call is not None:
             if self.orchestrator is None:
                 raise RuntimeError("La sesión recibió una tool call sin orquestador")
             for function_call in mensaje.tool_call.function_calls or []:
+                # El modelo ya pudo haber generado audio antes de pedir la
+                # herramienta. En un turno protegido nunca debe llegar al
+                # cliente ni competir con la respuesta posterior al resultado.
+                self._audio_retenido.clear()
+                self._retener_audio_hasta_herramienta = False
                 respuesta = await self.orchestrator.procesar_function_call(function_call)
                 await session.send_tool_response(function_responses=respuesta)
                 self._audio_authorized = True

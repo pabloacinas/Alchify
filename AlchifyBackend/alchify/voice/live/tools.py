@@ -43,7 +43,7 @@ def obtener_herramientas_live():
         ),
         types.FunctionDeclaration(
             name="crear_reserva",
-            description="Crea y confirma directamente una reserva en el sistema tras haber REPETIDO los datos recopilados al cliente y haber recibido su confirmación de que son correctos. Al ejecutarse, se asignan las mesas libres y se envía un comprobante o resguardo al móvil del cliente. ESTRICTAMENTE PROHIBIDO: Nunca inventes datos ni uses valores 'null', vacíos o números de teléfono falsos o de ejemplo (ej. 600000000). Solo invocar tras la confirmación afirmativa del usuario a los datos presentados.",
+            description="Crea y confirma directamente una reserva en el sistema tras haber REPETIDO los datos recopilados al cliente y haber recibido su confirmación de que son correctos. Interpreta el sentido de la respuesta: puede ser una confirmación natural y no tiene que coincidir con una frase concreta. Si corrige, duda, rechaza o cambia un dato, no la invoques: actualiza los datos, repítelos y vuelve a pedir confirmación. Al ejecutarse, se asignan las mesas libres y se envía un comprobante o resguardo al móvil del cliente. ESTRICTAMENTE PROHIBIDO: Nunca inventes datos ni uses valores 'null', vacíos o números de teléfono falsos o de ejemplo (ej. 600000000).",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
@@ -53,7 +53,7 @@ def obtener_herramientas_live():
                     "ubicacion": {"type": "string", "description": f"Zona del restaurante ({location_names})"},
                     "nombre": {"type": "string", "description": "Nombre de la persona que reserva"},
                     "telefono": {"type": "string", "description": "Teléfono de contacto de 9 dígitos sin spaces"},
-                    "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true. ¿Ha confirmado el cliente expresamente que todos los datos (incluido su teléfono) son correctos tras habérselos leído tú en voz alta?"}
+                    "datos_confirmados": {"type": "boolean", "description": "true sólo si, tras escuchar el resumen completo, interpretas que el cliente acepta todos los datos. La aceptación puede expresarse con lenguaje natural y no exige una frase literal. false si hay corrección, duda, rechazo, ruido o despedida."}
                 },
                 "required": ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono", "datos_confirmados"]
             }
@@ -100,16 +100,28 @@ def obtener_herramientas_live():
         )
     ]
     if Config.TRANSFER_ENABLED:
-        declaraciones.append(
+        declaraciones.extend([
+            types.FunctionDeclaration(
+                name="solicitar_confirmacion_transferencia",
+                description=(
+                    "Solicita la autorización obligatoria antes de transferir una llamada. "
+                    "Úsala únicamente si el cliente ha pedido expresamente hablar con una persona. "
+                    "NO transfiere la llamada: devuelve la única pregunta que debes formular y debes esperar "
+                    "al siguiente turno del cliente antes de usar transferir_a_camarero."
+                ),
+                parameters_json_schema={
+                    "type": "object",
+                    "properties": {},
+                },
+            ),
             types.FunctionDeclaration(
                 name="transferir_a_camarero",
                 description=(
                     "Transfiere la llamada en curso a un camarero o encargado real del "
-                    "restaurante mediante un número configurado. Antes de usarla, DEBES "
-                    "preguntar literalmente o de forma equivalente: '¿Quieres que "
-                    "transfiera la llamada al personal del restaurante?' y esperar una "
-                    "respuesta afirmativa clara del cliente. Úsala solo después de esa "
-                    "confirmación, nunca inmediatamente tras una primera solicitud. "
+                    "restaurante mediante un número configurado. Antes de usarla, DEBES usar "
+                    "solicitar_confirmacion_transferencia y esperar al siguiente turno del cliente. "
+                    "Úsala solo después de una respuesta afirmativa clara a esa pregunta, nunca "
+                    "inmediatamente tras una primera solicitud. "
                     "No la ofrezcas de forma proactiva ni la uses para reservar, modificar, "
                     "cancelar o consultar carta/horario."
                 ),
@@ -122,7 +134,7 @@ def obtener_herramientas_live():
                     "required": ["motivo", "confirmado_por_cliente"]
                 }
             )
-        )
+        ])
     return [types.Tool(function_declarations=declaraciones)]
 
 def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:

@@ -39,7 +39,9 @@ services:
       DATABASE_URL: ${BACKEND_DATABASE_URL:-postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify}
       RESTAURANT_ID: ${RESTAURANT_ID:-alchi-burger}
       RESTAURANT_ASSETS_BUCKET: ${RESTAURANT_ASSETS_BUCKET:-}
-      RESTAURANT_ASSETS_DIR: ${RESTAURANT_ASSETS_DIR:-}
+      # Desarrollo local: se montan assets del host. Cloud Run no usa este
+      # compose y carga los recursos desde su bucket configurado.
+      RESTAURANT_ASSETS_DIR: /app/restaurant-assets
       PORT: 8080
       GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
       GCP_LOCATION: ${GCP_LOCATION:-europe-southwest1}
@@ -57,6 +59,7 @@ services:
       TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE: ${TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE:-}
       TWILIO_WHATSAPP_CONTENT_SID_CANCELACION: ${TWILIO_WHATSAPP_CONTENT_SID_CANCELACION:-}
       TWILIO_TRANSFER_PHONE_NUMBER: ${TWILIO_TRANSFER_PHONE_NUMBER:-}
+      CALL_TRANSFER_ENABLED: ${CALL_TRANSFER_ENABLED:-false}
       TWILIO_VALIDATE_SIGNATURES: ${TWILIO_VALIDATE_SIGNATURES:-false}
       SMS_ENABLED: ${SMS_ENABLED:-true}
       SMS_DEFAULT_COUNTRY_CODE: ${SMS_DEFAULT_COUNTRY_CODE:-+34}
@@ -79,6 +82,8 @@ services:
       TELEFONIA_PUBLIC_HOST: ${TELEFONIA_PUBLIC_HOST:-}
     ports:
       - "8080:8080"
+    volumes:
+      - ${RESTAURANT_ASSETS_DIR_HOST:-./alchify-alchi-burger-assets}:/app/restaurant-assets:ro
     depends_on:
       postgres:
         condition: service_healthy

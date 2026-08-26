@@ -39,3 +39,29 @@ $ServiceUrl = gcloud run services describe $Service `
 Invoke-RestMethod "$ServiceUrl/health/live"
 Invoke-RestMethod "$ServiceUrl/health/ready"
 gcloud run services logs read $Service --region=$Region --limit=100
+
+## Mismo backend para varios restaurantes
+
+Construye y sube una única imagen; despliega ese mismo digest en cada servicio
+con su identidad fija. Repite este bloque para los tres servicios, cambiando
+solo los tres valores de la lista, nunca la imagen ni el código:
+
+```powershell
+$Deployments = @(
+  @{ Service = "alchify-alchi-burger"; RestaurantId = "alchi-burger"; Bucket = "alchify-alchi-burger-assets" },
+  @{ Service = "alchify-caprichos-oviedo"; RestaurantId = "caprichos-oviedo"; Bucket = "alchify-caprichos-oviedo-assets" },
+  @{ Service = "alchify-caprichos-salinas"; RestaurantId = "caprichos-salinas"; Bucket = "alchify-caprichos-salinas-assets" }
+)
+
+foreach ($Target in $Deployments) {
+  gcloud run deploy $Target.Service `
+    --image="${Registry}/alchify-backend:$Tag" `
+    --update-env-vars="RESTAURANT_ID=$($Target.RestaurantId),RESTAURANT_ASSETS_BUCKET=$($Target.Bucket)" `
+    --region=$Region
+}
+```
+
+Primero ejecuta el bloque con un único servicio y sin mover tráfico de la
+revisión anterior. Verifica una llamada de reserva, después promueve esa
+revisión y continúa con los demás. Los recursos en cada bucket no necesitan
+cambiar para este ajuste: las reglas nuevas se inyectan desde el núcleo común.

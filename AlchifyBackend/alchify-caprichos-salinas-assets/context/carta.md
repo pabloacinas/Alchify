@@ -168,3 +168,6 @@ Incluye:
 - Brownie con helado de vainilla — 6,50 €
 - Arroz con leche — 6,50 €
 - Bombones de Diego Verdú — 9,00 €
+
+## Menú del día
+Contamos con menú del día. Consultarlo con el personal del local.

@@ -69,6 +69,9 @@ async def _ejecutar_bucle_live(
 
     def on_input_transcription(texto, final):
         if final and texto.strip():
+            orchestrator.registrar_turno_cliente(texto)
+            if orchestrator.reserva_activa:
+                adaptador.retener_siguiente_respuesta_para_herramienta()
             print(f"\nTú: {texto.strip()}")
 
     def on_output_transcription(texto, final):

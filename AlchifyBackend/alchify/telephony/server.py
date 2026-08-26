@@ -311,7 +311,7 @@ async def voice_post_stream(request: Request):
     estado = await asyncio.to_thread(HISTORIAL_LLAMADAS.obtener_estado_por_call_sid, call_sid) if call_sid else None
     numero_destino = estado.get("transferida_a") if estado else None
 
-    if estado and estado.get("estado") == "transferida" and numero_destino:
+    if Config.TRANSFER_ENABLED and estado and estado.get("estado") == "transferida" and numero_destino:
         _log(f"[Transferencia] Cerrado el stream {call_sid}; iniciando transferencia.")
         twiml = construir_twiml_transferencia(
             numero_destino,
