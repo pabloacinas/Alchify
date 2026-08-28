@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import re
 import string
 import threading
 from contextlib import nullcontext
@@ -148,6 +149,22 @@ def _validate_wav(raw: bytes) -> None:
         raise RestaurantRuntimeError("El saludo no es un WAV válido") from error
 
 
+def _greeting_path_for_voice(object_path: str, voice_name: str) -> str:
+    """Devuelve el saludo específico de voz sin alterar recursos no estándar.
+
+    La base de datos conserva ``audio/greeting.wav`` como recurso obligatorio
+    para que instalaciones anteriores sigan siendo válidas. En el arranque se
+    prefiere el archivo versionado por voz que vive junto a él.
+    """
+    normalized_path = object_path.replace("\\", "/")
+    if not normalized_path.endswith("/greeting.wav"):
+        return object_path
+    voice = voice_name.strip().lower()
+    if not re.fullmatch(r"[a-z0-9_-]+", voice):
+        return object_path
+    return f"{normalized_path.removesuffix('greeting.wav')}greeting_{voice}.wav"
+
+
 def load_restaurant_config(
     *,
     resource_reader: Callable[[str], bytes] | None = None,
@@ -207,13 +224,26 @@ def load_restaurant_config(
     reader = resource_reader or _resource_reader()
     loaded: dict[str, list[tuple[RestaurantResource, bytes]]] = {}
     for resource in resources:
+        object_path = resource.object_path
+        use_voice_specific_greeting = resource.resource_type == "greeting_audio"
+        if use_voice_specific_greeting:
+            object_path = _greeting_path_for_voice(resource.object_path, Config.LIVE_VOICE_NAME)
         try:
-            raw = reader(resource.object_path)
+            raw = reader(object_path)
         except Exception as error:
-            if resource.required:
-                raise RestaurantRuntimeError(f"No se pudo cargar el recurso obligatorio {resource.object_path}") from error
-            continue
-        if resource.sha256 and hashlib.sha256(raw).hexdigest().lower() != resource.sha256.lower():
+            if use_voice_specific_greeting and object_path != resource.object_path:
+                try:
+                    raw = reader(resource.object_path)
+                    object_path = resource.object_path
+                except Exception:
+                    if resource.required:
+                        raise RestaurantRuntimeError(f"No se pudo cargar el recurso obligatorio {object_path}") from error
+                    continue
+            else:
+                if resource.required:
+                    raise RestaurantRuntimeError(f"No se pudo cargar el recurso obligatorio {object_path}") from error
+                continue
+        if resource.sha256 and object_path == resource.object_path and hashlib.sha256(raw).hexdigest().lower() != resource.sha256.lower():
             raise RestaurantRuntimeError(f"Checksum incorrecto: {resource.object_path}")
         loaded.setdefault(resource.resource_type, []).append((resource, raw))
 

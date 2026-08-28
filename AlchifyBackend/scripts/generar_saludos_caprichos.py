@@ -1,8 +1,8 @@
 """Genera el saludo de Caprichos con todas las voces de Gemini Live.
 
-Los audios de cada voz se guardan en ``audio/voices`` de las dos sedes. La voz
-Kore se publica además como ``audio/greeting.wav``, que es el objeto cargado por
-el backend durante el arranque.
+Cada voz se guarda como ``audio/greeting_<voz>.wav``. El backend elige el
+archivo según ``GEMINI_LIVE_VOICE`` y conserva ``audio/greeting.wav`` como
+respaldo para instalaciones antiguas.
 """
 
 from __future__ import annotations
@@ -124,13 +124,13 @@ async def main() -> None:
         greeting = GREETINGS[sede]
         for voice in VOICES:
             filename = f"greeting_{voice.lower()}.wav"
-            output = root / "audio" / "voices" / filename
+            output = root / "audio" / filename
             print(f"Generando {sede} / {voice}...")
             await generate_voice(client, voice, output, args.model, greeting)
         greeting_file = root / "audio" / "greeting.wav"
-        greeting_file.write_bytes((root / "audio" / "voices" / "greeting_kore.wav").read_bytes())
+        greeting_file.write_bytes((root / "audio" / "greeting_kore.wav").read_bytes())
 
-    print(f"Generadas {len(VOICES)} voces para cada sede; greeting.wav usa Kore.")
+    print(f"Generadas {len(VOICES)} voces para cada sede; greeting.wav conserva Kore como respaldo.")
 
 
 if __name__ == "__main__":

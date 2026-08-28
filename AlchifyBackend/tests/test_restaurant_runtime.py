@@ -5,7 +5,7 @@ import pytest
 
 from alchify.restaurant.runtime import (
     RestaurantRuntimeError, ScheduleException, SchedulePeriod,
-    _validate_prompt, _validate_wav, configure_restaurant,
+    _greeting_path_for_voice, _validate_prompt, _validate_wav, configure_restaurant,
     get_restaurant_config,
 )
 from alchify.restaurant.schedule import is_service_open
@@ -28,3 +28,10 @@ def test_prompt_y_wav_invalidos_fallan_antes_de_servir_trafico():
         _validate_prompt("Hola {campo_no_soportado}")
     with pytest.raises(RestaurantRuntimeError, match="WAV"):
         _validate_wav(b"no-es-audio")
+
+
+def test_saludo_inicial_resuelve_el_archivo_de_la_voz_configurada():
+    assert _greeting_path_for_voice("audio/greeting.wav", "Kore") == "audio/greeting_kore.wav"
+    assert _greeting_path_for_voice("audio/greeting.wav", "  Umbriel  ") == "audio/greeting_umbriel.wav"
+    assert _greeting_path_for_voice("audio/otro.wav", "Kore") == "audio/otro.wav"
+    assert _greeting_path_for_voice("audio/greeting.wav", "Kore/../../") == "audio/greeting.wav"
