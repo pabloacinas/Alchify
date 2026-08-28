@@ -17,6 +17,18 @@ from alchify.restaurant.runtime import get_restaurant_config
 def _locations():
     return get_restaurant_config().locations
 
+
+def consultar_hora_actual() -> dict:
+    """Devuelve la fecha y hora autoritativas del restaurante activo."""
+    config = get_restaurant_config()
+    now = datetime.now(ZoneInfo(config.timezone))
+    return {
+        "fecha": now.strftime("%Y-%m-%d"),
+        "hora": now.strftime("%H:%M"),
+        "dia": ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")[now.weekday()],
+        "zona_horaria": config.timezone,
+    }
+
 def obtener_herramientas_live():
     """Devuelve los contratos estructurados del flujo Live de reservas."""
     location_names = " o ".join(item["nombre"] for item in _locations())
@@ -61,6 +73,11 @@ def _obtener_herramientas_live(location_names):
         "required": ["proposal_id"],
     }
     declaraciones = [
+        types.FunctionDeclaration(
+            name="consultar_hora_actual",
+            description="Devuelve la fecha y hora actuales del restaurante. Úsala siempre que el cliente pregunte la hora, la fecha, hoy o mañana.",
+            parameters_json_schema={"type": "object", "properties": {}},
+        ),
         types.FunctionDeclaration(
             name="comprobar_disponibilidad",
             description="Comprueba mesas solo cuando el cliente ya ha indicado fecha, hora, comensales y zona.",
@@ -144,6 +161,9 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
     Ejecuta la herramienta correspondiente utilizando el GestorReservas/ServicioReservas.
     Devuelve un diccionario que será convertido a JSON para Gemini Live.
     """
+    if nombre == "consultar_hora_actual":
+        return consultar_hora_actual()
+
     servicio = gestor.servicio
     # El servicio real es una fachada; los dobles de tests y adaptadores
     # antiguos pueden exponer el repositorio como ``.db``.

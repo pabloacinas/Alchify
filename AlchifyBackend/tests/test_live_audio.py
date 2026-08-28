@@ -3,7 +3,7 @@ import unittest
 from alchify.config import Config
 from alchify.voice.live.audio import crear_blob_pcm, iterar_frames_pcm, tamano_frame_pcm
 from alchify.voice.live.client import crear_configuracion_live
-from alchify.voice.live.tools import obtener_herramientas_live
+from alchify.voice.live.tools import consultar_hora_actual, obtener_herramientas_live
 
 
 class TestLiveAudio(unittest.TestCase):
@@ -37,9 +37,9 @@ class TestLiveAudio(unittest.TestCase):
             config.speech_config.voice_config.prebuilt_voice_config.voice_name,
             Config.LIVE_VOICE_NAME,
         )
-        self.assertEqual(
-            config.tools[0].function_declarations[0].name,
+        self.assertIn(
             "comprobar_disponibilidad",
+            [item.name for item in config.tools[0].function_declarations],
         )
         self.assertTrue(config.session_resumption.transparent)
 
@@ -51,9 +51,17 @@ class TestLiveAudio(unittest.TestCase):
         self.assertIn("confirmar_modificacion", por_nombre)
         self.assertIn("abandonar_gestion_reserva", por_nombre)
         self.assertNotIn("crear_reserva", por_nombre)
+        self.assertIn("consultar_hora_actual", por_nombre)
         schema = por_nombre["confirmar_reserva"].parameters_json_schema
         self.assertEqual(schema["required"], ["proposal_id"])
         self.assertNotIn("datos_confirmados", schema["properties"])
+
+    def test_consulta_hora_actual_usa_la_zona_del_restaurante(self):
+        result = consultar_hora_actual()
+        self.assertEqual(result["zona_horaria"], "Europe/Madrid")
+        self.assertRegex(result["fecha"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertRegex(result["hora"], r"^\d{2}:\d{2}$")
+        self.assertIn(result["dia"], {"lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"})
 
 
 if __name__ == "__main__":
