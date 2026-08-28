@@ -94,6 +94,8 @@ class Config:
         "GEMINI_LIVE_MODEL",
         DEFAULT_GEMINI_LIVE_MODEL,
     )
+    # Personalidad opcional para demostraciones del asistente de voz.
+    ALCHI_ASTURIAN_MODE = _boolean("ALCHI_ASTURIAN_MODE", False)
     GEMINI_MODEL = GEMINI_TEXT_MODEL
 
     TEMPERATURE = float(_setting("GEMINI_TEMPERATURE", "0.7"))

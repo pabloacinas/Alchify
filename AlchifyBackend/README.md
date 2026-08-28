@@ -15,6 +15,14 @@ El runtime carga una instantánea completa al arrancar. Si falta una dependencia
 obligatoria, `/health/ready` no queda disponible. Los cambios se activan
 desplegando o reiniciando una revisión.
 
+## Modo asturiano de Alchi
+
+`ALCHI_ASTURIAN_MODE=false` conserva la personalidad habitual. Al activarlo, el
+backend añade al prompt una personalidad festiva de asturiano central y un
+recordatorio final para la llamada Live. No se guarda en los recursos del
+restaurante: apagar la variable recupera el comportamiento estándar sin editar
+`prompts/system.md`.
+
 ## Desarrollo
 
 ```powershell

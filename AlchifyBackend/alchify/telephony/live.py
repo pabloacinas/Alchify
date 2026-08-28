@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
-from alchify.core.prompts import crear_system_prompt
+from alchify.core.prompts import crear_system_prompt, recordatorio_estilo_live
 from alchify.reservations import GestorReservas
 from alchify.voice.live.client import crear_configuracion_live, obtener_cliente_live
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
@@ -159,6 +159,7 @@ Flujo seguro de reservas:
 - Una operación solo terminó si la herramienta confirmar correspondiente devuelve exito=true. En ese caso indica únicamente que el comprobante quedó programado por el canal devuelto y despídete.
 - Nunca llames teléfono a un DNI o documento. No afirmes que un mensaje fue entregado, solo que quedó programado.
 {_bloque_transferencia}
+{recordatorio_estilo_live()}
 """
 
         system_instruction = instrucciones_agente
