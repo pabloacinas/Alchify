@@ -83,6 +83,24 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
     def test_normaliza_zonas(self):
         self.assertEqual(_normalizar_texto_ubicacion("Comedor uno"), "comedor 1")
 
+    def test_respuesta_breve_con_zona_confirma_la_ubicacion(self):
+        self.orchestrator.registrar_turno_cliente("Terraza, venga.")
+
+        self.assertEqual(self.orchestrator._ubicacion_confirmada, "2")
+        self.assertIn("ubicacion", self.orchestrator._campos_explicitos_cliente)
+
+    async def test_confirmacion_con_propuesta_inventada_indica_repreparar(self):
+        self.orchestrator.registrar_turno_cliente("Sí, perfecto")
+
+        resultado = await self.orchestrator.procesar(
+            "confirmacion-inventada",
+            "confirmar_reserva",
+            {"proposal_id": "prop_inventada"},
+        )
+
+        self.assertEqual(resultado["estado"], "propuesta_no_encontrada")
+        self.assertIn("No vuelvas a pedir confirmación", resultado["siguiente_paso"])
+
     async def test_function_response_mantiene_correlacion(self):
         llamada = types.FunctionCall(id="id", name="consultar_reserva", args={})
         with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"exito": True}):
