@@ -258,8 +258,18 @@ class LiveTurnOrchestrator:
             # Evita que una zona cuyo nombre sea parte de otra se seleccione
             # por accidente (por ejemplo, «Sala» frente a «Sala privada»).
             eleccion_directa = bool(re.search(
-                r"(?:^|\b(?:en|en\s+la|prefiero|preferimos|quiero|queremos|seria|sería|reservar)|\b(?:la\s+)?zona\s+es)\s+"
-                + re.escape(nombre_ubicacion) + r"(?!\w)", normalizado,
+                # Una respuesta breve como «terraza, venga» o «comedor,
+                # perfecto» es una elección explícita. La expresión anterior
+                # exigía un espacio después de ^, por lo que esos turnos se
+                # guardaban solo como contexto y no como zona seleccionada.
+                r"(?:^\s*(?:la\s+)?"
+                + re.escape(nombre_ubicacion)
+                + r"(?!\w)|\b(?:en(?:\s+la)?|prefiero|preferimos|quiero|queremos|seria|sería|reservar)\s+"
+                + re.escape(nombre_ubicacion)
+                + r"(?!\w)|\b(?:la\s+)?zona\s+es\s+"
+                + re.escape(nombre_ubicacion)
+                + r"(?!\w))",
+                normalizado,
             ))
             if eleccion_directa or normalizado == nombre_ubicacion:
                 self._ubicacion_confirmada = ubicacion["id"]
@@ -467,7 +477,15 @@ class LiveTurnOrchestrator:
         propuesta_id = str(args.get("proposal_id") or "")
         propuesta = self._propuestas.get(propuesta_id)
         if not propuesta or propuesta["operacion"] != operacion:
-            return {"exito": False, "estado": "propuesta_no_encontrada"}
+            return {
+                "exito": False,
+                "estado": "propuesta_no_encontrada",
+                "siguiente_paso": (
+                    "No existe una propuesta válida para confirmar. No vuelvas a pedir "
+                    "confirmación ni anuncies una reserva: recopila el dato pendiente y "
+                    "usa preparar_reserva para obtener una propuesta real."
+                ),
+            }
         if propuesta["estado"] == "consumida":
             return dict(propuesta["resultado"])
         if propuesta["estado"] != "pendiente":
