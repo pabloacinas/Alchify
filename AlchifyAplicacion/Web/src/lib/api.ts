@@ -10,6 +10,7 @@ import type {
   Table,
   TableAvailability,
   TableInput,
+  RestaurantSchedule,
 } from '@/types/api';
 import { defaultRestaurant, type RestaurantOption } from '../config/restaurants';
 
@@ -181,6 +182,7 @@ export const api = {
     return request<Reservation>(`/api/v1/reservas/${id}/finalizacion`, { method: 'POST', body: '{}' });
   },
   locations() { return request<Location[]>('/api/v1/ubicaciones'); },
+  schedule() { return request<RestaurantSchedule>('/api/v1/horario'); },
   tables() { return request<Table[]>('/api/v1/mesas'); },
   createTable(input: TableInput) {
     return request<Table>('/api/v1/mesas', { method: 'POST', body: JSON.stringify(input) });

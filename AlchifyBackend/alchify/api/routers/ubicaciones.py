@@ -7,15 +7,33 @@ from fastapi import APIRouter, Depends, Response, status
 from alchify.api.dependencies import UserContext, get_management_service, get_user_context
 from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.ubicaciones import (
+    HorarioResponse,
     MesaInventarioActualizar,
     MesaInventarioCrear,
     MesaInventarioLista,
     UbicacionResponse,
 )
+from alchify.restaurant.runtime import get_restaurant_config
 from alchify.reservations.management_service import ManagementService
 
 
 router = APIRouter(tags=["Ubicaciones"])
+
+
+@router.get("/horario", response_model=HorarioResponse, responses=ERROR_RESPONSES, summary="Horario operativo del restaurante")
+def obtener_horario(_context: UserContext = Depends(get_user_context)) -> dict:
+    config = get_restaurant_config()
+    return {
+        "timezone": config.timezone,
+        "periods": [
+            {"weekday": item.weekday, "period_type": item.period_type, "start_time": item.start_time.strftime("%H:%M"), "end_time": item.end_time.strftime("%H:%M")}
+            for item in config.schedule_periods
+        ],
+        "exceptions": [
+            {"service_date": item.service_date.isoformat(), "period_type": item.period_type, "closed": item.closed, "start_time": item.start_time.strftime("%H:%M") if item.start_time else None, "end_time": item.end_time.strftime("%H:%M") if item.end_time else None}
+            for item in config.schedule_exceptions
+        ],
+    }
 
 
 @router.get("/ubicaciones", response_model=list[UbicacionResponse], responses=ERROR_RESPONSES, summary="Lista ubicaciones y mesas activas")

@@ -23,11 +23,11 @@ import {
   friendlyDate,
   getServiceShift,
   getWeekDays,
-  isClosedDay,
   isPastDay,
-  isReservationBlockedDay,
   localIsoDate,
 } from '@/lib/dates';
+import { isScheduleClosedDay } from '@/lib/restaurant-schedule';
+import { useRestaurantSchedule } from '@/lib/use-restaurant-schedule';
 import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 import type { Location, Reservation, ReservationStatus } from '@/types/api';
 
@@ -35,6 +35,7 @@ type StatusFilter = 'todas' | 'confirmada' | 'cancelada' | 'finalizada';
 type ShiftFilter = 'todos' | 'comida' | 'cena';
 
 export default function AgendaScreen() {
+  const { schedule } = useRestaurantSchedule();
   const { width } = useWindowDimensions();
   const isCompact = width < 840;
   const [date, setDate] = useState(localIsoDate());
@@ -123,10 +124,10 @@ export default function AgendaScreen() {
     [items]
   );
 
-  const newReservationBlocked = isReservationBlockedDay(date);
+  const newReservationBlocked = isPastDay(date) || isScheduleClosedDay(schedule, date);
   const newReservationBlockedReason = isPastDay(date)
     ? 'No se pueden crear reservas en días pasados.'
-    : isClosedDay(date)
+    : isScheduleClosedDay(schedule, date)
       ? 'El local está cerrado este día, no se pueden crear reservas.'
       : '';
 

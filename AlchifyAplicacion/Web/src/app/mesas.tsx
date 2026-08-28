@@ -10,47 +10,44 @@ import { ApiError, api } from '@/lib/api';
 import {
   addDays,
   friendlyDate,
-  isClosedDay,
   isReservationTimeInPast,
   localIsoDate,
-  restaurantTime,
 } from '@/lib/dates';
+import { isScheduleClosedDay, scheduleSlots } from '@/lib/restaurant-schedule';
+import { useRestaurantSchedule } from '@/lib/use-restaurant-schedule';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import type { Location, TableAvailability } from '@/types/api';
 
-const TIME_SLOTS = ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '20:30', '21:00', '21:30', '22:00', '22:30', '23:00'];
-
-function nextOpenDate(from: string, direction = 1) {
+function nextOpenDate(from: string, schedule: any, direction = 1) {
   let candidate = from;
   for (let attempts = 0; attempts < 14; attempts += 1) {
     candidate = addDays(candidate, direction);
-    if (!isClosedDay(candidate)) return candidate;
+    if (!isScheduleClosedDay(schedule, candidate)) return candidate;
   }
   return candidate;
 }
 
-function initialMoment() {
-  let date = localIsoDate();
-  const now = restaurantTime();
-  if (!isClosedDay(date)) {
-    const slot = TIME_SLOTS.find((value) => value > now);
-    if (slot) return { date, time: slot };
-  }
-  date = nextOpenDate(date);
-  return { date, time: TIME_SLOTS[0] };
-}
-
 export default function TablesScreen() {
+  const { schedule } = useRestaurantSchedule();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const compact = width < 720;
-  const [{ date, time }, setMoment] = useState(initialMoment);
+  const [{ date, time }, setMoment] = useState({ date: localIsoDate(), time: '' });
+  const timeSlots = useMemo(() => scheduleSlots(schedule, date), [date, schedule]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [locationId, setLocationId] = useState('1');
   const [tables, setTables] = useState<TableAvailability[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!schedule) return;
+    let nextDate = date;
+    if (isScheduleClosedDay(schedule, nextDate)) nextDate = nextOpenDate(nextDate, schedule);
+    const slots = scheduleSlots(schedule, nextDate);
+    setMoment({ date: nextDate, time: slots.find((slot) => !isReservationTimeInPast(nextDate, slot)) || slots[0] || '' });
+  }, [schedule]);
 
   useEffect(() => {
     let active = true;
@@ -106,10 +103,10 @@ export default function TablesScreen() {
 
   function moveDate(direction: number) {
     const today = localIsoDate();
-    const candidate = nextOpenDate(date, direction);
+    const candidate = nextOpenDate(date, schedule, direction);
     if (direction < 0 && candidate < today) return;
     const nextTime = candidate === today && isReservationTimeInPast(candidate, time)
-      ? TIME_SLOTS.find((slot) => !isReservationTimeInPast(candidate, slot)) || time
+      ? scheduleSlots(schedule, candidate).find((slot) => !isReservationTimeInPast(candidate, slot)) || time
       : time;
     setMoment({ date: candidate, time: nextTime });
     setSelectedIds([]);
@@ -212,7 +209,7 @@ export default function TablesScreen() {
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.timeScroll} contentContainerStyle={styles.timeRow}>
-        {TIME_SLOTS.map((slot) => {
+        {timeSlots.map((slot) => {
           const selected = slot === time;
           const disabled = isReservationTimeInPast(date, slot);
           return (

@@ -34,26 +34,14 @@ import {
   friendlyDate,
   isToday,
   isTomorrow,
-  isReservationServiceTime,
   isReservationTimeInPast,
   localIsoDate,
 } from '@/lib/dates';
+import { isScheduleServiceTime, scheduleSlots } from '@/lib/restaurant-schedule';
+import { useRestaurantSchedule } from '@/lib/use-restaurant-schedule';
 import { validateReservation } from '@/lib/reservation-validation';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import type { Location, Reservation, ReservationInput, TableAvailability } from '@/types/api';
-
-const TIME_SECTIONS = [
-  {
-    label: 'Comida',
-    range: '',
-    slots: ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30'],
-  },
-  {
-    label: 'Cena',
-    range: '',
-    slots: ['20:30', '21:00', '21:30', '22:00', '22:30', '23:00'],
-  },
-] as const;
 
 type ReservationRouteParams = {
   id?: string;
@@ -86,6 +74,7 @@ const initialInput = (params: ReservationRouteParams): ReservationInput => {
 };
 
 export default function ReservationScreen() {
+  const { schedule } = useRestaurantSchedule();
   const params = useLocalSearchParams<ReservationRouteParams>();
   const id = params.id ? Number(params.id) : undefined;
   const router = useRouter();
@@ -214,8 +203,8 @@ export default function ReservationScreen() {
       setTimeError('Escribe la hora con formato HH:MM.');
       return;
     }
-    if (!isReservationServiceTime(value)) {
-      setTimeError('Solo se puede reservar de 13:00 a 15:30 o de 20:30 a 23:00.');
+    if (!isScheduleServiceTime(schedule, input.fecha, value)) {
+      setTimeError('La hora debe estar dentro del horario del restaurante.');
       return;
     }
     if (isReservationTimeInPast(input.fecha, value)) {
@@ -234,7 +223,7 @@ export default function ReservationScreen() {
       setError('Elige una hora dentro del horario de comida o cena.');
       return;
     }
-    const validation = validateReservation(input);
+    const validation = validateReservation(input, schedule);
     if (validation) {
       setError(validation);
       return;
@@ -692,8 +681,6 @@ export default function ReservationScreen() {
                   <input
                     type="time"
                     value={customTime}
-                    min="13:00"
-                    max="23:00"
                     step="60"
                     onChange={(event) => handleCustomTimeChange(event.target.value)}
                     aria-label="Hora personalizada de llegada"
@@ -713,7 +700,7 @@ export default function ReservationScreen() {
             </View>
             {timeError ? <Text style={styles.timeErrorText}>{timeError}</Text> : null}
 
-            {TIME_SECTIONS.map((section) => (
+            {[{ label: 'Horario disponible', range: '', slots: scheduleSlots(schedule, input.fecha) }].map((section) => (
               <View key={section.label} style={styles.timeSection}>
                 <View style={styles.timeSectionHeader}>
                   <Text style={styles.timeSectionLabel}>{section.label}</Text>
