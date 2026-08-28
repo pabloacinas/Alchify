@@ -166,6 +166,54 @@ class ManagementService:
     def listar_mesas(self) -> list[dict]:
         return self.servicio.listar_mesas()
 
+    def _mapear_resultado_mesa(self, resultado: dict) -> dict:
+        reason = resultado.get("reason")
+        if reason == "mesa_no_encontrada":
+            self._raise("mesa_no_encontrada", "La mesa indicada no existe.")
+        if reason == "numero_mesa_duplicado":
+            self._raise("numero_mesa_duplicado", "Ya existe una mesa con ese número.")
+        if reason == "mesa_con_reservas_confirmadas":
+            reserva_ids = resultado.get("reserva_ids", [])
+            numeros = ", ".join(f"#{reserva_id}" for reserva_id in reserva_ids)
+            self._raise(
+                "mesa_con_reservas_confirmadas",
+                f"La mesa está asignada a reservas confirmadas: {numeros}.",
+                {"reserva_ids": reserva_ids},
+            )
+        if not resultado.get("ok"):
+            self._raise("operacion_no_completada", "No se pudo actualizar el inventario de mesas.")
+        return resultado
+
+    def crear_mesa(self, *, mesa_id: int, capacidad: int, ubicacion_id: str) -> dict:
+        ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
+        resultado = self.servicio.crear_mesa(
+            mesa_id=mesa_id,
+            capacidad=capacidad,
+            ubicacion_id=ubicacion["id"],
+        )
+        return self._mapear_resultado_mesa(resultado)["mesa"]
+
+    def actualizar_mesa(
+        self,
+        mesa_id: int,
+        *,
+        nuevo_id: int,
+        capacidad: int,
+        ubicacion_id: str,
+    ) -> dict:
+        ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
+        resultado = self.servicio.actualizar_mesa(
+            mesa_id,
+            nuevo_id=nuevo_id,
+            capacidad=capacidad,
+            ubicacion_id=ubicacion["id"],
+        )
+        return self._mapear_resultado_mesa(resultado)["mesa"]
+
+    def retirar_mesa(self, mesa_id: int) -> None:
+        resultado = self.servicio.retirar_mesa(mesa_id)
+        self._mapear_resultado_mesa(resultado)
+
     def consultar_disponibilidad(
         self,
         *,

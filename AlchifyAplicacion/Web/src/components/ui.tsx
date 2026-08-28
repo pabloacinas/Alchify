@@ -243,17 +243,21 @@ export function Field({
 export function NumberStepper({
   value,
   onChange,
-  min = 1,
-  max = 50,
-  label = 'Comensales',
-  disabled,
+    min = 1,
+    max = 50,
+    label = 'Comensales',
+    valueSingular = 'persona',
+    valuePlural = 'personas',
+    disabled,
 }: {
   value: number;
   onChange: (value: number) => void;
-  min?: number;
-  max?: number;
-  label?: string;
-  disabled?: boolean;
+    min?: number;
+    max?: number;
+    label?: string;
+    valueSingular?: string;
+    valuePlural?: string;
+    disabled?: boolean;
 }) {
   return (
     <View style={styles.stepperContainer}>
@@ -263,7 +267,7 @@ export function NumberStepper({
           onPress={() => onChange(Math.max(min, value - 1))}
           disabled={disabled || value <= min}
           accessibilityRole="button"
-          accessibilityLabel="Reducir comensales"
+          accessibilityLabel={`Reducir ${label.toLowerCase()}`}
           style={({ pressed }) => [
             styles.stepperBtn,
             (disabled || value <= min) && styles.stepperBtnDisabled,
@@ -277,16 +281,16 @@ export function NumberStepper({
           />
         </Pressable>
 
-        <View style={styles.stepperValueBox}>
-          <Text style={styles.stepperValueText}>{value}</Text>
-          <Text style={styles.stepperSubtext}>{value === 1 ? 'persona' : 'personas'}</Text>
+          <View style={styles.stepperValueBox}>
+            <Text style={styles.stepperValueText}>{value}</Text>
+            <Text style={styles.stepperSubtext}>{value === 1 ? valueSingular : valuePlural}</Text>
         </View>
 
         <Pressable
           onPress={() => onChange(Math.min(max, value + 1))}
           disabled={disabled || value >= max}
           accessibilityRole="button"
-          accessibilityLabel="Aumentar comensales"
+          accessibilityLabel={`Aumentar ${label.toLowerCase()}`}
           style={({ pressed }) => [
             styles.stepperBtn,
             (disabled || value >= max) && styles.stepperBtnDisabled,

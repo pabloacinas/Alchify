@@ -739,6 +739,152 @@ class PostgresRepository:
                 query = query.where(Mesa.activa.is_(True))
             return [self._mesa_to_dict(mesa) for mesa in session.execute(query).scalars().all()]
 
+    def _reservas_confirmadas_de_mesa(self, session: Session, mesa_id: int) -> List[int]:
+        return list(
+            session.execute(
+                select(Reserva.id)
+                .join(
+                    ReservaMesa,
+                    and_(
+                        ReservaMesa.restaurant_id == Reserva.restaurant_id,
+                        ReservaMesa.reserva_id == Reserva.id,
+                    ),
+                )
+                .where(
+                    Reserva.restaurant_id == self.restaurant_id,
+                    ReservaMesa.mesa_id == mesa_id,
+                    Reserva.estado == "confirmada",
+                )
+                .order_by(Reserva.id.asc())
+            ).scalars().all()
+        )
+
+    def crear_mesa(self, *, mesa_id: int, capacidad: int, ubicacion_id: str) -> Dict[str, Any]:
+        with self._session_scope() as session:
+            existente = session.execute(
+                select(Mesa)
+                .where(Mesa.restaurant_id == self.restaurant_id, Mesa.id == mesa_id)
+                .with_for_update()
+            ).scalar_one_or_none()
+            if existente is not None and existente.activa:
+                return {"ok": False, "reason": "numero_mesa_duplicado"}
+            if existente is not None:
+                reservas = self._reservas_confirmadas_de_mesa(session, mesa_id)
+                if reservas:
+                    return {
+                        "ok": False,
+                        "reason": "mesa_con_reservas_confirmadas",
+                        "reserva_ids": reservas,
+                    }
+                existente.capacidad = capacidad
+                existente.ubicacion_id = ubicacion_id
+                existente.activa = True
+                session.flush()
+                return {"ok": True, "mesa": self._mesa_to_dict(existente)}
+
+            mesa = Mesa(
+                restaurant_id=self.restaurant_id,
+                id=mesa_id,
+                capacidad=capacidad,
+                ubicacion_id=ubicacion_id,
+                activa=True,
+            )
+            session.add(mesa)
+            session.flush()
+            return {"ok": True, "mesa": self._mesa_to_dict(mesa)}
+
+    def actualizar_mesa(
+        self,
+        mesa_id: int,
+        *,
+        nuevo_id: int,
+        capacidad: int,
+        ubicacion_id: str,
+    ) -> Dict[str, Any]:
+        with self._session_scope() as session:
+            mesa = session.execute(
+                select(Mesa)
+                .where(
+                    Mesa.restaurant_id == self.restaurant_id,
+                    Mesa.id == mesa_id,
+                    Mesa.activa.is_(True),
+                )
+                .with_for_update()
+            ).scalar_one_or_none()
+            if mesa is None:
+                return {"ok": False, "reason": "mesa_no_encontrada"}
+
+            reservas_confirmadas = self._reservas_confirmadas_de_mesa(session, mesa_id)
+            if ubicacion_id != mesa.ubicacion_id and reservas_confirmadas:
+                return {
+                    "ok": False,
+                    "reason": "mesa_con_reservas_confirmadas",
+                    "reserva_ids": reservas_confirmadas,
+                }
+
+            if nuevo_id != mesa_id:
+                destino = session.execute(
+                    select(Mesa).where(
+                        Mesa.restaurant_id == self.restaurant_id,
+                        Mesa.id == nuevo_id,
+                    )
+                ).scalar_one_or_none()
+                if destino is not None:
+                    return {"ok": False, "reason": "numero_mesa_duplicado"}
+
+                reemplazo = Mesa(
+                    restaurant_id=self.restaurant_id,
+                    id=nuevo_id,
+                    capacidad=capacidad,
+                    ubicacion_id=ubicacion_id,
+                    activa=True,
+                )
+                session.add(reemplazo)
+                session.flush()
+                session.execute(
+                    update(ReservaMesa)
+                    .where(
+                        ReservaMesa.restaurant_id == self.restaurant_id,
+                        ReservaMesa.mesa_id == mesa_id,
+                    )
+                    .values(mesa_id=nuevo_id)
+                )
+                session.flush()
+                session.delete(mesa)
+                session.flush()
+                return {"ok": True, "mesa": self._mesa_to_dict(reemplazo)}
+
+            mesa.capacidad = capacidad
+            mesa.ubicacion_id = ubicacion_id
+            session.flush()
+            return {"ok": True, "mesa": self._mesa_to_dict(mesa)}
+
+    def retirar_mesa(self, mesa_id: int) -> Dict[str, Any]:
+        with self._session_scope() as session:
+            mesa = session.execute(
+                select(Mesa)
+                .where(
+                    Mesa.restaurant_id == self.restaurant_id,
+                    Mesa.id == mesa_id,
+                    Mesa.activa.is_(True),
+                )
+                .with_for_update()
+            ).scalar_one_or_none()
+            if mesa is None:
+                return {"ok": False, "reason": "mesa_no_encontrada"}
+
+            reservas = self._reservas_confirmadas_de_mesa(session, mesa_id)
+            if reservas:
+                return {
+                    "ok": False,
+                    "reason": "mesa_con_reservas_confirmadas",
+                    "reserva_ids": reservas,
+                }
+
+            mesa.activa = False
+            session.flush()
+            return {"ok": True}
+
     def consultar_disponibilidad_mesas(
         self,
         inicio: datetime,

@@ -20,9 +20,9 @@ export const colors = {
   borderDark: '#2E2A25',       // Borde para modo oscuro
 
   // Color Primario de Marca (Terracota / Ámbar Alchify)
-  primary: '#E07A2B',          // Terracota / Ámbar Alchify oficial (AlchifyWeb)
-  primaryHover: '#C8651B',     // Hover
-  primaryActive: '#A04E24',    // Active / Pressed
+  primary: '#A85229',          // Cobre Alchify con contraste AA sobre blanco
+  primaryHover: '#8E4324',     // Hover
+  primaryActive: '#73331B',    // Active / Pressed
   primarySubtle: '#FAF0E8',    // Fondo suave para elementos destacados primarios
   primaryBorder: '#E8C5B0',    // Borde suave de acento
 
@@ -49,8 +49,8 @@ export const colors = {
   ivory: '#F8F5EE',
   ivoryDeep: '#E8DEC9',
   paper: '#FFFFFF',
-  copper: '#E07A2B',
-  copperDark: '#C8651B',
+  copper: '#A85229',
+  copperDark: '#8E4324',
   white: '#FFFFFF',
 } as const;
 

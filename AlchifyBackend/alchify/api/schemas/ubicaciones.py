@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from .reservas import MesaInventarioResponse
 
@@ -17,3 +17,19 @@ class UbicacionResponse(BaseModel):
 
 class MesaInventarioLista(MesaInventarioResponse):
     """Representación pública de una mesa en el inventario."""
+
+
+class MesaInventarioCrear(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int = Field(ge=1)
+    capacidad: int = Field(ge=1, le=50)
+    ubicacion_id: str = Field(min_length=1, max_length=80)
+
+
+class MesaInventarioActualizar(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int = Field(ge=1)
+    capacidad: int = Field(ge=1, le=50)
+    ubicacion_id: str = Field(min_length=1, max_length=80)

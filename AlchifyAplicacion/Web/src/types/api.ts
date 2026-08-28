@@ -3,6 +3,7 @@ export type AssignmentMode = 'automatica' | 'manual';
 
 export type Table = { id: number; capacidad: number; activa: boolean; ubicacion_id?: string };
 export type Location = { id: string; nombre: string; mesas: Table[] };
+export type TableInput = { id: number; capacidad: number; ubicacion_id: string };
 
 export type Reservation = {
   id: number;

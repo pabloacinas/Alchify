@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
+import { TableTile } from '@/components/table-tile';
 import {
   CalloutBanner,
   Field,
@@ -54,20 +55,38 @@ const TIME_SECTIONS = [
   },
 ] as const;
 
-const initialInput = (date?: string): ReservationInput => ({
-  fecha: date || localIsoDate(),
-  hora: '',
-  personas: 2,
-  nombre: '',
-  telefono: '',
-  ubicacion_id: '1',
-  modo_asignacion: 'automatica',
-  mesa_ids: [],
-  notificar: false,
-});
+type ReservationRouteParams = {
+  id?: string;
+  mode?: string;
+  date?: string;
+  time?: string;
+  location?: string;
+  tables?: string;
+  people?: string;
+  from?: string;
+};
+
+const initialInput = (params: ReservationRouteParams): ReservationInput => {
+  const tableIds = (params.tables || '')
+    .split(',')
+    .map(Number)
+    .filter((value) => Number.isInteger(value) && value > 0);
+  const people = Number(params.people);
+  return {
+    fecha: params.date || localIsoDate(),
+    hora: params.time || '',
+    personas: Number.isInteger(people) && people > 0 ? people : 2,
+    nombre: '',
+    telefono: '',
+    ubicacion_id: params.location || '1',
+    modo_asignacion: tableIds.length ? 'manual' : 'automatica',
+    mesa_ids: tableIds,
+    notificar: false,
+  };
+};
 
 export default function ReservationScreen() {
-  const params = useLocalSearchParams<{ id?: string; mode?: string; date?: string }>();
+  const params = useLocalSearchParams<ReservationRouteParams>();
   const id = params.id ? Number(params.id) : undefined;
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -76,8 +95,8 @@ export default function ReservationScreen() {
 
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [isEditing, setIsEditing] = useState(Boolean(params.mode === 'edit' || !id));
-  const [input, setInput] = useState<ReservationInput>(() => initialInput(params.date));
-  const [customTime, setCustomTime] = useState('');
+  const [input, setInput] = useState<ReservationInput>(() => initialInput(params));
+  const [customTime, setCustomTime] = useState(params.time || '');
   const [timeError, setTimeError] = useState('');
   const [locations, setLocations] = useState<Location[]>([]);
   const [tables, setTables] = useState<TableAvailability[]>([]);
@@ -167,9 +186,12 @@ export default function ReservationScreen() {
   // Al cambiar de fecha, una hora ya elegida puede quedar en el pasado.
   useEffect(() => {
     if (!input.hora || !isReservationTimeInPast(input.fecha, input.hora)) return;
-    setInput((current) => ({ ...current, hora: '' }));
-    setCustomTime('');
-    setTimeError('');
+    const timer = setTimeout(() => {
+      setInput((current) => ({ ...current, hora: '' }));
+      setCustomTime('');
+      setTimeError('');
+    }, 0);
+    return () => clearTimeout(timer);
   }, [input.fecha, input.hora]);
 
   const assignedCapacity = useMemo(    () =>
@@ -519,7 +541,7 @@ export default function ReservationScreen() {
         if (id) {
           setIsEditing(false);
         } else {
-          router.navigate('/agenda');
+          router.navigate((params.from === 'mesas' ? '/mesas' : '/agenda') as any);
         }
       }}
     >
@@ -783,84 +805,63 @@ export default function ReservationScreen() {
                 <Text style={styles.assignmentDesc}>
                   Selecciona mesas específicas para la reserva en sala.
                 </Text>
-
-                {input.modo_asignacion === 'manual' ? (
-                  <View style={styles.manualTableGrid}>
-                    {availabilityLoading ? (
-                      <Text style={styles.availabilityLoadingText}>Comprobando disponibilidad de mesas…</Text>
-                    ) : tables.length === 0 ? (
-                      <Text style={styles.availabilityLoadingText}>No hay mesas configuradas en esta zona.</Text>
-                    ) : (
-                      <>
-                        <View style={styles.tablesWrap}>
-                          {tables.map((table) => {
-                            const isSelected = input.mesa_ids.includes(table.id);
-                            const isUnavailable = !table.disponible && !isSelected;
-
-                            return (
-                              <Pressable
-                                key={table.id}
-                                disabled={isUnavailable}
-                                onPress={() =>
-                                  setInput({
-                                    ...input,
-                                    mesa_ids: isSelected
-                                      ? input.mesa_ids.filter((id) => id !== table.id)
-                                      : [...input.mesa_ids, table.id],
-                                  })
-                                }
-                                style={[
-                                  styles.tableItem,
-                                  isSelected && styles.tableItemSelected,
-                                  isUnavailable && styles.tableItemUnavailable,
-                                ]}
-                                accessibilityRole="checkbox"
-                                accessibilityState={{ checked: isSelected, disabled: isUnavailable }}
-                              >
-                                <Text style={[styles.tableName, isSelected && styles.tableNameSelected]}>
-                                  Mesa {table.id}
-                                </Text>
-                                <Text style={[styles.tableCapacity, isSelected && styles.tableNameSelected]}>
-                                  {table.capacidad} plazas
-                                </Text>
-                                <Text
-                                  style={[
-                                    styles.tableStatus,
-                                    isSelected
-                                      ? styles.tableStatusSelected
-                                      : isUnavailable
-                                        ? styles.tableStatusUnavailable
-                                        : styles.tableStatusAvailable,
-                                  ]}
-                                >
-                                  {isSelected ? 'Elegida' : isUnavailable ? 'Ocupada' : 'Libre'}
-                                </Text>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-
-                        {/* Capacity balance */}
-                        <View style={[styles.capacityBar, capacityDeficit < 0 && styles.capacityBarWarning]}>
-                          <Text style={styles.capacityBarText}>
-                            {assignedCapacity} plazas para {input.personas} comensales
-                          </Text>
-                          <Text
-                            style={[
-                              styles.capacityBarSub,
-                              capacityDeficit < 0 ? styles.capacityDeficitText : styles.capacityOkText,
-                            ]}
-                          >
-                            {capacityDeficit >= 0
-                              ? `${capacityDeficit} plazas libres`
-                              : `Faltan ${Math.abs(capacityDeficit)} plazas`}
-                          </Text>
-                        </View>
-                      </>
-                    )}
-                  </View>
-                ) : null}
               </Pressable>
+
+              {input.modo_asignacion === 'manual' ? (
+                <View style={styles.manualTableGrid} accessibilityRole="list" accessibilityLabel="Mesas disponibles">
+                  {availabilityLoading ? (
+                    <Text style={styles.availabilityLoadingText}>Comprobando disponibilidad de mesas…</Text>
+                  ) : tables.length === 0 ? (
+                    <Text style={styles.availabilityLoadingText}>No hay mesas configuradas en esta zona.</Text>
+                  ) : (
+                    <>
+                      <View style={styles.tablesWrap}>
+                        {tables.map((table) => {
+                          const isSelected = input.mesa_ids.includes(table.id);
+                          const isUnavailable = !table.disponible && !isSelected;
+
+                          return (
+                            <TableTile
+                              key={table.id}
+                              id={table.id}
+                              capacity={table.capacidad}
+                              status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
+                              detail={table.conflicto ? `Reserva #${table.conflicto.reserva_id}` : undefined}
+                              disabled={isUnavailable}
+                              compact
+                              onPress={() =>
+                                setInput({
+                                  ...input,
+                                  mesa_ids: isSelected
+                                    ? input.mesa_ids.filter((id) => id !== table.id)
+                                    : [...input.mesa_ids, table.id],
+                                })
+                              }
+                            />
+                          );
+                        })}
+                      </View>
+
+                      {/* Capacity balance */}
+                      <View style={[styles.capacityBar, capacityDeficit < 0 && styles.capacityBarWarning]}>
+                        <Text style={styles.capacityBarText}>
+                          {assignedCapacity} plazas para {input.personas} comensales
+                        </Text>
+                        <Text
+                          style={[
+                            styles.capacityBarSub,
+                            capacityDeficit < 0 ? styles.capacityDeficitText : styles.capacityOkText,
+                          ]}
+                        >
+                          {capacityDeficit >= 0
+                            ? `${capacityDeficit} plazas libres`
+                            : `Faltan ${Math.abs(capacityDeficit)} plazas`}
+                        </Text>
+                      </View>
+                    </>
+                  )}
+                </View>
+              ) : null}
             </View>
           </SectionCard>
 

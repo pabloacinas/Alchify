@@ -337,6 +337,57 @@ def test_disponibilidad_respeta_ubicacion_y_validacion(client, db_session):
     assert inexistente.json()["code"] == "ubicacion_no_encontrada"
 
 
+def test_inventario_mesas_permite_crear_modificar_y_retirar(client):
+    creada = client.post(
+        "/api/v1/mesas",
+        json={"id": 90, "capacidad": 2, "ubicacion_id": "1"},
+    )
+    assert creada.status_code == 201, creada.text
+    assert creada.json() == {"id": 90, "capacidad": 2, "activa": True, "ubicacion_id": "1"}
+
+    modificada = client.patch(
+        "/api/v1/mesas/90",
+        json={"id": 91, "capacidad": 8, "ubicacion_id": "2"},
+    )
+    assert modificada.status_code == 200, modificada.text
+    assert modificada.json() == {"id": 91, "capacidad": 8, "activa": True, "ubicacion_id": "2"}
+
+    retirada = client.delete("/api/v1/mesas/91")
+    assert retirada.status_code == 204, retirada.text
+    assert all(mesa["id"] != 91 for mesa in client.get("/api/v1/mesas").json())
+
+
+def test_retirar_mesa_indica_las_reservas_confirmadas_que_la_bloquean(client):
+    creada_mesa = client.post(
+        "/api/v1/mesas",
+        json={"id": 92, "capacidad": 4, "ubicacion_id": "1"},
+    )
+    assert creada_mesa.status_code == 201, creada_mesa.text
+
+    fecha, hora = _fecha_hora_abierta()
+    creada_reserva = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 4,
+            "nombre": "Mesa protegida",
+            "telefono": "+34 600 100 292",
+            "ubicacion_id": "1",
+            "modo_asignacion": "manual",
+            "mesa_ids": [92],
+        },
+    )
+    assert creada_reserva.status_code == 201, creada_reserva.text
+    reserva_id = creada_reserva.json()["id"]
+
+    retirada = client.delete("/api/v1/mesas/92")
+    assert retirada.status_code == 409, retirada.text
+    assert retirada.json()["code"] == "mesa_con_reservas_confirmadas"
+    assert retirada.json()["details"] == {"reserva_ids": [reserva_id]}
+    assert f"#{reserva_id}" in retirada.json()["message"]
+
+
 def test_api_rechaza_hora_pasada_del_dia_actual(client, db_session, monkeypatch):
     # El día actual del entorno puede ser un día de cierre; para probar
     # específicamente la comparación de hora, se mantiene el horario real y

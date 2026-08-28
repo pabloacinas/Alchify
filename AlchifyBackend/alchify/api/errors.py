@@ -58,6 +58,8 @@ DOMAIN_ERROR_STATUS = {
     "mesa_no_encontrada": 404,
     "mesa_inactiva": 409,
     "mesa_ubicacion_invalida": 400,
+    "numero_mesa_duplicado": 409,
+    "mesa_con_reservas_confirmadas": 409,
     "finalizacion_anticipada": 409,
     "notificacion_no_encontrada": 404,
     "suscripcion_invalida": 400,

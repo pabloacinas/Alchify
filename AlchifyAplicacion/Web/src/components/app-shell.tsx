@@ -19,6 +19,7 @@ import { useAuth } from '@/auth/auth-context';
 
 const navItems = [
   { href: '/agenda', label: 'Agenda', icon: 'calendar-month-outline' as const, activeIcon: 'calendar-month' as const },
+  { href: '/mesas', label: 'Mesas', icon: 'table-chair' as const, activeIcon: 'table-furniture' as const },
   { href: '/notificaciones', label: 'Avisos', icon: 'bell-outline' as const, activeIcon: 'bell' as const },
 ] as const;
 
@@ -194,7 +195,7 @@ function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
           return (
             <Pressable
               key={item.href}
-              onPress={() => router.navigate(item.href as '/agenda')}
+              onPress={() => router.navigate(item.href as any)}
               accessibilityRole="link"
               accessibilityState={{ selected: active }}
               style={({ pressed }) => [
@@ -283,7 +284,7 @@ function BottomNav({
         return (
           <Pressable
             key={item.href}
-            onPress={() => router.navigate(item.href as '/agenda')}
+            onPress={() => router.navigate(item.href as any)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [
