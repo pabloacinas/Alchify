@@ -18,122 +18,124 @@ def _locations():
     return get_restaurant_config().locations
 
 def obtener_herramientas_live():
-    """Devuelve las herramientas nativas para Gemini Live."""
+    """Devuelve los contratos estructurados del flujo Live de reservas."""
     location_names = " o ".join(item["nombre"] for item in _locations())
+    return _obtener_herramientas_live(location_names)
+
+
+def _obtener_herramientas_live(location_names):
+    """Contratos estructurados; ninguna herramienta prescribe una locución."""
+    disponibilidad_schema = {
+        "type": "object",
+        "properties": {
+            "fecha": {"type": "string", "description": "Fecha YYYY-MM-DD indicada por el cliente"},
+            "hora": {"type": "string", "description": "Hora HH:MM indicada por el cliente"},
+            "personas": {"type": "integer", "description": "Número de comensales"},
+            "ubicacion": {"type": "string", "description": f"Zona elegida ({location_names})"},
+        },
+        "required": ["fecha", "hora", "personas", "ubicacion"],
+    }
+    reserva_schema = {
+        "type": "object",
+        "properties": {
+            **disponibilidad_schema["properties"],
+            "nombre": {"type": "string", "description": "Nombre real del titular"},
+            "telefono": {"type": "string", "description": "Teléfono real de nueve dígitos"},
+        },
+        "required": ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono"],
+    }
+    modificar_schema = {
+        "type": "object",
+        "properties": {
+            "codigo": {"type": "string", "description": "Código actual de la reserva"},
+            "fecha": {"type": "string", "description": "Nueva fecha YYYY-MM-DD; omitir si no cambia"},
+            "hora": {"type": "string", "description": "Nueva hora HH:MM; omitir si no cambia"},
+            "personas": {"type": "integer", "description": "Nuevo número; omitir si no cambia"},
+            "ubicacion": {"type": "string", "description": f"Nueva zona ({location_names}); omitir si no cambia"},
+        },
+        "required": ["codigo"],
+    }
+    confirmar_schema = {
+        "type": "object",
+        "properties": {"proposal_id": {"type": "string", "description": "Identificador devuelto al preparar"}},
+        "required": ["proposal_id"],
+    }
     declaraciones = [
         types.FunctionDeclaration(
             name="comprobar_disponibilidad",
-            description=(
-                "Comprueba si una fecha permite reservas y, solo con fecha, hora, personas y ubicación, "
-                "si hay mesas libres. En cuanto el cliente diga fecha y hora, invócala aunque falten "
-                "comensales o ubicación para descartar una fecha/hora pasada. "
-                "IMPORTANTE: si devuelve estado='datos_incompletos', NO significa que no haya "
-                "disponibilidad ni que el restaurante esté cerrado: pregunta únicamente los campos de "
-                "datos_faltantes usando pregunta_cliente. Nunca inventes fechas, horas o comensales."
-            ),
-            parameters_json_schema={
-                "type": "object",
-                "properties": {
-                    "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD (si el cliente la dijo explícitamente; null si falta)"},
-                    "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30) (si el cliente la dijo explícitamente; null si falta)"},
-                    "personas": {"type": "integer", "description": "Número de personas (si el cliente lo dijo explícitamente; null si falta)"},
-                    "ubicacion": {"type": "string", "description": f"Zona elegida por el cliente ({location_names}); null si falta"}
-                }
-            }
+            description="Comprueba mesas solo cuando el cliente ya ha indicado fecha, hora, comensales y zona.",
+            parameters_json_schema=disponibilidad_schema,
         ),
         types.FunctionDeclaration(
-            name="crear_reserva",
-            description="Crea y confirma definitivamente una reserva. ESTA HERRAMIENTA NO SIRVE PARA PEDIR DATOS NI PARA SOLICITAR LA CONFIRMACIÓN: no la invoques con datos_confirmados=false. Úsala exclusivamente después de tener fecha, hora, personas, ubicación, nombre y teléfono, haberlos repetido todos al cliente y haber recibido su aceptación. Interpreta el sentido de la respuesta: puede ser una confirmación natural y no tiene que coincidir con una frase concreta. Si corrige, duda, rechaza o cambia un dato, actualiza los datos, repítelos y vuelve a pedir confirmación sin invocar esta herramienta. ESTRICTAMENTE PROHIBIDO inventar datos o usar valores vacíos y teléfonos falsos o de ejemplo.",
-            parameters_json_schema={
-                "type": "object",
-                "properties": {
-                    "fecha": {"type": "string", "description": "Fecha en formato YYYY-MM-DD"},
-                    "hora": {"type": "string", "description": "Hora en formato HH:MM (ej: 14:00, 21:30)"},
-                    "personas": {"type": "integer", "description": "Número de personas"},
-                    "ubicacion": {"type": "string", "description": f"Zona del restaurante ({location_names})"},
-                    "nombre": {"type": "string", "description": "Nombre de la persona que reserva"},
-                    "telefono": {"type": "string", "description": "Número de teléfono de contacto de 9 dígitos sin espacios. Nunca es un DNI ni un documento de identidad."},
-                    "datos_confirmados": {"type": "boolean", "description": "Debe ser true al invocar la herramienta. true sólo si, tras escuchar el resumen completo, interpretas que el cliente acepta todos los datos. Si hay corrección, duda, rechazo, ruido o despedida, no invoques crear_reserva."}
-                },
-                "required": ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono", "datos_confirmados"]
-            }
+            name="preparar_reserva",
+            description="Valida todos los datos y prepara un resumen estructurado. No crea la reserva.",
+            parameters_json_schema=reserva_schema,
+        ),
+        types.FunctionDeclaration(
+            name="confirmar_reserva",
+            description="Confirma una propuesta ya presentada. Úsala solo en el turno posterior a una aceptación clara.",
+            parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
             name="consultar_reserva",
-            description="Consulta y busca una reserva activa o futura existente a partir del código de confirmación o el nombre del cliente para comprobar sus detalles o preparar una modificación/cancelación. Las reservas pasadas y canceladas se omiten automáticamente del sistema y nunca se mostrarán.",
+            description="Busca una reserva activa por código o por nombre.",
             parameters_json_schema={
                 "type": "object",
                 "properties": {
-                    "codigo": {"type": "string", "description": "Código de confirmación (si el cliente lo dispone)"},
-                    "nombre": {"type": "string", "description": "Nombre del cliente para buscar la reserva (si no tiene código)"}
-                }
-            }
+                    "codigo": {"type": "string"},
+                    "nombre": {"type": "string"},
+                },
+            },
         ),
         types.FunctionDeclaration(
-            name="cancelar_reserva",
-            description="Cancela de forma definitiva una reserva existente SOLO después de resumir sus datos y recibir una confirmación verbal explícita del cliente. Debe identificarse mediante su código alfanumérico o habiéndose confirmado los datos de la reserva consultada previamente.",
-            parameters_json_schema={
-                "type": "object",
-                "properties": {
-                    "codigo": {"type": "string", "description": "Código de confirmación de la reserva que se desea cancelar"},
-                    "nombre": {"type": "string", "description": "Nombre del titular si no dispone de código, pero solo tras haber verificado con consultar_reserva qué reserva concreta es"},
-                    "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true únicamente después de que el cliente haya confirmado explícitamente la cancelación tras escuchar el resumen de la reserva."}
-                },
-                "required": ["datos_confirmados"]
-            }
+            name="preparar_modificacion",
+            description="Prepara los cambios de una reserva y conserva los campos omitidos. No modifica nada.",
+            parameters_json_schema=modificar_schema,
         ),
         types.FunctionDeclaration(
-            name="modificar_reserva",
-            description="Modifica una reserva existente SOLO después de comprobar disponibilidad, resumir los nuevos datos y recibir una confirmación verbal explícita del cliente. Al ejecutarse, se actualiza la reserva y se envía el comprobante modificado con su código al teléfono del cliente.",
+            name="confirmar_modificacion",
+            description="Aplica una modificación preparada solo tras la aceptación clara del cliente.",
+            parameters_json_schema=confirmar_schema,
+        ),
+        types.FunctionDeclaration(
+            name="preparar_cancelacion",
+            description="Recupera y prepara el resumen de la reserva que se quiere cancelar. No cancela nada.",
             parameters_json_schema={
                 "type": "object",
-                "properties": {
-                    "codigo": {"type": "string", "description": "Código actual de la reserva que se va a modificar"},
-                    "fecha": {"type": "string", "description": "Nueva fecha en formato YYYY-MM-DD"},
-                    "hora": {"type": "string", "description": "Nueva hora en formato HH:MM"},
-                    "personas": {"type": "integer", "description": "Nuevo número de personas"},
-                    "ubicacion": {"type": "string", "description": f"Nueva zona del restaurante ({location_names}), opcional"},
-                    "datos_confirmados": {"type": "boolean", "description": "Obligatorio a true únicamente después de que el cliente haya confirmado explícitamente los nuevos datos resumidos."}
-                },
-                "required": ["codigo", "fecha", "hora", "personas", "datos_confirmados"]
-            }
-        )
+                "properties": {"codigo": {"type": "string"}},
+                "required": ["codigo"],
+            },
+        ),
+        types.FunctionDeclaration(
+            name="confirmar_cancelacion",
+            description="Cancela una propuesta presentada solo tras la aceptación clara del cliente.",
+            parameters_json_schema=confirmar_schema,
+        ),
+        types.FunctionDeclaration(
+            name="abandonar_gestion_reserva",
+            description="Cierra la gestión pendiente solo si el cliente ha indicado claramente que ya no quiere continuarla.",
+            parameters_json_schema={"type": "object", "properties": {}},
+        ),
     ]
     if Config.TRANSFER_ENABLED:
         declaraciones.extend([
             types.FunctionDeclaration(
                 name="solicitar_confirmacion_transferencia",
-                description=(
-                    "Solicita la autorización obligatoria antes de transferir una llamada. "
-                    "Úsala únicamente si el cliente ha pedido expresamente hablar con una persona. "
-                    "NO transfiere la llamada: devuelve la única pregunta que debes formular y debes esperar "
-                    "al siguiente turno del cliente antes de usar transferir_a_camarero."
-                ),
-                parameters_json_schema={
-                    "type": "object",
-                    "properties": {},
-                },
+                description="Prepara la confirmación antes de transferir una petición expresa del cliente.",
+                parameters_json_schema={"type": "object", "properties": {}},
             ),
             types.FunctionDeclaration(
                 name="transferir_a_camarero",
-                description=(
-                    "Transfiere la llamada en curso a un camarero o encargado real del "
-                    "restaurante mediante un número configurado. Antes de usarla, DEBES usar "
-                    "solicitar_confirmacion_transferencia y esperar al siguiente turno del cliente. "
-                    "Úsala solo después de una respuesta afirmativa clara a esa pregunta, nunca "
-                    "inmediatamente tras una primera solicitud. "
-                    "No la ofrezcas de forma proactiva ni la uses para reservar, modificar, "
-                    "cancelar o consultar carta/horario."
-                ),
+                description="Transfiere solo después de usar solicitar_confirmacion_transferencia y recibir la aceptación en el turno siguiente.",
                 parameters_json_schema={
                     "type": "object",
                     "properties": {
-                        "motivo": {"type": "string", "description": "Resumen breve de por qué el cliente quiere hablar con una persona; usa algo genérico como 'solicita hablar con una persona' si no lo ha explicado"},
-                        "confirmado_por_cliente": {"type": "boolean", "description": "Obligatorio a true únicamente si, después de que le hayas preguntado si quiere transferir la llamada al personal del restaurante, el cliente ha respondido afirmativamente de forma clara."}
+                        "motivo": {"type": "string"},
+                        "confirmado_por_cliente": {"type": "boolean"},
                     },
-                    "required": ["motivo", "confirmado_por_cliente"]
-                }
-            )
+                    "required": ["motivo", "confirmado_por_cliente"],
+                },
+            ),
         ])
     return [types.Tool(function_declarations=declaraciones)]
 
@@ -169,12 +171,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                     "razon": fecha_o_error,
                     "fecha_solicitada": fecha_iso,
                     "fecha_actual": fecha_actual,
-                    "mensaje_cliente": (
-                        f"La fecha solicitada ({fecha_iso}) ya ha pasado. "
-                        f"La fecha local actual es {fecha_actual}. Si el cliente dijo "
-                        "'hoy', corrige la fecha a fecha_actual y vuelve a comprobar "
-                        "la misma hora; no digas que la hora ha pasado."
-                    ),
+                    "fecha_actual": fecha_actual,
                 }
         if not hora or hora.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
             faltantes.append("la hora")
@@ -197,22 +194,14 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                     "estado": "fecha_hora_pasada" if hora_pasada else "hora_invalida",
                     "reserva_valida": False,
                     "razon": val_fh,
-                    "mensaje_cliente": (
-                        "La hora solicitada para hoy ya ha pasado. Podemos buscar otra hora futura o mañana."
-                        if hora_pasada
-                        else "Esa hora no está dentro del horario de reservas. Podemos buscar otra hora."
-                    ),
                 }
             hora = val_fh
             
         if faltantes:
-            str_falta = " y ".join(faltantes) if len(faltantes) <= 2 else ", ".join(faltantes[:-1]) + f" y {faltantes[-1]}"
             return {
                 "estado": "datos_incompletos",
                 "reserva_valida": True,
                 "datos_faltantes": faltantes,
-                "pregunta_cliente": f"Para comprobar la disponibilidad, necesito {str_falta}.",
-                "instruccion": "No digas que no hay disponibilidad ni que la cocina está cerrada. Formula únicamente pregunta_cliente.",
             }
         
         ok_pers, val_pers = _validar_personas(personas)
@@ -232,7 +221,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
 
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
             if mesas:
-                return {"estado": "disponible", "disponible": True, "mensaje_cliente": "Hay disponibilidad."}
+                return {"estado": "disponible", "disponible": True}
             
             alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
             return {
@@ -245,10 +234,6 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {"error": str(e)}
 
     elif nombre == "crear_reserva":
-        datos_confirmados = args.get("datos_confirmados")
-        if not datos_confirmados:
-            return {"exito": False, "razon": "PROHIBIDO CREAR RESERVA TODAVÍA. Falta pedir confirmación final. Lee los datos completos en voz alta (fecha, hora, personas, nombre y número de teléfono) y ESPERA a que el cliente confirme afirmativamente antes de volver a llamar a esta herramienta."}
-        
         fecha_iso = args.get("fecha")
         hora = args.get("hora")
         personas = args.get("personas")
@@ -314,12 +299,9 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             
             if resultado.get("ok"):
                 codigo = resultado.get("codigo_confirmacion") or codigo
-                fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-                from alchify.messaging.service import enviar_comprobante_reserva_async
-                enviar_comprobante_reserva_async(nombre_limpio, fecha_mostrar, hora, val_pers, telefono_limpio, codigo, ubicacion_normalizada["nombre"])
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "mensaje": f"Reserva confirmada y registrada con éxito. Se ha enviado un comprobante por {msg_envio} al cliente con el código {codigo}.", "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
+                return {"exito": True, "estado": "confirmada", "comprobante": {"estado": "programado", "canal": msg_envio}, "canal": msg_envio, "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
             else:
                 reason = resultado.get("reason", "Error")
                 if reason == "sin_disponibilidad":
@@ -348,12 +330,6 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {"error": str(e)}
 
     elif nombre == "cancelar_reserva":
-        if not args.get("datos_confirmados"):
-            return {
-                "exito": False,
-                "razon": "PROHIBIDO CANCELAR TODAVÍA. Resume al cliente la reserva que se va a cancelar y pregunta si confirma la cancelación. Espera una respuesta afirmativa explícita antes de volver a llamar a esta herramienta con datos_confirmados=true.",
-            }
-
         codigo = str(args.get("codigo") or "").strip().upper()
         nombre_buscar = str(args.get("nombre") or "").strip()
         try:
@@ -379,12 +355,9 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             
             resultado_cancelacion = db.cancelar_reserva(reserva_id, origen="voz")
             if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
-                from alchify.messaging.service import enviar_cancelacion_async
-
-                enviar_cancelacion_async(reserva["telefono"], reserva.get("nombre"))
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "mensaje": f"La reserva ha sido cancelada correctamente. Se ha enviado el resguardo de cancelación por {msg_envio}.", "reserva_id": reserva_id}
+                return {"exito": True, "estado": "cancelada", "comprobante": {"estado": "programado", "canal": msg_envio}, "canal": msg_envio, "reserva_id": reserva_id}
             if resultado_cancelacion == "ya_cancelada":
                 return {"exito": False, "mensaje": "La reserva ya constaba como cancelada."}
             return {"exito": False, "mensaje": "No se pudo completar la cancelación en el sistema."}
@@ -392,12 +365,6 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             return {"error": str(e)}
 
     elif nombre == "modificar_reserva":
-        if not args.get("datos_confirmados"):
-            return {
-                "exito": False,
-                "razon": "PROHIBIDO MODIFICAR TODAVÍA. Primero comprueba la disponibilidad, resume al cliente todos los nuevos datos y pregunta si confirma el cambio. Espera una respuesta afirmativa explícita antes de volver a llamar a esta herramienta con datos_confirmados=true.",
-            }
-
         codigo = str(args.get("codigo") or "").strip().upper()
         fecha_iso = args.get("fecha")
         hora = args.get("hora")
@@ -442,13 +409,9 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             else:
                 exito_mod = False
             if exito_mod:
-                fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
-                from alchify.messaging.service import enviar_comprobante_reserva_async
-                ubicacion_comprobante = (ubicacion_normalizada or normalizar_ubicacion(res.get("ubicacion_id")) or {}).get("nombre", "")
-                enviar_comprobante_reserva_async(res["nombre"], fecha_mostrar, hora, val_pers, res["telefono"], nuevo_codigo, ubicacion_comprobante)
                 es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
                 msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "mensaje": f"Reserva modificada y confirmada con éxito. Se ha enviado un resguardo por {msg_envio} al cliente.", "nuevo_codigo": nuevo_codigo, "reserva_id": reserva_id}
+                return {"exito": True, "estado": "modificada", "comprobante": {"estado": "programado", "canal": msg_envio}, "canal": msg_envio, "nuevo_codigo": nuevo_codigo, "reserva_id": reserva_id}
             return {"exito": False, "mensaje": "Error al procesar la modificación en el sistema."}
         except Exception as e:
             return {"error": str(e)}
@@ -460,13 +423,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                 "razon": "PROHIBIDO TRANSFERIR TODAVÍA. Primero pregunta al cliente si quiere que transfieras la llamada al personal del restaurante y espera una respuesta afirmativa clara antes de invocar esta herramienta con confirmado_por_cliente=true.",
             }
         if not Config.TRANSFER_ENABLED:
-            return {
-                "exito": False,
-                "mensaje_cliente": "Ahora mismo no puedo pasarte con nadie, pero puedo ayudarte yo con reservas, carta y horarios.",
-            }
+            return {"exito": False, "estado": "transferencia_no_disponible"}
         return {
             "exito": True,
-            "mensaje_cliente": "Te paso con un compañero del restaurante, no cuelgues.",
+            "estado": "transferencia_autorizada",
         }
 
     return {"error": "Herramienta desconocida"}

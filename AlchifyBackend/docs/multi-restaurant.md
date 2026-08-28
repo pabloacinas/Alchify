@@ -26,7 +26,7 @@ filas. El aislamiento se aplica en el servicio Cloud Run, que fija un único
 3. Pausar webhooks y escrituras del servicio actual.
 4. Ejecutar una sola vez el Job `alchify-migrate` con `alembic upgrade head`.
 5. Verificar que todas las filas contienen `restaurant_id='alchi-burger'`, que
-   no existen huérfanas y que `alembic_version` vale `b3c4d5e6f7a8`.
+   no existen huérfanas y que `alembic_version` vale `c4d5e6f7a8b9`.
 6. Desplegar la nueva imagen con `RESTAURANT_ID=alchi-burger`, el bucket y sus
    secretos; comprobar `/health/ready`, login, disponibilidad, reserva y llamada.
 7. Reactivar los webhooks.

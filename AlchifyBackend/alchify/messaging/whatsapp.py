@@ -62,13 +62,13 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
 
     if not (sid and token and remitente):
         print("[WhatsApp] Configura TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN y TWILIO_WHATSAPP_FROM_NUMBER en config.py. Envío omitido.")
-        return
+        return {"ok": False, "error": "canal_no_configurado", "permanent": True}
 
     try:
         from twilio.rest import Client
     except ImportError:
         print("[WhatsApp] Falta la librería 'twilio'. Instala con: pip install twilio")
-        return
+        return {"ok": False, "error": "dependencia_twilio_ausente", "permanent": True}
 
     try:
         client = Client(sid, token)
@@ -85,20 +85,22 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
         else:
             msg = client.messages.create(body=mensaje, from_=from_whatsapp, to=to_whatsapp)
             print(f"[WhatsApp] Enviado correctamente (sid={msg.sid})")
+        return {"ok": True, "provider_sid": msg.sid}
     except Exception as e:
         print(f"[WhatsApp] Error de proveedor: {type(e).__name__}")
+        return {"ok": False, "error": type(e).__name__, "permanent": False}
 
 
 def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
     """Envía el resguardo antes de devolver el control al runtime."""
     if not Config.WHATSAPP_ENABLED:
         print("[TEST/WhatsApp DESACTIVADO] Envío de comprobante omitido.")
-        return
+        return {"ok": False, "error": "canal_deshabilitado", "permanent": True}
 
     destino = _normalizar_telefono(telefono)
     if not destino:
         print("[WhatsApp] Teléfono no válido para envío.")
-        return
+        return {"ok": False, "error": "telefono_no_valido", "permanent": True}
 
     content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
     remitente = getattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "")
@@ -121,19 +123,19 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
             destino,
             _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion),
         )
-    _enviar(*envio)
+    return _enviar(*envio)
 
 
 def enviar_cancelacion_async(telefono, nombre=None):
     """Envía el resguardo de cancelación antes de devolver el control al runtime."""
     if not Config.WHATSAPP_ENABLED:
         print(f"\n[TEST/WhatsApp DESACTIVADO] Cancelación de reserva enviada\n")
-        return
+        return {"ok": False, "error": "canal_deshabilitado", "permanent": True}
 
     destino = _normalizar_telefono(telefono)
     if not destino:
         print("[WhatsApp] Teléfono no válido para envío.")
-        return
+        return {"ok": False, "error": "telefono_no_valido", "permanent": True}
 
     content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION", "")
     remitente = getattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "")
@@ -143,7 +145,6 @@ def enviar_cancelacion_async(telefono, nombre=None):
     # también cuando no hay una ventana de conversación de 24 horas abierta.
     if content_sid and not es_sandbox:
         variables = json.dumps({"1": str(_quitar_acentos(nombre))})
-        _enviar(destino, None, content_sid, variables)
-        return
+        return _enviar(destino, None, content_sid, variables)
 
-    _enviar(destino, _construir_mensaje_cancelada(nombre))
+    return _enviar(destino, _construir_mensaje_cancelada(nombre))

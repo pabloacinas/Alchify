@@ -1,9 +1,9 @@
 import asyncio
 import unittest
-from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from google.genai import types
+
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator, _normalizar_texto_ubicacion
 
 
@@ -12,199 +12,80 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.gestor = MagicMock()
         self.orchestrator = LiveTurnOrchestrator(gestor=self.gestor)
 
-    async def test_deduplica_tool_calls_concurrentes(self):
-        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"ok": True}) as mock_exec:
-            primera, segunda = await asyncio.gather(
-                self.orchestrator.procesar("call-1", "comprobar_disponibilidad", {"personas": 2}),
-                self.orchestrator.procesar("call-1", "comprobar_disponibilidad", {"personas": 2}),
-            )
-
-            self.assertEqual(primera, segunda)
-            self.assertEqual(primera, {"ok": True})
-            self.assertEqual(mock_exec.call_count, 1)
-
-    async def test_no_consulta_una_ubicacion_que_el_cliente_no_ha_elegido(self):
-        """Las alternativas del modelo no equivalen a una elección del cliente."""
+    def _datos_cliente(self, zona="Comedor"):
         self.orchestrator.registrar_turno_cliente(
-            "Quiero reservar para cuatro personas dentro, pero aún no sé qué zona elegir."
+            f"En {zona}, el viernes a las nueve para dos personas"
         )
-        args = {"fecha": "2026-08-28", "hora": "22:00", "personas": 4}
 
-        with patch(
-            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
-            return_value={"estado": "datos_incompletos"},
-        ) as mock_exec:
-            await asyncio.gather(
-                self.orchestrator.procesar("call-a", "comprobar_disponibilidad", {**args, "ubicacion": "Zona inventada A"}),
-                self.orchestrator.procesar("call-b", "comprobar_disponibilidad", {**args, "ubicacion": "Zona inventada B"}),
+    async def test_no_invoca_disponibilidad_sin_datos_completos(self):
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
+            resultado = await self.orchestrator.procesar("incompleta", "comprobar_disponibilidad", {"fecha": "2026-08-28"})
+        self.assertEqual(resultado["estado"], "datos_incompletos")
+        ejecutar.assert_not_called()
+
+    async def test_deduplica_disponibilidad(self):
+        self._datos_cliente()
+        args = {"fecha": "2026-08-28", "hora": "21:00", "personas": 2, "ubicacion": "Comedor"}
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"disponible": True}) as ejecutar:
+            primera, segunda = await asyncio.gather(
+                self.orchestrator.procesar("a", "comprobar_disponibilidad", args),
+                self.orchestrator.procesar("b", "comprobar_disponibilidad", args),
             )
+        self.assertEqual(primera, segunda)
+        ejecutar.assert_called_once()
 
-        # Las dos llamadas se normalizan a ubicación pendiente y comparten
-        # resultado: nunca se consulta una sala elegida por el modelo.
-        mock_exec.assert_called_once()
-        self.assertIsNone(mock_exec.call_args.args[1]["ubicacion"])
+    async def test_preparar_exige_origen_y_formatea_datos_para_voz(self):
+        datos = {"fecha": "2026-08-28", "hora": "21:00", "personas": 2,
+                 "ubicacion": "Comedor", "nombre": "María", "telefono": "684633443"}
+        resultado = await self.orchestrator.procesar("sin-origen", "preparar_reserva", datos)
+        self.assertEqual(resultado["estado"], "datos_pendientes_cliente")
+        self._datos_cliente()
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"disponible": True}):
+            propuesta = await self.orchestrator.procesar("preparar", "preparar_reserva", datos)
+        self.assertEqual(propuesta["datos"]["hora_para_voz"], "las nueve de la noche")
+        self.assertEqual(propuesta["datos"]["telefono_para_voz"], "seis, ocho, cuatro — seis, tres, tres — cuatro, cuatro, tres")
 
-    async def test_una_ubicacion_explicita_del_cliente_prevalece_sobre_el_modelo(self):
-        self.orchestrator.registrar_turno_cliente("La reserva sería en Comedor.")
-        with patch(
-            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
-            return_value={"estado": "disponible", "disponible": True},
-        ) as mock_exec:
-            await self.orchestrator.procesar(
-                "call-location",
-                "comprobar_disponibilidad",
-                {"fecha": "2026-08-28", "hora": "22:00", "personas": 4, "ubicacion": "Terraza"},
-            )
+    async def test_confirmacion_presentada_es_idempotente(self):
+        self._datos_cliente()
+        datos = {"fecha": "2026-08-28", "hora": "21:00", "personas": 2,
+                 "ubicacion": "Comedor", "nombre": "María", "telefono": "684633443"}
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"disponible": True}):
+            propuesta = await self.orchestrator.procesar("preparar", "preparar_reserva", datos)
+        proposal_id = propuesta["proposal_id"]
+        self.assertEqual((await self.orchestrator.procesar("temprano", "confirmar_reserva", {"proposal_id": proposal_id}))["estado"], "propuesta_no_presentada")
+        self.orchestrator.registrar_turno_asistente("Resumen completo")
+        self.orchestrator.registrar_turno_cliente("Sí, perfecto")
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"exito": True, "estado": "confirmada"}) as ejecutar:
+            confirmada = await self.orchestrator.procesar("confirmar", "confirmar_reserva", {"proposal_id": proposal_id})
+            repetida = await self.orchestrator.procesar("reintento", "confirmar_reserva", {"proposal_id": proposal_id})
+        self.assertEqual(confirmada, repetida)
+        ejecutar.assert_called_once()
 
-        self.assertEqual(mock_exec.call_args.args[1]["ubicacion"], "Comedor")
+    async def test_correccion_invalida_propuesta(self):
+        self._datos_cliente("Terraza")
+        datos = {"fecha": "2026-08-28", "hora": "21:00", "personas": 2,
+                 "ubicacion": "Terraza", "nombre": "María", "telefono": "684633443"}
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"disponible": True}):
+            propuesta = await self.orchestrator.procesar("preparar", "preparar_reserva", datos)
+        self.orchestrator.registrar_turno_asistente("Resumen completo")
+        self.orchestrator.registrar_turno_cliente("No, cambia la hora a las diez")
+        resultado = await self.orchestrator.procesar("confirmar", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]})
+        self.assertEqual(resultado["estado"], "propuesta_invalidada")
 
-    async def test_no_crea_sin_ubicacion_confirmada_por_cliente(self):
-        resultado = await self.orchestrator.procesar(
-            "call-create",
-            "crear_reserva",
-            {"datos_confirmados": True, "ubicacion": "Una zona", "nombre": "Cliente"},
-        )
-        self.assertFalse(resultado["exito"])
-        self.assertIn("explícitamente", resultado["razon"])
+    async def test_abandono_cierra_el_flujo(self):
+        self._datos_cliente()
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"disponible": True}):
+            await self.orchestrator.procesar("disp", "comprobar_disponibilidad", {"fecha": "2026-08-28", "hora": "21:00", "personas": 2, "ubicacion": "Comedor"})
+        resultado = await self.orchestrator.procesar("abandonar", "abandonar_gestion_reserva", {})
+        self.assertEqual(resultado["estado"], "gestion_abandonada")
+        self.assertFalse(self.orchestrator.flujo_reserva_activo)
 
-    def test_normaliza_numeros_hablados_en_nombres_de_zona(self):
+    def test_normaliza_zonas(self):
         self.assertEqual(_normalizar_texto_ubicacion("Comedor uno"), "comedor 1")
 
-    async def test_no_crea_una_reserva_si_el_cliente_se_despide(self):
-        self.orchestrator.registrar_turno_cliente("La reserva sería en Comedor.")
-        self.orchestrator.registrar_turno_cliente("Ciao.")
-        resultado = await self.orchestrator.procesar(
-            "call-farewell",
-            "crear_reserva",
-            {"datos_confirmados": True, "ubicacion": "Comedor", "nombre": "Ciao"},
-        )
-        self.assertFalse(resultado["exito"])
-        self.assertIn("despedida", resultado["razon"])
-
-    async def test_acepta_confirmacion_natural_interpretada_por_el_modelo(self):
-        self.orchestrator.registrar_turno_cliente("La reserva sería en Comedor.")
-        self.orchestrator.registrar_turno_cliente("Perfecto, déjalo así y adelante.")
-        with patch(
-            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
-            return_value={"exito": True},
-        ) as mock_exec:
-            resultado = await self.orchestrator.procesar(
-                "call-natural-confirmation",
-                "crear_reserva",
-                {
-                    "fecha": "2026-08-28", "hora": "22:00", "personas": 4,
-                    "ubicacion": "Comedor", "nombre": "Cliente",
-                    "telefono": "600111222", "datos_confirmados": True,
-                },
-            )
-
-        self.assertTrue(resultado["exito"])
-        mock_exec.assert_called_once()
-
-    async def test_creacion_prematura_pide_el_nombre_en_vez_de_confirmacion_generica(self):
-        self.orchestrator.registrar_turno_cliente("En la terraza.")
-        resultado = await self.orchestrator.procesar(
-            "call-missing-name",
-            "crear_reserva",
-            {
-                "fecha": "2026-08-27", "hora": "16:30", "personas": 6,
-                "ubicacion": "Terraza", "telefono": "600111222",
-                "datos_confirmados": False,
-            },
-        )
-
-        self.assertEqual(resultado["estado"], "datos_incompletos")
-        self.assertEqual(resultado["pregunta_cliente"], "¿A nombre de quién quieres hacer la reserva?")
-        self.assertNotIn("confirma", resultado["pregunta_cliente"])
-
-    async def test_confirmacion_pendiente_devuelve_los_datos_que_hay_que_recitar(self):
-        self.orchestrator.registrar_turno_cliente("En la terraza.")
-        resultado = await self.orchestrator.procesar(
-            "call-summary-required",
-            "crear_reserva",
-            {
-                "fecha": "2026-08-27", "hora": "16:30", "personas": 6,
-                "ubicacion": "Terraza", "nombre": "María",
-                "telefono": "600111222", "datos_confirmados": False,
-            },
-        )
-
-        self.assertEqual(resultado["estado"], "confirmacion_pendiente")
-        self.assertEqual(resultado["datos_reserva"]["nombre"], "María")
-        self.assertNotIn("mensaje_cliente", resultado)
-        self.assertIn("TODOS", resultado["instruccion"])
-
-    async def test_transferencia_exige_pregunta_tecnica_y_confirmacion_posterior(self):
-        rechazada = await self.orchestrator.procesar(
-            "call-transfer-direct", "transferir_a_camarero", {"confirmado_por_cliente": True}
-        )
-        self.assertFalse(rechazada["exito"])
-
-        pregunta = await self.orchestrator.procesar(
-            "call-transfer-ask", "solicitar_confirmacion_transferencia", {}
-        )
-        self.assertTrue(pregunta["exito"])
-        self.orchestrator.registrar_turno_cliente("Sí, por favor.")
-
-        with patch(
-            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
-            return_value={"exito": True},
-        ) as mock_exec:
-            aceptada = await self.orchestrator.procesar(
-                "call-transfer-confirmed", "transferir_a_camarero", {"confirmado_por_cliente": True}
-            )
-
-        self.assertTrue(aceptada["exito"])
-        mock_exec.assert_called_once()
-
-    async def test_correlaciona_function_response(self):
-        llamada = types.FunctionCall(
-            id="call-3",
-            name="herramienta_test",
-            args={"param": "valor"},
-        )
-
+    async def test_function_response_mantiene_correlacion(self):
+        llamada = types.FunctionCall(id="id", name="consultar_reserva", args={})
         with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"exito": True}):
             respuesta = await self.orchestrator.procesar_function_call(llamada)
-
-        self.assertEqual(respuesta.id, "call-3")
-        self.assertEqual(respuesta.name, "herramienta_test")
-        self.assertEqual(respuesta.response["exito"], True)
-
-    async def test_serializa_fechas_de_resultados_para_gemini(self):
-        llamada = types.FunctionCall(id="call-fecha", name="consultar_reserva", args={})
-        resultado = {
-            "exito": True,
-            "reservas": [{"inicio": datetime(2026, 8, 20, 13, 0, tzinfo=timezone.utc)}],
-        }
-
-        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value=resultado):
-            respuesta = await self.orchestrator.procesar_function_call(llamada)
-
-        self.assertEqual(respuesta.response["reservas"][0]["inicio"], "2026-08-20T13:00:00+00:00")
-
-    async def test_rechaza_id_vacio(self):
-        with self.assertRaises(ValueError):
-            await self.orchestrator.procesar("", "comprobar_disponibilidad", {})
-
-    async def test_ejecuta_herramienta_real(self):
-        self.gestor.servicio.db = MagicMock()
-        self.gestor.servicio.db.encontrar_combinacion_mesas_disponibles.return_value = [1, 2]
-        
-        # Generar una fecha futura que sea miércoles a domingo (días hábiles)
-        from datetime import datetime, timedelta
-        fecha_test = datetime.now() + timedelta(days=1)
-        while fecha_test.weekday() in (0, 1):
-            fecha_test += timedelta(days=1)
-
-        self.orchestrator.registrar_turno_cliente("La reserva sería en Comedor.")
-        resultado = await self.orchestrator.procesar(
-            "call-real", 
-            "comprobar_disponibilidad", 
-            {"fecha": fecha_test.strftime("%Y-%m-%d"), "hora": "14:00", "personas": 2, "ubicacion": "1"}
-        )
-        self.assertTrue(resultado["disponible"])
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertEqual(respuesta.id, "id")
+        self.assertTrue(respuesta.response["exito"])

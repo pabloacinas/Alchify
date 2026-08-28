@@ -324,6 +324,41 @@ class NotificationRead(Base):
     )
 
 
+class MessageDelivery(Base):
+    """Outbox transaccional de comprobantes SMS/WhatsApp para reservas de voz."""
+
+    __tablename__ = "message_deliveries"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    event_id = Column(BigInteger, nullable=False)
+    channel = Column(String(16), nullable=False)
+    payload = Column(JSONB, nullable=False)
+    status = Column(String(16), nullable=False, default="pending", server_default=text("'pending'"))
+    attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    next_attempt_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    locked_at = Column(DateTime(timezone=True), nullable=True)
+    last_error = Column(Text, nullable=True)
+    provider_sid = Column(String(255), nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "event_id"],
+            ["notification_events.restaurant_id", "notification_events.id"],
+            name="fk_message_deliveries_restaurant_event",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "id", name="uq_message_deliveries_restaurant_id"),
+        UniqueConstraint("restaurant_id", "event_id", "channel", name="uq_message_deliveries_event_channel"),
+        CheckConstraint("channel IN ('sms', 'whatsapp')", name="message_deliveries_channel_check"),
+        CheckConstraint("status IN ('pending', 'retry', 'sent', 'dead')", name="message_deliveries_status_check"),
+        CheckConstraint("attempts >= 0", name="message_deliveries_attempts_check"),
+        Index("ix_message_deliveries_due", "restaurant_id", "status", "next_attempt_at"),
+    )
+
+
 class PushSettings(Base):
     __tablename__ = "push_settings"
 
@@ -449,4 +484,3 @@ class Llamada(Base):
         Index("ix_llamadas_telefono_inicio", "restaurant_id", "telefono", "iniciada_en"),
         Index("ix_llamadas_reserva_id", "restaurant_id", "reserva_id"),
     )
-

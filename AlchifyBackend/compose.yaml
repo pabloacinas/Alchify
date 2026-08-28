@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
-    command: ["postgres", "-c", "timezone=UTC"]
+    command: ["postgres", "-c", "timezone=${POSTGRES_TIMEZONE:-Europe/Madrid}"]
     environment:
       POSTGRES_DB: alchify
       POSTGRES_USER: alchify
@@ -36,6 +36,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
+      RESTAURANT_TIMEZONE: ${RESTAURANT_TIMEZONE:-Europe/Madrid}
       DATABASE_URL: ${BACKEND_DATABASE_URL:-postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify}
       RESTAURANT_ID: ${RESTAURANT_ID:-alchi-burger}
       RESTAURANT_ASSETS_BUCKET: ${RESTAURANT_ASSETS_BUCKET:-}

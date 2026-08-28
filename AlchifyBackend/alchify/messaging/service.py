@@ -6,17 +6,17 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
     """Enruta el envío de comprobante según MESSAGE_MODEL configurado."""
     model = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower()
     if model == "sms":
-        sms.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion)
+        return sms.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion)
     else:
-        whatsapp.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion)
+        return whatsapp.enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion)
 
 def enviar_cancelacion_async(telefono, nombre=None):
     """Enruta el envío de cancelación según MESSAGE_MODEL configurado."""
     model = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower()
     if model == "sms":
-        sms.enviar_cancelacion_async(telefono, nombre)
+        return sms.enviar_cancelacion_async(telefono, nombre)
     else:
-        whatsapp.enviar_cancelacion_async(telefono, nombre)
+        return whatsapp.enviar_cancelacion_async(telefono, nombre)
 
 
 def _estado_canal(telefono):

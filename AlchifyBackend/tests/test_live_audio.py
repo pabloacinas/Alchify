@@ -43,6 +43,18 @@ class TestLiveAudio(unittest.TestCase):
         )
         self.assertTrue(config.session_resumption.transparent)
 
+    def test_herramientas_exponen_preparacion_y_confirmacion_sin_booleano(self):
+        declaraciones = obtener_herramientas_live()[0].function_declarations
+
+        por_nombre = {declaracion.name: declaracion for declaracion in declaraciones}
+        self.assertIn("preparar_reserva", por_nombre)
+        self.assertIn("confirmar_modificacion", por_nombre)
+        self.assertIn("abandonar_gestion_reserva", por_nombre)
+        self.assertNotIn("crear_reserva", por_nombre)
+        schema = por_nombre["confirmar_reserva"].parameters_json_schema
+        self.assertEqual(schema["required"], ["proposal_id"])
+        self.assertNotIn("datos_confirmados", schema["properties"])
+
 
 if __name__ == "__main__":
     unittest.main()

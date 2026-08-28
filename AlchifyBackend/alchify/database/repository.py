@@ -25,6 +25,7 @@ from alchify.config import Config
 from alchify.database.engine import get_db_session
 from alchify.database.models import (
     Mesa,
+    MessageDelivery,
     NotificationEvent,
     PushDelivery,
     PushSettings,
@@ -139,6 +140,30 @@ class PostgresRepository:
         )
         session.add(evento)
         session.flush()
+        if origin == "voz":
+            ubicacion = session.execute(
+                select(Ubicacion).where(
+                    Ubicacion.restaurant_id == self.restaurant_id,
+                    Ubicacion.id == reserva.ubicacion_id,
+                )
+            ).scalar_one_or_none()
+            channel = str(Config.MESSAGE_MODEL or "whatsapp").lower()
+            if channel in {"sms", "whatsapp"}:
+                session.add(MessageDelivery(
+                    restaurant_id=self.restaurant_id,
+                    event_id=evento.id,
+                    channel=channel,
+                    payload={
+                        "event_type": event_type,
+                        "nombre": reserva.nombre,
+                        "telefono": reserva.telefono,
+                        "fecha": inicio.strftime("%Y-%m-%d"),
+                        "hora": inicio.strftime("%H:%M"),
+                        "personas": reserva.personas,
+                        "ubicacion": ubicacion.nombre if ubicacion else reserva.ubicacion_id,
+                        "codigo_confirmacion": reserva.codigo_confirmacion,
+                    },
+                ))
         suscripciones = session.execute(
             select(PushSubscription)
             .join(PushSettings, and_(
@@ -488,6 +513,10 @@ class PostgresRepository:
             if reserva.fin.tzinfo
             else reserva.fin.replace(tzinfo=self._timezone)
         )
+        def en_zona_local(valor):
+            if valor is None:
+                return None
+            return valor.astimezone(self._timezone) if valor.tzinfo else valor.replace(tzinfo=self._timezone)
         resultado = {
             "id": reserva.id,
             "ubicacion_id": reserva.ubicacion_id,
@@ -503,10 +532,10 @@ class PostgresRepository:
             "estado": reserva.estado,
             "modo_asignacion": reserva.modo_asignacion,
             "origen": reserva.origen,
-            "finalizada_en": reserva.finalizada_en,
+            "finalizada_en": en_zona_local(reserva.finalizada_en),
             "codigo_confirmacion": reserva.codigo_confirmacion,
-            "creado_en": reserva.creado_en,
-            "actualizado_en": reserva.actualizado_en,
+            "creado_en": en_zona_local(reserva.creado_en),
+            "actualizado_en": en_zona_local(reserva.actualizado_en),
         }
         if ubicacion is not None:
             resultado["ubicacion"] = {"id": ubicacion.id, "nombre": ubicacion.nombre}

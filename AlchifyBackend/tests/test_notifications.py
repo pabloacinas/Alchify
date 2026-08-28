@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from alchify.database.models import NotificationEvent, PushDelivery, PushSubscription
+from alchify.database.models import MessageDelivery, NotificationEvent, PushDelivery, PushSubscription
 from alchify.database.repository import PostgresRepository
 from alchify.notifications.push import PushResult
 from alchify.notifications.service import NotificationService
@@ -29,11 +29,14 @@ def client(db_session):
 
 def _future_open() -> tuple[str, str, datetime]:
     now = datetime.now(ZoneInfo("Europe/Madrid"))
-    open_days = {item.weekday for item in get_restaurant_config().schedule_periods if item.period_type == "kitchen"}
+    kitchen_periods = [
+        item for item in get_restaurant_config().schedule_periods if item.period_type == "kitchen"
+    ]
+    open_days = {item.weekday for item in kitchen_periods}
     for offset in range(2, 30):
         day = (now + timedelta(days=offset)).date()
         if day.weekday() in open_days:
-            hour = schedule.kitchen_periods[-1][0]
+            hour = max(item.start_time for item in kitchen_periods if item.weekday == day.weekday()).strftime("%H:%M")
             return day.isoformat(), hour, datetime.fromisoformat(f"{day.isoformat()}T{hour}:00").replace(
                 tzinfo=ZoneInfo("Europe/Madrid")
             )
@@ -119,14 +122,39 @@ def test_dispatch_reintenta_y_desactiva_destino_invalido(client, db_session, mon
         "alchify.notifications.service.send_push",
         lambda *args, **kwargs: PushResult(False, "gone", invalid_destination=True),
     )
+    monkeypatch.setattr(
+        "alchify.messaging.sms.enviar_comprobante_reserva_async",
+        lambda *args, **kwargs: {"ok": True, "provider_sid": "SM-test"},
+    )
+    monkeypatch.setattr(
+        "alchify.messaging.whatsapp.enviar_comprobante_reserva_async",
+        lambda *args, **kwargs: {"ok": True, "provider_sid": "SM-test"},
+    )
 
     dispatch = NotificationService().dispatch_pending()
-    assert dispatch == {"claimed": 1, "sent": 0, "retried": 0, "dead": 1}
+    assert dispatch == {"claimed": 2, "sent": 1, "retried": 0, "dead": 1}
     db_session.expire_all()
     subscription = db_session.get(PushSubscription, subscription_id)
     assert subscription.active is False
     delivery = db_session.execute(select(PushDelivery)).scalar_one()
     assert delivery.status == "dead"
+    message = db_session.execute(select(MessageDelivery)).scalar_one()
+    assert message.status == "sent"
+    assert message.provider_sid == "SM-test"
+
+
+def test_reserva_de_voz_encola_comprobante_transaccional(db_session):
+    _fecha, _hora, inicio = _future_open()
+    result = PostgresRepository().crear_reserva_confirmada(
+        inicio, 2, "Outbox", "+34 684 633 443", "1", origen="voz"
+    )
+    assert result["ok"] is True
+
+    delivery = db_session.execute(select(MessageDelivery)).scalar_one()
+    assert delivery.status == "pending"
+    assert delivery.channel in {"sms", "whatsapp"}
+    assert delivery.payload["codigo_confirmacion"] == result["codigo_confirmacion"]
+    assert delivery.payload["telefono"] == "+34 684 633 443"
 
 
 def test_mark_all_and_internal_dispatch_auth(client, db_session):

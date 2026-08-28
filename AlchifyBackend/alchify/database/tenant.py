@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, with_loader_criteria
 
 from alchify.config import Config
 from alchify.database.models import (
-    AppUser, Llamada, Mesa, NotificationEvent,
+    AppUser, Llamada, Mesa, MessageDelivery, NotificationEvent,
     NotificationRead, PushDelivery, PushSettings, PushSubscription,
     RefreshSession, Reserva, ReservaMesa, Restaurant,
     RestaurantResource, RestaurantScheduleException,
@@ -21,7 +21,7 @@ from alchify.database.models import (
 
 TENANT_MODELS = (
     Ubicacion, Mesa, Reserva, ReservaMesa, AppUser, RefreshSession,
-    NotificationEvent, NotificationRead, PushSettings, PushSubscription,
+    NotificationEvent, NotificationRead, MessageDelivery, PushSettings, PushSubscription,
     PushDelivery, Llamada, RestaurantResource,
     RestaurantSchedulePeriod, RestaurantScheduleException,
 )

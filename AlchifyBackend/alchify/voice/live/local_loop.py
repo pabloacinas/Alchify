@@ -59,6 +59,7 @@ async def _ejecutar_bucle_live(
         orchestrator=orchestrator,
         require_tool_before_audio=False, # Now Gemini speaks directly
     )
+    transcripcion_salida = []
 
     def on_interrupted():
         reproductor.cancelar()
@@ -70,13 +71,19 @@ async def _ejecutar_bucle_live(
     def on_input_transcription(texto, final):
         if final and texto.strip():
             orchestrator.registrar_turno_cliente(texto)
-            if orchestrator.reserva_activa:
+            if orchestrator.debe_retener_audio_proximo_turno():
                 adaptador.retener_siguiente_respuesta_para_herramienta()
             print(f"\nTú: {texto.strip()}")
 
     def on_output_transcription(texto, final):
         if texto:
+            transcripcion_salida.append(texto)
             print(texto, end="\n" if final else "", flush=True)
+        if final:
+            locucion = "".join(transcripcion_salida).strip()
+            transcripcion_salida.clear()
+            if locucion:
+                orchestrator.registrar_turno_asistente(locucion)
 
     blocksize = Config.LIVE_INPUT_SAMPLE_RATE * Config.LIVE_INPUT_CHUNK_MS // 1000
     try:

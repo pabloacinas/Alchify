@@ -10,6 +10,7 @@
 BEGIN;
 
 TRUNCATE TABLE
+    message_deliveries,
     push_deliveries,
     notification_reads,
     notification_events,

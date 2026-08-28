@@ -50,7 +50,7 @@ class TestHerramientaTransferirACamarero(unittest.TestCase):
             )
 
         self.assertFalse(resultado["exito"])
-        self.assertIn("mensaje_cliente", resultado)
+        self.assertEqual(resultado["estado"], "transferencia_no_disponible")
 
     def test_exito_cuando_esta_habilitada_y_confirmada(self):
         with patch("alchify.voice.live.tools.Config") as config_mock:

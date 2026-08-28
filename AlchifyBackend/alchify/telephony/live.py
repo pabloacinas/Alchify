@@ -95,6 +95,12 @@ class ControladorTelefoniaLive:
         # Se habilita únicamente tras recibir el ``mark`` que confirma que el
         # último audio enviado ya se ha reproducido al cliente.
         self._escuchando_usuario = False
+        self._estado_audio = "PROCESSING"
+        self._frames_cliente_descartados = 0
+        self._descarte_cliente_iniciado_en = None
+        self._descarte_cliente_iniciado_utc = None
+        self._descarte_cliente_ultimo_en = None
+        self._descarte_cliente_ultimo_utc = None
         self._turno_audio_emitido = False
         self._contador_marcas_escucha = 0
         self._marca_escucha_pendiente = None
@@ -133,32 +139,24 @@ class ControladorTelefoniaLive:
 
         instrucciones_agente = f"""{system_instruction}
 
-REGLAS ESTRICTAS DE SALUDO INICIAL Y NATURALIDAD CONVERSACIONAL (TELEFONÍA EN VIVO):
-- SALUDO YA EMITIDO POR EL SISTEMA: Al iniciar esta llamada, el sistema telefónico ya le ha reproducido mecánicamente al cliente tu saludo oficial de bienvenida: "{self.restaurant.initial_greeting}". ESA FRASE YA ESTÁ DICHA Y EL CLIENTE LA ACABA DE ESCUCHAR.
-- PROHIBIDO REPETIR EL SALUDO O LA BIENVENIDA: ESTÁ TOTALMENTE PROHIBIDO volver a saludar (no digas "hola", "buenas", "bienvenido", ni derivados) ni repetir introducciones en tus respuestas. Dado que el cliente ya escuchó el saludo de bienvenida, responde directamente yendo al grano de lo que solicita.
-- NATURALIDAD ANTE SALUDOS O INTERRUPCIONES: Si al empezar a hablar el cliente dice simplemente "Hola", "Buenas" o inicia el contacto de saludo, no le respondas saludando de nuevo. Contéstale directamente de forma fresca y muy breve preguntando por el servicio (por ejemplo: "Dime, ¿en qué te puedo ayudar?", "¿Qué querías pedir?", "¿Para qué día y hora deseas la reserva?"). Sé conciso y al grano sin repetir ningún saludo.
+La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma breve, natural y con una sola pregunta cada vez.
 
-{_bloque_telefono}
+Contexto telefónico:
+- {_bloque_telefono}
+- `hora` es un dato técnico: nunca lo leas literalmente. Cuando una herramienta devuelva `hora_para_voz`, usa exactamente ese texto al hablar.
+- Las zonas reservables son: {' o '.join(ubicacion['nombre'] for ubicacion in self.restaurant.locations)}.
 
-FORMATO DE HORA AL HABLAR:
-- Cuando menciones una hora al cliente, SIEMPRE usa el formato coloquial español de 12 horas. Nunca digas "veintidós", "veintiuno", "catorce", etc. Traduce siempre al formato natural: "las diez de la noche" (no "las veintidós"), "las nueve y media de la noche" (no "las veintiuna treinta"), "las dos del mediodía" o "las dos de la tarde" (no "las catorce"). Los clientes hablan en formato de 12 horas y tú también debes hacerlo.
-- Cuando el cliente diga una hora como "a las 9", "a las 10 y media", etc., SIEMPRE interpreta esas horas en el contexto de un restaurante: comidas (de 1 de la tarde a 3 y media) o cenas (de 8 y media a 11 de la noche). Por ejemplo, "a las 9" significa las 21:00 (cena), "a las 2" significa las 14:00 (comida). Nunca interpretes horas de madrugada o mañana temprana.
-
-REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
-1. Pide al cliente la fecha, hora, número de personas y dónde prefiere sentarse ({' o '.join(ubicacion['nombre'] for ubicacion in self.restaurant.locations)}). ¡DEBES ESPERAR SU RESPUESTA ANTES DE CONTINUAR! NUNCA inventes ni asumas estos datos ni uses fechas o datos de ejemplo/prueba.
-2. En cuanto el usuario diga fecha y hora, invoca INMEDIATAMENTE 'comprobar_disponibilidad', aunque aún falten comensales o ubicación. Interpreta su resultado literalmente: estado='datos_incompletos' NO significa que no haya disponibilidad ni que la cocina esté cerrada; formula exactamente pregunta_cliente y espera. estado='fecha_hora_invalida' significa que la hora solicitada ya ha pasado o no es válida; explica solo ese motivo. Solo estado='sin_disponibilidad' permite decir que no hay mesa. Solo cuando tengas los cuatro datos concretos (fecha, hora, personas y ubicación) la herramienta comprobará las mesas. Si falta algún dato, deja ese campo en null/vacío: ESTÁ PROHIBIDO inventar valores por defecto.
-2.1. Si comprobar_disponibilidad devuelve estado='fecha_invalida', la respuesta contiene fecha_actual, que es el reloj real del restaurante. Si el cliente había pedido "hoy", corrige la fecha a fecha_actual y vuelve a comprobar inmediatamente la misma hora. Nunca digas que la hora ha pasado en este caso.
-3. Tratamiento de ruido e interferencias: Si escuchas ruido de fondo, respiraciones, sílabas incomprensibles o palabras cortas sin sentido, NUNCA intentes adivinar intenciones ni llames a ninguna herramienta. Pide amablemente que te repitan la frase o qué necesitan.
-4. Si hay disponibilidad, pide el nombre a quien hacer la reserva. Si el sistema NO pudo identificar el teléfono del llamante, pídele también su teléfono (9 dígitos). ¡ESPERA SU RESPUESTA REAL! NUNCA invoques 'crear_reserva' con valores 'null', vacíos o inventados.
-5. TELÉFONO DE CONTACTO - REGLA CRÍTICA ANTI-INVENCIÓN: Debes usar automáticamente el número del llamante indicado arriba si existe. Si no existe, debes pedírselo explícitamente al cliente. ESTÁ ABSOLUTAMENTE PROHIBIDO inventar, deducir o usar un número falso. Al hablar, denomínalo siempre «número de teléfono» o «teléfono»; nunca DNI, documento o identificación.
-6. CLIENTES SIN MÓVIL O SIN TELÉFONO: Si el cliente afirma NO tener teléfono, no tener móvil, no usar SMS/WhatsApp o se niega a proporcionar su número o nombre, ESTÁ TOTALMENTE PROHIBIDO inventar un teléfono falso (ej: 600000000) o llamar a 'crear_reserva'. Explícale con amabilidad que sin un número de teléfono móvil es técnicamente imposible tramitar y confirmar la reserva en el sistema, y desestima o finaliza el proceso con educación sin llamar a ninguna herramienta.
-7. PASO OBLIGATORIO DE CONFIRMACIÓN DE DATOS: Cuando tengas TODOS los datos reales validados (fecha, hora, personas, ubicación, nombre y teléfono), ANTES de llamar a 'crear_reserva', DEBES REPETIR AL USUARIO TODOS LOS DATOS (incluyendo leer el número de teléfono dígito a dígito) para ver si son correctos. Por ejemplo: "Para confirmar, reserva para [personas] personas el día [fecha] a las [hora] en [ubicación], a nombre de [nombre] con número de teléfono [lee el número de 9 dígitos]. ¿Es correcto?". No preguntes nunca si «los datos» son correctos sin haberlos enumerado inmediatamente antes. ES OBLIGATORIO QUE LEAS EL NÚMERO DE TELÉFONO EN VOZ ALTA Y LO LLAMES TELÉFONO, NUNCA DNI. ¡ESPERA LA CONFIRMACIÓN AFIRMATIVA DEL CLIENTE!
-7.1. Si el cliente corrige o modifica algún dato durante este paso de confirmación, DEBES volver a repetirle todos los datos actualizados y volver a pedirle su confirmación afirmativa ANTES de continuar.
-8. Cuando el cliente confirme verbalmente que todos los datos son correctos, interpreta el sentido de su respuesta: puede usar lenguaje natural y no tiene que pronunciar una frase cerrada ni repetir literalmente los datos. Si el sentido es aceptación de todo el resumen, invoca 'crear_reserva' con datos_confirmados=true. Si corrige, duda, rechaza, cambia un dato, hay ruido o se despide, no la invoques: atiende el cambio o vuelve a pedir confirmación. Tras llamarla y si devuelve éxito, indica el canal y el código que devuelva la herramienta (SMS o WhatsApp); no los sustituyas por una despedida genérica contradictoria. Después despídete para colgar.
-9. CONSULTA, CANCELACIÓN Y MODIFICACIÓN: Si el cliente desea consultar, cancelar o modificar una reserva ya existente:
-   - Para CONSULTAR: pídele el código alfanumérico o búscalo por su nombre usando la herramienta 'consultar_reserva'.
-   - Para CANCELAR: asegúrate de saber el código alfanumérico de la reserva (y pídelo si no lo ha dicho) o localízalo primero con 'consultar_reserva'. Antes de ejecutar 'cancelar_reserva', resume fecha, hora, personas y zona de la reserva, pregunta claramente si confirma la cancelación y ESPERA una respuesta afirmativa. Solo entonces invoca la herramienta con datos_confirmados=true. Tras cancelar con éxito, informa del resguardo enviado por el canal de mensajería activo, despídete y cuelga.
-   - Para MODIFICAR: solicita el código actual y los nuevos datos de fecha, hora, comensales y zona si cambia. Comprueba primero la disponibilidad con 'comprobar_disponibilidad'. Si existe disponibilidad, repite al cliente todos los nuevos datos y pregunta si confirma el cambio; ESPERA una respuesta afirmativa. Solo entonces invoca 'modificar_reserva' con datos_confirmados=true, informa del nuevo resguardo enviado por el canal de mensajería activo, despídete y cuelga.
+Flujo seguro de reservas:
+- Recopila fecha, hora, comensales y zona antes de comprobar disponibilidad. No invoques herramientas con datos ausentes ni inventados.
+- Para preguntas de carta, horario, zonas o conversación general, responde directamente y de forma breve; no esperes una herramienta ni repitas la reserva.
+- Cuando vayas a comprobar, preparar o confirmar una operación, llama primero a la herramienta y solo después habla. Si falta un dato, pregunta solo por ese dato y no supongas valores.
+- Después de comprobar disponibilidad, recopila nombre y teléfono y usa preparar_reserva. Presenta una sola vez los datos estructurados: usa hora_para_voz y lee telefono_para_voz con sus pausas. Pregunta si todo es correcto.
+- Para modificar o cancelar, consulta la reserva y usa la herramienta preparar correspondiente. Presenta íntegramente la propuesta y espera un turno nuevo del cliente.
+- Solo ante una aceptación clara usa confirmar_reserva, confirmar_modificacion o confirmar_cancelacion con el proposal_id recibido. Una pregunta sobre carta, horario o zona no es una corrección: respóndela y conserva la propuesta. Ante una corrección real de los datos, prepara una propuesta nueva.
+- Si el cliente dice claramente que ya no quiere continuar la gestión, usa abandonar_gestion_reserva. No la uses ante silencio, ruido o una petición de repetición.
+- Las herramientas devuelven hechos y estados, no frases obligatorias: decide tú una respuesta corta y fiel a esos datos.
+- Una operación solo terminó si la herramienta confirmar correspondiente devuelve exito=true. En ese caso indica únicamente que el comprobante quedó programado por el canal devuelto y despídete.
+- Nunca llames teléfono a un DNI o documento. No afirmes que un mensaje fue entregado, solo que quedó programado.
 {_bloque_transferencia}
 """
 
@@ -177,7 +175,16 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
         )
 
     def recibir_mulaw(self, datos_mulaw):
-        if not self.activo or not self._escuchando_usuario or not datos_mulaw:
+        if not self.activo or not datos_mulaw:
+            return
+        if not self._escuchando_usuario:
+            if getattr(self, "_estado_audio", "PROCESSING") == "PLAYING":
+                if getattr(self, "_descarte_cliente_iniciado_en", None) is None:
+                    self._descarte_cliente_iniciado_en = time.monotonic()
+                    self._descarte_cliente_iniciado_utc = datetime.now(timezone.utc)
+                self._descarte_cliente_ultimo_en = time.monotonic()
+                self._descarte_cliente_ultimo_utc = datetime.now(timezone.utc)
+                self._frames_cliente_descartados = getattr(self, "_frames_cliente_descartados", 0) + 1
             return
         pcm_16k = self._codec_entrada.convertir(datos_mulaw)
         if pcm_16k:
@@ -191,20 +198,54 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             except asyncio.QueueEmpty:
                 return
 
-    def _bloquear_escucha_usuario(self):
+    def _bloquear_escucha_usuario(self, estado="PROCESSING"):
         self._escuchando_usuario = False
+        self._estado_audio = estado
         self._vaciar_entrada()
+
+    def _registrar_audio_cliente_descartado(self):
+        frames_descartados = getattr(self, "_frames_cliente_descartados", 0)
+        if frames_descartados:
+            duracion_ms = frames_descartados * Config.LIVE_INPUT_CHUNK_MS
+            intervalo_ms = int(
+                (time.monotonic() - self._descarte_cliente_iniciado_en) * 1000
+            ) if self._descarte_cliente_iniciado_en is not None else duracion_ms
+            ultimo_en = getattr(self, "_descarte_cliente_ultimo_en", None)
+            self.log(
+                "[LIVE][AUDIO] "
+                + json.dumps({
+                    "evento": "audio_cliente_descartado",
+                    "estado": "PLAYING",
+                    "frames": frames_descartados,
+                    "audio_ms": duracion_ms,
+                    "intervalo_ms": intervalo_ms,
+                    "inicio": getattr(self, "_descarte_cliente_iniciado_utc", None).isoformat()
+                    if getattr(self, "_descarte_cliente_iniciado_utc", None) else None,
+                    "fin": getattr(self, "_descarte_cliente_ultimo_utc", None).isoformat()
+                    if getattr(self, "_descarte_cliente_ultimo_utc", None) else None,
+                    "retraso_reapertura_ms": int((time.monotonic() - ultimo_en) * 1000)
+                    if ultimo_en is not None else 0,
+                }, sort_keys=True)
+            )
+        self._frames_cliente_descartados = 0
+        self._descarte_cliente_iniciado_en = None
+        self._descarte_cliente_iniciado_utc = None
+        self._descarte_cliente_ultimo_en = None
+        self._descarte_cliente_ultimo_utc = None
 
     def _habilitar_escucha_usuario(self):
         if not self.activo or self._cuelgue_pendiente:
             return
+        self._registrar_audio_cliente_descartado()
         self._vaciar_entrada()
         self._escuchando_usuario = True
+        self._estado_audio = "LISTENING"
         self.log("[LIVE] Audio de cliente habilitado tras finalizar la locución del asistente.")
 
     def detener(self):
         if not self.activo:
             return
+        self._registrar_audio_cliente_descartado()
         self.activo = False
         self._entrada.put_nowait(_FIN)
 
@@ -311,7 +352,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
     async def _on_audio(self, pcm_24k):
         # En cuanto empieza la respuesta, cerrar la entrada y descartar tanto
         # frames nuevos como cualquier resto pendiente del turno anterior.
-        self._bloquear_escucha_usuario()
+        self._bloquear_escucha_usuario("PLAYING")
         if self._esperando_despedida:
             self._esperando_despedida = False
 
@@ -347,10 +388,10 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
             # se hacía al llegar el primer audio de respuesta: durante esa
             # ventana podían colarse frames del siguiente comentario del
             # cliente y truncar la confirmación que empezaba a reproducirse.
-            self._bloquear_escucha_usuario()
+            self._bloquear_escucha_usuario("PROCESSING")
             self._turno_iniciado_en = time.monotonic()
             self.orchestrator.registrar_turno_cliente(texto)
-            if self.orchestrator.reserva_activa:
+            if self.orchestrator.debe_retener_audio_proximo_turno():
                 self.live.retener_siguiente_respuesta_para_herramienta()
             self.log(f"[LIVE] Usuario: {texto.strip()!r}")
             self._registrar_linea_conversacion("Cliente", texto)
@@ -364,6 +405,9 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 self.log(f"[LIVE] Asistente: {frase!r}")
                 restaurant = getattr(self, "restaurant", None) or get_restaurant_config()
                 self._registrar_linea_conversacion(restaurant.assistant_name, frase)
+                orchestrator = getattr(self, "orchestrator", None)
+                if orchestrator is not None:
+                    orchestrator.registrar_turno_asistente(frase)
             self._transcripcion_salida.clear()
 
     def _on_turn_complete(self):
@@ -403,6 +447,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
     async def _on_tool_response(self, function_call, function_response):
         resultado = function_response.response or {}
         self.log(f"[LIVE] Herramienta {function_call.name} ejecutada. Resultado: {resultado}")
+        self._estado_audio = "PROCESSING"
         self._tool_response_at = time.monotonic()
 
         codigo = None
@@ -420,7 +465,10 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 str(codigo) if codigo else None,
             )
         
-        if function_call.name in ("crear_reserva", "modificar_reserva", "cancelar_reserva") and resultado.get("exito"):
+        if function_call.name in (
+            "crear_reserva", "modificar_reserva", "cancelar_reserva",
+            "confirmar_reserva", "confirmar_modificacion", "confirmar_cancelacion",
+        ) and resultado.get("exito"):
             self._accion_final = "colgar"
             self._cuelgue_pendiente = True
             self._esperando_despedida = True
@@ -519,6 +567,7 @@ REGLAS ESTRICTAS PARA RESERVAS Y USO DE HERRAMIENTAS:
                 for frame in frames_saludo:
                     self._encolar_frame(frame)
                 self._marcar_saludo_listo()
+                self._estado_audio = "PLAYING"
                 self._turno_audio_emitido = True
                 self._enviar_marca_reanudar_escucha()
                 # Esperar a que la cola de salida se vacíe para garantizar que Twilio reciba TODOS

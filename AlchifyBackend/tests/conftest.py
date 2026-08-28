@@ -148,6 +148,7 @@ def db_engine():
         "push_settings",
         "push_subscriptions",
         "push_deliveries",
+        "message_deliveries",
         "alembic_version",
     }
     missing = expected - tables
@@ -169,7 +170,7 @@ def db_session(db_engine):
     try:
         session.execute(
             text(
-                "TRUNCATE TABLE push_deliveries, push_subscriptions, push_settings, notification_reads, "
+                "TRUNCATE TABLE message_deliveries, push_deliveries, push_subscriptions, push_settings, notification_reads, "
                 "notification_events, refresh_sessions, app_users, reservas_mesas, reservas, mesas, ubicaciones "
                 "RESTART IDENTITY CASCADE"
             )

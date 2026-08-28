@@ -64,7 +64,6 @@ def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
                     "ubicacion": "1",
                     "nombre": "Pablo",
                     "telefono": "600123456",
-                    "datos_confirmados": True,
                 },
             )
         )

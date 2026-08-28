@@ -20,24 +20,6 @@ class TestLiveReservationConfirmation(unittest.TestCase):
             fecha += timedelta(days=1)
         return fecha.strftime("%Y-%m-%d")
 
-    def test_cancel_does_not_execute_without_explicit_confirmation(self):
-        result = ejecutar_herramienta_live("cancelar_reserva", {"codigo": "1234"}, self.gestor)
-
-        self.assertFalse(result["exito"])
-        self.assertIn("PROHIBIDO CANCELAR", result["razon"])
-        self.db.cancelar_reserva.assert_not_called()
-
-    def test_modify_does_not_execute_without_explicit_confirmation(self):
-        result = ejecutar_herramienta_live(
-            "modificar_reserva",
-            {"codigo": "1234", "fecha": "2026-08-20", "hora": "14:30", "personas": 2},
-            self.gestor,
-        )
-
-        self.assertFalse(result["exito"])
-        self.assertIn("PROHIBIDO MODIFICAR", result["razon"])
-        self.db.modificar_reserva_confirmada.assert_not_called()
-
     @patch("alchify.voice.live.tools._validar_fecha_y_hora")
     @patch("alchify.voice.live.tools._validar_fecha")
     def test_past_time_is_reported_before_requesting_missing_fields(self, validate_date, validate_date_time):
@@ -52,7 +34,8 @@ class TestLiveReservationConfirmation(unittest.TestCase):
 
         self.assertEqual(result["estado"], "fecha_hora_pasada")
         self.assertFalse(result["reserva_valida"])
-        self.assertIn("ya ha pasado", result["mensaje_cliente"])
+        self.assertIn("ya ha transcurrido", result["razon"])
+        self.assertNotIn("mensaje_cliente", result)
         self.db.encontrar_combinacion_mesas_disponibles.assert_not_called()
 
     @patch("alchify.voice.live.tools._validar_fecha_y_hora")
@@ -74,7 +57,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         self.db.encontrar_combinacion_mesas_disponibles.assert_not_called()
 
     @patch("alchify.messaging.service.enviar_cancelacion_async")
-    def test_confirmed_cancel_sends_receipt_through_active_channel(self, send_cancellation):
+    def test_confirmed_cancel_programs_receipt_without_direct_send(self, send_cancellation):
         self.db.obtener_reserva_por_codigo.return_value = {
             "id": 7,
             "telefono": "684633443",
@@ -84,13 +67,14 @@ class TestLiveReservationConfirmation(unittest.TestCase):
 
         result = ejecutar_herramienta_live(
             "cancelar_reserva",
-            {"codigo": "1234", "datos_confirmados": True},
+            {"codigo": "1234"},
             self.gestor,
         )
 
         self.assertTrue(result["exito"])
         self.db.cancelar_reserva.assert_called_once_with(7, origen="voz")
-        send_cancellation.assert_called_once_with("684633443", "Cliente Live")
+        self.assertEqual(result["comprobante"]["estado"], "programado")
+        send_cancellation.assert_not_called()
 
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")
     def test_create_uses_the_code_returned_by_repository(self, send_receipt):
@@ -108,14 +92,14 @@ class TestLiveReservationConfirmation(unittest.TestCase):
                 "ubicacion": "1",
                 "nombre": "Cliente Live",
                 "telefono": "600123456",
-                "datos_confirmados": True,
             },
             self.gestor,
         )
 
         self.assertTrue(result["exito"])
         self.assertEqual(result["codigo"], "654321")
-        self.assertEqual(send_receipt.call_args.args[-2], "654321")
+        self.assertEqual(result["comprobante"]["estado"], "programado")
+        send_receipt.assert_not_called()
 
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")
     def test_modify_uses_the_code_returned_by_repository(self, send_receipt):
@@ -138,14 +122,14 @@ class TestLiveReservationConfirmation(unittest.TestCase):
                 "hora": "14:00",
                 "personas": 2,
                 "ubicacion": "1",
-                "datos_confirmados": True,
             },
             self.gestor,
         )
 
         self.assertTrue(result["exito"])
         self.assertEqual(result["nuevo_codigo"], "654321")
-        self.assertEqual(send_receipt.call_args.args[-2], "654321")
+        self.assertEqual(result["comprobante"]["estado"], "programado")
+        send_receipt.assert_not_called()
 
 
 if __name__ == "__main__":

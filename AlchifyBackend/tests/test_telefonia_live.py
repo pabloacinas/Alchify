@@ -131,11 +131,17 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
     async def test_descarta_audio_entrante_mientras_alchi_habla(self):
         controlador = self.crear_controlador_parcial()
         controlador._codec_entrada = MagicMock()
+        controlador._estado_audio = "PLAYING"
 
+        controlador.recibir_mulaw(b"audio")
         controlador.recibir_mulaw(b"audio")
 
         controlador._codec_entrada.convertir.assert_not_called()
         self.assertTrue(controlador._entrada.empty())
+        controlador._habilitar_escucha_usuario()
+        registro = controlador.log.call_args_list[0].args[0]
+        self.assertIn('"evento": "audio_cliente_descartado"', registro)
+        self.assertIn('"frames": 2', registro)
 
     async def test_mark_de_fin_de_locucion_habilita_entrada(self):
         controlador = self.crear_controlador_parcial()
@@ -236,6 +242,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._entrada.put_nowait(b"audio-pendiente")
         controlador.orchestrator = MagicMock()
         controlador.orchestrator.reserva_activa = False
+        controlador.orchestrator.debe_retener_audio_proximo_turno.return_value = False
 
         await controlador._on_input_transcription("A nombre de María.", True)
 

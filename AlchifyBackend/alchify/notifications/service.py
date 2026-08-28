@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -13,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from alchify.database.engine import get_db_session
 from alchify.config import Config
 from alchify.database.models import (
+    MessageDelivery,
     NotificationEvent,
     NotificationRead,
     PushDelivery,
@@ -21,6 +23,9 @@ from alchify.database.models import (
 )
 from alchify.notifications.push import PushResult, check_expo_receipts, send_push
 from alchify.reservations.domain import ReservationDomainError
+
+
+logger = logging.getLogger(__name__)
 
 
 class NotificationService:
@@ -197,6 +202,14 @@ class NotificationService:
 
     def dispatch_pending(self, *, limit: int = 50) -> dict:
         self._check_expo_receipts(limit=100)
+        messages = self._dispatch_message_pending(limit=limit)
+        remaining = max(0, limit - messages["claimed"])
+        push = self._dispatch_push_pending(limit=remaining) if remaining else {
+            "claimed": 0, "sent": 0, "retried": 0, "dead": 0,
+        }
+        return {key: push[key] + messages[key] for key in ("claimed", "sent", "retried", "dead")}
+
+    def _dispatch_push_pending(self, *, limit: int) -> dict:
         now = datetime.now(timezone.utc)
         stale = now - timedelta(minutes=5)
         with get_db_session() as session:
@@ -226,6 +239,87 @@ class NotificationService:
             retried += result == "retry"
             dead += result == "dead"
         return {"claimed": len(due), "sent": sent, "retried": retried, "dead": dead}
+
+    def _dispatch_message_pending(self, *, limit: int) -> dict:
+        now = datetime.now(timezone.utc)
+        stale = now - timedelta(minutes=5)
+        with get_db_session() as session:
+            due = session.execute(
+                select(MessageDelivery.id)
+                .where(
+                    MessageDelivery.status.in_(("pending", "retry")),
+                    MessageDelivery.next_attempt_at <= now,
+                    or_(MessageDelivery.locked_at.is_(None), MessageDelivery.locked_at < stale),
+                )
+                .order_by(MessageDelivery.next_attempt_at.asc(), MessageDelivery.id.asc())
+                .with_for_update(skip_locked=True)
+                .limit(limit)
+            ).scalars().all()
+            if due:
+                rows = session.execute(
+                    select(MessageDelivery).where(MessageDelivery.id.in_(due))
+                ).scalars().all()
+                for delivery in rows:
+                    delivery.locked_at = now
+                    delivery.attempts += 1
+
+        sent = retried = dead = 0
+        for delivery_id in due:
+            result = self._deliver_message(delivery_id)
+            logger.info(
+                "message_delivery_state delivery_id=%s status=%s",
+                delivery_id,
+                result,
+            )
+            sent += result == "sent"
+            retried += result == "retry"
+            dead += result == "dead"
+        return {"claimed": len(due), "sent": sent, "retried": retried, "dead": dead}
+
+    def _deliver_message(self, delivery_id: int) -> str:
+        with get_db_session() as session:
+            delivery = session.get(MessageDelivery, delivery_id)
+            if delivery is None:
+                return "dead"
+            payload = dict(delivery.payload or {})
+            try:
+                from alchify.messaging import sms, whatsapp
+
+                modulo = sms if delivery.channel == "sms" else whatsapp
+                if payload.get("event_type") == "cancelacion":
+                    result = modulo.enviar_cancelacion_async(
+                        payload.get("telefono"), payload.get("nombre")
+                    )
+                else:
+                    fecha = str(payload.get("fecha") or "")
+                    try:
+                        fecha = datetime.strptime(fecha, "%Y-%m-%d").strftime("%d/%m/%Y")
+                    except ValueError:
+                        pass
+                    result = modulo.enviar_comprobante_reserva_async(
+                        payload.get("nombre"), fecha, payload.get("hora"), payload.get("personas"),
+                        payload.get("telefono"), payload.get("codigo_confirmacion"), payload.get("ubicacion", ""),
+                    )
+            except Exception as error:
+                result = {"ok": False, "error": type(error).__name__, "permanent": False}
+
+            result = result if isinstance(result, dict) else {
+                "ok": False, "error": "resultado_proveedor_invalido", "permanent": False,
+            }
+            delivery.locked_at = None
+            delivery.last_error = result.get("error")
+            if result.get("ok"):
+                delivery.status = "sent"
+                delivery.provider_sid = result.get("provider_sid")
+                delivery.sent_at = datetime.now(timezone.utc)
+                return "sent"
+            if result.get("permanent") or delivery.attempts >= self.MAX_ATTEMPTS:
+                delivery.status = "dead"
+                return "dead"
+            delivery.status = "retry"
+            delay = min(3600, 30 * (2 ** max(0, delivery.attempts - 1)))
+            delivery.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
+            return "retry"
 
     def _check_expo_receipts(self, *, limit: int) -> None:
         with get_db_session() as session:

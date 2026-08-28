@@ -168,7 +168,6 @@ class TestLiveExhaustivoReal:
                 "fecha": dia,
                 "hora": "21:30",
                 "personas": 4,
-                "datos_confirmados": True,
             },
             self.gestor
         )
@@ -183,7 +182,7 @@ class TestLiveExhaustivoReal:
         # 4. Cancelar reserva con el nuevo código
         res_canc = ejecutar_herramienta_live(
             "cancelar_reserva",
-            {"codigo": nuevo_codigo, "datos_confirmados": True},
+            {"codigo": nuevo_codigo},
             self.gestor,
         )
         print(f"Resultado cancelar_reserva: {res_canc}")

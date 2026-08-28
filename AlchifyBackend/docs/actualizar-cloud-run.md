@@ -65,3 +65,19 @@ Primero ejecuta el bloque con un único servicio y sin mover tráfico de la
 revisión anterior. Verifica una llamada de reserva, después promueve esa
 revisión y continúa con los demás. Los recursos en cada bucket no necesitan
 cambiar para este ajuste: las reglas nuevas se inyectan desde el núcleo común.
+
+## Flujo Live de reservas
+
+La revisión `c4d5e6f7a8b9` debe estar aplicada antes de desplegar la imagen:
+crea el outbox `message_deliveries` para SMS/WhatsApp. El flujo de propuestas
+es el único flujo Live soportado; no requiere una variable de activación.
+
+```powershell
+gcloud run services update alchify-caprichos-oviedo `
+  --region=$Region
+```
+
+Realiza llamadas de creación, modificación, cancelación, repetición del
+teléfono y corrección de datos. Revisa en logs los eventos
+`[LIVE][RESERVA]` y `[LIVE][AUDIO]`, además de los estados `pending`,
+`retry`, `sent` y `dead` de `message_deliveries`.

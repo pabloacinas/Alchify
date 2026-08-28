@@ -105,7 +105,7 @@ class Config:
     # Compatibilidad para código ejecutado antes de cargar la configuración
     # del restaurante. En runtime la zona autoritativa procede de PostgreSQL.
     RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
-    EXPECTED_SCHEMA_REVISION = "b3c4d5e6f7a8"
+    EXPECTED_SCHEMA_REVISION = "c4d5e6f7a8b9"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -143,6 +143,9 @@ class Config:
     LIVE_INPUT_SAMPLE_RATE = 16000
     LIVE_OUTPUT_SAMPLE_RATE = 24000
     LIVE_INPUT_CHUNK_MS = 20
+    # Fin de turno rápido para telefonía; sigue siendo configurable por si una
+    # instalación necesita tolerar pausas más largas.
+    LIVE_SILENCE_DURATION_MS = _integer("LIVE_SILENCE_DURATION_MS", 700)
     AUDIO_OUTPUT_DEVICE = _setting("AUDIO_OUTPUT_DEVICE")
 
     # Twilio SMS / WhatsApp.
@@ -163,6 +166,8 @@ class Config:
     WHATSAPP_DEFAULT_COUNTRY_CODE = _setting("WHATSAPP_DEFAULT_COUNTRY_CODE", "+34")
     DEBUG_RESERVAS = _boolean("DEBUG_RESERVAS", APP_ENV != "production")
     LOG_CALL_CONTENT = _boolean("LOG_CALL_CONTENT", APP_ENV != "production")
+    # Flujo seguro de propuestas/confirmaciones para Gemini Live. Se activa
+    # por revisión para permitir un despliegue gradual por restaurante.
 
     # Telefonía y transferencia.
     TRANSFER_PHONE_NUMBER = _setting("TWILIO_TRANSFER_PHONE_NUMBER")
