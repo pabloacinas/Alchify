@@ -108,20 +108,29 @@ class ControladorTelefoniaLive:
         self._mark_nombre = f"assistant-fin-{stream_sid}"
         self._marca_final_enviada_en = None
         self._timeout_cuelgue_task = None
-
-        self.gestor = GestorReservas(llm_client=cliente_texto)
-        self.orchestrator = LiveTurnOrchestrator(
-            gestor=self.gestor,
-            logger=logger,
-        )
-        
-        system_instruction = crear_system_prompt(carta_md, horario_md)
-        es_whatsapp = Config.MESSAGE_MODEL.lower() == "whatsapp"
+        self._timeout_respuesta_task = None
+        self._timeout_audio_incomprensible_task = None
+        self._timeout_intervencion_task = None
+        self._turno_escucha = 0
+        self._voz_detectada_en_turno = False
+        self._texto_detectado_en_turno = False
+        self._frames_audio_activo_consecutivos = 0
+        self._ignorar_transcripciones_hasta_nueva_voz = False
+        self._live_session = None
 
         # Normalizar el teléfono del llamante: quitar prefijo +34 y dejar solo 9 dígitos si es posible
         _tel_raw = str(telefono or "").strip()
         _tel_limpio = _tel_raw.replace("+34", "").replace("+", "").replace(" ", "").replace("-", "")
         _telefono_llamante = _tel_limpio if (_tel_limpio.isdigit() and len(_tel_limpio) >= 9) else None
+        self.gestor = GestorReservas(llm_client=cliente_texto)
+        self.orchestrator = LiveTurnOrchestrator(
+            gestor=self.gestor,
+            logger=logger,
+            telefono_llamante=_telefono_llamante,
+        )
+        
+        system_instruction = crear_system_prompt(carta_md, horario_md)
+        es_whatsapp = Config.MESSAGE_MODEL.lower() == "whatsapp"
         _bloque_telefono = (
             f"TELÉFONO DEL LLAMANTE (dato real del sistema telefónico): El cliente está llamando desde el número {_telefono_llamante}. "
             f"ÚSALO AUTOMÁTICAMENTE para la reserva sin preguntarle por su teléfono. Sin embargo, en el paso final de confirmación, DEBES recitar este número en voz alta para que el cliente lo verifique. Este dato es exclusivamente un NÚMERO DE TELÉFONO: nunca lo llames DNI, documento, identificación ni número de identidad."
@@ -143,15 +152,16 @@ La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma br
 
 Contexto telefónico:
 - {_bloque_telefono}
-- `hora` es un dato técnico: nunca lo leas literalmente. Cuando una herramienta devuelva `hora_para_voz`, usa exactamente ese texto al hablar.
+- `hora` y `hora_local` son datos técnicos internos: está prohibido leer formatos de 24 horas como «20:30», «veinte treinta» o «veinte horas treinta». En cualquier punto del flujo —disponibilidad, alternativas, consulta, propuesta, modificación, cancelación y confirmación— usa exactamente `hora_para_voz`. Para las alternativas usa `alternativas_para_voz` y no leas la lista técnica `alternativas`.
 - Las zonas reservables son: {' o '.join(ubicacion['nombre'] for ubicacion in self.restaurant.locations)}.
 
 Flujo seguro de reservas:
-- Recopila fecha, hora, comensales y zona antes de comprobar disponibilidad. No invoques herramientas con datos ausentes ni inventados.
+- Antes de llamar a comprobar_disponibilidad debes conocer, a partir de la conversación, fecha, hora, número de comensales y zona. Si falta cualquiera, pregunta por ese dato y espera la respuesta: no llames todavía a la herramienta.
+- Está prohibido completar esos cuatro campos con valores supuestos, habituales o de ejemplo. Una comida de empresa no implica 10 personas, ninguna petición implica las 20:00 y la primera zona de la lista nunca es una zona predeterminada. Aunque el cliente diga «comprueba la disponibilidad», pregunta primero todo lo que falte.
 - Para preguntas de carta, horario, zonas o conversación general, responde directamente y de forma breve; no esperes una herramienta ni repitas la reserva.
 - Si el cliente pregunta por la fecha, la hora actual, hoy o mañana, llama siempre a consultar_hora_actual antes de responder. Nunca calcules la hora por tu cuenta ni uses una hora interna del modelo.
 - Cuando vayas a comprobar, preparar o confirmar una operación, llama primero a la herramienta y solo después habla. Si falta un dato, pregunta solo por ese dato y no supongas valores.
-- Después de comprobar disponibilidad, recopila nombre y teléfono y usa preparar_reserva. Presenta una sola vez los datos estructurados: usa hora_para_voz y lee telefono_para_voz con sus pausas. Pregunta si todo es correcto.
+- Después de comprobar disponibilidad, pide el nombre si aún no lo ha dicho el cliente. Nunca inventes ni uses marcadores como «Cliente», «Usuario», «Titular» o «Anónimo»: si no conoces el nombre, pregunta únicamente «¿A nombre de quién?», espera su respuesta y solo entonces usa preparar_reserva. El teléfono del llamante sí es un dato real del sistema y se usa automáticamente. Presenta una sola vez los datos estructurados: usa hora_para_voz y lee telefono_para_voz con sus pausas. Pregunta si todo es correcto.
 - Solo puedes presentar un resumen para confirmar si preparar_reserva devolvió exactamente estado=propuesta_preparada y su proposal_id. Si devuelve datos_pendientes_cliente, datos_incompletos, sin_disponibilidad o cualquier error, no inventes ni reutilices proposal_id: pregunta únicamente el dato indicado. Si confirmar_reserva devuelve propuesta_no_encontrada, no pidas otra confirmación; prepara una propuesta válida de nuevo.
 - Para modificar o cancelar, consulta la reserva y usa la herramienta preparar correspondiente. Presenta íntegramente la propuesta y espera un turno nuevo del cliente.
 - Solo ante una aceptación clara usa confirmar_reserva, confirmar_modificacion o confirmar_cancelacion con el proposal_id recibido. Una pregunta sobre carta, horario o zona no es una corrección: respóndela y conserva la propuesta. Ante una corrección real de los datos, prepara una propuesta nueva.
@@ -189,6 +199,15 @@ Flujo seguro de reservas:
                 self._descarte_cliente_ultimo_utc = datetime.now(timezone.utc)
                 self._frames_cliente_descartados = getattr(self, "_frames_cliente_descartados", 0) + 1
             return
+        if not self._voz_detectada_en_turno:
+            if es_silencio_mulaw(datos_mulaw):
+                self._frames_audio_activo_consecutivos = 0
+            else:
+                self._frames_audio_activo_consecutivos += 1
+                # Tres frames de 20 ms filtran un chasquido aislado, pero
+                # cancelan la espera mucho antes que el VAD remoto.
+                if self._frames_audio_activo_consecutivos >= 3:
+                    self._iniciar_actividad_audio_cliente("audio de Twilio")
         pcm_16k = self._codec_entrada.convertir(datos_mulaw)
         if pcm_16k:
             self._entrada.put_nowait(pcm_16k)
@@ -202,9 +221,130 @@ Flujo seguro de reservas:
                 return
 
     def _bloquear_escucha_usuario(self, estado="PROCESSING"):
+        self._cancelar_temporizadores_escucha()
         self._escuchando_usuario = False
         self._estado_audio = estado
         self._vaciar_entrada()
+
+    def _cancelar_timeout_respuesta(self):
+        tarea = getattr(self, "_timeout_respuesta_task", None)
+        try:
+            tarea_actual = asyncio.current_task()
+        except RuntimeError:
+            # ``detener`` también puede invocarse durante la limpieza de un
+            # stream que ya no tiene un event loop activo.
+            tarea_actual = None
+        if tarea and tarea is not tarea_actual and not tarea.done():
+            tarea.cancel()
+        self._timeout_respuesta_task = None
+
+    def _cancelar_tarea_escucha(self, atributo):
+        tarea = getattr(self, atributo, None)
+        try:
+            tarea_actual = asyncio.current_task()
+        except RuntimeError:
+            tarea_actual = None
+        if tarea and tarea is not tarea_actual and not tarea.done():
+            tarea.cancel()
+        setattr(self, atributo, None)
+
+    def _cancelar_temporizadores_escucha(self):
+        self._cancelar_timeout_respuesta()
+        self._cancelar_tarea_escucha("_timeout_audio_incomprensible_task")
+        self._cancelar_tarea_escucha("_timeout_intervencion_task")
+
+    async def _pedir_repeticion(self, turno_escucha, motivo):
+        if (
+            not self.activo
+            or not self._escuchando_usuario
+            or turno_escucha != self._turno_escucha
+            or self._cuelgue_pendiente
+            or self._live_session is None
+        ):
+            return
+        self.log(f"[LIVE] {motivo}; solicitando repetición.")
+        # Cualquier final que llegue después pertenece al turno que acabamos
+        # de cerrar. No se vuelve a aceptar hasta que Gemini señale voz nueva.
+        self._ignorar_transcripciones_hasta_nueva_voz = True
+        self._bloquear_escucha_usuario("PROCESSING")
+        await self._live_session.send_realtime_input(
+            text=(
+                "El cliente no ha dado una respuesta comprensible. Di exactamente: "
+                "'Perdona, no te he entendido. ¿Puedes repetírmelo, por favor?'"
+            )
+        )
+
+    async def _reintentar_si_silencio(self, turno_escucha):
+        """Pide una repetición si no comienza una respuesta tras abrir el micrófono."""
+        try:
+            await asyncio.sleep(Config.LIVE_RESPONSE_TIMEOUT_SECONDS)
+            if (
+                not self.activo
+                or not self._escuchando_usuario
+                or turno_escucha != self._turno_escucha
+                or self._cuelgue_pendiente
+            ):
+                return
+            await self._pedir_repeticion(
+                turno_escucha,
+                "Timeout sin detectar el inicio de una respuesta del cliente",
+            )
+        except asyncio.CancelledError:
+            raise
+        finally:
+            if self._timeout_respuesta_task is asyncio.current_task():
+                self._timeout_respuesta_task = None
+
+    async def _reintentar_si_audio_incomprensible(self, turno_escucha):
+        """Interviene si hay señal de voz pero Gemini no obtiene texto."""
+        try:
+            await asyncio.sleep(Config.LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS)
+            if self._texto_detectado_en_turno:
+                return
+            await self._pedir_repeticion(
+                turno_escucha,
+                "Audio continuo sin transcripción comprensible",
+            )
+        except asyncio.CancelledError:
+            raise
+        finally:
+            if self._timeout_audio_incomprensible_task is asyncio.current_task():
+                self._timeout_audio_incomprensible_task = None
+
+    async def _limitar_intervencion(self, turno_escucha):
+        """Cierra una intervención excesivamente larga sin perder lo entendido."""
+        try:
+            await asyncio.sleep(Config.LIVE_MAX_UTTERANCE_SECONDS)
+            if (
+                not self.activo
+                or not self._escuchando_usuario
+                or turno_escucha != self._turno_escucha
+                or self._cuelgue_pendiente
+                or self._live_session is None
+            ):
+                return
+            if not self._texto_detectado_en_turno:
+                await self._pedir_repeticion(
+                    turno_escucha,
+                    "Límite de intervención alcanzado sin habla comprensible",
+                )
+                return
+            self.log("[LIVE] Límite de intervención alcanzado; procesando lo entendido.")
+            self._ignorar_transcripciones_hasta_nueva_voz = True
+            self._bloquear_escucha_usuario("PROCESSING")
+            await self._live_session.send_realtime_input(
+                text=(
+                    "La intervención actual del cliente ha alcanzado el límite de tiempo. "
+                    "Responde ahora usando únicamente lo que hayas entendido de su audio. "
+                    "Si era ruido, música o no guardaba relación con la conversación, "
+                    "pídele brevemente que repita la respuesta. No inventes ningún dato."
+                )
+            )
+        except asyncio.CancelledError:
+            raise
+        finally:
+            if self._timeout_intervencion_task is asyncio.current_task():
+                self._timeout_intervencion_task = None
 
     def _registrar_audio_cliente_descartado(self):
         frames_descartados = getattr(self, "_frames_cliente_descartados", 0)
@@ -239,16 +379,28 @@ Flujo seguro de reservas:
     def _habilitar_escucha_usuario(self):
         if not self.activo or self._cuelgue_pendiente:
             return
+        # Cada apertura de micrófono representa un turno nuevo. Si quedase un
+        # temporizador de un turno anterior, nunca debe poder hablar por él.
+        self._cancelar_temporizadores_escucha()
         self._registrar_audio_cliente_descartado()
         self._vaciar_entrada()
         self._escuchando_usuario = True
         self._estado_audio = "LISTENING"
+        self._turno_escucha += 1
+        self._voz_detectada_en_turno = False
+        self._texto_detectado_en_turno = False
+        self._frames_audio_activo_consecutivos = 0
+        if self._live_session is not None:
+            self._timeout_respuesta_task = asyncio.create_task(
+                self._reintentar_si_silencio(self._turno_escucha)
+            )
         self.log("[LIVE] Audio de cliente habilitado tras finalizar la locución del asistente.")
 
     def detener(self):
         if not self.activo:
             return
         self._registrar_audio_cliente_descartado()
+        self._cancelar_temporizadores_escucha()
         self.activo = False
         self._entrada.put_nowait(_FIN)
 
@@ -385,19 +537,69 @@ Flujo seguro de reservas:
         # corta la locución que ya está reproduciéndose.
         self.log("[LIVE] Señal de interrupción ignorada (modo sin interrupciones).")
 
+    def _iniciar_actividad_audio_cliente(self, origen):
+        if not self._escuchando_usuario:
+            return
+        if self._voz_detectada_en_turno:
+            return
+        self._voz_detectada_en_turno = True
+        self._ignorar_transcripciones_hasta_nueva_voz = False
+        self._cancelar_timeout_respuesta()
+        if self._live_session is None:
+            return
+        turno = self._turno_escucha
+        self._timeout_audio_incomprensible_task = asyncio.create_task(
+            self._reintentar_si_audio_incomprensible(turno)
+        )
+        self._timeout_intervencion_task = asyncio.create_task(
+            self._limitar_intervencion(turno)
+        )
+        self.log(
+            f"[LIVE] Inicio de respuesta detectado por {origen}; "
+            "timeout de espera cancelado."
+        )
+
+    async def _on_input_activity(self, estado):
+        if estado != "start":
+            return
+        # ACTIVITY_START y SOS pueden representar el mismo inicio. La señal
+        # local de Twilio puede haberse adelantado y, en ese caso, no se
+        # vuelven a crear los temporizadores.
+        self._iniciar_actividad_audio_cliente("VAD de Gemini")
+
     async def _on_input_transcription(self, texto, final):
-        if final and texto.strip():
+        texto_limpio = texto.strip()
+        if not texto_limpio or not self._escuchando_usuario:
+            return
+        if self._ignorar_transcripciones_hasta_nueva_voz:
+            self.log("[LIVE] Transcripción tardía de un turno cerrado descartada.")
+            return
+
+        # Una parcial no debe cerrar el turno, pero demuestra inmediatamente
+        # que el usuario está hablando y que el audio es comprensible.
+        if not self._voz_detectada_en_turno:
+            # Gemini puede publicar el texto parcial antes que ACTIVITY_START.
+            # En ese orden también debe existir el límite absoluto del turno.
+            self._voz_detectada_en_turno = True
+            self._timeout_intervencion_task = asyncio.create_task(
+                self._limitar_intervencion(self._turno_escucha)
+            )
+        self._texto_detectado_en_turno = True
+        self._cancelar_timeout_respuesta()
+        self._cancelar_tarea_escucha("_timeout_audio_incomprensible_task")
+
+        if final:
             # Cierra el turno en cuanto Gemini reconoce la frase final. Antes
             # se hacía al llegar el primer audio de respuesta: durante esa
             # ventana podían colarse frames del siguiente comentario del
             # cliente y truncar la confirmación que empezaba a reproducirse.
             self._bloquear_escucha_usuario("PROCESSING")
             self._turno_iniciado_en = time.monotonic()
-            self.orchestrator.registrar_turno_cliente(texto)
+            self.orchestrator.registrar_turno_cliente(texto_limpio)
             if self.orchestrator.debe_retener_audio_proximo_turno():
                 self.live.retener_siguiente_respuesta_para_herramienta()
-            self.log(f"[LIVE] Usuario: {texto.strip()!r}")
-            self._registrar_linea_conversacion("Cliente", texto)
+            self.log(f"[LIVE] Usuario: {texto_limpio!r}")
+            self._registrar_linea_conversacion("Cliente", texto_limpio)
 
     async def _on_output_transcription(self, texto, final):
         if texto:
@@ -580,6 +782,7 @@ Flujo seguro de reservas:
                 await asyncio.sleep(0.05)
 
             async with self.live.conectar() as session:
+                self._live_session = session
                 if frames_saludo:
                     self.log("[LIVE] Sesión de Gemini Live conectada. Escuchando flujo de audio del usuario...")
                 else:
@@ -594,6 +797,7 @@ Flujo seguro de reservas:
                         session,
                         on_audio=self._on_audio,
                         on_interrupted=self._on_interrupted,
+                        on_input_activity=self._on_input_activity,
                         on_input_transcription=self._on_input_transcription,
                         on_output_transcription=self._on_output_transcription,
                         on_turn_complete=self._on_turn_complete,
@@ -604,6 +808,7 @@ Flujo seguro de reservas:
             self._historial_estado = "error"
             self.log(f"[LIVE] Excepción en bucle principal: {e}")
         finally:
+            self._live_session = None
             self.detener()
             task_twilio.cancel()
 

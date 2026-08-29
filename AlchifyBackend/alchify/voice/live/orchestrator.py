@@ -4,7 +4,6 @@ import asyncio
 import json
 import re
 import secrets
-import unicodedata
 from collections import OrderedDict
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -15,58 +14,10 @@ from alchify.voice.live.tools import ejecutar_herramienta_live
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import (
     normalizar_ubicacion,
+    validar_nombre_titular,
     validar_fecha_hora_live,
     validar_personas,
 )
-from alchify.restaurant.runtime import get_restaurant_config
-
-
-_NUMEROS_HABLADOS = {
-    "cero": "0", "uno": "1", "dos": "2", "tres": "3", "cuatro": "4",
-    "cinco": "5", "seis": "6", "siete": "7", "ocho": "8", "nueve": "9",
-    "diez": "10",
-}
-
-
-def _normalizar_texto_ubicacion(texto):
-    """Permite que ASR equipare «sala uno» con una zona llamada «Sala 1»."""
-    texto = "".join(
-        caracter for caracter in unicodedata.normalize("NFKD", str(texto).casefold())
-        if not unicodedata.combining(caracter)
-    )
-    return re.sub(
-        r"\b(" + "|".join(_NUMEROS_HABLADOS) + r")\b",
-        lambda coincidencia: _NUMEROS_HABLADOS[coincidencia.group(1)],
-        re.sub(r"\s+", " ", texto).strip(),
-    )
-
-
-def _es_confirmacion_afirmativa(texto):
-    """Acepta confirmaciones naturales, pero no despedidas ni texto libre."""
-    texto = re.sub(r"[¡!¿?.,;:]", "", str(texto).casefold()).strip()
-    return bool(re.fullmatch(
-        r"(?:si|sí|correcto|confirmo|vale|de acuerdo|es correcto|perfecto|adelante|esta bien|está bien|todo correcto)"
-        r"(?:\s+(?:si|sí|correcto|confirmo|vale|de acuerdo|es correcto|perfecto|adelante|esta bien|está bien|todo correcto|por favor))*",
-        texto,
-    ))
-
-
-def _clasificar_confirmacion(texto):
-    """Acepta confirmaciones naturales sin confundir preguntas o correcciones."""
-    normalizado = _normalizar_texto_ubicacion(texto)
-    limpio = re.sub(r"[^\w\s]", " ", normalizado)
-    limpio = re.sub(r"\s+", " ", limpio).strip()
-    if re.search(r"\b(no|incorrecto|incorrecta|cambia|cambiar|corrige|corregir|mejor|excepto|salvo)\b", limpio):
-        return "correccion"
-    if re.search(r"\d", limpio):
-        return "correccion"
-    if "?" in str(texto) or "¿" in str(texto):
-        return "ambigua"
-    if _es_confirmacion_afirmativa(texto) or re.search(
-        r"\b(si|sí|confirmo|confírmala|confirmala|adelante|correcto|vale|perfecto)\b", limpio,
-    ):
-        return "afirmativa"
-    return "ambigua"
 
 
 _DIGITOS_HABLADOS = {
@@ -132,31 +83,37 @@ def _hora_para_voz(hora):
     return f"{articulo} {_NUMEROS_PARA_VOZ[hora_12]}{minutos_voz} {franja}"
 
 
-def _menciona_personas(texto):
-    normalizado = _normalizar_texto_ubicacion(texto)
-    return bool(re.search(
-        r"\b\d+\s+(?:personas?|comensales?)\b|"
-        r"\b(?:somos|seremos|seriamos|seríamos|vamos a (?:ser|hacer)|para)\s+\d+\b",
-        normalizado,
-    ))
+def _es_hora_tecnica(valor):
+    return bool(re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", str(valor or "")))
 
 
-def _menciona_fecha(texto):
-    normalizado = _normalizar_texto_ubicacion(texto)
-    return bool(re.search(
-        r"\b(hoy|manana|mañana|lunes|martes|miercoles|miércoles|jueves|viernes|sabado|sábado|domingo)\b|"
-        r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b",
-        normalizado,
-    ))
+def _anotar_horas_para_voz(valor, *, hora_solicitada=None):
+    """Añade equivalentes hablados sin alterar los datos técnicos internos."""
+    if isinstance(valor, list):
+        return [_anotar_horas_para_voz(item) for item in valor]
+    if not isinstance(valor, dict):
+        return valor
 
+    resultado = {
+        clave: _anotar_horas_para_voz(dato)
+        for clave, dato in valor.items()
+    }
+    hora = resultado.get("hora") or resultado.get("hora_local")
+    if _es_hora_tecnica(hora):
+        resultado["hora_para_voz"] = _hora_para_voz(hora)
 
-def _menciona_hora(texto):
-    normalizado = _normalizar_texto_ubicacion(texto)
-    return bool(re.search(
-        r"\b(?:a\s+)?las\s+\d{1,2}(?::\d{2})?(?:\s+y\s+media)?\b|"
-        r"\b\d{1,2}:\d{2}\b|\bmediodia\b|\bmedianoche\b",
-        normalizado,
-    ))
+    alternativas = resultado.get("alternativas")
+    if isinstance(alternativas, list):
+        resultado["alternativas_para_voz"] = [
+            _hora_para_voz(item) if _es_hora_tecnica(item) else (
+                item.get("hora_para_voz", item) if isinstance(item, dict) else item
+            )
+            for item in alternativas
+        ]
+
+    if _es_hora_tecnica(hora_solicitada):
+        resultado.setdefault("hora_para_voz", _hora_para_voz(hora_solicitada))
+    return resultado
 
 
 def _hacer_serializable(valor):
@@ -182,6 +139,7 @@ class LiveTurnOrchestrator:
         gestor,
         logger=None,
         max_resultados=256,
+        telefono_llamante=None,
         **kwargs
     ):
         self.gestor = gestor
@@ -198,18 +156,16 @@ class LiveTurnOrchestrator:
         self._cache_lock = asyncio.Lock()
         self._turno_lock = asyncio.Lock()
         self._numero_turno_cliente = 0
-        self._ubicacion_confirmada = None
-        self._ultimo_turno_es_confirmacion = False
         self._ultimo_texto_cliente = ""
         self._confirmacion_transferencia_pendiente = False
-        self._transferencia_confirmada = False
+        self._turno_solicitud_transferencia = None
         self._flujo_reserva_activo = False
         self._propuestas = {}
         self._propuesta_pendiente_id = None
-        self._clasificacion_ultimo_turno = "ambigua"
-        self._campos_explicitos_cliente = set()
-        self._ubicacion_sugerida_id = None
-        self._ubicacion_contextual_id = None
+        telefono = re.sub(r"\D", "", str(telefono_llamante or ""))
+        if telefono.startswith("34") and len(telefono) == 11:
+            telefono = telefono[2:]
+        self._telefono_llamante = telefono if len(telefono) == 9 else None
 
     @property
     def reserva_activa(self):
@@ -220,7 +176,11 @@ class LiveTurnOrchestrator:
         return self._flujo_reserva_activo
 
     def debe_retener_audio_proximo_turno(self):
-        """Solo protege el commit crítico; el resto conversa en streaming."""
+        """Protege cualquier respuesta a una propuesta ya presentada.
+
+        Si el modelo intenta confirmar pese a que la respuesta sea ambigua, el
+        audio previo a la herramienta tampoco debe llegar al cliente.
+        """
         if not self._propuesta_pendiente_id:
             return False
         propuesta = self._propuestas.get(self._propuesta_pendiente_id)
@@ -228,82 +188,15 @@ class LiveTurnOrchestrator:
             propuesta
             and propuesta["estado"] == "pendiente"
             and propuesta["presentada"]
-            and self._clasificacion_ultimo_turno == "afirmativa"
         )
 
     def registrar_turno_cliente(self, texto):
-        """Registra el último turno final y extrae sólo elecciones explícitas.
-
-        No se intenta convertir expresiones ambiguas como «dentro» o «fuera»
-        en una zona. Los nombres y los ids proceden siempre del runtime del
-        restaurante que atiende esta revisión de Cloud Run.
-        """
+        """Registra el turno; Gemini es quien interpreta el lenguaje natural."""
         self._numero_turno_cliente += 1
-        texto = str(texto or "")
-        self._ultimo_texto_cliente = texto
-        normalizado = _normalizar_texto_ubicacion(texto)
-        self._ultimo_turno_es_confirmacion = _es_confirmacion_afirmativa(texto)
-        self._clasificacion_ultimo_turno = _clasificar_confirmacion(texto)
-        if _menciona_fecha(texto):
-            self._campos_explicitos_cliente.add("fecha")
-        if _menciona_hora(texto):
-            self._campos_explicitos_cliente.add("hora")
-        if _menciona_personas(texto):
-            self._campos_explicitos_cliente.add("personas")
-        if self._confirmacion_transferencia_pendiente:
-            self._transferencia_confirmada = self._ultimo_turno_es_confirmacion
-            self._confirmacion_transferencia_pendiente = False
-        for ubicacion in get_restaurant_config().locations:
-            nombre_ubicacion = _normalizar_texto_ubicacion(ubicacion["nombre"])
-            # Evita que una zona cuyo nombre sea parte de otra se seleccione
-            # por accidente (por ejemplo, «Sala» frente a «Sala privada»).
-            eleccion_directa = bool(re.search(
-                # Una respuesta breve como «terraza, venga» o «comedor,
-                # perfecto» es una elección explícita. La expresión anterior
-                # exigía un espacio después de ^, por lo que esos turnos se
-                # guardaban solo como contexto y no como zona seleccionada.
-                r"(?:^\s*(?:(?:la|el)\s+)?"
-                + re.escape(nombre_ubicacion)
-                + r"(?!\w)|\b(?:en(?:\s+(?:la|el))?|prefiero|preferimos|quiero|queremos|seria|sería|reservar)\s+"
-                + re.escape(nombre_ubicacion)
-                + r"(?!\w)|\b(?:la\s+)?zona\s+es\s+"
-                + re.escape(nombre_ubicacion)
-                + r"(?!\w))",
-                normalizado,
-            ))
-            if eleccion_directa or normalizado == nombre_ubicacion:
-                self._ubicacion_confirmada = ubicacion["id"]
-                self._ubicacion_contextual_id = ubicacion["id"]
-                self._campos_explicitos_cliente.add("ubicacion")
-                break
-            if re.search(r"(?<!\w)" + re.escape(nombre_ubicacion) + r"(?!\w)", normalizado):
-                # Una pregunta sobre una zona no es todavía una elección, pero
-                # permite entender un «sí, esa zona» posterior del cliente.
-                self._ubicacion_contextual_id = ubicacion["id"]
-
-        if (
-            self._ubicacion_sugerida_id is not None
-            and self._clasificacion_ultimo_turno == "afirmativa"
-        ):
-            self._ubicacion_confirmada = self._ubicacion_sugerida_id
-            self._campos_explicitos_cliente.add("ubicacion")
-        self._ubicacion_sugerida_id = None
-
-        if self._propuesta_pendiente_id:
-            propuesta = self._propuestas.get(self._propuesta_pendiente_id)
-            if propuesta and propuesta["estado"] == "pendiente" and propuesta["presentada"]:
-                if self._clasificacion_ultimo_turno == "correccion":
-                    propuesta["estado"] = "invalidada"
-                    self._propuesta_pendiente_id = None
-                    self._log_estado("propuesta_invalidada", propuesta)
+        self._ultimo_texto_cliente = str(texto or "")
 
     def registrar_turno_asistente(self, texto):
         """Marca que el modelo terminó una locución posterior a la propuesta."""
-        normalizado = _normalizar_texto_ubicacion(texto)
-        if re.search(r"\b(?:reservar|reserva).*\b(?:esa zona|alli)\b", normalizado):
-            self._ubicacion_sugerida_id = (
-                self._ubicacion_confirmada or self._ubicacion_contextual_id
-            )
         if not self._propuesta_pendiente_id:
             return
         propuesta = self._propuestas.get(self._propuesta_pendiente_id)
@@ -349,9 +242,6 @@ class LiveTurnOrchestrator:
         datos.pop("inicio", None)
         datos.pop("fin", None)
         return datos
-
-    def _datos_pendientes_cliente(self, campos):
-        return [campo for campo in campos if campo not in self._campos_explicitos_cliente]
 
     def _crear_propuesta(self, operacion, datos, *, reserva_id=None, codigo=None, reserva_version=None):
         if self._propuesta_pendiente_id:
@@ -401,9 +291,12 @@ class LiveTurnOrchestrator:
         faltantes = [campo for campo in requeridos if not str(datos.get(campo, "")).strip()]
         if faltantes:
             return {"estado": "datos_incompletos", "datos_faltantes": faltantes}
-        pendientes = self._datos_pendientes_cliente(("fecha", "hora", "personas", "ubicacion"))
-        if pendientes:
-            return {"estado": "datos_pendientes_cliente", "datos_faltantes": pendientes}
+        nombre_valido, nombre = validar_nombre_titular(datos.get("nombre"))
+        if not nombre_valido:
+            return {"estado": "datos_incompletos", "datos_faltantes": ["nombre"]}
+        datos["nombre"] = nombre
+        if self._telefono_llamante:
+            datos["telefono"] = self._telefono_llamante
         telefono = re.sub(r"\D", "", str(datos["telefono"]))
         if telefono.startswith("34") and len(telefono) == 11:
             telefono = telefono[2:]
@@ -474,8 +367,24 @@ class LiveTurnOrchestrator:
         )
 
     def _confirmar_propuesta(self, operacion, args):
-        propuesta_id = str(args.get("proposal_id") or "")
+        propuesta_id_solicitada = str(args.get("proposal_id") or "")
+        propuesta_id = propuesta_id_solicitada
         propuesta = self._propuestas.get(propuesta_id)
+        # El identificador es estado interno del backend, no un dato del
+        # cliente. Gemini puede omitirlo o alucinar uno aunque haya recibido
+        # una propuesta válida. En ambos casos usamos la última propuesta
+        # pendiente de la operación; el «sí» del turno siguiente sigue siendo
+        # la autorización que permite ejecutar el cambio.
+        if self._propuesta_pendiente_id and propuesta_id != self._propuesta_pendiente_id:
+            pendiente = self._propuestas.get(self._propuesta_pendiente_id)
+            if pendiente and pendiente.get("operacion") == operacion:
+                propuesta_id = self._propuesta_pendiente_id
+                propuesta = pendiente
+                self._log_estado(
+                    "propuesta_recuperada_automaticamente",
+                    propuesta,
+                    proposal_id_recibido=bool(propuesta_id_solicitada),
+                )
         if not propuesta or propuesta["operacion"] != operacion:
             return {
                 "exito": False,
@@ -495,17 +404,10 @@ class LiveTurnOrchestrator:
             return {"exito": False, "estado": "propuesta_expirada"}
         if not propuesta["presentada"] or self._numero_turno_cliente <= propuesta["creada_turno"]:
             return {"exito": False, "estado": "propuesta_no_presentada"}
-        self._log_estado(
-            "confirmacion_clasificada", propuesta,
-            clasificacion=self._clasificacion_ultimo_turno,
-        )
-        if self._clasificacion_ultimo_turno != "afirmativa":
-            self._log_estado("confirmacion_rechazada", propuesta, clasificacion=self._clasificacion_ultimo_turno)
-            return {
-                "exito": False,
-                "estado": "confirmacion_ambigua",
-                "clasificacion": self._clasificacion_ultimo_turno,
-            }
+        # La semántica de la respuesta la resuelve Gemini al decidir invocar
+        # esta herramienta. El backend solo exige las garantías objetivas:
+        # propuesta real, resumen ya presentado y un turno posterior.
+        self._log_estado("confirmacion_autorizada_por_herramienta", propuesta)
         if operacion in {"modificacion", "cancelacion"}:
             actual = self._db().obtener_reserva_por_codigo(propuesta["codigo"])
             version_esperada = propuesta.get("reserva_version")
@@ -580,28 +482,12 @@ class LiveTurnOrchestrator:
         resultado = ejecutar_herramienta_live(nombre, argumentos, self.gestor)
         return self._limpiar_resultado(resultado)
 
-    def _argumentos_autorizados(self, nombre, argumentos):
-        argumentos = dict(argumentos or {})
-        if nombre in {"comprobar_disponibilidad", "preparar_reserva"}:
-            requeridos = ("fecha", "hora", "personas", "ubicacion")
-            faltantes = [campo for campo in requeridos if not str(argumentos.get(campo, "")).strip()]
-            if faltantes:
-                return argumentos, {"estado": "datos_incompletos", "datos_faltantes": faltantes}
-            pendientes = self._datos_pendientes_cliente(requeridos)
-            if pendientes:
-                return argumentos, {"estado": "datos_pendientes_cliente", "datos_faltantes": pendientes}
-            if self._ubicacion_confirmada is None:
-                return argumentos, {"estado": "datos_incompletos", "datos_faltantes": ["ubicacion"]}
-            seleccion = normalizar_ubicacion(self._ubicacion_confirmada)
-            argumentos["ubicacion"] = seleccion["nombre"] if seleccion else None
-        elif nombre == "preparar_modificacion" and argumentos.get("ubicacion"):
-            if self._ubicacion_confirmada is None:
-                return argumentos, {"estado": "ubicacion_no_confirmada"}
-            seleccion = normalizar_ubicacion(self._ubicacion_confirmada)
-            argumentos["ubicacion"] = seleccion["nombre"] if seleccion else None
-        return argumentos, None
-
     def _clave_semantica(self, nombre, argumentos):
+        if nombre in {"confirmar_reserva", "confirmar_modificacion", "confirmar_cancelacion"}:
+            # Gemini puede repetir la misma function call con otro id o sin
+            # proposal_id. Una respuesta del cliente autoriza como máximo una
+            # ejecución por operación y turno.
+            return self._numero_turno_cliente, nombre
         if nombre != "comprobar_disponibilidad":
             return None
         payload = json.dumps(argumentos, ensure_ascii=False, sort_keys=True, default=str)
@@ -609,11 +495,15 @@ class LiveTurnOrchestrator:
 
     def _solicitar_confirmacion_transferencia(self):
         self._confirmacion_transferencia_pendiente = True
-        self._transferencia_confirmada = False
+        self._turno_solicitud_transferencia = self._numero_turno_cliente
         return {"exito": True, "estado": "confirmacion_transferencia_pendiente"}
 
     def _validar_transferencia(self):
-        if not self._transferencia_confirmada:
+        if (
+            not self._confirmacion_transferencia_pendiente
+            or self._turno_solicitud_transferencia is None
+            or self._numero_turno_cliente <= self._turno_solicitud_transferencia
+        ):
             return {
                 "exito": False,
                 "razon": (
@@ -622,7 +512,8 @@ class LiveTurnOrchestrator:
                     "del cliente en el turno siguiente."
                 ),
             }
-        self._transferencia_confirmada = False
+        self._confirmacion_transferencia_pendiente = False
+        self._turno_solicitud_transferencia = None
         return None
 
     def _ejecutar_herramienta_sincrona(self, nombre, argumentos):
@@ -630,6 +521,14 @@ class LiveTurnOrchestrator:
             self.logger(f"[LIVE] Ejecutando herramienta nativa: {nombre}({argumentos})")
         
         resultado = _hacer_serializable(self._procesar_sincrono(nombre, argumentos))
+        resultado = _anotar_horas_para_voz(
+            resultado,
+            hora_solicitada=(
+                argumentos.get("hora")
+                if nombre in {"comprobar_disponibilidad", "preparar_modificacion"}
+                else None
+            ),
+        )
         
         if self.logger:
             self.logger(f"[LIVE] Resultado herramienta {nombre}: {resultado}")
@@ -645,9 +544,7 @@ class LiveTurnOrchestrator:
         if not tool_call_id:
             raise ValueError("tool_call_id no puede estar vacío")
 
-        argumentos, rechazo = self._argumentos_autorizados(nombre, argumentos)
-        if rechazo is not None:
-            return rechazo
+        argumentos = dict(argumentos or {})
         if nombre == "solicitar_confirmacion_transferencia":
             return self._solicitar_confirmacion_transferencia()
         if nombre == "transferir_a_camarero":

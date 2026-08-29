@@ -148,6 +148,18 @@ class Config:
     # Fin de turno rápido para telefonía; sigue siendo configurable por si una
     # instalación necesita tolerar pausas más largas.
     LIVE_SILENCE_DURATION_MS = _integer("LIVE_SILENCE_DURATION_MS", 700)
+    # Tras abrir el micrófono después de una locución, reintenta si el cliente
+    # no ha empezado a hablar en este tiempo.
+    LIVE_RESPONSE_TIMEOUT_SECONDS = _integer("LIVE_RESPONSE_TIMEOUT_SECONDS", 7)
+    # Si Gemini detecta actividad de voz pero no consigue producir ninguna
+    # transcripción comprensible, se considera ruido o música de fondo.
+    LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS = _integer(
+        "LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS", 12
+    )
+    # Límite absoluto de una intervención. Evita que una señal continua deje
+    # la llamada bloqueada indefinidamente; Gemini decide qué responder con lo
+    # que haya entendido hasta ese momento.
+    LIVE_MAX_UTTERANCE_SECONDS = _integer("LIVE_MAX_UTTERANCE_SECONDS", 25)
     AUDIO_OUTPUT_DEVICE = _setting("AUDIO_OUTPUT_DEVICE")
 
     # Twilio SMS / WhatsApp.

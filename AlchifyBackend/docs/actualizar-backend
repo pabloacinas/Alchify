@@ -1,0 +1,36 @@
+cd C:\Users\Usuario\Desktop\AsistenteIA\Restaurantes\AlchiBurger\AlchifyBackend
+
+# Publicar los commits locales en Git.
+git push origin main
+
+$ProjectId = "alchify"
+$Region = "europe-southwest1"
+$Repository = "alchify"
+$Tag = "v$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+$Registry = "${Region}-docker.pkg.dev/$ProjectId/$Repository"
+
+gcloud config set project $ProjectId
+gcloud auth configure-docker "${Region}-docker.pkg.dev" --quiet
+
+docker build -f Dockerfile -t "${Registry}/alchify-backend:$Tag" .
+docker push "${Registry}/alchify-backend:$Tag"
+
+$Deployments = @(
+  @{ Service = "alchify-alchi-burger"; RestaurantId = "alchi-burger"; Bucket = "alchify-alchi-burger-assets" },
+  @{ Service = "alchify-caprichos-oviedo"; RestaurantId = "caprichos-oviedo"; Bucket = "alchify-caprichos-oviedo-assets" },
+  @{ Service = "alchify-caprichos-salinas"; RestaurantId = "caprichos-salinas"; Bucket = "alchify-caprichos-salinas-assets" }
+)
+
+foreach ($Target in $Deployments) {
+  gcloud run deploy $Target.Service `
+    --project=$ProjectId `
+    --region=$Region `
+    --image="${Registry}/alchify-backend:$Tag"   
+}
+
+foreach ($Target in $Deployments) {
+  gcloud run services describe $Target.Service `
+    --project=$ProjectId `
+    --region=$Region `
+    --format="value(status.latestReadyRevisionName)"
+}

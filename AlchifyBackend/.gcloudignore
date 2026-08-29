@@ -1,0 +1,37 @@
+# Contexto de Cloud Build: la imagen solo copia el código de alchify,
+# requirements.txt y scripts/generate_vapid_keys.py (ver Dockerfile).
+
+# Control de versiones y configuración o secretos locales.
+.git/
+.gitignore
+.env
+.env.*
+private_secrets.py
+
+# Entornos, cachés y resultados generados localmente.
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+Logs/
+
+# Material de desarrollo que no participa en la imagen de producción.
+tests/
+docs/
+database/
+Recursos/
+node_modules/
+package.json
+package-lock.json
+llamar-ia.js
+*.db
+*.db-wal
+*.db-shm
+
+# Los prompts, documentos y audios se cargan en ejecución desde Cloud Storage,
+# no desde la imagen de Cloud Run.
+alchify-*-assets/
+alchify-*.yaml

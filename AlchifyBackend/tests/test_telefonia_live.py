@@ -73,6 +73,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._entrada = asyncio.Queue()
         controlador._salida = asyncio.Queue()
         controlador._codec_salida = MagicMock()
+        controlador._codec_entrada = MagicMock()
+        controlador._codec_entrada.convertir.return_value = b"pcm"
         controlador._generacion_audio = 0
         controlador._transcripcion_salida = []
         controlador._cuelgue_pendiente = False
@@ -92,6 +94,15 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._finalizada_en = None
         controlador._historial_estado = "en_curso"
         controlador._timeout_cuelgue_task = None
+        controlador._timeout_respuesta_task = None
+        controlador._timeout_audio_incomprensible_task = None
+        controlador._timeout_intervencion_task = None
+        controlador._turno_escucha = 0
+        controlador._voz_detectada_en_turno = False
+        controlador._texto_detectado_en_turno = False
+        controlador._frames_audio_activo_consecutivos = 0
+        controlador._ignorar_transcripciones_hasta_nueva_voz = False
+        controlador._live_session = None
         controlador._inicio_llamada = 0
         controlador._primer_frame_enviado = False
         controlador._tool_response_at = None
@@ -154,6 +165,179 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(controlador._escuchando_usuario)
         self.assertIsNone(controlador._marca_escucha_pendiente)
+
+    async def test_silencio_de_siete_segundos_pide_repeticion(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._turno_escucha = 1
+        controlador._live_session = AsyncMock()
+
+        with patch("alchify.telephony.live.asyncio.sleep", new=AsyncMock()):
+            await controlador._reintentar_si_silencio(1)
+
+        controlador._live_session.send_realtime_input.assert_awaited_once()
+        texto = controlador._live_session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("no te he entendido", texto)
+        self.assertFalse(controlador._escuchando_usuario)
+
+    async def test_inicio_de_voz_cancela_timeout_y_activa_protecciones(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._turno_escucha = 2
+        controlador._live_session = AsyncMock()
+        timeout_respuesta = MagicMock(done=MagicMock(return_value=False))
+        controlador._timeout_respuesta_task = timeout_respuesta
+        tareas = []
+
+        def crear_tarea(corutina):
+            corutina.close()
+            tarea = MagicMock(done=MagicMock(return_value=False))
+            tareas.append(tarea)
+            return tarea
+
+        with patch("alchify.telephony.live.asyncio.create_task", side_effect=crear_tarea):
+            await controlador._on_input_activity("start")
+
+        timeout_respuesta.cancel.assert_called_once()
+        self.assertTrue(controlador._voz_detectada_en_turno)
+        self.assertEqual(len(tareas), 2)
+        self.assertIs(controlador._timeout_audio_incomprensible_task, tareas[0])
+        self.assertIs(controlador._timeout_intervencion_task, tareas[1])
+
+    async def test_audio_twilio_cancela_timeout_sin_esperar_al_vad(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._turno_escucha = 2
+        controlador._live_session = AsyncMock()
+        timeout_respuesta = MagicMock(done=MagicMock(return_value=False))
+        controlador._timeout_respuesta_task = timeout_respuesta
+        tareas = []
+
+        def crear_tarea(corutina):
+            corutina.close()
+            tarea = MagicMock(done=MagicMock(return_value=False))
+            tareas.append(tarea)
+            return tarea
+
+        with (
+            patch("alchify.telephony.live.es_silencio_mulaw", return_value=False),
+            patch("alchify.telephony.live.asyncio.create_task", side_effect=crear_tarea),
+        ):
+            controlador.recibir_mulaw(b"audio-1")
+            controlador.recibir_mulaw(b"audio-2")
+            timeout_respuesta.cancel.assert_not_called()
+            controlador.recibir_mulaw(b"audio-3")
+
+        timeout_respuesta.cancel.assert_called_once()
+        self.assertTrue(controlador._voz_detectada_en_turno)
+        self.assertEqual(len(tareas), 2)
+        self.assertEqual(controlador._entrada.qsize(), 3)
+        self.assertIn("audio de Twilio", controlador.log.call_args.args[0])
+
+    async def test_silencio_twilio_no_cancela_timeout(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._live_session = AsyncMock()
+        timeout_respuesta = MagicMock(done=MagicMock(return_value=False))
+        controlador._timeout_respuesta_task = timeout_respuesta
+
+        with patch("alchify.telephony.live.es_silencio_mulaw", return_value=True):
+            for _ in range(5):
+                controlador.recibir_mulaw(b"silencio")
+
+        timeout_respuesta.cancel.assert_not_called()
+        self.assertFalse(controlador._voz_detectada_en_turno)
+
+    async def test_transcripcion_parcial_cancela_espera_sin_cerrar_turno(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        timeout_respuesta = MagicMock(done=MagicMock(return_value=False))
+        timeout_incomprensible = MagicMock(done=MagicMock(return_value=False))
+        controlador._timeout_respuesta_task = timeout_respuesta
+        controlador._timeout_audio_incomprensible_task = timeout_incomprensible
+        controlador.orchestrator = MagicMock()
+
+        tarea_limite = MagicMock(done=MagicMock(return_value=False))
+
+        def crear_tarea(corutina):
+            corutina.close()
+            return tarea_limite
+
+        with patch("alchify.telephony.live.asyncio.create_task", side_effect=crear_tarea):
+            await controlador._on_input_transcription("Quería reservar", False)
+
+        timeout_respuesta.cancel.assert_called_once()
+        timeout_incomprensible.cancel.assert_called_once()
+        self.assertTrue(controlador._texto_detectado_en_turno)
+        self.assertIs(controlador._timeout_intervencion_task, tarea_limite)
+        self.assertTrue(controlador._escuchando_usuario)
+        controlador.orchestrator.registrar_turno_cliente.assert_not_called()
+
+    async def test_audio_sin_texto_pide_repeticion(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._turno_escucha = 3
+        controlador._live_session = AsyncMock()
+
+        with patch("alchify.telephony.live.asyncio.sleep", new=AsyncMock()):
+            await controlador._reintentar_si_audio_incomprensible(3)
+
+        controlador._live_session.send_realtime_input.assert_awaited_once()
+        self.assertFalse(controlador._escuchando_usuario)
+        self.assertTrue(controlador._ignorar_transcripciones_hasta_nueva_voz)
+
+    async def test_final_tardio_se_descarta_aunque_microfono_ya_este_abierto(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._ignorar_transcripciones_hasta_nueva_voz = True
+        controlador.orchestrator = MagicMock()
+
+        await controlador._on_input_transcription("respuesta del turno anterior", True)
+
+        controlador.orchestrator.registrar_turno_cliente.assert_not_called()
+        self.assertTrue(controlador._escuchando_usuario)
+
+    async def test_nueva_voz_permite_transcripciones_tras_un_timeout(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._ignorar_transcripciones_hasta_nueva_voz = True
+
+        with patch("alchify.telephony.live.asyncio.create_task") as crear_tarea:
+            crear_tarea.side_effect = lambda corutina: (corutina.close() or MagicMock())
+            await controlador._on_input_activity("start")
+
+        self.assertFalse(controlador._ignorar_transcripciones_hasta_nueva_voz)
+
+    async def test_limite_de_intervencion_procesa_lo_entendido(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._turno_escucha = 4
+        controlador._texto_detectado_en_turno = True
+        controlador._live_session = AsyncMock()
+
+        with patch("alchify.telephony.live.asyncio.sleep", new=AsyncMock()):
+            await controlador._limitar_intervencion(4)
+
+        controlador._live_session.send_realtime_input.assert_awaited_once()
+        texto = controlador._live_session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("Responde ahora", texto)
+        self.assertIn("No inventes ningún dato", texto)
+        self.assertFalse(controlador._escuchando_usuario)
+
+    async def test_reapertura_cancela_el_timeout_del_turno_anterior(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._live_session = object()
+        controlador._timeout_respuesta_task = MagicMock(done=MagicMock(return_value=False))
+        nueva_tarea = MagicMock()
+
+        def crear_tarea(corutina):
+            corutina.close()
+            return nueva_tarea
+
+        with patch("alchify.telephony.live.asyncio.create_task", side_effect=crear_tarea):
+            controlador._habilitar_escucha_usuario()
+
+        self.assertTrue(controlador._timeout_respuesta_task is nueva_tarea)
 
     async def test_accion_terminal_espera_audio_antes_del_mark(self):
         controlador = self.crear_controlador_parcial()

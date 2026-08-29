@@ -67,6 +67,20 @@ def normalizar_ubicacion(ubicacion):
     return next((opcion for opcion in get_restaurant_config().locations if opcion["id"] == valor or opcion["nombre"].lower() == valor), None)
 
 
+_NOMBRES_GENERICOS_RESERVA = frozenset({
+    "cliente", "usuario", "titular", "invitado", "anonimo", "anónimo",
+    "sin nombre", "desconocido", "indefinido", "null", "none",
+})
+
+
+def validar_nombre_titular(nombre):
+    """Acepta únicamente un nombre concreto, nunca un marcador del modelo."""
+    limpio = " ".join(str(nombre or "").split())
+    if not limpio or limpio.casefold() in _NOMBRES_GENERICOS_RESERVA:
+        return False, None
+    return True, limpio
+
+
 def validar_fecha_live(fecha_iso, ahora=None):
     """Valida una fecha de reserva antes de solicitar el resto de datos."""
     if not fecha_iso:

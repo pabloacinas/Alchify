@@ -7,6 +7,7 @@ from alchify.config import Config
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import (
     normalizar_ubicacion,
+    validar_nombre_titular,
     validar_fecha_live as _validar_fecha,
     validar_fecha_hora_live as _validar_fecha_y_hora,
     validar_personas as _validar_personas,
@@ -40,10 +41,26 @@ def _obtener_herramientas_live(location_names):
     disponibilidad_schema = {
         "type": "object",
         "properties": {
-            "fecha": {"type": "string", "description": "Fecha YYYY-MM-DD indicada por el cliente"},
-            "hora": {"type": "string", "description": "Hora HH:MM indicada por el cliente"},
-            "personas": {"type": "integer", "description": "Número de comensales"},
-            "ubicacion": {"type": "string", "description": f"Zona elegida ({location_names})"},
+            "fecha": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Fecha YYYY-MM-DD obtenida de la conversación; nunca inferir ni completar por defecto",
+            },
+            "hora": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Hora HH:MM obtenida de la conversación; nunca inferir una hora típica",
+            },
+            "personas": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Número de comensales indicado en la conversación; nunca estimarlo",
+            },
+            "ubicacion": {
+                "type": "string",
+                "minLength": 1,
+                "description": f"Zona elegida en la conversación ({location_names}); nunca escoger una por defecto",
+            },
         },
         "required": ["fecha", "hora", "personas", "ubicacion"],
     }
@@ -51,10 +68,9 @@ def _obtener_herramientas_live(location_names):
         "type": "object",
         "properties": {
             **disponibilidad_schema["properties"],
-            "nombre": {"type": "string", "description": "Nombre real del titular"},
+            "nombre": {"type": "string", "description": "Nombre real dicho expresamente por el cliente; nunca uses Cliente, Usuario ni un valor inventado"},
             "telefono": {"type": "string", "description": "Teléfono real de nueve dígitos"},
         },
-        "required": ["fecha", "hora", "personas", "ubicacion", "nombre", "telefono"],
     }
     modificar_schema = {
         "type": "object",
@@ -69,8 +85,7 @@ def _obtener_herramientas_live(location_names):
     }
     confirmar_schema = {
         "type": "object",
-        "properties": {"proposal_id": {"type": "string", "description": "Identificador devuelto al preparar"}},
-        "required": ["proposal_id"],
+        "properties": {},
     }
     declaraciones = [
         types.FunctionDeclaration(
@@ -80,7 +95,11 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name="comprobar_disponibilidad",
-            description="Comprueba mesas solo cuando el cliente ya ha indicado fecha, hora, comensales y zona.",
+            description=(
+                "Comprueba mesas únicamente cuando fecha, hora, comensales y zona ya proceden "
+                "de la conversación. Si falta cualquiera, pregunta por él y no invoques esta "
+                "herramienta. Está prohibido rellenar campos con valores supuestos o típicos."
+            ),
             parameters_json_schema=disponibilidad_schema,
         ),
         types.FunctionDeclaration(
@@ -90,7 +109,7 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name="confirmar_reserva",
-            description="Confirma una propuesta ya presentada. Úsala solo en el turno posterior a una aceptación clara.",
+            description="Confirma la última propuesta presentada. Úsala sin argumentos en el turno posterior a una aceptación clara.",
             parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
@@ -111,7 +130,7 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name="confirmar_modificacion",
-            description="Aplica una modificación preparada solo tras la aceptación clara del cliente.",
+            description="Aplica la última modificación preparada, sin argumentos, tras la aceptación clara del cliente.",
             parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
@@ -125,7 +144,7 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name="confirmar_cancelacion",
-            description="Cancela una propuesta presentada solo tras la aceptación clara del cliente.",
+            description="Cancela la última propuesta presentada, sin argumentos, tras la aceptación clara del cliente.",
             parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
@@ -276,8 +295,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         if not ubi_id:
             return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida o no fue proporcionada. Las opciones son: " + ", ".join(u["nombre"] for u in _locations())}
         
-        nombre_limpio = str(nombre or "").strip()
-        if not nombre_limpio or nombre_limpio.lower() in ["null", "none", "indefinido", "desconocido", "sin nombre", "anónimo", "anonimo", "cliente"]:
+        nombre_valido, nombre_limpio = validar_nombre_titular(nombre)
+        if not nombre_valido:
             return {
                 "exito": False,
                 "razon": (

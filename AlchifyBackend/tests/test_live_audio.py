@@ -53,8 +53,18 @@ class TestLiveAudio(unittest.TestCase):
         self.assertNotIn("crear_reserva", por_nombre)
         self.assertIn("consultar_hora_actual", por_nombre)
         schema = por_nombre["confirmar_reserva"].parameters_json_schema
-        self.assertEqual(schema["required"], ["proposal_id"])
-        self.assertNotIn("datos_confirmados", schema["properties"])
+        self.assertEqual(schema["properties"], {})
+        self.assertNotIn("required", schema)
+        disponibilidad = por_nombre["comprobar_disponibilidad"].parameters_json_schema
+        self.assertEqual(
+            disponibilidad["required"],
+            ["fecha", "hora", "personas", "ubicacion"],
+        )
+        self.assertEqual(disponibilidad["properties"]["fecha"]["minLength"], 1)
+        self.assertEqual(disponibilidad["properties"]["hora"]["minLength"], 1)
+        self.assertEqual(disponibilidad["properties"]["personas"]["minimum"], 1)
+        self.assertEqual(disponibilidad["properties"]["ubicacion"]["minLength"], 1)
+        self.assertNotIn("required", por_nombre["preparar_reserva"].parameters_json_schema)
 
     def test_consulta_hora_actual_usa_la_zona_del_restaurante(self):
         result = consultar_hora_actual()

@@ -133,6 +133,23 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entrada, [("hola", True)])
         self.assertEqual(salida, [("buenas", False)])
 
+    async def test_publica_inicio_de_actividad_de_voz(self):
+        actividad = []
+        adaptador = GeminiLiveSession(None, "model", None)
+        mensaje = types.LiveServerMessage(
+            voice_activity=types.VoiceActivity(
+                voice_activity_type="ACTIVITY_START",
+            ),
+        )
+
+        await adaptador.procesar_mensaje(
+            AsyncMock(),
+            mensaje,
+            on_input_activity=actividad.append,
+        )
+
+        self.assertEqual(actividad, ["start"])
+
     async def test_bloquea_audio_hasta_respuesta_de_herramienta(self):
         orchestrator = AsyncMock()
         orchestrator.procesar_function_call.return_value = types.FunctionResponse(
@@ -235,6 +252,140 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
             on_audio=audio_recibido.append,
         )
         self.assertEqual(audio_recibido, [b"audio"])
+
+    async def test_descarta_confirmacion_falsa_si_herramienta_falla(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="confirmar-fallida",
+            name="confirmar_reserva",
+            response={"exito": False, "estado": "confirmacion_ambigua"},
+        )
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        audio_recibido = []
+        turnos_completos = []
+        contenido_audio = types.Content(parts=[types.Part(
+            inline_data=types.Blob(data=b"confirmada-falsamente", mime_type="audio/pcm;rate=24000")
+        )])
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="confirmar-fallida", name="confirmar_reserva", args={})
+            ])),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(model_turn=contenido_audio)),
+            on_audio=audio_recibido.append,
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+            on_turn_complete=lambda: turnos_completos.append(True),
+        )
+
+        self.assertEqual(audio_recibido, [])
+        self.assertEqual(turnos_completos, [])
+        texto_correctivo = session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("NO está confirmada", texto_correctivo)
+
+    async def test_permite_locucion_si_confirmacion_real_tiene_exito(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="confirmar-correcta",
+            name="confirmar_reserva",
+            response={"exito": True, "estado": "confirmada"},
+        )
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        audio_recibido = []
+        contenido_audio = types.Content(parts=[types.Part(
+            inline_data=types.Blob(data=b"confirmada-real", mime_type="audio/pcm;rate=24000")
+        )])
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="confirmar-correcta", name="confirmar_reserva", args={})
+            ])),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(model_turn=contenido_audio)),
+            on_audio=audio_recibido.append,
+        )
+
+        self.assertEqual(audio_recibido, [b"confirmada-real"])
+
+    async def test_no_convierte_datos_incompletos_en_falsa_falta_de_disponibilidad(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="disponibilidad-incompleta",
+            name="comprobar_disponibilidad",
+            response={"estado": "datos_incompletos", "datos_faltantes": ["ubicacion"]},
+        )
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        audio_recibido = []
+        contenido_audio = types.Content(parts=[types.Part(
+            inline_data=types.Blob(data=b"no-hay-sitio-falso", mime_type="audio/pcm;rate=24000")
+        )])
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="disponibilidad-incompleta", name="comprobar_disponibilidad", args={})
+            ])),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(model_turn=contenido_audio)),
+            on_audio=audio_recibido.append,
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+
+        self.assertEqual(audio_recibido, [])
+        texto_correctivo = session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("NO se ha comprobado", texto_correctivo)
+        self.assertIn("la zona", texto_correctivo)
+
+    async def test_no_presenta_resumen_si_preparar_reserva_falla(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="propuesta-incompleta",
+            name="preparar_reserva",
+            response={"estado": "datos_incompletos", "datos_faltantes": ["nombre"]},
+        )
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        audio_recibido = []
+        contenido_audio = types.Content(parts=[types.Part(
+            inline_data=types.Blob(data=b"resumen-falso", mime_type="audio/pcm;rate=24000")
+        )])
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="propuesta-incompleta", name="preparar_reserva", args={})
+            ])),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(model_turn=contenido_audio)),
+            on_audio=audio_recibido.append,
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+
+        self.assertEqual(audio_recibido, [])
+        texto_correctivo = session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("¿A nombre de quién", texto_correctivo)
 
 
 if __name__ == "__main__":
