@@ -10,7 +10,7 @@ import io
 import wave
 
 from alchify.config import Config
-from alchify.restaurant.runtime import get_restaurant_config
+from alchify.restaurant.runtime import _greeting_period, get_restaurant_config
 
 
 def trocear_frames(datos_mulaw, tam_frame=None):
@@ -43,12 +43,16 @@ def cargar_saludo_mulaw(nombre_voz=None):
     if not nombre_voz:
         nombre_voz = Config.LIVE_VOICE_NAME
     config = get_restaurant_config()
-    voz_key = f"{config.restaurant_id}:{nombre_voz.lower()}"
+    period = _greeting_period(timezone=config.timezone)
+    voz_key = f"{config.restaurant_id}:{nombre_voz.lower()}:{period}"
     if voz_key in _CACHE_SALUDO_MULAW:
         return _CACHE_SALUDO_MULAW[voz_key]
 
     try:
-        with wave.open(io.BytesIO(config.greeting_wav), "rb") as wf:
+        greeting_wav = config.greeting_wavs.get(period)
+        if greeting_wav is None:
+            raise RuntimeError(f"No hay saludo disponible para {period}")
+        with wave.open(io.BytesIO(greeting_wav), "rb") as wf:
             framerate = wf.getframerate()
             nchannels = wf.getnchannels()
             sampwidth = wf.getsampwidth()

@@ -51,3 +51,4 @@ htmlcov/
 *.log
 .vercel
 .env*
+!/AlchifyRealtimeTest/.env.example

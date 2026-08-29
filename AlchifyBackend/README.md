@@ -23,6 +23,14 @@ recordatorio final para la llamada Live. No se guarda en los recursos del
 restaurante: apagar la variable recupera el comportamiento estándar sin editar
 `prompts/system.md`.
 
+## Saludo horario
+
+El saludo pregrabado se elige según la hora local del restaurante: entre las
+06:00 y las 12:59 usa `audio/buenos_dias`, entre las 13:00 y las 20:59,
+`audio/buenas_tardes`; el resto del día, `audio/buenas_noches`. Cada carpeta
+contiene `greeting_<voz>.wav`. Si una variante no existe, se usa como respaldo
+`audio/greeting.wav`.
+
 ## Desarrollo
 
 ```powershell

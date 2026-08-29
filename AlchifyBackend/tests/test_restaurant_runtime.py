@@ -1,11 +1,12 @@
 from dataclasses import replace
-from datetime import date, time
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from alchify.restaurant.runtime import (
     RestaurantRuntimeError, ScheduleException, SchedulePeriod,
-    _greeting_path_for_voice, _validate_prompt, _validate_wav, configure_restaurant,
+    _greeting_path_for_voice, _greeting_period, _validate_prompt, _validate_wav, configure_restaurant,
     get_restaurant_config,
 )
 from alchify.restaurant.schedule import is_service_open
@@ -30,8 +31,12 @@ def test_prompt_y_wav_invalidos_fallan_antes_de_servir_trafico():
         _validate_wav(b"no-es-audio")
 
 
-def test_saludo_inicial_resuelve_el_archivo_de_la_voz_configurada():
-    assert _greeting_path_for_voice("audio/greeting.wav", "Kore") == "audio/greeting_kore.wav"
-    assert _greeting_path_for_voice("audio/greeting.wav", "  Umbriel  ") == "audio/greeting_umbriel.wav"
-    assert _greeting_path_for_voice("audio/otro.wav", "Kore") == "audio/otro.wav"
-    assert _greeting_path_for_voice("audio/greeting.wav", "Kore/../../") == "audio/greeting.wav"
+def test_saludo_inicial_resuelve_voz_y_frase_horaria():
+    assert _greeting_path_for_voice("audio/greeting.wav", "Kore", "buenos_dias") == "audio/buenos_dias/greeting_kore.wav"
+    assert _greeting_path_for_voice("audio/greeting.wav", "  Umbriel  ", "buenas_tardes") == "audio/buenas_tardes/greeting_umbriel.wav"
+    assert _greeting_path_for_voice("audio/otro.wav", "Kore", "buenos_dias") == "audio/otro.wav"
+    assert _greeting_path_for_voice("audio/greeting.wav", "Kore/../../", "buenos_dias") == "audio/greeting.wav"
+    madrid = ZoneInfo("Europe/Madrid")
+    assert _greeting_period(datetime(2026, 8, 29, 12, 59, tzinfo=madrid)) == "buenos_dias"
+    assert _greeting_period(datetime(2026, 8, 29, 13, 0, tzinfo=madrid)) == "buenas_tardes"
+    assert _greeting_period(datetime(2026, 8, 29, 21, 0, tzinfo=madrid)) == "buenas_noches"

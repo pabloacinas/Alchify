@@ -1,8 +1,8 @@
-"""Genera el saludo de Caprichos con todas las voces de Gemini Live.
+"""Genera los saludos horarios de Caprichos con todas las voces de Gemini Live.
 
-Cada voz se guarda como ``audio/greeting_<voz>.wav``. El backend elige el
-archivo según ``GEMINI_LIVE_VOICE`` y conserva ``audio/greeting.wav`` como
-respaldo para instalaciones antiguas.
+Cada voz se guarda en las carpetas ``audio/buenos_dias``,
+``audio/buenas_tardes`` y ``audio/buenas_noches``. El backend escoge una de
+ellas según la hora local real del restaurante.
 """
 
 from __future__ import annotations
@@ -16,10 +16,18 @@ from google import genai
 from google.genai import types
 
 
-GREETINGS = {
-    "oviedo": "Hola, gracias por llamar a Caprichos Oviedo. Soy su asistente virtual. ¿En qué puedo ayudarle?",
-    "salinas": "Hola, gracias por llamar a Caprichos Salinas. Soy su asistente virtual. ¿En qué puedo ayudarle?",
+GREETING_PREFIXES = {
+    "buenos_dias": "¡Buenos días!",
+    "buenas_tardes": "¡Buenas tardes!",
+    "buenas_noches": "¡Buenas noches!",
 }
+
+
+def greeting_for(sede: str, period: str) -> str:
+    return (
+        f"{GREETING_PREFIXES[period]} Gracias por llamar a Caprichos "
+        f"{sede.title()}. Soy el asistente virtual. ¿En qué puedo ayudarte?"
+    )
 
 VOICES = (
     "Umbriel", "Charon", "Puck", "Fenrir", "Achird", "Algenib", "Algieba",
@@ -38,14 +46,18 @@ CASTILIAN_SPEECH_INSTRUCTION = (
     "cambies ninguna palabra y guarda silencio al terminar."
 )
 
-
 async def generate_voice(
-    client: genai.Client, voice: str, output: Path, model: str, greeting: str
+    client: genai.Client,
+    voice: str,
+    output: Path,
+    model: str,
+    greeting: str,
+    speech_instruction: str,
 ) -> None:
     config = types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO],
         system_instruction=types.Content(
-            parts=[types.Part.from_text(text=CASTILIAN_SPEECH_INSTRUCTION)]
+            parts=[types.Part.from_text(text=speech_instruction)]
         ),
         speech_config=types.SpeechConfig(
             language_code="es-ES",
@@ -95,8 +107,9 @@ async def main() -> None:
         type=Path,
         help="Genera un único saludo de prueba sin publicar greeting.wav.",
     )
-    parser.add_argument("--test-sede", choices=GREETINGS, default="oviedo")
-    parser.add_argument("--test-voice", choices=VOICES, default="Kore")
+    parser.add_argument("--test-sede", choices=("oviedo", "salinas"), default="oviedo")
+    parser.add_argument("--test-voice", choices=VOICES, default="Umbriel")
+    parser.add_argument("--test-period", choices=GREETING_PREFIXES, default="buenos_dias")
     args = parser.parse_args()
 
     if not args.test_output and (args.oviedo is None or args.salinas is None):
@@ -109,28 +122,27 @@ async def main() -> None:
         http_options=types.HttpOptions(api_version="v1beta1"),
     )
     if args.test_output:
-        print(f"Generando prueba {args.test_sede} / {args.test_voice}...")
+        print(f"Generando prueba {args.test_period}: {args.test_sede} / {args.test_voice}...")
         await generate_voice(
             client,
             args.test_voice,
             args.test_output,
             args.model,
-            GREETINGS[args.test_sede],
+            greeting_for(args.test_sede, args.test_period),
+            CASTILIAN_SPEECH_INSTRUCTION,
         )
         print(f"Saludo de prueba generado en {args.test_output}")
         return
 
     for sede, root in (("oviedo", args.oviedo), ("salinas", args.salinas)):
-        greeting = GREETINGS[sede]
-        for voice in VOICES:
-            filename = f"greeting_{voice.lower()}.wav"
-            output = root / "audio" / filename
-            print(f"Generando {sede} / {voice}...")
-            await generate_voice(client, voice, output, args.model, greeting)
-        greeting_file = root / "audio" / "greeting.wav"
-        greeting_file.write_bytes((root / "audio" / "greeting_kore.wav").read_bytes())
+        for period in GREETING_PREFIXES:
+            greeting = greeting_for(sede, period)
+            for voice in VOICES:
+                output = root / "audio" / period / f"greeting_{voice.lower()}.wav"
+                print(f"Generando {sede} / {period} / {voice}...")
+                await generate_voice(client, voice, output, args.model, greeting, CASTILIAN_SPEECH_INSTRUCTION)
 
-    print(f"Generadas {len(VOICES)} voces para cada sede; greeting.wav conserva Kore como respaldo.")
+    print(f"Generadas {len(VOICES) * len(GREETING_PREFIXES)} voces horarias para cada sede.")
 
 
 if __name__ == "__main__":

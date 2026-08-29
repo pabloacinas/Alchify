@@ -262,9 +262,9 @@ class LiveTurnOrchestrator:
                 # perfecto» es una elección explícita. La expresión anterior
                 # exigía un espacio después de ^, por lo que esos turnos se
                 # guardaban solo como contexto y no como zona seleccionada.
-                r"(?:^\s*(?:la\s+)?"
+                r"(?:^\s*(?:(?:la|el)\s+)?"
                 + re.escape(nombre_ubicacion)
-                + r"(?!\w)|\b(?:en(?:\s+la)?|prefiero|preferimos|quiero|queremos|seria|sería|reservar)\s+"
+                + r"(?!\w)|\b(?:en(?:\s+(?:la|el))?|prefiero|preferimos|quiero|queremos|seria|sería|reservar)\s+"
                 + re.escape(nombre_ubicacion)
                 + r"(?!\w)|\b(?:la\s+)?zona\s+es\s+"
                 + re.escape(nombre_ubicacion)

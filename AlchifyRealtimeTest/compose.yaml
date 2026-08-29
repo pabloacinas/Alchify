@@ -1,0 +1,21 @@
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: alchify_test
+      POSTGRES_PASSWORD: alchify_test
+      POSTGRES_DB: alchify_realtime_test
+      TZ: Europe/Madrid
+    ports:
+      - "55433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alchify_test -d alchify_realtime_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - alchify-realtime-test-data:/var/lib/postgresql/data
+
+volumes:
+  alchify-realtime-test-data:
+

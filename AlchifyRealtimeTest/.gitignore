@@ -1,0 +1,7 @@
+.env
+profiles.json
+runs/
+__pycache__/
+.pytest_cache/
+*.pyc
+

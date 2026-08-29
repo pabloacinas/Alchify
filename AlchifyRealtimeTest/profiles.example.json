@@ -1,0 +1,9 @@
+[
+  {
+    "name": "Caprichos Salinas",
+    "restaurant_id": "caprichos-salinas",
+    "api_url": "https://TU-SERVICIO.run.app",
+    "assets_dir": "../AlchifyBackend/alchify-caprichos-salinas-assets"
+  }
+]
+

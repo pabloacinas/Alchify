@@ -85,7 +85,12 @@ def configurar_restaurante_runtime_de_prueba():
         locations=({"id": "1", "nombre": "Comedor"}, {"id": "2", "nombre": "Terraza"}),
         tables=(), schedule_periods=periods, schedule_exceptions=(),
         system_prompt_template="Eres {assistant_name}, de {restaurant_name}. Ubicaciones: {locations}.\n{schedule_context}\n{documents_context}\n{specific_instructions}",
-        specific_instructions="", documents_context="carta", greeting_wav=_test_wav(),
+        specific_instructions="", documents_context="carta",
+        greeting_wavs={
+            "buenos_dias": _test_wav(),
+            "buenas_tardes": _test_wav(),
+            "buenas_noches": _test_wav(),
+        },
     ))
 
 

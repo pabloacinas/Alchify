@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from google.genai import types
@@ -88,6 +89,16 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(self.orchestrator._ubicacion_confirmada, "2")
         self.assertIn("ubicacion", self.orchestrator._campos_explicitos_cliente)
+
+    def test_en_el_comedor_exterior_confirma_la_zona_correcta(self):
+        restaurant = SimpleNamespace(locations=(
+            {"id": "1", "nombre": "Comedor Exterior"},
+            {"id": "2", "nombre": "Terraza"},
+        ))
+        with patch("alchify.voice.live.orchestrator.get_restaurant_config", return_value=restaurant):
+            self.orchestrator.registrar_turno_cliente("En el Comedor Exterior, por favor.")
+
+        self.assertEqual(self.orchestrator._ubicacion_confirmada, "1")
 
     async def test_confirmacion_con_propuesta_inventada_indica_repreparar(self):
         self.orchestrator.registrar_turno_cliente("Sí, perfecto")
