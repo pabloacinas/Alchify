@@ -145,6 +145,14 @@ class ControladorTelefoniaLive:
             else ""
         )
 
+        _bloque_chatbot_whatsapp = (
+            "- Si la herramienta confirma una reserva y devuelve comprobante con canal=WhatsApp, "
+            "indica que el resguardo se ha enviado y añade exactamente que el cliente puede "
+            "modificar o cancelar su reserva directamente desde WhatsApp respondiendo a ese mensaje."
+            if Config.WHATSAPP_CHATBOT_ENABLED
+            else ""
+        )
+
         instrucciones_agente = f"""{system_instruction}
 
 La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma breve, natural y con una sola pregunta cada vez.
@@ -167,6 +175,7 @@ Flujo seguro de reservas:
 - Si el cliente dice claramente que ya no quiere continuar la gestión, usa abandonar_gestion_reserva. No la uses ante silencio, ruido o una petición de repetición.
 - Las herramientas devuelven hechos y estados, no frases obligatorias: decide tú una respuesta corta y fiel a esos datos.
 - Una operación solo terminó si la herramienta confirmar correspondiente devuelve exito=true. Si devuelve `comprobante` y `canal`, indica únicamente que el comprobante quedó programado por ese canal y despídete. Si no devuelve esos campos, confirma únicamente que la operación se completó y despídete, sin mencionar mensajes ni resguardos.
+{_bloque_chatbot_whatsapp}
 - Nunca llames teléfono a un DNI o documento. No afirmes que un mensaje fue entregado, solo que quedó programado.
 {_bloque_transferencia}
 {recordatorio_estilo_live()}
