@@ -1,0 +1,450 @@
+"""Chatbot de WhatsApp: interpretación con Gemini y operaciones deterministas."""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from datetime import datetime, timedelta, timezone
+
+from google import genai
+from google.genai.types import GenerateContentConfig, HttpOptions, ThinkingConfig
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
+
+from alchify.config import Config
+from alchify.core.prompts import crear_system_prompt
+from alchify.database.engine import get_db_session
+from alchify.database.models import WhatsAppChatSession
+from alchify.reservations.service import ServicioReservasReal
+from alchify.reservations.validators import normalizar_ubicacion, validar_fecha_hora_live, validar_personas
+from alchify.restaurant.runtime import get_restaurant_config
+
+
+logger = logging.getLogger(__name__)
+SESSION_TTL = timedelta(minutes=30)
+PROPOSAL_TTL = timedelta(minutes=5)
+RATE_WINDOW = timedelta(hours=1)
+RATE_LIMIT = 30
+MAX_BODY_LENGTH = 1000
+MAX_HISTORY_ITEMS = 16
+MAX_PROCESSED_SIDS = 20
+MAX_RESPONSE_LENGTH = 1400
+MAX_CONTEXT_CHARS = 30000
+_vertex_client = None
+
+INTERPRETATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "intent": {
+            "type": "string",
+            "enum": ["faq", "consult", "modify", "cancel", "confirm", "reject", "reset", "unknown"],
+        },
+        "reservation_code": {"type": ["string", "null"]},
+        "date": {"type": ["string", "null"]},
+        "time": {"type": ["string", "null"]},
+        "people": {"type": ["integer", "null"]},
+        "location": {"type": ["string", "null"]},
+        "answer": {"type": ["string", "null"]},
+    },
+    "required": ["intent", "reservation_code", "date", "time", "people", "location", "answer"],
+    "additionalProperties": False,
+}
+
+
+def _iso(value) -> str | None:
+    return value.isoformat() if hasattr(value, "isoformat") else (str(value) if value is not None else None)
+
+
+def _normalizar_telefono(telefono: str) -> str:
+    digits = re.sub(r"\D", "", str(telefono or ""))
+    return digits[-9:] if len(digits) >= 9 else digits
+
+
+def _codigo_en(texto: str) -> str | None:
+    # Los códigos emitidos por el backend son siempre seis dígitos. Limitar
+    # el reconocimiento evita interpretar palabras como "quiero" o "cambia"
+    # como identificadores de reserva.
+    match = re.search(r"(?<!\d)(\d{6})(?!\d)", str(texto or ""))
+    return match.group(1) if match else None
+
+
+def _codigo_cancelacion_rapida(texto: str) -> str | None:
+    match = re.fullmatch(r"\s*(?:CANCELAR|ANULAR)\s+(\d{6})\s*[.!]?\s*", str(texto or ""), re.IGNORECASE)
+    return match.group(1) if match else None
+
+
+def _affirmative(texto: str) -> bool:
+    normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
+    return normalized in {"si", "sí", "vale", "ok", "confirmo", "confirmar", "de acuerdo", "correcto", "adelante"}
+
+
+def _negative(texto: str) -> bool:
+    normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
+    return normalized in {"no", "cancelar", "cancela", "olvidalo", "olvídalo", "atrás", "atras"}
+
+
+def _get_vertex_client():
+    global _vertex_client
+    if _vertex_client is None:
+        _vertex_client = genai.Client(
+            vertexai=True,
+            project=Config.GCP_PROJECT_ID,
+            location=Config.GEMINI_TEXT_LOCATION,
+            http_options=HttpOptions(api_version="v1", timeout=8000),
+        )
+    return _vertex_client
+
+
+class WhatsAppChatbotService:
+    def __init__(self, reservation_service=None, interpreter=None):
+        self.reservations = reservation_service or ServicioReservasReal()
+        self._interpreter = interpreter or self._interpret_with_vertex
+
+    def _interpret_with_vertex(self, body: str, state: dict, history: list) -> dict:
+        restaurant = get_restaurant_config()
+        prompt = crear_system_prompt()
+        if len(prompt) > MAX_CONTEXT_CHARS:
+            prompt = (
+                prompt[: MAX_CONTEXT_CHARS - 5000]
+                + "\n\n[Contexto recortado por límite de tamaño]\n\n"
+                + prompt[-5000:]
+            )
+        instruction = f"""
+Eres el intérprete del chatbot de WhatsApp de {restaurant.name}.
+No puedes crear reservas ni cambiar nombre o teléfono. Clasifica la petición y extrae únicamente
+fecha ISO YYYY-MM-DD, hora HH:MM, personas, ubicación y código. Para preguntas sobre el local,
+responde de forma breve usando exclusivamente el contexto anterior. No afirmes que una reserva
+se ha modificado o cancelado: el backend lo hará tras una confirmación independiente.
+Estado técnico actual: {json.dumps(state, ensure_ascii=False, default=str)}
+Historial reciente: {json.dumps(history[-MAX_HISTORY_ITEMS:], ensure_ascii=False)}
+Mensaje del cliente: {body}
+"""
+        started = time.perf_counter()
+        response = _get_vertex_client().models.generate_content(
+            model=Config.GEMINI_WHATSAPP_MODEL,
+            contents=f"{prompt}\n\n{instruction}",
+            config=GenerateContentConfig(
+                temperature=0.1,
+                max_output_tokens=300,
+                response_mime_type="application/json",
+                response_json_schema=INTERPRETATION_SCHEMA,
+                thinking_config=ThinkingConfig(thinking_budget=0),
+            ),
+        )
+        logger.info("whatsapp_chatbot_vertex latency_ms=%d", round((time.perf_counter() - started) * 1000))
+        return json.loads(response.text or "{}")
+
+    @staticmethod
+    def _location_name(location_id: str) -> str:
+        return next(
+            (item["nombre"] for item in get_restaurant_config().locations if item["id"] == str(location_id)),
+            str(location_id),
+        )
+
+    def _reservation_summary(self, reservation: dict, *, include_code=True) -> str:
+        code = f", código {reservation['codigo_confirmacion']}" if include_code else ""
+        return (
+            f"{reservation['fecha']} a las {reservation['hora']}, "
+            f"{reservation['personas']} personas en {self._location_name(reservation['ubicacion_id'])}{code}"
+        )
+
+    def _owned_reservations(self, phone: str) -> list[dict]:
+        return self.reservations.obtener_reservas_activas_por_telefono(phone)
+
+    @staticmethod
+    def _select_owned(reservations: list[dict], code: str | None, reservation_id=None) -> dict | None:
+        for reservation in reservations:
+            if reservation_id is not None and reservation["id"] == reservation_id:
+                return reservation
+            if code and reservation["codigo_confirmacion"].upper() == code.upper():
+                return reservation
+        return None
+
+    def _request_selection(self, reservations: list[dict], operation: str, state: dict) -> str:
+        state.clear()
+        state["mode"] = f"select_{operation}"
+        options = "\n".join(f"- {self._reservation_summary(item)}" for item in reservations)
+        return f"Tienes varias reservas. Indícame el código de la que quieres gestionar:\n{options}"
+
+    def _prepare_cancel(self, reservation: dict, state: dict) -> str:
+        state.clear()
+        state.update({
+            "mode": "confirm_cancel",
+            "reservation_id": reservation["id"],
+            "reservation_version": _iso(reservation.get("actualizado_en")),
+            "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
+        })
+        return f"Voy a cancelar tu reserva del {self._reservation_summary(reservation, include_code=False)}. ¿Confirmas?"
+
+    def _prepare_modify(self, reservation: dict, interpretation: dict, state: dict) -> str:
+        changes = dict(state.get("changes") or {})
+        field_map = {"date": "fecha", "time": "hora", "people": "personas", "location": "ubicacion"}
+        for source, target in field_map.items():
+            value = interpretation.get(source)
+            if value is not None and str(value).strip():
+                changes[target] = value
+
+        if not changes:
+            state.clear()
+            state.update({
+                "mode": "collect_modify",
+                "reservation_id": reservation["id"],
+                "reservation_version": _iso(reservation.get("actualizado_en")),
+                "changes": {},
+            })
+            return "¿Qué quieres cambiar: la fecha, la hora, el número de personas o la ubicación?"
+
+        state.clear()
+        state.update({
+            "mode": "collect_modify",
+            "reservation_id": reservation["id"],
+            "reservation_version": _iso(reservation.get("actualizado_en")),
+            "changes": changes,
+        })
+
+        fecha = str(changes.get("fecha") or reservation["fecha"])
+        hora = str(changes.get("hora") or reservation["hora"])
+        ok_people, people = validar_personas(changes.get("personas", reservation["personas"]))
+        if not ok_people:
+            return str(people)
+        ok_datetime, validated_time = validar_fecha_hora_live(fecha, hora)
+        if not ok_datetime:
+            return str(validated_time).removeprefix("Error: ")
+        location = normalizar_ubicacion(changes.get("ubicacion", reservation["ubicacion_id"]))
+        if not location:
+            options = ", ".join(item["nombre"] for item in get_restaurant_config().locations)
+            return f"Esa ubicación no existe. Puedes elegir: {options}."
+
+        tables = self.reservations.encontrar_combinacion_mesas_disponibles(
+            fecha,
+            validated_time,
+            people,
+            exclude_reserva_id=reservation["id"],
+            ubicacion_id=location["id"],
+        )
+        if not tables:
+            alternatives = self.reservations.buscar_huecos_alternativos(
+                fecha, validated_time, people, ubicacion_id=location["id"]
+            )
+            suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
+            return f"No hay disponibilidad para ese cambio.{suffix} Puedes indicarme otra hora o fecha."
+
+        proposal = {
+            "fecha": fecha,
+            "hora": validated_time,
+            "personas": people,
+            "ubicacion_id": location["id"],
+            "ubicacion": location["nombre"],
+        }
+        state.clear()
+        state.update({
+            "mode": "confirm_modify",
+            "reservation_id": reservation["id"],
+            "reservation_version": _iso(reservation.get("actualizado_en")),
+            "proposal": proposal,
+            "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
+        })
+        return (
+            f"El cambio quedaría para el {fecha} a las {validated_time}, {people} personas "
+            f"en {location['nombre']}. ¿Confirmas?"
+        )
+
+    @staticmethod
+    def _proposal_expired(state: dict) -> bool:
+        try:
+            return datetime.fromisoformat(state["proposal_expires_at"]) <= datetime.now(timezone.utc)
+        except (KeyError, TypeError, ValueError):
+            return True
+
+    def _confirm_pending(self, state: dict, phone: str) -> str:
+        if self._proposal_expired(state):
+            state.clear()
+            return "La propuesta ha caducado. Indícame de nuevo qué quieres cambiar."
+        reservations = self._owned_reservations(phone)
+        reservation = self._select_owned(reservations, None, state.get("reservation_id"))
+        if not reservation:
+            state.clear()
+            return "La reserva ya no está disponible o ha cambiado. Consulta de nuevo antes de continuar."
+
+        mode = state.get("mode")
+        if mode == "confirm_cancel":
+            result = self.reservations.cancelar_reserva(
+                reservation["id"], origen="whatsapp", version_esperada=state.get("reservation_version")
+            )
+            state.clear()
+            if result == "cancelada":
+                return "Tu reserva ha sido cancelada correctamente. Gracias por avisarnos."
+            if result == "reserva_cambiada":
+                return "La reserva cambió mientras la gestionábamos. Consulta sus datos antes de intentarlo de nuevo."
+            return "No he podido cancelar la reserva. Llámanos para que podamos ayudarte."
+
+        proposal = dict(state.get("proposal") or {})
+        result = self.reservations.modificar_reserva_confirmada(
+            reservation["id"],
+            proposal.get("fecha"),
+            proposal.get("hora"),
+            proposal.get("personas"),
+            None,
+            nueva_ubicacion=proposal.get("ubicacion_id"),
+            origen="whatsapp",
+            version_esperada=state.get("reservation_version"),
+        )
+        state.clear()
+        if result.get("ok"):
+            return (
+                "Tu reserva se ha modificado correctamente. "
+                f"El nuevo código de reserva es {result['codigo_confirmacion']}."
+            )
+        if result.get("reason") == "reserva_cambiada":
+            return "La reserva cambió mientras la gestionábamos. Consulta sus datos antes de intentarlo de nuevo."
+        if result.get("reason") == "sin_disponibilidad":
+            return "La disponibilidad acaba de cambiar y no he podido aplicar la modificación. Prueba con otra hora."
+        return "No he podido modificar la reserva. Llámanos para que podamos ayudarte."
+
+    def _process(self, body: str, phone: str, state: dict, history: list) -> tuple[str, str]:
+        # Conserva el comando histórico como atajo inmediato. Al ejecutarse
+        # dentro de process_message también queda protegido por MessageSid.
+        fast_cancel_code = _codigo_cancelacion_rapida(body)
+        if fast_cancel_code:
+            reservation = self._select_owned(self._owned_reservations(phone), fast_cancel_code)
+            state.clear()
+            if not reservation:
+                return "Ese código no corresponde a una reserva activa de este número.", "fast_cancel"
+            result = self.reservations.cancelar_reserva(reservation["id"], origen="whatsapp")
+            if result in {"cancelada", True}:
+                return "Tu reserva ha sido cancelada correctamente. Gracias por avisarnos.", "fast_cancel"
+            if result == "ya_cancelada":
+                return "Esa reserva ya estaba cancelada.", "fast_cancel"
+            return "No he podido cancelar la reserva. Llámanos para que podamos ayudarte.", "fast_cancel"
+
+        mode = state.get("mode", "idle")
+        if mode in {"confirm_modify", "confirm_cancel"}:
+            if _affirmative(body):
+                return self._confirm_pending(state, phone), "confirm"
+            if _negative(body):
+                state.clear()
+                return "De acuerdo, no haré ningún cambio en tu reserva.", "reject"
+
+        interpretation = self._interpreter(body, state, history)
+        intent = str(interpretation.get("intent") or "unknown")
+        code = str(interpretation.get("reservation_code") or _codigo_en(body) or "").upper() or None
+
+        if mode in {"confirm_modify", "confirm_cancel"}:
+            if intent == "confirm":
+                return self._confirm_pending(state, phone), intent
+            if intent == "reject":
+                state.clear()
+                return "De acuerdo, no haré ningún cambio en tu reserva.", intent
+
+        if intent == "reset":
+            state.clear()
+            return "De acuerdo. ¿Quieres consultar, modificar o cancelar una reserva, o preguntar algo del local?", intent
+        if intent == "faq":
+            answer = str(interpretation.get("answer") or "No dispongo de esa información.").strip()
+            return answer[:MAX_RESPONSE_LENGTH], intent
+
+        if mode.startswith("select_"):
+            intent = mode.removeprefix("select_")
+        elif mode == "collect_modify" and intent not in {"faq", "reset"}:
+            intent = "modify"
+
+        reservations = self._owned_reservations(phone)
+        if not reservations:
+            state.clear()
+            return "No encuentro ninguna reserva activa asociada a este número. Para hacer una nueva, llámanos.", intent
+
+        if intent == "consult":
+            state.clear()
+            return "Tus reservas activas son:\n" + "\n".join(
+                f"- {self._reservation_summary(item)}" for item in reservations
+            ), intent
+
+        if intent not in {"modify", "cancel"}:
+            return (
+                "Puedo informarte sobre el local y ayudarte a consultar, modificar o cancelar una reserva. "
+                "¿Qué necesitas?"
+            ), "unknown"
+
+        reservation = self._select_owned(reservations, code, state.get("reservation_id"))
+        if code and reservation is None:
+            return "Ese código no corresponde a una reserva activa de este número.", intent
+        if reservation is None and len(reservations) > 1:
+            return self._request_selection(reservations, intent, state), intent
+        reservation = reservation or reservations[0]
+
+        if intent == "cancel":
+            return self._prepare_cancel(reservation, state), intent
+        return self._prepare_modify(reservation, interpretation, state), intent
+
+    def process_message(self, *, phone: str, body: str, message_sid: str = "") -> dict:
+        normalized_phone = _normalizar_telefono(phone)
+        if len(normalized_phone) != 9:
+            return {"response": "No he podido identificar tu número de teléfono.", "duplicate": False}
+        body = str(body or "").strip()
+        if not body:
+            return {"response": "Escribe tu consulta para que pueda ayudarte.", "duplicate": False}
+        if len(body) > MAX_BODY_LENGTH:
+            return {"response": "El mensaje es demasiado largo. Resúmelo en menos de 1.000 caracteres.", "duplicate": False}
+
+        now = datetime.now(timezone.utc)
+        with get_db_session() as session:
+            session.execute(delete(WhatsAppChatSession).where(
+                WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
+                WhatsAppChatSession.expires_at < now - timedelta(days=1),
+            ))
+            session.execute(
+                insert(WhatsAppChatSession)
+                .values(
+                    restaurant_id=Config.RESTAURANT_ID,
+                    phone_normalized=normalized_phone,
+                    expires_at=now + SESSION_TTL,
+                )
+                .on_conflict_do_nothing(index_elements=["restaurant_id", "phone_normalized"])
+            )
+            chat = session.execute(
+                select(WhatsAppChatSession)
+                .where(
+                    WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
+                    WhatsAppChatSession.phone_normalized == normalized_phone,
+                )
+                .with_for_update()
+            ).scalar_one()
+
+            processed = list(chat.processed_message_sids or [])
+            if message_sid and message_sid in processed:
+                return {"response": chat.last_response or "", "duplicate": True}
+
+            if chat.expires_at <= now:
+                chat.state = {}
+                chat.history = []
+                chat.rate_window_started_at = now
+                chat.rate_message_count = 0
+            if chat.rate_window_started_at <= now - RATE_WINDOW:
+                chat.rate_window_started_at = now
+                chat.rate_message_count = 0
+            chat.rate_message_count += 1
+            if chat.rate_message_count > RATE_LIMIT:
+                response = "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde."
+                intent = "rate_limited"
+            else:
+                state = dict(chat.state or {})
+                history = list(chat.history or [])
+                response, intent = self._process(body, phone, state, history)
+                chat.state = state
+                history.extend(({"role": "user", "content": body}, {"role": "assistant", "content": response}))
+                chat.history = history[-MAX_HISTORY_ITEMS:]
+
+            if message_sid:
+                processed.append(message_sid)
+                chat.processed_message_sids = processed[-MAX_PROCESSED_SIDS:]
+            chat.last_response = response[:MAX_RESPONSE_LENGTH]
+            chat.expires_at = now + SESSION_TTL
+            logger.info(
+                "whatsapp_chatbot_message restaurant_id=%s phone_suffix=%s intent=%s",
+                Config.RESTAURANT_ID,
+                normalized_phone[-3:],
+                intent,
+            )
+            return {"response": chat.last_response, "duplicate": False, "intent": intent}

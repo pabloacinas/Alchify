@@ -53,6 +53,8 @@ spec:
           value: europe-southwest1
         - name: GEMINI_TEXT_MODEL
           value: gemini-3.5-flash-lite
+        - name: GEMINI_WHATSAPP_MODEL
+          value: gemini-2.5-flash-lite
         - name: GEMINI_LIVE_MODEL
           value: gemini-live-2.5-flash-native-audio
         - name: GEMINI_LIVE_LANGUAGE
@@ -69,12 +71,16 @@ spec:
           value: '+14155238886'
         - name: TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE
           value: HX70e386109f17dbdc0c78b9b104746ad2
+        - name: TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT
+          value: ''
         - name: TWILIO_VALIDATE_SIGNATURES
           value: 'false'
         - name: SMS_ENABLED
           value: 'true'
         - name: WHATSAPP_ENABLED
           value: 'true'
+        - name: WHATSAPP_CHATBOT_ENABLED
+          value: 'false'
         - name: SMS_DEFAULT_COUNTRY_CODE
           value: '+34'
         - name: WHATSAPP_DEFAULT_COUNTRY_CODE

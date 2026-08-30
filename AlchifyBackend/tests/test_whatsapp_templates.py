@@ -25,6 +25,7 @@ def test_comprobante_usa_variables_del_template_multirestaurante(config, enviar)
     config.WHATSAPP_ENABLED = True
     config.WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
     config.TWILIO_WHATSAPP_FROM_NUMBER = "+34600111222"
+    config.WHATSAPP_CHATBOT_ENABLED = False
     config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = "HXcomprobanteaprobado"
 
     enviar_comprobante_reserva_async(
@@ -37,6 +38,23 @@ def test_comprobante_usa_variables_del_template_multirestaurante(config, enviar)
         "HXcomprobanteaprobado",
         '{"1": "Jose Ramon", "2": "Alchi Burger", "3": "22/08/2026", "4": "22:00", "5": "2", "6": "010591", "7": "Comedor"}',
     )
+
+
+@patch("alchify.messaging.whatsapp._enviar")
+@patch("alchify.messaging.whatsapp.Config")
+def test_comprobante_usa_sid_alternativo_con_chatbot(config, enviar):
+    config.WHATSAPP_ENABLED = True
+    config.WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
+    config.TWILIO_WHATSAPP_FROM_NUMBER = "+34600111222"
+    config.WHATSAPP_CHATBOT_ENABLED = True
+    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = "HXnormal"
+    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT = "HXchatbot"
+
+    enviar_comprobante_reserva_async(
+        "Cliente", "22/08/2026", "22:00", 2, "600111222", "010591", "Comedor"
+    )
+
+    assert enviar.call_args.args[2] == "HXchatbot"
 
 
 @patch("alchify.messaging.whatsapp._enviar")

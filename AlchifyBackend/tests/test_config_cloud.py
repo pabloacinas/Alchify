@@ -56,8 +56,30 @@ def test_produccion_permite_desactivar_firmas_twilio_expresamente(monkeypatch):
     monkeypatch.setattr(Config, "INTERNAL_DISPATCH_SECRET", "production-dispatch")
     monkeypatch.setattr(Config, "AUTH_COOKIE_SECURE", True)
     monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", False)
+    monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", False)
 
     Config.validate_runtime()
+
+
+def test_produccion_exige_sid_alternativo_si_chatbot_esta_activo(monkeypatch):
+    monkeypatch.setattr(Config, "APP_ENV", "production")
+    monkeypatch.setattr(Config, "DATABASE_URL", "postgresql+psycopg://configured")
+    monkeypatch.setattr(Config, "GCP_PROJECT_ID", "project")
+    monkeypatch.setattr(Config, "RESTAURANT_ID", "alchi-burger")
+    monkeypatch.setattr(Config, "RESTAURANT_ASSETS_BUCKET", "alchi-burger-assets")
+    monkeypatch.setattr(Config, "TWILIO_ACCOUNT_SID", "ACconfigured")
+    monkeypatch.setattr(Config, "TWILIO_AUTH_TOKEN", "configured")
+    monkeypatch.setattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "+34123456789")
+    monkeypatch.setattr(Config, "MESSAGE_MODEL", "whatsapp")
+    monkeypatch.setattr(Config, "APP_JWT_SECRET", "production-jwt")
+    monkeypatch.setattr(Config, "INTERNAL_DISPATCH_SECRET", "production-dispatch")
+    monkeypatch.setattr(Config, "AUTH_COOKIE_SECURE", True)
+    monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
+    monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", True)
+    monkeypatch.setattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "")
+
+    with pytest.raises(RuntimeError, match="TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT"):
+        Config.validate_runtime()
 
 
 def test_liveness_sigue_disponible_y_readiness_falla_si_configuracion_no_carga(monkeypatch):

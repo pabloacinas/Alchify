@@ -114,6 +114,7 @@ class Config:
     GEMINI_TEXT_LOCATION = _setting("GEMINI_TEXT_LOCATION", DEFAULT_GEMINI_TEXT_LOCATION)
     GEMINI_LIVE_LOCATION = _setting("GEMINI_LIVE_LOCATION", GCP_LOCATION)
     GEMINI_TEXT_MODEL = _setting("GEMINI_TEXT_MODEL", DEFAULT_GEMINI_TEXT_MODEL)
+    GEMINI_WHATSAPP_MODEL = _setting("GEMINI_WHATSAPP_MODEL", "gemini-2.5-flash-lite")
     GEMINI_LIVE_MODEL = _setting(
         "GEMINI_LIVE_MODEL",
         DEFAULT_GEMINI_LIVE_MODEL,
@@ -134,7 +135,7 @@ class Config:
     # Si no se declara, la duración autoritativa sigue siendo la configurada
     # para el restaurante en PostgreSQL.
     RESERVATION_DURATION_OVERRIDE_MINUTES = _reservation_duration_override_minutes()
-    EXPECTED_SCHEMA_REVISION = "d5e6f7a8b9c0"
+    EXPECTED_SCHEMA_REVISION = "e6f7a8b9c0d1"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -198,12 +199,16 @@ class Config:
     TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = _setting(
         "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE"
     )
+    TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT = _setting(
+        "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT"
+    )
     TWILIO_WHATSAPP_CONTENT_SID_CANCELACION = _setting(
         "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION"
     )
     SMS_ENABLED = _boolean("SMS_ENABLED", True)
     SMS_DEFAULT_COUNTRY_CODE = _setting("SMS_DEFAULT_COUNTRY_CODE", "+34")
     WHATSAPP_ENABLED = _boolean("WHATSAPP_ENABLED", True)
+    WHATSAPP_CHATBOT_ENABLED = _boolean("WHATSAPP_CHATBOT_ENABLED", False)
     WHATSAPP_DEFAULT_COUNTRY_CODE = _setting("WHATSAPP_DEFAULT_COUNTRY_CODE", "+34")
     DEBUG_RESERVAS = _boolean("DEBUG_RESERVAS", APP_ENV != "production")
     LOG_CALL_CONTENT = _boolean("LOG_CALL_CONTENT", APP_ENV != "production")
@@ -246,6 +251,14 @@ class Config:
             required["TWILIO_WHATSAPP_FROM_NUMBER"] = cls.TWILIO_WHATSAPP_FROM_NUMBER
         elif cls.MESSAGE_MODEL not in {"none", "off", "disabled", ""}:
             raise RuntimeError("MESSAGE_CHANNEL debe ser 'sms', 'whatsapp' o 'none'.")
+
+        if cls.WHATSAPP_CHATBOT_ENABLED:
+            required["TWILIO_WHATSAPP_FROM_NUMBER"] = cls.TWILIO_WHATSAPP_FROM_NUMBER
+            required["TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT"] = (
+                cls.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT
+            )
+            if not cls.WHATSAPP_ENABLED:
+                raise RuntimeError("WHATSAPP_CHATBOT_ENABLED requiere WHATSAPP_ENABLED=true.")
 
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", cls.RESTAURANT_ID or ""):
             raise RuntimeError("RESTAURANT_ID debe ser un slug en minúsculas.")

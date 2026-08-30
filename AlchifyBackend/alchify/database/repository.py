@@ -88,6 +88,17 @@ class PostgresRepository:
     def _generar_codigo() -> str:
         return f"{secrets.randbelow(1_000_000):06d}"
 
+    @staticmethod
+    def _version_coincide(actual, esperada) -> bool:
+        try:
+            actual_dt = actual if isinstance(actual, datetime) else datetime.fromisoformat(str(actual))
+            esperada_dt = esperada if isinstance(esperada, datetime) else datetime.fromisoformat(str(esperada))
+            if actual_dt.tzinfo is None or esperada_dt.tzinfo is None:
+                return actual_dt.replace(tzinfo=None) == esperada_dt.replace(tzinfo=None)
+            return actual_dt == esperada_dt
+        except (TypeError, ValueError):
+            return str(actual) == str(esperada)
+
     def _parse_inicio(self, fecha_or_inicio, hora: Optional[str] = None) -> datetime:
         if isinstance(fecha_or_inicio, datetime):
             inicio = fecha_or_inicio
@@ -985,9 +996,13 @@ class PostgresRepository:
             return [self._reserva_to_dict(reserva) for reserva in reservas if self._es_reserva_vigente(reserva)]
 
     def obtener_reserva_activa_por_telefono(self, telefono: str) -> Optional[Dict[str, Any]]:
+        reservas = self.obtener_reservas_activas_por_telefono(telefono)
+        return reservas[0] if reservas else None
+
+    def obtener_reservas_activas_por_telefono(self, telefono: str) -> List[Dict[str, Any]]:
         telefono_normalizado = self._normalizar_telefono(telefono)
         if not telefono_normalizado:
-            return None
+            return []
         with self._session_scope() as session:
             reservas = session.execute(
                 select(Reserva)
@@ -1000,12 +1015,15 @@ class PostgresRepository:
                 )
                 .order_by(Reserva.inicio.asc())
             ).scalars().all()
-            for reserva in reservas:
-                if self._es_reserva_vigente(reserva):
-                    return self._reserva_to_dict(reserva)
-        return None
+            return [self._reserva_to_dict(reserva) for reserva in reservas if self._es_reserva_vigente(reserva)]
 
-    def cancelar_reserva(self, reserva_id: int, *, origen: str = "asistente_textual") -> str:
+    def cancelar_reserva(
+        self,
+        reserva_id: int,
+        *,
+        origen: str = "asistente_textual",
+        version_esperada=None,
+    ) -> str:
         with self._session_scope() as session:
             reserva = session.execute(
                 select(Reserva).where(Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id).with_for_update()
@@ -1014,6 +1032,8 @@ class PostgresRepository:
                 return "no_encontrada"
             if reserva.estado == "cancelada":
                 return "ya_cancelada"
+            if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
+                return "reserva_cambiada"
             mesas = self._mesas_de_reserva(session, reserva_id)
             reserva.estado = "cancelada"
             self._crear_evento_notificacion(
@@ -1066,6 +1086,7 @@ class PostgresRepository:
         modo_asignacion: str = "automatica",
         mesa_ids: Optional[List[int]] = None,
         origen: str = "asistente_textual",
+        version_esperada=None,
     ) -> Dict[str, Any]:
         if isinstance(nueva_fecha_or_inicio, datetime):
             inicio = self._parse_inicio(nueva_fecha_or_inicio)
@@ -1092,6 +1113,8 @@ class PostgresRepository:
                         ).scalar_one_or_none()
                         if reserva is None or reserva.estado != "confirmada":
                             return {"ok": False, "reason": "no_encontrada"}
+                        if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
+                            return {"ok": False, "reason": "reserva_cambiada"}
                         # Toda modificación invalida el comprobante anterior.
                         # Incluso si un consumidor antiguo reenvía el código
                         # actual, se emite uno nuevo como hace el flujo de voz.

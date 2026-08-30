@@ -36,6 +36,7 @@ from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
 from alchify.reservations.service import ServicioReservasReal
 from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
+from alchify.messaging.chatbot import WhatsAppChatbotService
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
 from alchify.telephony.history import ConversationAuditService
 from alchify.telephony.transfer import construir_twiml_transferencia
@@ -55,6 +56,7 @@ CARTA_MD, HORARIO_MD = "", ""
 # repositorio abre una sesión breve por operación y no conserva conexiones.
 DB_WHATSAPP = None
 RESERVAS_WHATSAPP = None
+WHATSAPP_CHATBOT = None
 HISTORIAL_LLAMADAS = ConversationAuditService()
 STARTUP_ERROR = None
 
@@ -70,7 +72,7 @@ def _log(msg):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global CARTA_MD, HORARIO_MD, DB_WHATSAPP, RESERVAS_WHATSAPP, STARTUP_ERROR
+    global CARTA_MD, HORARIO_MD, DB_WHATSAPP, RESERVAS_WHATSAPP, WHATSAPP_CHATBOT, STARTUP_ERROR
     try:
         Config.validate_runtime()
         _comprobar_base_de_datos()
@@ -78,6 +80,7 @@ async def lifespan(app: FastAPI):
         CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
         DB_WHATSAPP = ServicioReservasReal()
         RESERVAS_WHATSAPP = DB_WHATSAPP
+        WHATSAPP_CHATBOT = WhatsAppChatbotService(DB_WHATSAPP) if Config.WHATSAPP_CHATBOT_ENABLED else None
         STARTUP_ERROR = None
     except Exception as error:
         STARTUP_ERROR = f"{type(error).__name__}: {error}"
@@ -199,6 +202,7 @@ async def whatsapp_reply(request: Request):
     form = await _formulario_twilio_validado(request)
     numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
     body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
+    message_sid = str(form.get("MessageSid") or form.get("SmsMessageSid") or "").strip()
     respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR AB1234"
     
     _log(f"[WhatsApp Reply] Mensaje recibido de {_telefono_enmascarado(numero_raw)}")
@@ -209,8 +213,14 @@ async def whatsapp_reply(request: Request):
     # Extraer número destino para respuestas
     destino = numero_raw  # ya viene en formato "whatsapp:+34..."
     
-    if any(palabra in respuesta_texto for palabra in ["CANCELAR", "ANULAR"]):
-        codigo = _extraer_codigo_cancelacion(respuesta_texto)
+    solicita_cancelacion = any(palabra in respuesta_texto for palabra in ["CANCELAR", "ANULAR"])
+    codigo_cancelacion = _extraer_codigo_cancelacion(respuesta_texto)
+
+    # Conserva el comando histórico. Con el chatbot activo, una petición de
+    # cancelación sin código entra en la conversación natural y exige resumen
+    # y confirmación antes de escribir en la base de datos.
+    if solicita_cancelacion and not Config.WHATSAPP_CHATBOT_ENABLED:
+        codigo = codigo_cancelacion
         if not codigo:
             _log("[WhatsApp Reply] Falta el código de confirmación para cancelar.")
             whatsapp_enviar_directo(
@@ -241,6 +251,27 @@ async def whatsapp_reply(request: Request):
                 "Ha ocurrido un error al cancelar tu reserva. Llámanos para solucionarlo."
             )
             _log("[WhatsApp Reply] Error al cancelar reserva.")
+    elif Config.WHATSAPP_CHATBOT_ENABLED:
+        chatbot = WHATSAPP_CHATBOT or WhatsAppChatbotService(repository)
+        try:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(
+                    chatbot.process_message,
+                    phone=numero_raw,
+                    body=body,
+                    message_sid=message_sid,
+                ),
+                timeout=12,
+            )
+            if not result.get("duplicate") and result.get("response"):
+                await asyncio.to_thread(whatsapp_enviar_directo, destino, result["response"])
+        except Exception as error:
+            _log(f"[WhatsApp Chatbot] Error controlado: {type(error).__name__}")
+            await asyncio.to_thread(
+                whatsapp_enviar_directo,
+                destino,
+                "Ahora mismo no puedo responder. Inténtalo de nuevo en unos minutos o llámanos.",
+            )
     else:
         _log("[WhatsApp Reply] Texto no reconocido.")
         if reserva_activa:

@@ -36,7 +36,7 @@ def _quitar_acentos(texto):
 
 def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion):
     nombre_limpio = _quitar_acentos(nombre)
-    return get_restaurant_config().whatsapp_reservation_template.format(
+    message = get_restaurant_config().whatsapp_reservation_template.format(
         nombre=nombre_limpio,
         fecha=fecha,
         hora=hora,
@@ -44,6 +44,18 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
         codigo=codigo_confirmacion,
         ubicacion=ubicacion,
     )
+    if getattr(Config, "WHATSAPP_CHATBOT_ENABLED", False):
+        message += (
+            "\n\n¿Necesitas ayuda? Responde a este mensaje para consultar información "
+            "del local, modificar o cancelar tu reserva."
+        )
+    return message
+
+
+def _content_sid_comprobante():
+    if getattr(Config, "WHATSAPP_CHATBOT_ENABLED", False):
+        return getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "")
+    return getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
 
 
 def _construir_mensaje_cancelada(nombre=None):
@@ -102,7 +114,7 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
         print("[WhatsApp] Teléfono no válido para envío.")
         return {"ok": False, "error": "telefono_no_valido", "permanent": True}
 
-    content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
+    content_sid = _content_sid_comprobante()
     remitente = getattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "")
     es_sandbox = "4155238886" in str(remitente)
 

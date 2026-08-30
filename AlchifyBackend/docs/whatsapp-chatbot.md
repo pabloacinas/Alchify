@@ -1,0 +1,65 @@
+# Chatbot de WhatsApp
+
+## Activación
+
+El chatbot está desactivado por defecto. Cada servicio Cloud Run debe conservar
+su propio sender de WhatsApp apuntando a su propio endpoint:
+
+```text
+https://<servicio-del-restaurante>/whatsapp/reply
+```
+
+Antes de activarlo:
+
+1. Ejecutar el Job de migración con `alembic upgrade head`.
+2. Crear y aprobar en Twilio el template alternativo de utilidad descrito abajo.
+3. Configurar estas variables en el servicio del restaurante:
+
+```dotenv
+WHATSAPP_ENABLED=true
+WHATSAPP_CHATBOT_ENABLED=true
+GEMINI_WHATSAPP_MODEL=gemini-2.5-flash-lite
+TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT=HX...
+```
+
+Al arrancar en producción, el backend rechaza una configuración con el chatbot
+activo si falta el sender, WhatsApp está deshabilitado o no existe el SID
+alternativo. Para desactivarlo basta con `WHATSAPP_CHATBOT_ENABLED=false`; el
+webhook y el SID de comprobante originales vuelven a usarse sin otros cambios.
+
+## Template alternativo
+
+Debe registrarse como template de utilidad y mantener exactamente siete
+variables:
+
+```text
+Hola {{1}}. Tu reserva en {{2}} está confirmada.
+
+Fecha: {{3}}
+Hora: {{4}}
+Número de personas: {{5}}
+Código de reserva: {{6}}
+Ubicación: {{7}}
+
+¿Necesitas ayuda? Responde a este mensaje para consultar información del local, modificar o cancelar tu reserva. Nuestro asistente de WhatsApp te guiará.
+
+Gracias por tu reserva.
+```
+
+El backend selecciona el SID de forma automática:
+
+- chatbot desactivado: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE`;
+- chatbot activado: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`.
+
+## Alcance y seguridad
+
+El número remitente es la identidad de la conversación. Solo se consultan
+reservas activas del mismo restaurante y teléfono. Gemini interpreta intenciones
+y responde preguntas con el contexto ya cargado del local, pero nunca escribe
+en PostgreSQL. Las modificaciones y cancelaciones naturales requieren resumen y
+una confirmación posterior; `CANCELAR <código>` conserva el atajo inmediato.
+
+Las sesiones caducan tras 30 minutos, guardan como máximo ocho turnos, limitan
+la frecuencia por teléfono y deduplican reintentos de Twilio mediante
+`MessageSid`. Los cambios se vuelven a validar y comprueban la versión de la
+reserva antes de ejecutarse.

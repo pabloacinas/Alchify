@@ -70,6 +70,10 @@ class ServicioReservasReal:
         self._finalizar_reservas_vencidas()
         return self.db.obtener_reserva_activa_por_telefono(*args, **kwargs)
 
+    def obtener_reservas_activas_por_telefono(self, *args, **kwargs):
+        self._finalizar_reservas_vencidas()
+        return self.db.obtener_reservas_activas_por_telefono(*args, **kwargs)
+
     def cancelar_reserva(self, *args, **kwargs):
         self._finalizar_reservas_vencidas()
         result = self.db.cancelar_reserva(*args, **kwargs)
