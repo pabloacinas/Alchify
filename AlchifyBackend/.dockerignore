@@ -15,7 +15,7 @@ htmlcov/
 Logs/
 
 # Datos y recursos que no forman parte de la imagen de migraciones.
-database/
+/database/
 *.db
 *.db-wal
 *.db-shm
