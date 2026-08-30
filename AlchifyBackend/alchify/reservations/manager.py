@@ -209,7 +209,7 @@ class GestorReservas:
                 self.datos["codigo_confirmacion"] = codigo_confirmacion
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
                 
-                enviar_comprobante_reserva_async(
+                resultado_envio = enviar_comprobante_reserva_async(
                     nombre=self.datos["nombre"],
                     fecha=fecha_mostrar,
                     hora=self.datos["hora"],
@@ -222,16 +222,14 @@ class GestorReservas:
                     ),
                 )
                 
-                from alchify.config import Config
-                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
-                msg_envio = "WhatsApp" if es_wa else "SMS"
-
                 respuesta = (
                     f"Reserva confirmada con éxito para {self.datos['personas']} personas el {self.datos['fecha']} "
                     f"a las {self.datos['hora']}, a nombre de {self.datos['nombre']}. "
-                    f"Te hemos enviado un comprobante por {msg_envio} con el código {codigo_confirmacion}. "
-                    + get_restaurant_config().reservation_farewell
                 )
+                if resultado_envio.get("ok"):
+                    msg_envio = "WhatsApp" if resultado_envio["channel"] == "whatsapp" else "SMS"
+                    respuesta += f"Te hemos enviado un comprobante por {msg_envio} con el código {codigo_confirmacion}. "
+                respuesta += get_restaurant_config().reservation_farewell
                 self.reset()
                 self.ultimo_codigo_confirmacion = codigo_confirmacion
                 self.ultima_mesas_asignadas = resultado.get("mesa_ids", [])
@@ -446,7 +444,7 @@ class GestorReservas:
                     exito = False
                 if exito:
                     from alchify.messaging.service import enviar_comprobante_reserva_async
-                    enviar_comprobante_reserva_async(
+                    resultado_envio = enviar_comprobante_reserva_async(
                         nombre=self.reserva_mc["nombre"],
                         fecha=f_actual,
                         hora=h_actual,
@@ -463,12 +461,13 @@ class GestorReservas:
                         ),
                     )
                     self.reset()
-                    from alchify.config import Config
-                    es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
-                    msg_envio = "WhatsApp" if es_wa else "SMS"
                     self.ultimo_codigo_confirmacion = nuevo_codigo
                     self.ultima_accion = "MODIFICACION_CONFIRMADA"
-                    return f"Modificación confirmada con éxito. Te hemos enviado un resguardo por {msg_envio} con el nuevo código {nuevo_codigo}. Te esperamos el {f_actual} a las {h_actual}. ¡Hasta pronto!"
+                    aviso = ""
+                    if resultado_envio.get("ok"):
+                        msg_envio = "WhatsApp" if resultado_envio["channel"] == "whatsapp" else "SMS"
+                        aviso = f" Te hemos enviado un resguardo por {msg_envio} con el nuevo código {nuevo_codigo}."
+                    return f"Modificación confirmada con éxito.{aviso} Te esperamos el {f_actual} a las {h_actual}. ¡Hasta pronto!"
                 else:
                     self.reset()
                     return "Ha ocurrido un error al modificar la reserva. Por favor inténtalo más tarde."

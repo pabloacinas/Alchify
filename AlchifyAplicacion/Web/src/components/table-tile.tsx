@@ -2,7 +2,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
-type TableTileStatus = 'free' | 'occupied' | 'selected';
+type TableTileStatus = 'free' | 'occupied' | 'unavailable' | 'selected';
+
+type ReservationDetail = {
+  time: string;
+  name: string;
+  code: string;
+};
 
 function widthForCapacity(capacity: number) {
   if (capacity <= 2) return 96;
@@ -23,6 +29,7 @@ export function TableTile({
   capacity,
   status,
   detail,
+  reservation,
   disabled = false,
   onPress,
   compact = false,
@@ -31,13 +38,24 @@ export function TableTile({
   capacity: number;
   status: TableTileStatus;
   detail?: string;
+  reservation?: ReservationDetail;
   disabled?: boolean;
   onPress?: () => void;
   compact?: boolean;
 }) {
   const selected = status === 'selected';
   const occupied = status === 'occupied';
-  const statusLabel = selected ? 'Seleccionada' : occupied ? 'Ocupada' : 'Libre';
+  const unavailable = status === 'unavailable';
+  const statusLabel = selected
+    ? 'Seleccionada'
+    : occupied
+      ? 'Ocupada ahora'
+      : unavailable
+        ? 'Fuera de servicio'
+        : 'Disponible';
+  const reservationLabel = reservation
+    ? `${reservation.name}, código ${reservation.code}, ${reservation.time}`
+    : '';
 
   return (
     <Pressable
@@ -45,41 +63,68 @@ export function TableTile({
       disabled={disabled || !onPress}
       accessibilityRole={occupied ? 'button' : 'checkbox'}
       accessibilityState={{ checked: selected, disabled: disabled || !onPress }}
-      accessibilityLabel={`Mesa ${id}, ${capacity} plazas, ${statusLabel.toLowerCase()}${detail ? `, ${detail}` : ''}`}
+      accessibilityLabel={`Mesa ${id}, ${capacity} plazas, ${statusLabel.toLowerCase()}${reservationLabel ? `, ${reservationLabel}` : detail ? `, ${detail}` : ''}`}
       style={({ pressed }) => [
         styles.tile,
         {
           width: compact ? compactWidthForCapacity(capacity) : widthForCapacity(capacity),
-          minHeight: compact ? 82 : 92,
+          height: compact ? 82 : 92,
         },
         selected && styles.tileSelected,
         occupied && styles.tileOccupied,
+        unavailable && styles.tileUnavailable,
         disabled && styles.tileDisabled,
         pressed && !disabled && styles.tilePressed,
       ]}
     >
       <View style={styles.titleRow}>
-        <Text style={[styles.name, selected && styles.textSelected]}>Mesa {id}</Text>
+        <Text style={[styles.name, selected && styles.textSelected]} numberOfLines={1}>Mesa {id}</Text>
+        <Text style={[styles.capacity, selected && styles.textSelected]}>{capacity} plazas</Text>
       </View>
-      <Text style={[styles.capacity, selected && styles.textSelected]}>{capacity} plazas</Text>
 
-      <View style={styles.statusRow}>
-        <View
-          style={[
-            styles.statusDot,
-            selected ? styles.statusDotSelected : occupied ? styles.statusDotOccupied : styles.statusDotFree,
-          ]}
-        />
-        <Text
-          style={[
-            styles.statusText,
-            selected ? styles.textSelected : occupied ? styles.statusOccupiedText : styles.statusFreeText,
-          ]}
-          numberOfLines={1}
-        >
-          {detail || statusLabel}
-        </Text>
-      </View>
+      {reservation ? (
+        <>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusDot, styles.statusDotOccupied]} />
+            <Text style={styles.reservationName} numberOfLines={1}>
+              {reservation.name}
+            </Text>
+          </View>
+          <Text style={styles.reservationMeta} numberOfLines={1}>
+            #{reservation.code} · {reservation.time}
+          </Text>
+        </>
+      ) : (
+        <View style={styles.statusRow}>
+          <View
+            style={[
+              styles.statusDot,
+              selected
+                ? styles.statusDotSelected
+                : occupied
+                  ? styles.statusDotOccupied
+                  : unavailable
+                    ? styles.statusDotUnavailable
+                    : styles.statusDotFree,
+            ]}
+          />
+          <Text
+            style={[
+              styles.statusText,
+              selected
+                ? styles.textSelected
+                : occupied
+                  ? styles.statusOccupiedText
+                  : unavailable
+                    ? styles.statusUnavailableText
+                    : styles.statusFreeText,
+            ]}
+            numberOfLines={1}
+          >
+            {detail || statusLabel}
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -102,6 +147,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerBg,
     borderColor: colors.dangerBorder,
   },
+  tileUnavailable: {
+    backgroundColor: colors.surfaceSubtle,
+    borderColor: colors.line,
+  },
   tileDisabled: {
     opacity: 0.58,
   },
@@ -109,16 +158,18 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
     backgroundColor: colors.surfaceHighlight,
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  titleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs },
   name: {
+    flex: 1,
     fontFamily: typography.fontFamily,
     fontSize: 14,
     fontWeight: '800',
     color: colors.ink,
   },
   capacity: {
+    flexShrink: 0,
     fontFamily: typography.fontFamily,
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '600',
     color: colors.muted,
     fontVariant: ['tabular-nums'],
@@ -140,6 +191,9 @@ const styles = StyleSheet.create({
   statusDotOccupied: {
     backgroundColor: colors.danger,
   },
+  statusDotUnavailable: {
+    backgroundColor: colors.neutral,
+  },
   statusDotSelected: {
     backgroundColor: colors.primary,
   },
@@ -154,6 +208,23 @@ const styles = StyleSheet.create({
   },
   statusOccupiedText: {
     color: colors.danger,
+  },
+  statusUnavailableText: {
+    color: colors.neutral,
+  },
+  reservationName: {
+    flex: 1,
+    fontFamily: typography.fontFamily,
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  reservationMeta: {
+    fontFamily: typography.fontFamily,
+    fontSize: 9,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+    fontVariant: ['tabular-nums'],
   },
   textSelected: {
     color: colors.white,

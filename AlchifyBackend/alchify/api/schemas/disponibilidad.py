@@ -32,11 +32,13 @@ class ReservaConflictiva(BaseModel):
     inicio: datetime
     fin: datetime
     personas: int
+    codigo_confirmacion: str
 
 
 class MesaDisponibilidad(MesaResponse):
     ubicacion_id: str
     disponible: bool
+    ocupada_en_hora_consultada: bool
     conflicto: ReservaConflictiva | None = None
 
 

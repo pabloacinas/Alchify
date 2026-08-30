@@ -35,6 +35,7 @@ from alchify.database.models import (
     Ubicacion,
 )
 from alchify.restaurant.runtime import get_restaurant_config
+from alchify.restaurant.schedule import is_service_open
 
 
 logger = logging.getLogger(__name__)
@@ -115,8 +116,6 @@ class PostgresRepository:
         origin: str,
         mesas: List[Mesa],
     ) -> None:
-        if origin == "aplicacion":
-            return
         inicio = reserva.inicio.astimezone(self._timezone)
         snapshot = {
             "reserva_id": reserva.id,
@@ -147,7 +146,7 @@ class PostgresRepository:
                     Ubicacion.id == reserva.ubicacion_id,
                 )
             ).scalar_one_or_none()
-            channel = str(Config.MESSAGE_MODEL or "whatsapp").lower()
+            channel = str(Config.MESSAGE_MODEL or "").lower()
             if channel in {"sms", "whatsapp"}:
                 session.add(MessageDelivery(
                     restaurant_id=self.restaurant_id,
@@ -176,9 +175,12 @@ class PostgresRepository:
                 PushSettings.enabled.is_(True),
             )
         ).scalars().all()
-        session.add_all(
-            [PushDelivery(restaurant_id=self.restaurant_id, event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
-        )
+        # Las acciones del panel quedan en el historial compartido, pero no se
+        # reenvían como push al mismo equipo que acaba de realizarlas.
+        if origin != "aplicacion":
+            session.add_all(
+                [PushDelivery(restaurant_id=self.restaurant_id, event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
+            )
 
     def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:
         if horas_duracion is not None:
@@ -483,6 +485,9 @@ class PostgresRepository:
         with self._session_scope() as session:
             for indice in range(1, 7):
                 nueva_hora = inicio + timedelta(minutes=30 * indice)
+                hora_local = nueva_hora.astimezone(self._timezone)
+                if not is_service_open(hora_local.date(), hora_local.time(), "kitchen"):
+                    continue
                 mesas = self._seleccionar_mesas(
                     session,
                     nueva_hora,
@@ -492,7 +497,7 @@ class PostgresRepository:
                     bloquear=False,
                 )
                 if mesas:
-                    alternativas.append(nueva_hora.astimezone(self._timezone).strftime("%H:%M"))
+                    alternativas.append(hora_local.strftime("%H:%M"))
                     if len(alternativas) == 3:
                         break
         return alternativas
@@ -892,6 +897,7 @@ class PostgresRepository:
         *,
         ubicacion_id: str,
         exclude_reserva_id: Optional[int] = None,
+        solo_instante: bool = False,
     ) -> List[Dict[str, Any]]:
         """Devuelve todas las mesas de una zona y el conflicto que impide elegirlas."""
         with self._session_scope() as session:
@@ -900,29 +906,44 @@ class PostgresRepository:
                 .where(Mesa.restaurant_id == self.restaurant_id, Mesa.ubicacion_id == ubicacion_id)
                 .order_by(Mesa.id.asc())
             ).scalars().all()
+            condiciones_temporales = (
+                (ReservaMesa.inicio <= inicio, ReservaMesa.fin > inicio)
+                if solo_instante
+                else (ReservaMesa.inicio < fin, ReservaMesa.fin > inicio)
+            )
             conflictos_query = (
                 select(ReservaMesa, Reserva)
                 .join(Reserva, and_(Reserva.restaurant_id == ReservaMesa.restaurant_id, Reserva.id == ReservaMesa.reserva_id))
                 .where(
                     ReservaMesa.restaurant_id == self.restaurant_id,
                     ReservaMesa.mesa_id.in_([mesa.id for mesa in mesas]),
-                    ReservaMesa.inicio < fin,
-                    ReservaMesa.fin > inicio,
+                    *condiciones_temporales,
                 )
+                .order_by(ReservaMesa.mesa_id.asc(), ReservaMesa.inicio.asc())
             )
             if exclude_reserva_id is not None:
                 conflictos_query = conflictos_query.where(ReservaMesa.reserva_id != exclude_reserva_id)
-            conflictos = {
-                reserva_mesa.mesa_id: reserva
-                for reserva_mesa, reserva in session.execute(conflictos_query).all()
-            }
+            conflictos: Dict[int, tuple[ReservaMesa, Reserva]] = {}
+            for reserva_mesa, reserva in session.execute(conflictos_query).all():
+                # Una ventana de reserva puede alcanzar varios turnos de la
+                # misma mesa. Mostramos siempre el primero para que el equipo
+                # entienda qué reserva impide utilizarla.
+                conflictos.setdefault(reserva_mesa.mesa_id, (reserva_mesa, reserva))
             resultado = []
             for mesa in mesas:
-                reserva = conflictos.get(mesa.id)
+                conflicto = conflictos.get(mesa.id)
+                reserva_mesa, reserva = conflicto if conflicto is not None else (None, None)
                 resultado.append(
                     {
                         **self._mesa_to_dict(mesa),
                         "disponible": bool(mesa.activa and reserva is None),
+                        # `disponible` respeta el modo solicitado: ventana
+                        # completa para reservar o instante exacto para el
+                        # plano. Este campo mantiene explícita la ocupación.
+                        "ocupada_en_hora_consultada": bool(
+                            reserva_mesa is not None
+                            and reserva_mesa.inicio <= inicio < reserva_mesa.fin
+                        ),
                         "conflicto": (
                             {
                                 "reserva_id": reserva.id,
@@ -931,6 +952,7 @@ class PostgresRepository:
                                 "inicio": reserva.inicio,
                                 "fin": reserva.fin,
                                 "personas": reserva.personas,
+                                "codigo_confirmacion": reserva.codigo_confirmacion,
                             }
                             if reserva is not None
                             else None
@@ -1070,6 +1092,11 @@ class PostgresRepository:
                         ).scalar_one_or_none()
                         if reserva is None or reserva.estado != "confirmada":
                             return {"ok": False, "reason": "no_encontrada"}
+                        # Toda modificación invalida el comprobante anterior.
+                        # Incluso si un consumidor antiguo reenvía el código
+                        # actual, se emite uno nuevo como hace el flujo de voz.
+                        while codigo_intento == reserva.codigo_confirmacion:
+                            codigo_intento = self._generar_codigo()
                         zona = nueva_ubicacion or reserva.ubicacion_id
                         if modo_asignacion == "manual":
                             mesas, error_manual = self._seleccionar_mesas_manuales(

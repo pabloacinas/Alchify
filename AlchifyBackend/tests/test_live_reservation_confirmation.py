@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from alchify.config import Config
 from alchify.voice.live.tools import ejecutar_herramienta_live
 
 
@@ -100,6 +101,31 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         self.assertEqual(result["codigo"], "654321")
         self.assertEqual(result["comprobante"]["estado"], "programado")
         send_receipt.assert_not_called()
+
+    def test_create_without_message_channel_does_not_announce_receipt(self):
+        self.db.crear_reserva_confirmada.return_value = {
+            "ok": True,
+            "codigo_confirmacion": "654321",
+        }
+
+        with patch.object(Config, "MESSAGE_MODEL", "none"):
+            result = ejecutar_herramienta_live(
+                "crear_reserva",
+                {
+                    "fecha": self._proxima_fecha_abierta(),
+                    "hora": "14:00",
+                    "personas": 2,
+                    "ubicacion": "1",
+                    "nombre": "Cliente Live",
+                    "telefono": "600123456",
+                },
+                self.gestor,
+            )
+
+        self.assertTrue(result["exito"])
+        self.assertEqual(result["estado"], "confirmada")
+        self.assertNotIn("comprobante", result)
+        self.assertNotIn("canal", result)
 
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")
     def test_modify_uses_the_code_returned_by_repository(self, send_receipt):

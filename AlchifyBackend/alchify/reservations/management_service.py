@@ -334,7 +334,7 @@ class ManagementService:
             inicio,
             personas,
             None,
-            nuevo_codigo=actual["codigo_confirmacion"],
+            nuevo_codigo=None,
             nueva_ubicacion=ubicacion["id"],
             nombre=nombre,
             telefono=telefono,
@@ -389,6 +389,7 @@ class ManagementService:
         hora: str,
         ubicacion_id: str,
         exclude_reserva_id: int | None = None,
+        solo_instante: bool = False,
     ) -> dict:
         ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
         inicio = self._validar_fecha_hora(fecha, hora)
@@ -398,6 +399,7 @@ class ManagementService:
             fin,
             ubicacion_id=ubicacion["id"],
             exclude_reserva_id=exclude_reserva_id,
+            solo_instante=solo_instante,
         )
         return {
             "inicio": inicio.astimezone(timezone.utc),

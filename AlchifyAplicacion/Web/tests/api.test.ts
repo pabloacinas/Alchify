@@ -69,4 +69,12 @@ describe('API client', () => {
     expect(fetchMock.mock.calls[1][0]).toContain('https://oviedo.example.test/api/v1/reservas');
     expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get('Authorization')).toBeNull();
   });
+
+  it('can request the exact table occupancy without projecting a reservation window', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ mesas: [] }));
+
+    await api.tableAvailability('2026-08-31', '13:30', 'exterior', undefined, true);
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('solo_instante=true');
+  });
 });

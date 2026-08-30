@@ -387,7 +387,8 @@ export default function ReservationScreen() {
     const timeRangeDisplay = formatStartEnd(
       reservation.inicio,
       reservation.fin,
-      reservation.hora_local
+      reservation.hora_local,
+      schedule?.timezone,
     );
 
     return (
@@ -813,7 +814,9 @@ export default function ReservationScreen() {
                               id={table.id}
                               capacity={table.capacidad}
                               status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
-                              detail={table.conflicto ? `Reserva #${table.conflicto.reserva_id}` : undefined}
+                              detail={table.conflicto
+                                ? formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined, schedule?.timezone)
+                                : undefined}
                               disabled={isUnavailable}
                               compact
                               onPress={() =>

@@ -1,9 +1,11 @@
 """El horario de reservas se deriva del PDF del restaurante."""
 
 import unittest
+from contextlib import nullcontext
 from datetime import datetime
 
 from alchify.reservations.validators import validar_fecha_live
+from alchify.database.repository import PostgresRepository
 from alchify.restaurant.runtime import get_restaurant_config
 
 
@@ -27,6 +29,25 @@ class TestSchedule(unittest.TestCase):
 
         self.assertFalse(ok)
         self.assertIn("cerrado", reason)
+
+    def test_alternativas_no_salen_del_horario_de_cocina(self):
+        config = get_restaurant_config()
+        period = next(item for item in config.schedule_periods if item.period_type == "kitchen")
+        candidate = datetime(2026, 8, 19)
+        while candidate.weekday() != period.weekday:
+            candidate = candidate.replace(day=candidate.day + 1)
+
+        repository = PostgresRepository()
+        repository._session_scope = lambda: nullcontext(object())
+        repository._seleccionar_mesas = lambda *_args, **_kwargs: [object()]
+        alternatives = repository.buscar_huecos_alternativos(
+            candidate.strftime("%Y-%m-%d"),
+            period.end_time.strftime("%H:%M"),
+            2,
+            ubicacion_id="1",
+        )
+
+        self.assertEqual(alternatives, [])
 
 
 if __name__ == "__main__":

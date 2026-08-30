@@ -14,7 +14,7 @@ class NotificationItem(NotificationModel):
     id: int
     reserva_id: int | None
     tipo: Literal["alta", "modificacion", "cancelacion"]
-    origen: Literal["voz", "asistente_textual", "whatsapp"]
+    origen: Literal["aplicacion", "voz", "asistente_textual", "whatsapp"]
     datos: dict[str, Any]
     creada_en: datetime
     leida: bool

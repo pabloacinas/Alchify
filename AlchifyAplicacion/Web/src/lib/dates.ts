@@ -189,12 +189,15 @@ export function formatPhone(phone: string): string {
  * Renders an API timestamp in the restaurant's timezone. API timestamps are
  * UTC instants, while `hora_local` is the reservation's local wall-clock time.
  */
-export function formatReservationTime(value?: string | null): string {
+export function formatReservationTime(
+  value?: string | null,
+  timeZone = RESTAURANT_TIME_ZONE,
+): string {
   if (!value || !value.includes('T')) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-GB', {
-    timeZone: RESTAURANT_TIME_ZONE,
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -212,9 +215,14 @@ export function isReservationTimeInPast(fecha: string, hora: string, now = new D
 /**
  * Format start and end time from API response (e.g. 14:30 – 16:30)
  */
-export function formatStartEnd(inicio?: string, fin?: string, fallbackHora?: string): string {
-  const startTime = formatReservationTime(inicio) || fallbackHora || '';
-  const endTime = formatReservationTime(fin);
+export function formatStartEnd(
+  inicio?: string,
+  fin?: string,
+  fallbackHora?: string,
+  timeZone = RESTAURANT_TIME_ZONE,
+): string {
+  const startTime = formatReservationTime(inicio, timeZone) || fallbackHora || '';
+  const endTime = formatReservationTime(fin, timeZone);
   if (startTime && endTime) {
     return `${startTime} – ${endTime}`;
   }

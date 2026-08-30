@@ -283,12 +283,12 @@ class NotificationService:
                 return "dead"
             payload = dict(delivery.payload or {})
             try:
-                from alchify.messaging import sms, whatsapp
+                from alchify.messaging import service as messaging
 
-                modulo = sms if delivery.channel == "sms" else whatsapp
                 if payload.get("event_type") == "cancelacion":
-                    result = modulo.enviar_cancelacion_async(
-                        payload.get("telefono"), payload.get("nombre")
+                    result = messaging.enviar_cancelacion_async(
+                        payload.get("telefono"), payload.get("nombre"),
+                        preferred_channel=delivery.channel,
                     )
                 else:
                     fecha = str(payload.get("fecha") or "")
@@ -296,9 +296,10 @@ class NotificationService:
                         fecha = datetime.strptime(fecha, "%Y-%m-%d").strftime("%d/%m/%Y")
                     except ValueError:
                         pass
-                    result = modulo.enviar_comprobante_reserva_async(
+                    result = messaging.enviar_comprobante_reserva_async(
                         payload.get("nombre"), fecha, payload.get("hora"), payload.get("personas"),
                         payload.get("telefono"), payload.get("codigo_confirmacion"), payload.get("ubicacion", ""),
+                        preferred_channel=delivery.channel,
                     )
             except Exception as error:
                 result = {"ok": False, "error": type(error).__name__, "permanent": False}
@@ -310,6 +311,7 @@ class NotificationService:
             delivery.last_error = result.get("error")
             if result.get("ok"):
                 delivery.status = "sent"
+                delivery.channel = result.get("channel") or delivery.channel
                 delivery.provider_sid = result.get("provider_sid")
                 delivery.sent_at = datetime.now(timezone.utc)
                 return "sent"

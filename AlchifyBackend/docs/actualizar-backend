@@ -34,3 +34,34 @@ foreach ($Target in $Deployments) {
     --region=$Region `
     --format="value(status.latestReadyRevisionName)"
 }
+
+
+##Para migraciones
+$MigrationJob = "alchify-migrate"
+$MigrationSa = "alchify-migrate@alchify.iam.gserviceaccount.com"
+$SqlInstance = "alchify-database"
+
+$ConnectionName = gcloud sql instances describe $SqlInstance `
+  --project=$ProjectId `
+  --format="value(connectionName)"
+
+docker build -f Dockerfile.migrate -t "${Registry}/alchify-migrate:$Tag" .
+docker push "${Registry}/alchify-migrate:$Tag"
+
+gcloud run jobs deploy $MigrationJob `
+  --project=$ProjectId `
+  --region=$Region `
+  --image="${Registry}/alchify-migrate:$Tag" `
+  --service-account=$MigrationSa `
+  --set-cloudsql-instances=$ConnectionName `
+  --set-env-vars="DB_NAME=alchify,DB_USER=alchify,INSTANCE_CONNECTION_NAME=$ConnectionName" `
+  --set-secrets="DB_PASSWORD=alchify-db-password:latest" `
+  --tasks=1 `
+  --parallelism=1 `
+  --max-retries=0 `
+  --task-timeout=10m
+
+gcloud run jobs execute $MigrationJob `
+  --project=$ProjectId `
+  --region=$Region `
+  --wait

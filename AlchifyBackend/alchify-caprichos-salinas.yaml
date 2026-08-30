@@ -80,13 +80,13 @@ spec:
         - name: WHATSAPP_DEFAULT_COUNTRY_CODE
           value: '+34'
         - name: RESTAURANT_NAME
-          value: Alchi Burger
+          value: Caprichos Salinas
         - name: ASSISTANT_NAME
           value: Alchi
         - name: RESTAURANT_CONTACT_EMAIL
           value: alchify.ai@gmail.com
         - name: RESERVATION_DURATION_HOURS
-          value: '1'
+          value: '2'
         - name: MAX_PARTY_SIZE
           value: '40'
         - name: AUTH_ACCESS_MINUTES
@@ -142,9 +142,9 @@ spec:
               key: latest
               name: alchify-vapid-private-key
         - name: RESTAURANT_ID
-          value: alchi-burger
+          value: caprichos-salinas
         - name: RESTAURANT_ASSETS_BUCKET
-          value: alchify-alchi-burger-assets
+          value: alchify-caprichos-salinas-assets
         image: europe-southwest1-docker.pkg.dev/alchify/alchify/alchify-backend:multitenant-runtime-20260824-234104
         livenessProbe:
           failureThreshold: 3

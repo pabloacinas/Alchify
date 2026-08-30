@@ -122,7 +122,7 @@ def test_api_crud_es_atomico_idempotente_y_con_aviso_fallido(client, db_session,
     )
     assert modificada.status_code == 200, modificada.text
     assert modificada.json()["personas"] == 3
-    assert modificada.json()["codigo_confirmacion"] == detalle["codigo_confirmacion"]
+    assert modificada.json()["codigo_confirmacion"] != detalle["codigo_confirmacion"]
     assert modificada.json()["aviso_cliente"]["canal"] == "whatsapp"
     assert len(comprobantes) == 2
     assert comprobantes[-1][3:5] == (3, "+34 600 100 200")
@@ -140,11 +140,14 @@ def test_api_crud_es_atomico_idempotente_y_con_aviso_fallido(client, db_session,
 
 def test_asignacion_manual_permite_deficit_y_bloquea_solapes(client, db_session):
     fecha, hora = _fecha_hora_abierta()
+    hora_reserva = (
+        datetime.strptime(f"{fecha} {hora}", "%Y-%m-%d %H:%M") + timedelta(minutes=30)
+    ).strftime("%H:%M")
     creada = client.post(
         "/api/v1/reservas",
         json={
             "fecha": fecha,
-            "hora": hora,
+            "hora": hora_reserva,
             "personas": 6,
             "nombre": "Déficit permitido",
             "telefono": "+34 600 100 210",
@@ -162,12 +165,26 @@ def test_asignacion_manual_permite_deficit_y_bloquea_solapes(client, db_session)
 
     disponibilidad = client.get(
         "/api/v1/disponibilidad/mesas",
-        params={"fecha": fecha, "hora": hora, "ubicacion_id": "1"},
+        params={"fecha": fecha, "hora": hora_reserva, "ubicacion_id": "1"},
     )
     assert disponibilidad.status_code == 200, disponibilidad.text
     mesa = next(item for item in disponibilidad.json()["mesas"] if item["id"] == 1)
     assert mesa["disponible"] is False
+    assert mesa["ocupada_en_hora_consultada"] is True
     assert mesa["conflicto"]["reserva_id"] == detalle["id"]
+    assert mesa["conflicto"]["codigo_confirmacion"] == detalle["codigo_confirmacion"]
+
+    # El plano de mesas refleja únicamente la ocupación en el instante elegido.
+    # La validación de una nueva reserva completa se comprueba por separado.
+    disponibilidad_previa = client.get(
+        "/api/v1/disponibilidad/mesas",
+        params={"fecha": fecha, "hora": hora, "ubicacion_id": "1", "solo_instante": True},
+    )
+    assert disponibilidad_previa.status_code == 200, disponibilidad_previa.text
+    mesa_previa = next(item for item in disponibilidad_previa.json()["mesas"] if item["id"] == 1)
+    assert mesa_previa["disponible"] is True
+    assert mesa_previa["ocupada_en_hora_consultada"] is False
+    assert mesa_previa["conflicto"] is None
 
     solapada = client.post(
         "/api/v1/reservas",
@@ -232,6 +249,36 @@ def test_edicion_completa_y_finalizacion_liberan_mesas(client, db_session):
         select(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id)
     ).scalar_one()
     assert ocupacion.fin < fin
+
+
+def test_edicion_recalcula_fin_con_la_duracion_configurada(client):
+    from dataclasses import replace
+
+    config = get_restaurant_config()
+    configure_restaurant(replace(config, reservation_duration_minutes=180))
+    fecha, hora = _fecha_hora_abierta()
+    creada = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 2,
+            "nombre": "Duración",
+            "telefono": "+34 600 100 223",
+            "ubicacion_id": "1",
+        },
+    )
+    assert creada.status_code == 201, creada.text
+
+    editada = client.patch(
+        f"/api/v1/reservas/{creada.json()['id']}",
+        json={"nombre": "Duración editada"},
+    )
+
+    assert editada.status_code == 200, editada.text
+    inicio = datetime.fromisoformat(editada.json()["inicio"])
+    fin = datetime.fromisoformat(editada.json()["fin"])
+    assert fin - inicio == timedelta(hours=3)
 
 
 def test_consultar_agenda_finaliza_reservas_cuya_hora_ha_pasado(client, db_session):

@@ -86,7 +86,7 @@ def test_eventos_del_asistente_lectura_compartida_y_sin_codigo(client, db_sessio
     assert second_session.get("/api/v1/notificaciones/conteo").json() == {"no_leidas": 0}
 
 
-def test_operaciones_manual_no_alertan_y_cancelacion_es_idempotente(client, db_session):
+def test_operaciones_de_aplicacion_dejan_historial_sin_encolar_push(client, db_session):
     fecha, hora, _inicio = _future_open()
     manual = client.post(
         "/api/v1/reservas",
@@ -100,7 +100,23 @@ def test_operaciones_manual_no_alertan_y_cancelacion_es_idempotente(client, db_s
         },
     )
     assert manual.status_code == 201, manual.text
-    assert client.get("/api/v1/notificaciones/conteo").json()["no_leidas"] == 0
+    listing = client.get("/api/v1/notificaciones").json()["items"]
+    assert len(listing) == 1
+    assert listing[0]["tipo"] == "alta"
+    assert listing[0]["origen"] == "aplicacion"
+    assert db_session.scalar(select(func.count()).select_from(PushDelivery)) == 0
+
+    codigo_anterior = manual.json()["codigo_confirmacion"]
+    modificada = client.patch(
+        f"/api/v1/reservas/{manual.json()['id']}",
+        json={"nombre": "Camarero editado"},
+    )
+    assert modificada.status_code == 200, modificada.text
+    assert modificada.json()["codigo_confirmacion"] != codigo_anterior
+    historial = client.get("/api/v1/notificaciones").json()["items"]
+    assert historial[0]["tipo"] == "modificacion"
+    assert historial[0]["origen"] == "aplicacion"
+    assert db_session.scalar(select(func.count()).select_from(PushDelivery)) == 0
 
     assistant = PostgresRepository().crear_reserva_confirmada(
         _inicio + timedelta(hours=3), 2, "Asistente", "+34 600 200 011", "1", origen="voz"
@@ -108,7 +124,7 @@ def test_operaciones_manual_no_alertan_y_cancelacion_es_idempotente(client, db_s
     repository = PostgresRepository()
     assert repository.cancelar_reserva(assistant["reserva_id"], origen="voz") == "cancelada"
     assert repository.cancelar_reserva(assistant["reserva_id"], origen="voz") == "ya_cancelada"
-    assert db_session.scalar(select(func.count()).select_from(NotificationEvent)) == 2
+    assert db_session.scalar(select(func.count()).select_from(NotificationEvent)) == 4
 
 
 def test_dispatch_reintenta_y_desactiva_destino_invalido(client, db_session, monkeypatch):

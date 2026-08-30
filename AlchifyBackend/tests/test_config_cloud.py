@@ -28,6 +28,20 @@ def test_construye_database_url_para_socket_cloud_sql(monkeypatch):
     assert "host=%2Fcloudsql%2Fproject%3Aeurope-southwest1%3Ainstance" in url
 
 
+def test_duracion_historica_en_horas_se_convierte_a_minutos(monkeypatch):
+    monkeypatch.delenv("RESERVATION_DURATION_MINUTES", raising=False)
+    monkeypatch.setenv("RESERVATION_DURATION_HOURS", "3")
+
+    assert config_module._reservation_duration_override_minutes() == 180
+
+
+def test_duracion_en_minutos_tiene_precedencia(monkeypatch):
+    monkeypatch.setenv("RESERVATION_DURATION_MINUTES", "150")
+    monkeypatch.setenv("RESERVATION_DURATION_HOURS", "3")
+
+    assert config_module._reservation_duration_override_minutes() == 150
+
+
 def test_produccion_permite_desactivar_firmas_twilio_expresamente(monkeypatch):
     monkeypatch.setattr(Config, "APP_ENV", "production")
     monkeypatch.setattr(Config, "DATABASE_URL", "postgresql+psycopg://configured")

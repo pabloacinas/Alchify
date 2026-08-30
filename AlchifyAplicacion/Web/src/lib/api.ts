@@ -193,10 +193,17 @@ export const api = {
   deleteTable(id: number) {
     return request<void>(`/api/v1/mesas/${id}`, { method: 'DELETE' });
   },
-  tableAvailability(fecha: string, hora: string, ubicacionId: string, excludeId?: number) {
+  tableAvailability(fecha: string, hora: string, ubicacionId: string, excludeId?: number, soloInstante = false) {
     const params = new URLSearchParams({ fecha, hora, ubicacion_id: ubicacionId });
     if (excludeId) params.set('exclude_reserva_id', String(excludeId));
-    return request<{ mesas: TableAvailability[] }>(`/api/v1/disponibilidad/mesas?${params}`);
+    if (soloInstante) params.set('solo_instante', 'true');
+    return request<{
+      inicio: string;
+      fin: string;
+      fecha_local: string;
+      hora_local: string;
+      mesas: TableAvailability[];
+    }>(`/api/v1/disponibilidad/mesas?${params}`);
   },
   notifications() { return request<{ items: NotificationItem[]; next_cursor: string | null }>('/api/v1/notificaciones'); },
   unreadCount() { return request<{ no_leidas: number }>('/api/v1/notificaciones/conteo'); },

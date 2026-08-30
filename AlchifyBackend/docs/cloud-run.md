@@ -166,7 +166,10 @@ WHATSAPP_DEFAULT_COUNTRY_CODE=+34
 RESTAURANT_NAME=Alchi Burger
 ASSISTANT_NAME=Alchi
 RESTAURANT_CONTACT_EMAIL=admin@alchify.co
+# Sobrescribe la duración base de PostgreSQL para esta revisión del servicio.
 RESERVATION_DURATION_HOURS=1
+# Alternativa equivalente y más precisa:
+# RESERVATION_DURATION_MINUTES=60
 MAX_PARTY_SIZE=40
 
 AUTH_ACCESS_MINUTES=15

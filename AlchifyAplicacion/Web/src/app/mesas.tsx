@@ -9,6 +9,7 @@ import { CalloutBanner, PrimaryButton, ScreenState, SegmentedControl } from '@/c
 import { ApiError, api } from '@/lib/api';
 import {
   addDays,
+  formatStartEnd,
   friendlyDate,
   isReservationTimeInPast,
   localIsoDate,
@@ -43,10 +44,18 @@ export default function TablesScreen() {
 
   useEffect(() => {
     if (!schedule) return;
-    let nextDate = date;
-    if (isScheduleClosedDay(schedule, nextDate)) nextDate = nextOpenDate(nextDate, schedule);
-    const slots = scheduleSlots(schedule, nextDate);
-    setMoment({ date: nextDate, time: slots.find((slot) => !isReservationTimeInPast(nextDate, slot)) || slots[0] || '' });
+    const timer = setTimeout(() => {
+      setMoment((current) => {
+        let nextDate = current.date;
+        if (isScheduleClosedDay(schedule, nextDate)) nextDate = nextOpenDate(nextDate, schedule);
+        const slots = scheduleSlots(schedule, nextDate);
+        const nextTime = slots.find((slot) => !isReservationTimeInPast(nextDate, slot)) || slots[0] || '';
+        return current.date === nextDate && current.time === nextTime
+          ? current
+          : { date: nextDate, time: nextTime };
+      });
+    }, 0);
+    return () => clearTimeout(timer);
   }, [schedule]);
 
   useEffect(() => {
@@ -70,7 +79,7 @@ export default function TablesScreen() {
     setLoading(true);
     setError('');
     try {
-      const result = await api.tableAvailability(date, time, locationId);
+      const result = await api.tableAvailability(date, time, locationId, undefined, true);
       setTables(result.mesas);
       const availableIds = new Set(result.mesas.filter((table) => table.disponible).map((table) => table.id));
       setSelectedIds((current) => current.filter((id) => availableIds.has(id)));
@@ -262,7 +271,7 @@ export default function TablesScreen() {
       ) : (
         <View style={styles.hintRow}>
           <MaterialCommunityIcons name="gesture-tap" size={18} color={colors.primary} />
-          <Text style={styles.hintText}>Selecciona una o varias mesas libres. Las ocupadas abren su reserva.</Text>
+          <Text style={styles.hintText}>Selecciona mesas disponibles. Las ocupadas abren el detalle de su reserva.</Text>
         </View>
       )}
 
@@ -281,24 +290,37 @@ export default function TablesScreen() {
           <View style={styles.roomHeader}>
             <View>
               <Text style={styles.roomTitle}>{locations.find((location) => location.id === locationId)?.nombre || 'Sala'}</Text>
-              <Text style={styles.roomSubtitle}>{time} · {friendlyDate(date)}</Text>
+              <Text style={styles.roomSubtitle}>Estado a las {time} · {friendlyDate(date)}</Text>
             </View>
             <View style={styles.legend}>
-              <Legend color={colors.success} label="Libre" />
-              <Legend color={colors.danger} label="Ocupada" />
+              <Legend color={colors.success} label="Disponible" />
+              <Legend color={colors.danger} label="Ocupada ahora" />
               <Legend color={colors.primary} label="Elegida" />
             </View>
           </View>
           <View style={styles.tablesGrid}>
             {tables.map((table) => {
               const selected = selectedIds.includes(table.id);
+              const status = selected
+                ? 'selected'
+                : !table.activa
+                  ? 'unavailable'
+                  : table.disponible
+                    ? 'free'
+                    : 'occupied';
               return (
                 <TableTile
                   key={table.id}
                   id={table.id}
                   capacity={table.capacidad}
-                  status={selected ? 'selected' : table.disponible ? 'free' : 'occupied'}
-                  detail={table.conflicto ? `Reserva #${table.conflicto.reserva_id}` : undefined}
+                  status={status}
+                  reservation={table.conflicto
+                    ? {
+                        time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined, schedule?.timezone),
+                        name: table.conflicto.nombre,
+                        code: table.conflicto.codigo_confirmacion,
+                      }
+                    : undefined}
                   onPress={() => toggleTable(table)}
                 />
               );

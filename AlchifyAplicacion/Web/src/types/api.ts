@@ -41,6 +41,7 @@ export type ReservationInput = {
 
 export type TableAvailability = Table & {
   disponible: boolean;
+  ocupada_en_hora_consultada: boolean;
   conflicto: null | {
     reserva_id: number;
     nombre: string;
@@ -48,6 +49,7 @@ export type TableAvailability = Table & {
     inicio: string;
     fin: string;
     personas: number;
+    codigo_confirmacion: string;
   };
 };
 
@@ -55,7 +57,7 @@ export type NotificationItem = {
   id: number;
   reserva_id: number | null;
   tipo: 'alta' | 'modificacion' | 'cancelacion';
-  origen: 'voz' | 'asistente_textual' | 'whatsapp';
+  origen: 'aplicacion' | 'voz' | 'asistente_textual' | 'whatsapp';
   datos: Record<string, unknown>;
   creada_en: string;
   leida: boolean;

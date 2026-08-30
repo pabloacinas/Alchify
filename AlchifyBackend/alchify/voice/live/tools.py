@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from google.genai import types
 
 from alchify.config import Config
+from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import (
     normalizar_ubicacion,
@@ -338,9 +339,11 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             
             if resultado.get("ok"):
                 codigo = resultado.get("codigo_confirmacion") or codigo
-                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
-                msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "estado": "confirmada", "comprobante": {"estado": "programado", "canal": msg_envio}, "canal": msg_envio, "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
+                response = {"exito": True, "estado": "confirmada", "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
+                msg_envio = canal_para_cliente()
+                if msg_envio:
+                    response.update(comprobante={"estado": "programado", "canal": msg_envio}, canal=msg_envio)
+                return response
             else:
                 reason = resultado.get("reason", "Error")
                 if reason == "sin_disponibilidad":
@@ -394,9 +397,11 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             
             resultado_cancelacion = db.cancelar_reserva(reserva_id, origen="voz")
             if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
-                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
-                msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "estado": "cancelada", "comprobante": {"estado": "programado", "canal": msg_envio}, "canal": msg_envio, "reserva_id": reserva_id}
+                response = {"exito": True, "estado": "cancelada", "reserva_id": reserva_id}
+                msg_envio = canal_para_cliente()
+                if msg_envio:
+                    response.update(comprobante={"estado": "programado", "canal": msg_envio}, canal=msg_envio)
+                return response
             if resultado_cancelacion == "ya_cancelada":
                 return {"exito": False, "mensaje": "La reserva ya constaba como cancelada."}
             return {"exito": False, "mensaje": "No se pudo completar la cancelación en el sistema."}
@@ -448,9 +453,11 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             else:
                 exito_mod = False
             if exito_mod:
-                es_wa = getattr(Config, "MESSAGE_MODEL", "whatsapp").lower() == "whatsapp"
-                msg_envio = "WhatsApp" if es_wa else "SMS"
-                return {"exito": True, "estado": "modificada", "comprobante": {"estado": "programado", "canal": msg_envio}, "canal": msg_envio, "nuevo_codigo": nuevo_codigo, "reserva_id": reserva_id}
+                response = {"exito": True, "estado": "modificada", "nuevo_codigo": nuevo_codigo, "reserva_id": reserva_id}
+                msg_envio = canal_para_cliente()
+                if msg_envio:
+                    response.update(comprobante={"estado": "programado", "canal": msg_envio}, canal=msg_envio)
+                return response
             return {"exito": False, "mensaje": "Error al procesar la modificación en el sistema."}
         except Exception as e:
             return {"error": str(e)}

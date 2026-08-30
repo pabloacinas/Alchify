@@ -36,6 +36,10 @@ def consultar_disponibilidad_mesas(
     hora: str = Query(description="Hora local HH:MM"),
     ubicacion_id: str = Query(),
     exclude_reserva_id: int | None = Query(default=None, ge=1),
+    solo_instante: bool = Query(
+        default=False,
+        description="Si es true, muestra la ocupación exacta en la hora indicada sin proyectar la duración de una nueva reserva.",
+    ),
     _context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> dict:
@@ -44,4 +48,5 @@ def consultar_disponibilidad_mesas(
         hora=hora,
         ubicacion_id=ubicacion_id,
         exclude_reserva_id=exclude_reserva_id,
+        solo_instante=solo_instante,
     )

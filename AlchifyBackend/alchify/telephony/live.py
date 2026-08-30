@@ -130,7 +130,6 @@ class ControladorTelefoniaLive:
         )
         
         system_instruction = crear_system_prompt(carta_md, horario_md)
-        es_whatsapp = Config.MESSAGE_MODEL.lower() == "whatsapp"
         _bloque_telefono = (
             f"TELÉFONO DEL LLAMANTE (dato real del sistema telefónico): El cliente está llamando desde el número {_telefono_llamante}. "
             f"ÚSALO AUTOMÁTICAMENTE para la reserva sin preguntarle por su teléfono. Sin embargo, en el paso final de confirmación, DEBES recitar este número en voz alta para que el cliente lo verifique. Este dato es exclusivamente un NÚMERO DE TELÉFONO: nunca lo llames DNI, documento, identificación ni número de identidad."
@@ -167,7 +166,7 @@ Flujo seguro de reservas:
 - Solo ante una aceptación clara usa confirmar_reserva, confirmar_modificacion o confirmar_cancelacion con el proposal_id recibido. Una pregunta sobre carta, horario o zona no es una corrección: respóndela y conserva la propuesta. Ante una corrección real de los datos, prepara una propuesta nueva.
 - Si el cliente dice claramente que ya no quiere continuar la gestión, usa abandonar_gestion_reserva. No la uses ante silencio, ruido o una petición de repetición.
 - Las herramientas devuelven hechos y estados, no frases obligatorias: decide tú una respuesta corta y fiel a esos datos.
-- Una operación solo terminó si la herramienta confirmar correspondiente devuelve exito=true. En ese caso indica únicamente que el comprobante quedó programado por el canal devuelto y despídete.
+- Una operación solo terminó si la herramienta confirmar correspondiente devuelve exito=true. Si devuelve `comprobante` y `canal`, indica únicamente que el comprobante quedó programado por ese canal y despídete. Si no devuelve esos campos, confirma únicamente que la operación se completó y despídete, sin mencionar mensajes ni resguardos.
 - Nunca llames teléfono a un DNI o documento. No afirmes que un mensaje fue entregado, solo que quedó programado.
 {_bloque_transferencia}
 {recordatorio_estilo_live()}

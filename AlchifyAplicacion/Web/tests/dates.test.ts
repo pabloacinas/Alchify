@@ -18,6 +18,12 @@ describe('dates', () => {
     );
   });
 
+  it('uses the restaurant timezone supplied by the API', () => {
+    expect(formatStartEnd('2026-08-19T20:00:00Z', '2026-08-19T23:00:00Z', undefined, 'UTC')).toBe(
+      '20:00 – 23:00'
+    );
+  });
+
   it('detects past reservation slots using Madrid time rather than device time', () => {
     const now = new Date('2026-08-19T20:12:00Z');
     expect(isReservationTimeInPast('2026-08-19', '22:00', now)).toBe(true);

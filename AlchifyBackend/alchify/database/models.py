@@ -286,7 +286,7 @@ class NotificationEvent(Base):
 
     __table_args__ = (
         CheckConstraint("event_type IN ('alta', 'modificacion', 'cancelacion')", name="notification_events_type_check"),
-        CheckConstraint("origin IN ('voz', 'asistente_textual', 'whatsapp')", name="notification_events_origin_check"),
+        CheckConstraint("origin IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')", name="notification_events_origin_check"),
         ForeignKeyConstraint(
             ["restaurant_id", "reservation_id"],
             ["reservas.restaurant_id", "reservas.id"],

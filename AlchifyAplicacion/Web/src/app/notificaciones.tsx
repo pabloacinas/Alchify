@@ -8,7 +8,7 @@ import { CalloutBanner, PrimaryButton, ScreenState, SectionCard } from '@/compon
 import { ApiError, api } from '@/lib/api';
 import { formatPhone, timeAgo } from '@/lib/dates';
 import { enablePush } from '@/lib/push';
-import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
+import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 import type { NotificationItem } from '@/types/api';
 
 export default function NotificationsScreen() {
@@ -91,7 +91,7 @@ export default function NotificationsScreen() {
   return (
     <AppShell
       title="Avisos"
-      subtitle="Actividad y reservas gestionadas por Alchify"
+      subtitle="Historial de cambios en las reservas"
       unread={unreadCount}
       headerRight={
         unreadCount > 0 ? (
@@ -123,7 +123,7 @@ export default function NotificationsScreen() {
             </Text>
             <Text style={styles.pushSubtitle}>
               {pushEnabled
-                ? 'Recibirás avisos inmediatos en este dispositivo con cada cambio en las reservas.'
+                ? 'Recibirás avisos inmediatos en este dispositivo con cada cambio gestionado por Alchify.'
                 : 'Recibe avisos aunque la app esté cerrada cuando haya nuevas reservas o cancelaciones.'}
             </Text>
           </View>
@@ -172,7 +172,7 @@ export default function NotificationsScreen() {
       ) : items.length === 0 ? (
         <ScreenState
           title="Todo al día"
-          message="Las nuevas reservas y cancelaciones realizadas por el asistente Alchify aparecerán aquí."
+          message="Las altas, modificaciones y cancelaciones de reservas aparecerán aquí."
           icon="check-circle-outline"
         />
       ) : (
@@ -235,6 +235,7 @@ function NotificationItemRow({
   const tablesDisplay = Array.isArray(data.mesa_ids) && data.mesa_ids.length > 0
     ? data.mesa_ids.map((id: number) => `M${id}`).join(' + ')
     : 'Asignación automática';
+  const originLabel = item.origen === 'aplicacion' ? 'Aplicación' : 'Alchify';
 
   return (
     <Pressable
@@ -265,6 +266,8 @@ function NotificationItemRow({
         <Text style={styles.notifGuestName} numberOfLines={1}>
           {String(data.nombre || 'Reserva')}
         </Text>
+
+        <Text style={styles.notifOrigin}>{originLabel}</Text>
 
         <View style={styles.notifMetaRow}>
           <Text style={styles.notifMetaText}>
@@ -434,6 +437,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.ink,
+  },
+  notifOrigin: {
+    fontFamily: typography.fontFamily,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.muted,
   },
   notifMetaRow: {
     flexDirection: 'row',

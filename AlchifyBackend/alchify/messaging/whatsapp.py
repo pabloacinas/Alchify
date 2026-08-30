@@ -48,10 +48,10 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
 
 def _construir_mensaje_cancelada(nombre=None):
     nombre_limpio = _quitar_acentos(nombre)
-    destinatario = f", {nombre_limpio}" if nombre_limpio else ""
+    restaurante = get_restaurant_config().name
     return (
-        f"🚫 Reserva cancelada{destinatario}. Si cambias de opinión, llámanos para hacer "
-        "una nueva reserva. ¡Hasta pronto!"
+        f"Hola {nombre_limpio}. Te confirmamos que tu reserva en {restaurante} ha sido "
+        "cancelada. Si deseas realizar una nueva reserva, llámanos. Gracias."
     )
 
 
@@ -109,13 +109,15 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
     # En Twilio Sandbox no se soportan Content Templates; en dicho modo enviamos el texto directo
     if content_sid and not es_sandbox:
         nombre_limpio = _quitar_acentos(nombre)
+        restaurante = get_restaurant_config().name
         variables = json.dumps({
             "1": str(nombre_limpio),
-            "2": str(fecha),
-            "3": str(hora),
-            "4": str(personas),
-            "5": str(codigo_confirmacion),
-            "6": str(ubicacion),
+            "2": str(restaurante),
+            "3": str(fecha),
+            "4": str(hora),
+            "5": str(personas),
+            "6": str(codigo_confirmacion),
+            "7": str(ubicacion),
         })
         envio = (destino, None, content_sid, variables)
     else:
@@ -144,7 +146,10 @@ def enviar_cancelacion_async(telefono, nombre=None):
     # Fuera del Sandbox, la plantilla aprobada permite enviar la cancelación
     # también cuando no hay una ventana de conversación de 24 horas abierta.
     if content_sid and not es_sandbox:
-        variables = json.dumps({"1": str(_quitar_acentos(nombre))})
+        variables = json.dumps({
+            "1": str(_quitar_acentos(nombre)),
+            "2": str(get_restaurant_config().name),
+        })
         return _enviar(destino, None, content_sid, variables)
 
     return _enviar(destino, _construir_mensaje_cancelada(nombre))
