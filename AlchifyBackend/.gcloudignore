@@ -21,7 +21,7 @@ Logs/
 # Material de desarrollo que no participa en la imagen de producción.
 tests/
 docs/
-database/
+/database/
 Recursos/
 node_modules/
 package.json
