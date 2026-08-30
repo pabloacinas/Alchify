@@ -18,7 +18,13 @@ from alchify.core.prompts import crear_system_prompt
 from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
 from alchify.reservations.service import ServicioReservasReal
-from alchify.reservations.validators import normalizar_ubicacion, validar_fecha_hora_live, validar_personas
+from alchify.reservations.validators import (
+    normalizar_ubicacion,
+    validar_fecha_hora_live,
+    validar_fecha_live,
+    validar_nombre_titular,
+    validar_personas,
+)
 from alchify.restaurant.runtime import get_restaurant_config
 
 
@@ -39,16 +45,17 @@ INTERPRETATION_SCHEMA = {
     "properties": {
         "intent": {
             "type": "string",
-            "enum": ["faq", "consult", "modify", "cancel", "confirm", "reject", "reset", "unknown"],
+            "enum": ["faq", "consult", "create", "modify", "cancel", "confirm", "reject", "reset", "unknown"],
         },
         "reservation_code": {"type": ["string", "null"]},
+        "name": {"type": ["string", "null"]},
         "date": {"type": ["string", "null"]},
         "time": {"type": ["string", "null"]},
         "people": {"type": ["integer", "null"]},
         "location": {"type": ["string", "null"]},
         "answer": {"type": ["string", "null"], "maxLength": 700},
     },
-    "required": ["intent", "reservation_code", "date", "time", "people", "location", "answer"],
+    "required": ["intent", "reservation_code", "name", "date", "time", "people", "location", "answer"],
     "additionalProperties": False,
 }
 
@@ -57,6 +64,7 @@ def _interpretation_empty() -> dict:
     return {
         "intent": "unknown",
         "reservation_code": None,
+        "name": None,
         "date": None,
         "time": None,
         "people": None,
@@ -122,6 +130,11 @@ def _negative(texto: str) -> bool:
     return normalized in {"no", "cancelar", "cancela", "olvidalo", "olvídalo", "atrás", "atras"}
 
 
+def _greeting(texto: str) -> bool:
+    normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
+    return normalized in {"hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"}
+
+
 def _get_vertex_client():
     global _vertex_client
     if _vertex_client is None:
@@ -150,10 +163,12 @@ class WhatsAppChatbotService:
             )
         instruction = f"""
 Eres el intérprete del chatbot de WhatsApp de {restaurant.name}.
-No puedes crear reservas ni cambiar nombre o teléfono. Clasifica la petición y extrae únicamente
-fecha ISO YYYY-MM-DD, hora HH:MM, personas, ubicación y código. Para preguntas sobre el local,
-responde de forma breve usando exclusivamente el contexto anterior. No afirmes que una reserva
-se ha modificado o cancelado: el backend lo hará tras una confirmación independiente.
+Puedes interpretar solicitudes para crear reservas, pero nunca cambiar el nombre o el teléfono de
+una reserva existente. Clasifica la petición y extrae únicamente el nombre que el cliente indique
+explícitamente, fecha ISO YYYY-MM-DD, hora HH:MM, personas, ubicación y código. Nunca extraigas ni
+propongas un teléfono: el backend usa de forma segura el número remitente. Para preguntas sobre el
+local, responde de forma breve usando exclusivamente el contexto anterior. No afirmes que una
+reserva se ha creado, modificado o cancelado: el backend lo hará tras una confirmación independiente.
 Estado técnico actual: {json.dumps(state, ensure_ascii=False, default=str)}
 Historial reciente: {json.dumps(history[-MAX_HISTORY_ITEMS:], ensure_ascii=False)}
 Mensaje del cliente: {body}
@@ -305,6 +320,101 @@ Mensaje del cliente: {body}
         )
 
     @staticmethod
+    def _validation_message(value) -> str:
+        return str(value).removeprefix("Error: ")
+
+    def _prepare_create(self, interpretation: dict, state: dict) -> str:
+        data = dict(state.get("data") or {}) if state.get("mode") == "collect_create" else {}
+        field_map = {
+            "name": "nombre",
+            "date": "fecha",
+            "time": "hora",
+            "people": "personas",
+            "location": "ubicacion",
+        }
+        for source, target in field_map.items():
+            value = interpretation.get(source)
+            if value is not None and str(value).strip():
+                data[target] = value
+
+        locations = list(get_restaurant_config().locations)
+        if "ubicacion" not in data and len(locations) == 1:
+            data["ubicacion"] = locations[0]["id"]
+
+        state.clear()
+        state.update({"mode": "collect_create", "data": data})
+
+        fecha = str(data.get("fecha") or "").strip()
+        if not fecha:
+            return "¿Para qué fecha quieres hacer la reserva?"
+        ok_date, date_or_error = validar_fecha_live(fecha)
+        if not ok_date:
+            return self._validation_message(date_or_error)
+
+        hora = str(data.get("hora") or "").strip()
+        if not hora:
+            return "¿A qué hora quieres reservar?"
+        ok_datetime, time_or_error = validar_fecha_hora_live(fecha, hora)
+        if not ok_datetime:
+            return self._validation_message(time_or_error)
+        validated_time = str(time_or_error)
+        data["hora"] = validated_time
+
+        if data.get("personas") is None:
+            return "¿Para cuántas personas será la reserva?"
+        ok_people, people_or_error = validar_personas(data.get("personas"))
+        if not ok_people:
+            return str(people_or_error)
+        people = people_or_error
+        data["personas"] = people
+
+        ok_name, name = validar_nombre_titular(data.get("nombre"))
+        if not ok_name:
+            return "¿A nombre de quién hago la reserva?"
+        data["nombre"] = name
+
+        if not data.get("ubicacion"):
+            options = ", ".join(item["nombre"] for item in locations)
+            return f"¿En qué ubicación quieres reservar? Puedes elegir: {options}."
+        location = normalizar_ubicacion(data.get("ubicacion"))
+        if not location:
+            options = ", ".join(item["nombre"] for item in locations)
+            return f"Esa ubicación no existe. Puedes elegir: {options}."
+        data["ubicacion"] = location["id"]
+
+        tables = self.reservations.encontrar_combinacion_mesas_disponibles(
+            fecha,
+            validated_time,
+            people,
+            ubicacion_id=location["id"],
+        )
+        if not tables:
+            alternatives = self.reservations.buscar_huecos_alternativos(
+                fecha, validated_time, people, ubicacion_id=location["id"]
+            )
+            suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
+            return f"No hay disponibilidad para esa reserva.{suffix} Puedes indicarme otra hora o fecha."
+
+        proposal = {
+            "nombre": name,
+            "fecha": fecha,
+            "hora": validated_time,
+            "personas": people,
+            "ubicacion_id": location["id"],
+            "ubicacion": location["nombre"],
+        }
+        state.clear()
+        state.update({
+            "mode": "confirm_create",
+            "proposal": proposal,
+            "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
+        })
+        return (
+            f"Voy a crear una reserva a nombre de {name} para el {fecha} a las {validated_time}, "
+            f"{people} personas en {location['nombre']}. ¿Confirmas?"
+        )
+
+    @staticmethod
     def _proposal_expired(state: dict) -> bool:
         try:
             return datetime.fromisoformat(state["proposal_expires_at"]) <= datetime.now(timezone.utc)
@@ -313,15 +423,66 @@ Mensaje del cliente: {body}
 
     def _confirm_pending(self, state: dict, phone: str) -> str:
         if self._proposal_expired(state):
+            mode = state.get("mode")
             state.clear()
+            if mode == "confirm_create":
+                return "La propuesta de reserva ha caducado. Indícame de nuevo los datos para reservar."
             return "La propuesta ha caducado. Indícame de nuevo qué quieres cambiar."
+
+        mode = state.get("mode")
+        if mode == "confirm_create":
+            proposal = dict(state.get("proposal") or {})
+            ok_name, name = validar_nombre_titular(proposal.get("nombre"))
+            ok_people, people = validar_personas(proposal.get("personas"))
+            ok_datetime, validated_time = validar_fecha_hora_live(
+                proposal.get("fecha"), proposal.get("hora")
+            )
+            location = normalizar_ubicacion(proposal.get("ubicacion_id"))
+            if not (ok_name and ok_people and ok_datetime and location):
+                state.clear()
+                return "Los datos de la propuesta ya no son válidos. Indícame de nuevo los datos para reservar."
+
+            result = self.reservations.crear_reserva_confirmada(
+                proposal["fecha"],
+                validated_time,
+                people,
+                name,
+                _normalizar_telefono(phone),
+                ubicacion_id=location["id"],
+                origen="whatsapp",
+            )
+            if result.get("ok"):
+                state.clear()
+                return (
+                    f"Tu reserva está confirmada a nombre de {name}.\n"
+                    f"Fecha: {result.get('fecha', proposal['fecha'])}\n"
+                    f"Hora: {result.get('hora', validated_time)}\n"
+                    f"Número de personas: {result.get('personas', people)}\n"
+                    f"Ubicación: {location['nombre']}\n"
+                    f"Código de reserva: {result['codigo_confirmacion']}"
+                )
+            if result.get("reason") == "sin_disponibilidad":
+                alternatives = list(result.get("alternativas") or [])
+                data = {
+                    "nombre": name,
+                    "fecha": proposal["fecha"],
+                    "hora": validated_time,
+                    "personas": people,
+                    "ubicacion": location["id"],
+                }
+                state.clear()
+                state.update({"mode": "collect_create", "data": data})
+                suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
+                return f"La disponibilidad acaba de cambiar y no he creado la reserva.{suffix} Indícame otra hora o fecha."
+            state.clear()
+            return "No he podido crear la reserva. No se ha realizado ningún cargo ni reserva; inténtalo de nuevo o llámanos."
+
         reservations = self._owned_reservations(phone)
         reservation = self._select_owned(reservations, None, state.get("reservation_id"))
         if not reservation:
             state.clear()
             return "La reserva ya no está disponible o ha cambiado. Consulta de nuevo antes de continuar."
 
-        mode = state.get("mode")
         if mode == "confirm_cancel":
             result = self.reservations.cancelar_reserva(
                 reservation["id"], origen="whatsapp", version_esperada=state.get("reservation_version")
@@ -373,40 +534,67 @@ Mensaje del cliente: {body}
             return "No he podido cancelar la reserva. Llámanos para que podamos ayudarte.", "fast_cancel"
 
         mode = state.get("mode", "idle")
-        if mode in {"confirm_modify", "confirm_cancel"}:
+        if mode == "idle" and _greeting(body):
+            return (
+                "¡Hola! Puedo ayudarte a crear, consultar, modificar o cancelar una reserva, "
+                "y también responder preguntas sobre el local. ¿Qué necesitas?"
+            ), "greeting"
+        if mode == "collect_create" and _negative(body):
+            state.clear()
+            return "De acuerdo, no crearé ninguna reserva.", "reject"
+        if mode in {"confirm_create", "confirm_modify", "confirm_cancel"}:
             if _affirmative(body):
                 return self._confirm_pending(state, phone), "confirm"
             if _negative(body):
                 state.clear()
+                if mode == "confirm_create":
+                    return "De acuerdo, no crearé ninguna reserva.", "reject"
                 return "De acuerdo, no haré ningún cambio en tu reserva.", "reject"
 
         interpretation = self._interpreter(body, state, history)
         intent = str(interpretation.get("intent") or "unknown")
         code = str(interpretation.get("reservation_code") or _codigo_en(body) or "").upper() or None
 
-        if mode in {"confirm_modify", "confirm_cancel"}:
+        if mode == "collect_create" and intent in {"reject", "cancel"}:
+            state.clear()
+            return "De acuerdo, no crearé ninguna reserva.", "reject"
+
+        if mode in {"confirm_create", "confirm_modify", "confirm_cancel"}:
             if intent == "confirm":
                 return self._confirm_pending(state, phone), intent
             if intent == "reject":
                 state.clear()
+                if mode == "confirm_create":
+                    return "De acuerdo, no crearé ninguna reserva.", intent
                 return "De acuerdo, no haré ningún cambio en tu reserva.", intent
+            if mode == "confirm_create" and intent == "cancel":
+                state.clear()
+                return "De acuerdo, no crearé ninguna reserva.", "reject"
 
         if intent == "reset":
             state.clear()
-            return "De acuerdo. ¿Quieres consultar, modificar o cancelar una reserva, o preguntar algo del local?", intent
+            return "De acuerdo. ¿Quieres crear, consultar, modificar o cancelar una reserva, o preguntar algo del local?", intent
         if intent == "faq":
             answer = str(interpretation.get("answer") or "No dispongo de esa información.").strip()
             return answer[:MAX_RESPONSE_LENGTH], intent
 
         if mode.startswith("select_"):
             intent = mode.removeprefix("select_")
+        elif mode == "collect_create" and intent not in {"faq", "reset"}:
+            intent = "create"
         elif mode == "collect_modify" and intent not in {"faq", "reset"}:
             intent = "modify"
+
+        if intent == "create":
+            return self._prepare_create(interpretation, state), intent
 
         reservations = self._owned_reservations(phone)
         if not reservations:
             state.clear()
-            return "No encuentro ninguna reserva activa asociada a este número. Para hacer una nueva, llámanos.", intent
+            if intent == "consult":
+                return "No encuentro ninguna reserva activa asociada a este número. Si quieres, puedo ayudarte a crear una.", intent
+            if intent in {"modify", "cancel"}:
+                return "No encuentro ninguna reserva activa asociada a este número. Si quieres, puedo ayudarte a crear una.", intent
 
         if intent == "consult":
             state.clear()
@@ -416,7 +604,7 @@ Mensaje del cliente: {body}
 
         if intent not in {"modify", "cancel"}:
             return (
-                "Puedo informarte sobre el local y ayudarte a consultar, modificar o cancelar una reserva. "
+                "Puedo informarte sobre el local y ayudarte a crear, consultar, modificar o cancelar una reserva. "
                 "¿Qué necesitas?"
             ), "unknown"
 
