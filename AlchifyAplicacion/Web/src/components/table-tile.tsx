@@ -11,16 +11,17 @@ type ReservationDetail = {
 };
 
 function widthForCapacity(capacity: number) {
-  if (capacity <= 2) return 96;
   if (capacity <= 4) return 126;
   if (capacity <= 6) return 158;
   return 186;
 }
 
-// Manual assignment used to shrink the same table cards via `compact`,
-// which caused four-seat tables to truncate their name (e.g. "Me…").
-// Keep the prop for backwards compatibility, but use the exact same sizing
-// as the main Mesas view so both screens remain visually consistent.
+function compactTimeInterval(value: string) {
+  return value.replace(/\s*–\s*/g, '–');
+}
+
+// Manual assignment uses the same sizing as the main Mesas view so table
+// names remain readable in both screens.
 function compactWidthForCapacity(capacity: number) {
   return widthForCapacity(capacity);
 }
@@ -92,7 +93,7 @@ export function TableTile({
             </Text>
           </View>
           <Text style={styles.reservationMeta} numberOfLines={1}>
-            #{reservation.code} · {reservation.time}
+            {reservation.code} · {compactTimeInterval(reservation.time)}
           </Text>
         </>
       ) : (
