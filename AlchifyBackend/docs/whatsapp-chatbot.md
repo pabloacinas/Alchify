@@ -19,6 +19,7 @@ Antes de activarlo:
 WHATSAPP_ENABLED=true
 WHATSAPP_CHATBOT_ENABLED=true
 GEMINI_WHATSAPP_MODEL=gemini-2.5-flash-lite
+GEMINI_WHATSAPP_LOCATION=europe-southwest1
 # Opcional mientras se prepara el template alternativo:
 TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT=HX...
 ```

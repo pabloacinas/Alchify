@@ -91,7 +91,7 @@ def _get_vertex_client():
         _vertex_client = genai.Client(
             vertexai=True,
             project=Config.GCP_PROJECT_ID,
-            location=Config.GEMINI_TEXT_LOCATION,
+            location=Config.GEMINI_WHATSAPP_LOCATION,
             http_options=HttpOptions(api_version="v1", timeout=8000),
         )
     return _vertex_client

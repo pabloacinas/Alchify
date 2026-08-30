@@ -113,6 +113,9 @@ class Config:
     GCP_LOCATION = _setting("GCP_LOCATION", "europe-southwest1")
     GEMINI_TEXT_LOCATION = _setting("GEMINI_TEXT_LOCATION", DEFAULT_GEMINI_TEXT_LOCATION)
     GEMINI_LIVE_LOCATION = _setting("GEMINI_LIVE_LOCATION", GCP_LOCATION)
+    # Gemini 2.5 Flash-Lite no se sirve desde la ubicación multirregional `eu`;
+    # por defecto usa la región europea de Cloud Run.
+    GEMINI_WHATSAPP_LOCATION = _setting("GEMINI_WHATSAPP_LOCATION", "europe-southwest1")
     GEMINI_TEXT_MODEL = _setting("GEMINI_TEXT_MODEL", DEFAULT_GEMINI_TEXT_MODEL)
     GEMINI_WHATSAPP_MODEL = _setting("GEMINI_WHATSAPP_MODEL", "gemini-2.5-flash-lite")
     GEMINI_LIVE_MODEL = _setting(

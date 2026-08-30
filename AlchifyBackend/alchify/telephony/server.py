@@ -266,7 +266,8 @@ async def whatsapp_reply(request: Request):
             if not result.get("duplicate") and result.get("response"):
                 await asyncio.to_thread(whatsapp_enviar_directo, destino, result["response"])
         except Exception as error:
-            _log(f"[WhatsApp Chatbot] Error controlado: {type(error).__name__}")
+            detail = " ".join(str(error).split())[:400]
+            _log(f"[WhatsApp Chatbot] Error controlado: {type(error).__name__}: {detail}")
             await asyncio.to_thread(
                 whatsapp_enviar_directo,
                 destino,

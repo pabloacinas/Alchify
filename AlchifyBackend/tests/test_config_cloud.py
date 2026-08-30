@@ -13,6 +13,7 @@ def test_modelos_por_defecto_separan_texto_y_live():
     assert DEFAULT_GEMINI_TEXT_MODEL == "gemini-3.5-flash-lite"
     assert DEFAULT_GEMINI_LIVE_MODEL == "gemini-live-2.5-flash-native-audio"
     assert DEFAULT_GEMINI_TEXT_LOCATION == "eu"
+    assert Config.GEMINI_WHATSAPP_LOCATION == "europe-southwest1"
 
 
 def test_construye_database_url_para_socket_cloud_sql(monkeypatch):

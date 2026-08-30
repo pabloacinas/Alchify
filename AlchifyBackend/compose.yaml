@@ -48,6 +48,7 @@ services:
       GCP_LOCATION: ${GCP_LOCATION:-europe-southwest1}
       GEMINI_TEXT_LOCATION: ${GEMINI_TEXT_LOCATION:-}
       GEMINI_LIVE_LOCATION: ${GEMINI_LIVE_LOCATION:-}
+      GEMINI_WHATSAPP_LOCATION: ${GEMINI_WHATSAPP_LOCATION:-europe-southwest1}
       GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-gemini-3.5-flash-lite}
       GEMINI_WHATSAPP_MODEL: ${GEMINI_WHATSAPP_MODEL:-gemini-2.5-flash-lite}
       GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-live-2.5-flash-native-audio}
