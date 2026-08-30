@@ -12,20 +12,22 @@ https://<servicio-del-restaurante>/whatsapp/reply
 Antes de activarlo:
 
 1. Ejecutar el Job de migración con `alembic upgrade head`.
-2. Crear y aprobar en Twilio el template alternativo de utilidad descrito abajo.
+2. Opcionalmente, crear y aprobar en Twilio el template alternativo de utilidad descrito abajo.
 3. Configurar estas variables en el servicio del restaurante:
 
 ```dotenv
 WHATSAPP_ENABLED=true
 WHATSAPP_CHATBOT_ENABLED=true
 GEMINI_WHATSAPP_MODEL=gemini-2.5-flash-lite
+# Opcional mientras se prepara el template alternativo:
 TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT=HX...
 ```
 
 Al arrancar en producción, el backend rechaza una configuración con el chatbot
-activo si falta el sender, WhatsApp está deshabilitado o no existe el SID
-alternativo. Para desactivarlo basta con `WHATSAPP_CHATBOT_ENABLED=false`; el
-webhook y el SID de comprobante originales vuelven a usarse sin otros cambios.
+activo si falta el sender o WhatsApp está deshabilitado. Si el SID alternativo
+está vacío, se utiliza temporalmente el template normal. Para desactivarlo basta
+con `WHATSAPP_CHATBOT_ENABLED=false`; el webhook original vuelve a usarse sin
+otros cambios.
 
 ## Template alternativo
 
@@ -49,7 +51,8 @@ Gracias por tu reserva.
 El backend selecciona el SID de forma automática:
 
 - chatbot desactivado: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE`;
-- chatbot activado: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`.
+- chatbot activado con SID alternativo: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`;
+- chatbot activado sin SID alternativo: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE`.
 
 ## Alcance y seguridad
 

@@ -254,9 +254,6 @@ class Config:
 
         if cls.WHATSAPP_CHATBOT_ENABLED:
             required["TWILIO_WHATSAPP_FROM_NUMBER"] = cls.TWILIO_WHATSAPP_FROM_NUMBER
-            required["TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT"] = (
-                cls.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT
-            )
             if not cls.WHATSAPP_ENABLED:
                 raise RuntimeError("WHATSAPP_CHATBOT_ENABLED requiere WHATSAPP_ENABLED=true.")
 

@@ -61,7 +61,7 @@ def test_produccion_permite_desactivar_firmas_twilio_expresamente(monkeypatch):
     Config.validate_runtime()
 
 
-def test_produccion_exige_sid_alternativo_si_chatbot_esta_activo(monkeypatch):
+def test_produccion_permite_sid_alternativo_vacio_si_chatbot_esta_activo(monkeypatch):
     monkeypatch.setattr(Config, "APP_ENV", "production")
     monkeypatch.setattr(Config, "DATABASE_URL", "postgresql+psycopg://configured")
     monkeypatch.setattr(Config, "GCP_PROJECT_ID", "project")
@@ -78,8 +78,7 @@ def test_produccion_exige_sid_alternativo_si_chatbot_esta_activo(monkeypatch):
     monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", True)
     monkeypatch.setattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "")
 
-    with pytest.raises(RuntimeError, match="TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT"):
-        Config.validate_runtime()
+    Config.validate_runtime()
 
 
 def test_liveness_sigue_disponible_y_readiness_falla_si_configuracion_no_carga(monkeypatch):

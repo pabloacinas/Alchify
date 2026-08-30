@@ -59,6 +59,23 @@ def test_comprobante_usa_sid_alternativo_con_chatbot(config, enviar):
 
 @patch("alchify.messaging.whatsapp._enviar")
 @patch("alchify.messaging.whatsapp.Config")
+def test_comprobante_chatbot_sin_sid_alternativo_usa_template_normal(config, enviar):
+    config.WHATSAPP_ENABLED = True
+    config.WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
+    config.TWILIO_WHATSAPP_FROM_NUMBER = "+34600111222"
+    config.WHATSAPP_CHATBOT_ENABLED = True
+    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = "HXnormal"
+    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT = ""
+
+    enviar_comprobante_reserva_async(
+        "Cliente", "22/08/2026", "22:00", 2, "600111222", "010591", "Comedor"
+    )
+
+    assert enviar.call_args.args[2] == "HXnormal"
+
+
+@patch("alchify.messaging.whatsapp._enviar")
+@patch("alchify.messaging.whatsapp.Config")
 def test_cancelacion_usa_plantilla_aprobada_fuera_del_sandbox(config, enviar):
     config.WHATSAPP_ENABLED = True
     config.WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
