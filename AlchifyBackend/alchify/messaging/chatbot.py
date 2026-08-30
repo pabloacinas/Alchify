@@ -46,11 +46,48 @@ INTERPRETATION_SCHEMA = {
         "time": {"type": ["string", "null"]},
         "people": {"type": ["integer", "null"]},
         "location": {"type": ["string", "null"]},
-        "answer": {"type": ["string", "null"]},
+        "answer": {"type": ["string", "null"], "maxLength": 700},
     },
     "required": ["intent", "reservation_code", "date", "time", "people", "location", "answer"],
     "additionalProperties": False,
 }
+
+
+def _interpretation_empty() -> dict:
+    return {
+        "intent": "unknown",
+        "reservation_code": None,
+        "date": None,
+        "time": None,
+        "people": None,
+        "location": None,
+        "answer": None,
+    }
+
+
+def _parse_interpretation(response) -> dict:
+    parsed = getattr(response, "parsed", None)
+    if isinstance(parsed, dict):
+        return parsed
+    text = str(getattr(response, "text", "") or "").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE | re.DOTALL).strip()
+    try:
+        result = json.loads(text)
+        if not isinstance(result, dict):
+            raise ValueError("La interpretación no es un objeto JSON")
+        return result
+    except json.JSONDecodeError:
+        # Algunos proxies/modelos envuelven el JSON en texto adicional. Solo
+        # aceptamos un objeto completo; nunca intentamos reparar una cadena
+        # truncada porque podría alterar una intención o un dato de reserva.
+        inicio, fin = text.find("{"), text.rfind("}")
+        if inicio >= 0 and fin > inicio:
+            result = json.loads(text[inicio : fin + 1])
+            if not isinstance(result, dict):
+                raise ValueError("La interpretación no es un objeto JSON")
+            return result
+        raise
 
 
 def _iso(value) -> str | None:
@@ -122,19 +159,35 @@ Historial reciente: {json.dumps(history[-MAX_HISTORY_ITEMS:], ensure_ascii=False
 Mensaje del cliente: {body}
 """
         started = time.perf_counter()
-        response = _get_vertex_client().models.generate_content(
+        client = _get_vertex_client()
+        request = dict(
             model=Config.GEMINI_WHATSAPP_MODEL,
             contents=f"{prompt}\n\n{instruction}",
             config=GenerateContentConfig(
                 temperature=0.1,
-                max_output_tokens=300,
+                max_output_tokens=500,
                 response_mime_type="application/json",
                 response_json_schema=INTERPRETATION_SCHEMA,
                 thinking_config=ThinkingConfig(thinking_budget=0),
             ),
         )
+        response = client.models.generate_content(**request)
         logger.info("whatsapp_chatbot_vertex latency_ms=%d", round((time.perf_counter() - started) * 1000))
-        return json.loads(response.text or "{}")
+        try:
+            return _parse_interpretation(response)
+        except (json.JSONDecodeError, ValueError):
+            logger.warning("whatsapp_chatbot_vertex_invalid_json retry=true")
+            retry_instruction = (
+                f"{instruction}\n\nIMPORTANTE: devuelve exclusivamente un objeto JSON válido, completo y compacto. "
+                "No uses markdown ni texto fuera del objeto. Si no sabes la respuesta, usa null."
+            )
+            retry_request = {**request, "contents": f"{prompt}\n\n{retry_instruction}"}
+            try:
+                retry_response = client.models.generate_content(**retry_request)
+                return _parse_interpretation(retry_response)
+            except (json.JSONDecodeError, ValueError):
+                logger.error("whatsapp_chatbot_vertex_invalid_json retry=false")
+                return _interpretation_empty()
 
     @staticmethod
     def _location_name(location_id: str) -> str:

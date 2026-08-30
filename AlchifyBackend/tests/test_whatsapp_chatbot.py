@@ -93,6 +93,42 @@ def test_interprete_vertex_exige_una_respuesta_json_estructurada(monkeypatch):
     assert call.kwargs["config"].response_json_schema == chatbot_module.INTERPRETATION_SCHEMA
 
 
+def test_interprete_vertex_reintenta_si_la_respuesta_json_llega_truncada(monkeypatch):
+    generate = MagicMock(side_effect=[
+        SimpleNamespace(text='{"intent":"faq","answer":"respuesta incompleta'),
+        SimpleNamespace(text=(
+            '{"intent":"faq","reservation_code":null,"date":null,"time":null,'
+            '"people":null,"location":null,"answer":"respuesta válida"}'
+        )),
+    ])
+    monkeypatch.setattr(
+        chatbot_module,
+        "_vertex_client",
+        SimpleNamespace(models=SimpleNamespace(generate_content=generate)),
+    )
+    service = WhatsAppChatbotService(FakeReservations())
+
+    result = service._interpret_with_vertex("Hola", {}, [])
+
+    assert result["answer"] == "respuesta válida"
+    assert generate.call_count == 2
+
+
+def test_interprete_vertex_no_propaga_json_invalido_despues_del_reintento(monkeypatch):
+    generate = MagicMock(return_value=SimpleNamespace(text='{"intent":"faq","answer":"incompleto'))
+    monkeypatch.setattr(
+        chatbot_module,
+        "_vertex_client",
+        SimpleNamespace(models=SimpleNamespace(generate_content=generate)),
+    )
+    service = WhatsAppChatbotService(FakeReservations())
+
+    result = service._interpret_with_vertex("Hola", {}, [])
+
+    assert result["intent"] == "unknown"
+    assert generate.call_count == 2
+
+
 def test_modificacion_exige_confirmacion_posterior(monkeypatch):
     reservations = FakeReservations()
     service = WhatsAppChatbotService(
