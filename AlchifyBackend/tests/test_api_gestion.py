@@ -251,6 +251,38 @@ def test_edicion_completa_y_finalizacion_liberan_mesas(client, db_session):
     assert ocupacion.fin < fin
 
 
+def test_editar_reserva_manual_conservando_mesa_no_colisiona_consigo_misma(client):
+    fecha, hora = _fecha_hora_abierta()
+    creada = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 2,
+            "nombre": "Antes",
+            "telefono": "+34 600 100 230",
+            "ubicacion_id": "1",
+            "modo_asignacion": "manual",
+            "mesa_ids": [2],
+        },
+    )
+    assert creada.status_code == 201, creada.text
+    reserva_id = creada.json()["id"]
+
+    editada = client.patch(
+        f"/api/v1/reservas/{reserva_id}",
+        json={
+            "nombre": "Después",
+            "modo_asignacion": "manual",
+            "mesa_ids": [2],
+        },
+    )
+
+    assert editada.status_code == 200, editada.text
+    assert editada.json()["nombre"] == "Después"
+    assert [mesa["id"] for mesa in editada.json()["mesas"]] == [2]
+
+
 def test_edicion_recalcula_fin_con_la_duracion_configurada(client):
     from dataclasses import replace
 

@@ -1130,6 +1130,11 @@ class PostgresRepository:
                         reserva.modo_asignacion = modo_asignacion
                         reserva.codigo_confirmacion = codigo_intento
                         session.execute(delete(ReservaMesa).where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id))
+                        # Materializa la liberación antes de recrear las asignaciones.
+                        # Sin este flush, SQLAlchemy puede emitir los INSERT antes que el
+                        # DELETE y la restricción de exclusión interpreta que una reserva
+                        # que conserva mesa se solapa consigo misma.
+                        session.flush()
                         session.add_all(
                             [
                                 ReservaMesa(restaurant_id=self.restaurant_id, reserva_id=reserva_id, mesa_id=mesa.id, inicio=inicio, fin=fin)
