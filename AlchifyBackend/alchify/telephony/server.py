@@ -15,7 +15,6 @@ Este servidor se expone a internet con ngrok para la demo:
 """
 import asyncio
 import json
-import re
 import traceback
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -35,13 +34,12 @@ from alchify.api.routers.internal import router as internal_router
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
 from alchify.reservations.service import ServicioReservasReal
-from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
+from alchify.messaging.service import enviar_comprobante_reserva_async
 from alchify.messaging.chatbot import WhatsAppChatbotService
-from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo, _normalizar_telefono as whatsapp_normalizar
+from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo
 from alchify.telephony.history import ConversationAuditService
 from alchify.telephony.transfer import construir_twiml_transferencia
 from alchify.restaurant import get_restaurant_config, initialize_restaurant_config
-import unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -138,25 +136,6 @@ async def health_ready():
         raise HTTPException(status_code=503, detail="Database not ready")
 
 
-def _normalizar_texto(texto):
-    """Normaliza texto eliminando acentos y pasando a mayúsculas."""
-    if not texto:
-        return ""
-    nfkd = unicodedata.normalize('NFD', texto.strip())
-    sin_acentos = ''.join(c for c in nfkd if unicodedata.category(c) != 'Mn')
-    return sin_acentos.upper()
-
-
-def _extraer_codigo_cancelacion(texto_normalizado):
-    """Extrae el código de confirmación indicado tras CANCELAR/ANULAR.
-
-    Exige el formato "CANCELAR <codigo>" para evitar cancelar por error la
-    primera reserva activa del teléfono cuando hay varias.
-    """
-    coincidencia = re.search(r"(?:CANCELAR|ANULAR)\s+([A-Z0-9]{4,8})", texto_normalizado)
-    return coincidencia.group(1) if coincidencia else None
-
-
 def _host_publico(connection) -> str:
     configured = Config.TELEFONIA_PUBLIC_HOST.strip().removeprefix("https://").removeprefix("http://")
     if configured:
@@ -194,8 +173,10 @@ def _telefono_enmascarado(telefono) -> str:
 @app.api_route("/whatsapp/reply", methods=["GET", "POST"])
 async def whatsapp_reply(request: Request):
     """Webhook que Twilio invoca cuando el usuario responde al WhatsApp de reserva.
-    
-    Procesa "CANCELAR <codigo>" para anular una reserva activa directamente en la base de datos.
+
+    Solo procesa mensajes entrantes cuando el chatbot está activado. Con el
+    chatbot desactivado este endpoint permanece disponible para no romper la
+    configuración de Twilio, pero no permite interactuar ni cancelar reservas.
     Configurar en Twilio: Messaging > WhatsApp Sandbox > "When a message comes in" → https://<ngrok>/whatsapp/reply
     """
     repository = DB_WHATSAPP or ServicioReservasReal()
@@ -203,55 +184,10 @@ async def whatsapp_reply(request: Request):
     numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
     body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
     message_sid = str(form.get("MessageSid") or form.get("SmsMessageSid") or "").strip()
-    respuesta_texto = _normalizar_texto(body)    # ej: "CANCELAR AB1234"
-    
     _log(f"[WhatsApp Reply] Mensaje recibido de {_telefono_enmascarado(numero_raw)}")
-
-    # Buscar reserva activa/confirmada por teléfono (solo para el mensaje de ayuda)
-    reserva_activa = repository.obtener_reserva_activa_por_telefono(numero_raw)
-    
     # Extraer número destino para respuestas
     destino = numero_raw  # ya viene en formato "whatsapp:+34..."
-    
-    solicita_cancelacion = any(palabra in respuesta_texto for palabra in ["CANCELAR", "ANULAR"])
-    codigo_cancelacion = _extraer_codigo_cancelacion(respuesta_texto)
-
-    # Conserva el comando histórico. Con el chatbot activo, una petición de
-    # cancelación sin código entra en la conversación natural y exige resumen
-    # y confirmación antes de escribir en la base de datos.
-    if solicita_cancelacion and not Config.WHATSAPP_CHATBOT_ENABLED:
-        codigo = codigo_cancelacion
-        if not codigo:
-            _log("[WhatsApp Reply] Falta el código de confirmación para cancelar.")
-            whatsapp_enviar_directo(
-                destino,
-                "Para cancelar tu reserva indícanos el código de confirmación, por ejemplo: CANCELAR AB1234."
-            )
-            return PlainTextResponse("")
-
-        reserva = repository.obtener_reserva_por_codigo(codigo)
-        telefono_reserva = whatsapp_normalizar(reserva.get("telefono")) if reserva else None
-        telefono_remitente = whatsapp_normalizar(numero_raw)
-        if not reserva or not telefono_reserva or telefono_reserva != telefono_remitente:
-            _log("[WhatsApp Reply] Código de cancelación no válido para este teléfono.")
-            whatsapp_enviar_directo(
-                destino,
-                "No hemos encontrado ninguna reserva confirmada con ese código para este número de teléfono."
-            )
-            return PlainTextResponse("")
-
-        resultado_cancelacion = repository.cancelar_reserva(reserva["id"], origen="whatsapp")
-        if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
-            _log("[WhatsApp Reply] Reserva cancelada.")
-            enviar_cancelacion_async(reserva["telefono"], reserva.get("nombre"))
-        elif resultado_cancelacion == "ya_cancelada":
-            _log("[WhatsApp Reply] La reserva ya estaba cancelada.")
-        else:
-            whatsapp_enviar_directo(destino,
-                "Ha ocurrido un error al cancelar tu reserva. Llámanos para solucionarlo."
-            )
-            _log("[WhatsApp Reply] Error al cancelar reserva.")
-    elif Config.WHATSAPP_CHATBOT_ENABLED:
+    if Config.WHATSAPP_CHATBOT_ENABLED:
         chatbot = WHATSAPP_CHATBOT or WhatsAppChatbotService(repository)
         try:
             result = await asyncio.wait_for(
@@ -274,16 +210,7 @@ async def whatsapp_reply(request: Request):
                 "Ahora mismo no puedo responder. Inténtalo de nuevo en unos minutos o llámanos.",
             )
     else:
-        _log("[WhatsApp Reply] Texto no reconocido.")
-        if reserva_activa:
-            whatsapp_enviar_directo(destino,
-                "Tu reserva ya está confirmada. Si deseas anularla, responde CANCELAR seguido de tu código de confirmación. Para otras gestiones, llámanos por teléfono."
-            )
-        else:
-            whatsapp_enviar_directo(destino,
-                "No hemos entendido tu mensaje y no encontramos una reserva activa para tu teléfono. Para realizar una reserva, llámanos."
-            )
-    
+        _log("[WhatsApp Reply] Chatbot desactivado; mensaje entrante ignorado.")
     return PlainTextResponse("")
 
 

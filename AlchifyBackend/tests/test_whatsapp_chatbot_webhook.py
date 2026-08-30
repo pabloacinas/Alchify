@@ -73,3 +73,28 @@ def test_webhook_no_reenvia_la_respuesta_de_un_messagesid_duplicado(monkeypatch)
 
     assert response.status_code == 200
     sender.assert_not_called()
+
+
+def test_webhook_desactivado_no_procesa_ni_responde_a_cancelar(monkeypatch):
+    repository = MagicMock()
+    sender = MagicMock()
+    monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", False)
+    monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", False)
+    monkeypatch.setattr(server, "STARTUP_ERROR", None)
+    monkeypatch.setattr(server, "DB_WHATSAPP", repository)
+    monkeypatch.setattr(server, "WHATSAPP_CHATBOT", MagicMock())
+    monkeypatch.setattr(server, "whatsapp_enviar_directo", sender)
+
+    response = TestClient(server.app).post(
+        "/whatsapp/reply",
+        data={
+            "From": "whatsapp:+34600111222",
+            "Body": "CANCELAR 123456",
+            "MessageSid": "SM-desactivado",
+        },
+    )
+
+    assert response.status_code == 200
+    sender.assert_not_called()
+    repository.obtener_reserva_por_codigo.assert_not_called()
+    repository.cancelar_reserva.assert_not_called()

@@ -41,9 +41,9 @@ class TestIntegracion:
         self.mock_comprobante = MagicMock()
         self.mock_cancelacion = MagicMock()
         monkeypatch.setattr(telefonia_server, "DB_WHATSAPP", ServicioReservasReal(repository))
+        monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", False)
         monkeypatch.setattr(telefonia_server, "whatsapp_enviar_directo", self.mock_whatsapp_directo)
         monkeypatch.setattr(telefonia_server, "enviar_comprobante_reserva_async", self.mock_comprobante)
-        monkeypatch.setattr(telefonia_server, "enviar_cancelacion_async", self.mock_cancelacion)
         self.llm_client = MagicMock()
         self.gestor = GestorReservas(llm_client=self.llm_client)
         self.gestor.servicio.db = repository
@@ -169,8 +169,7 @@ class TestIntegracion:
         
         res_db = self._get_reserva(reserva_id)
         assert res_db["estado"] == "confirmada"
-        args = self.mock_whatsapp_directo.call_args[0]
-        assert "Tu reserva ya está confirmada" in args[1]
+        self.mock_whatsapp_directo.assert_not_called()
 
     def test_int_06_webhook_cancelar(self):
         # La reserva se guarda con el número que facilita el cliente, mientras
@@ -185,8 +184,9 @@ class TestIntegracion:
         assert response.status_code == 200
         
         res_db = self._get_reserva(reserva_id)
-        assert res_db["estado"] == "cancelada"
-        self.mock_cancelacion.assert_called_once()
+        assert res_db["estado"] == "confirmada"
+        self.mock_cancelacion.assert_not_called()
+        self.mock_whatsapp_directo.assert_not_called()
 
     def test_int_06b_webhook_cancelar_sin_codigo_pide_codigo(self):
         reserva_id = self._forzar_reserva_confirmada("whatsapp:+34600111222")
@@ -200,8 +200,7 @@ class TestIntegracion:
         res_db = self._get_reserva(reserva_id)
         assert res_db["estado"] == "confirmada"
         self.mock_cancelacion.assert_not_called()
-        args = self.mock_whatsapp_directo.call_args[0]
-        assert "código de confirmación" in args[1]
+        self.mock_whatsapp_directo.assert_not_called()
 
     def test_int_07_webhook_desconocido(self):
         response = self.client.post("/whatsapp/reply", data={
@@ -209,10 +208,7 @@ class TestIntegracion:
             "Body": "CANCELAR AB1234"
         })
         assert response.status_code == 200
-        self.mock_whatsapp_directo.assert_called_with(
-            "whatsapp:+34999999999",
-            "No hemos encontrado ninguna reserva confirmada con ese código para este número de teléfono.",
-        )
+        self.mock_whatsapp_directo.assert_not_called()
 
     def test_int_08_webhook_basura(self):
         response = self.client.post("/whatsapp/reply", data={
@@ -221,5 +217,4 @@ class TestIntegracion:
         })
         assert response.status_code == 200
         
-        args = self.mock_whatsapp_directo.call_args[0]
-        assert "No hemos entendido tu mensaje" in args[1]
+        self.mock_whatsapp_directo.assert_not_called()
