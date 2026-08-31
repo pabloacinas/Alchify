@@ -59,7 +59,6 @@ export default function LoginScreen() {
             <View style={styles.brandContent}>
               <View style={styles.brandLogoWrap}>
                 <BrandLogo size={42} textVariant="light" />
-                <Text style={styles.brandTagline}>La sala, en orden.</Text>
               </View>
               <View style={styles.brandFooter}>
                 <Text style={styles.brandQuote}>
@@ -77,7 +76,6 @@ export default function LoginScreen() {
             {!isWide ? (
               <View style={styles.mobileBrandHeader}>
                 <BrandLogo size={36} textVariant="dark" />
-                <Text style={styles.formTagline}>La sala, en orden.</Text>
               </View>
             ) : null}
 
