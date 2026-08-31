@@ -52,3 +52,5 @@ htmlcov/
 .vercel
 .env*
 !/AlchifyRealtimeTest/.env.example
+AlchifyMCP/token
+.gitignore
