@@ -71,9 +71,6 @@ export const config = Object.freeze({
       host.toLowerCase(),
     ),
   ),
-  allowedCommands: new Set(
-    csv(process.env.ALLOWED_COMMANDS, ["git", "node", "npm", "npx", "python", "python3", "pytest"]),
-  ),
   commandTimeoutMs: positiveInteger(process.env.COMMAND_TIMEOUT_MS, 120_000, "COMMAND_TIMEOUT_MS"),
   maxCommandOutputBytes: 1024 * 1024,
   screenshotDirectory: "/tmp/alchify-mcp/screenshots",

@@ -23,7 +23,7 @@ import {
   createAdminSession,
 } from "./oauth.js";
 import { isAuthorized } from "./security.js";
-import { terminalRun } from "./terminal.js";
+import { shellExec, shellSessionClose, shellSessionRead, shellSessionStart, shellSessionWrite } from "./terminal.js";
 
 function text(value: unknown) {
   return { content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] };
@@ -138,14 +138,37 @@ function createServer(): McpServer {
     inputSchema: { query: z.string().min(1), path: z.string().default(".") },
   }, async ({ query, path }) => text(await fileSearch(query, path)));
 
-  server.registerTool("terminal_run", {
-    description: "Ejecuta sin shell un comando permitido con cwd encerrado en ALLOWED_WORKSPACE.",
+  server.registerTool("shell_exec", {
+    description: "Ejecuta un comando Bash completo dentro del contenedor. Úsala para inspeccionar, editar, probar y usar Git; cwd siempre queda dentro de ALLOWED_WORKSPACE.",
     inputSchema: {
       command: z.string().min(1),
-      args: z.array(z.string()).default([]),
       cwd: z.string().default("."),
+      timeout_ms: z.number().int().positive().optional(),
     },
-  }, async ({ command, args, cwd }) => text(await terminalRun(command, args, cwd)));
+  }, async ({ command, cwd, timeout_ms }) => text(await shellExec(command, cwd, timeout_ms)));
+
+  server.registerTool("shell_session_start", {
+    description: "Inicia una sesión Bash interactiva persistente dentro de ALLOWED_WORKSPACE. Úsala antes de shell_session_write/read para procesos largos o interactivos.",
+    inputSchema: {
+      cwd: z.string().default("."),
+      timeout_ms: z.number().int().positive().optional(),
+    },
+  }, async ({ cwd, timeout_ms }) => text(await shellSessionStart(cwd, timeout_ms)));
+
+  server.registerTool("shell_session_write", {
+    description: "Escribe texto en stdin de una sesión Bash persistente. Incluye un salto de línea para enviar un comando.",
+    inputSchema: { session_id: z.string().uuid(), input: z.string().min(1) },
+  }, async ({ session_id, input }) => text(shellSessionWrite(session_id, input)));
+
+  server.registerTool("shell_session_read", {
+    description: "Lee y vacía los buffers stdout/stderr acumulados de una sesión Bash persistente.",
+    inputSchema: { session_id: z.string().uuid() },
+  }, async ({ session_id }) => text(shellSessionRead(session_id)));
+
+  server.registerTool("shell_session_close", {
+    description: "Finaliza una sesión Bash persistente y devuelve su salida pendiente.",
+    inputSchema: { session_id: z.string().uuid() },
+  }, async ({ session_id }) => text(await shellSessionClose(session_id)));
 
   return server;
 }

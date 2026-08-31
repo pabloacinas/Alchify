@@ -1,13 +1,13 @@
 # AlchifyMCP
 
-Servidor MCP local para ChatGPT, con transporte **Streamable HTTP**, Chromium persistente mediante Playwright y herramientas restringidas de terminal y archivos sobre el repositorio montado en `/workspace`.
+Servidor MCP local para ChatGPT, con transporte **Streamable HTTP**, Chromium persistente mediante Playwright y herramientas de desarrollo Bash y archivos sobre el repositorio montado en `/workspace`.
 
 ## Arquitectura
 
 ```text
 ChatGPT -> HTTPS (ngrok/cloudflared) -> Docker local -> AlchifyMCP
                                                     |- Playwright/Chromium
-                                                    |- terminal sin shell
+                                                    |- Bash de desarrollo
                                                     `- repo en /workspace
 ```
 
@@ -131,12 +131,11 @@ No hace falta configurar un dominio de Cloudflare.
 | `OAUTH_REFRESH_TOKEN_TTL_SECONDS` | `2592000` | Vida de refresh tokens opacos rotatorios. |
 | `OAUTH_ALLOWED_SCOPES` | `mcp:tools,offline_access` | Scopes permitidos. |
 | `MCP_SECRET` | sin valor | Solo para el modo legacy `MCP_AUTH_MODE=bearer`. |
-| `ALLOWED_WORKSPACE` | `/workspace` | Raíz permitida para archivos y `cwd`. |
+| `ALLOWED_WORKSPACE` | `/workspace` | Raíz permitida para archivos y `cwd`, también para Bash. |
 | `ALLOWED_BROWSER_HOSTS` | dominios de Alchify | Allowlist CSV de hosts navegables. |
-| `ALLOWED_COMMANDS` | `git,node,npm,npx,python,python3,pytest` | Allowlist CSV de ejecutables. |
-| `COMMAND_TIMEOUT_MS` | `120000` | Timeout de cada proceso. |
+| `COMMAND_TIMEOUT_MS` | `120000` | Timeout de cada llamada a `shell_exec`. |
 
-Los procesos de terminal se lanzan con `shell: false`, no reciben `MCP_SECRET` ni `NGROK_AUTHTOKEN`, y su salida se limita a 1 MiB por canal. Las rutas se resuelven y se validan contra `/workspace`, incluidos escapes mediante enlaces simbólicos.
+`shell_exec` ejecuta exactamente `bash -lc <command>` y no aplica allowlist de comandos. Conserva un timeout (configurable por llamada), salida máxima de 1 MiB por `stdout` y `stderr`, y no hereda secretos del servicio OAuth. Tanto su `cwd` como el de las sesiones se resuelven y validan contra `/workspace`, incluidos escapes mediante enlaces simbólicos.
 
 ## OAuth 2.1 para ChatGPT
 
@@ -163,7 +162,9 @@ OAUTH_TEST_BASE_URL=https://TU-SUBDOMINIO.ngrok-free.dev npm run test:oauth
 
 - Navegador: `browser_open`, `browser_get_page`, `browser_click`, `browser_fill`, `browser_press`, `browser_wait`, `browser_screenshot`, `browser_console`, `browser_network_errors`, `browser_close`.
 - Archivos: `file_read`, `file_write`, `file_list`, `file_search`.
-- Terminal: `terminal_run`.
+- Shell: `shell_exec`, `shell_session_start`, `shell_session_write`, `shell_session_read`, `shell_session_close`.
+
+`shell_session_start` crea una sesión Bash persistente en memoria para programas interactivos o largos. Usa `shell_session_write` (incluyendo `\n` para enviar comandos), `shell_session_read` para vaciar su salida acumulada y `shell_session_close` para terminarla. Se puede indicar un `timeout_ms` opcional al iniciarla; si se omite, la sesión permanece activa hasta que se cierre o se reinicie el servidor.
 
 Chromium usa un único `BrowserContext` durante toda la vida del proceso, por lo que conserva cookies, `localStorage` y sesión entre tool calls. Las capturas se guardan dentro del contenedor en `/tmp/alchify-mcp/screenshots` y también se devuelven como contenido MCP `image/png`.
 
@@ -185,5 +186,5 @@ La imagen Docker oficial de Playwright ya incluye Chromium y sus dependencias. P
 - No publiques el endpoint OAuth sin `OAUTH_SIGNING_SECRET` y `OAUTH_ADMIN_PASSWORD` fuertes y distintos.
 - Si ngrok cambia de URL, actualiza `PUBLIC_BASE_URL` y reinicia Docker antes de intentar la conexión OAuth: el issuer, resource y todos los documentos discovery usan esa fuente canónica.
 - Mantén la allowlist de navegador tan pequeña como sea posible.
-- El volumen `../:/workspace` concede al contenedor acceso al repositorio completo; no montes carpetas más amplias.
+- El volumen `../:/workspace` concede a la shell acceso de desarrollo completo al repositorio. No montes carpetas más amplias ni expongas este MCP a terceros.
 - `.env`, `node_modules`, `dist`, logs y screenshots están excluidos de Git/Docker context según corresponda.

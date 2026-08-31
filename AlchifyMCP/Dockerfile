@@ -6,7 +6,10 @@ ENV NODE_ENV=production \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 COPY package.json package-lock.json ./
-RUN npm ci --include=dev
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python-is-python3 ripgrep \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm ci --include=dev
 
 COPY tsconfig.json ./
 COPY src ./src

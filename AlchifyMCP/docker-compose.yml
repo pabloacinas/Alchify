@@ -19,7 +19,6 @@ services:
       OAUTH_DATA_DIRECTORY: /data
       ALLOWED_WORKSPACE: /workspace
       ALLOWED_BROWSER_HOSTS: ${ALLOWED_BROWSER_HOSTS:-app.alchify.co,alchify.co,www.alchify.co}
-      ALLOWED_COMMANDS: ${ALLOWED_COMMANDS:-git,node,npm,npx,python,python3,pytest}
       COMMAND_TIMEOUT_MS: ${COMMAND_TIMEOUT_MS:-120000}
     volumes:
       - ../:/workspace

@@ -105,17 +105,30 @@ try {
     imageBytesApprox: image?.data ? Math.floor(image.data.length * 0.75) : 0,
   }));
 
-  const gitStatus = await call("terminal_run", { command: "git", args: ["status", "--short"], cwd: "." });
-  let gitOk = !gitStatus.isError;
-  try {
-    gitOk &&= JSON.parse(gitStatus.text).exitCode === 0;
-  } catch {
-    gitOk = false;
+  for (const [test, command, expected] of [
+    ["shell_pwd", "pwd", "/workspace"],
+    ["shell_ls", "ls", "AlchifyMCP"],
+    ["shell_git_status", "git status --short", ""],
+    ["shell_rg_table_tile", 'rg "TableTile" AlchifyAplicacion/Web/src', ""],
+    ["shell_npm_version", "npm --version", ""],
+    ["shell_python_version", "python --version", ""],
+    ["shell_bash", 'bash -lc "echo test"', "test"],
+  ]) {
+    const result = await call("shell_exec", { command, cwd: ".", timeout_ms: 120_000 });
+    let parsed;
+    try { parsed = JSON.parse(result.text); } catch { parsed = undefined; }
+    const output = `${parsed?.stdout ?? ""}${parsed?.stderr ?? ""}`;
+    const ok = !result.isError && parsed?.exitCode === 0 && (expected === "" || output.includes(expected));
+    console.log(JSON.stringify({ test, ok, result: result.text.slice(0, 4000) }));
   }
-  console.log(JSON.stringify({ test: "terminal_git_status", ok: gitOk, result: gitStatus.text.slice(0, 4000) }));
 
-  const bash = await call("terminal_run", { command: "bash", args: ["-lc", "echo unsafe"], cwd: "." });
-  console.log(JSON.stringify({ test: "reject_bash", ok: bash.isError, result: bash.text.slice(0, 1000) }));
+  const started = await call("shell_session_start", { cwd: "." });
+  const session = JSON.parse(started.text);
+  const wrote = await call("shell_session_write", { session_id: session.sessionId, input: "printf 'session-ok\\n'\n" });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const read = await call("shell_session_read", { session_id: session.sessionId });
+  const closed = await call("shell_session_close", { session_id: session.sessionId });
+  console.log(JSON.stringify({ test: "shell_session", ok: !started.isError && !wrote.isError && !read.isError && !closed.isError && read.text.includes("session-ok"), result: read.text.slice(0, 1000) }));
 
   const traversal = await call("file_read", { path: "../../etc/passwd" });
   console.log(JSON.stringify({ test: "reject_traversal", ok: traversal.isError, result: traversal.text.slice(0, 1000) }));
