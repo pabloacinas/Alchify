@@ -17,11 +17,12 @@ function widthForCapacity(capacity: number) {
   return 186;
 }
 
+// Manual assignment used to shrink the same table cards via `compact`,
+// which caused four-seat tables to truncate their name (e.g. "Me…").
+// Keep the prop for backwards compatibility, but use the exact same sizing
+// as the main Mesas view so both screens remain visually consistent.
 function compactWidthForCapacity(capacity: number) {
-  if (capacity <= 2) return 82;
-  if (capacity <= 4) return 104;
-  if (capacity <= 6) return 126;
-  return 144;
+  return widthForCapacity(capacity);
 }
 
 export function TableTile({
@@ -68,7 +69,7 @@ export function TableTile({
         styles.tile,
         {
           width: compact ? compactWidthForCapacity(capacity) : widthForCapacity(capacity),
-          height: compact ? 82 : 92,
+          height: 92,
         },
         selected && styles.tileSelected,
         occupied && styles.tileOccupied,
