@@ -32,8 +32,8 @@ export default function LoginScreen() {
     setError('');
     setSubmitting(true);
     try {
-      await login(username, password);
-      router.replace((params.next || '/agenda') as '/agenda');
+      const user = await login(username, password);
+      router.replace((user.service_mode === 'basic' ? '/solicitudes' : params.next || '/agenda') as '/agenda');
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'No se puede conectar con el servidor de Alchify.');
     } finally {

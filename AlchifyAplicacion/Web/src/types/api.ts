@@ -1,5 +1,20 @@
-export type ReservationStatus = 'confirmada' | 'cancelada' | 'finalizada';
-export type AssignmentMode = 'automatica' | 'manual';
+export type ServiceMode = 'basic' | 'complete' | 'integrated';
+export type ReservationStatus = 'pendiente' | 'confirmada' | 'cancelada' | 'finalizada';
+export type AssignmentMode = 'automatica' | 'manual' | 'externa';
+
+export type AppUser = {
+  id: number;
+  username: string;
+  active: boolean;
+  avatar_base64?: string | null;
+  service_mode: ServiceMode;
+  capabilities: {
+    requests: boolean;
+    reservations: boolean;
+    tables: boolean;
+    availability: boolean;
+  };
+};
 
 export type Table = { id: number; capacidad: number; activa: boolean; ubicacion_id?: string };
 export type Location = { id: string; nombre: string; mesas: Table[] };
@@ -16,9 +31,16 @@ export type Reservation = {
   telefono: string;
   estado: ReservationStatus;
   modo_asignacion: AssignmentMode;
+  modo_servicio: ServiceMode;
   origen: 'aplicacion' | 'voz' | 'asistente_textual' | 'whatsapp';
   finalizada_en: string | null;
-  codigo_confirmacion: string;
+  codigo_confirmacion: string | null;
+  observaciones?: string | null;
+  decidida_en?: string | null;
+  decidida_por_usuario_id?: number | null;
+  motivo_decision?: string | null;
+  creado_en: string;
+  actualizado_en: string;
   ubicacion: { id: string; nombre: string };
   mesas: Table[];
   capacidad_asignada: number;
@@ -53,10 +75,19 @@ export type TableAvailability = Table & {
   };
 };
 
+export type RequestUpdate = Partial<Pick<
+  Reservation,
+  'personas' | 'nombre' | 'telefono' | 'observaciones'
+>> & {
+  fecha?: string;
+  hora?: string;
+  ubicacion_id?: string;
+};
+
 export type NotificationItem = {
   id: number;
   reserva_id: number | null;
-  tipo: 'alta' | 'modificacion' | 'cancelacion';
+  tipo: 'alta' | 'modificacion' | 'cancelacion' | 'solicitud' | 'aceptacion' | 'rechazo';
   origen: 'aplicacion' | 'voz' | 'asistente_textual' | 'whatsapp';
   datos: Record<string, unknown>;
   creada_en: string;

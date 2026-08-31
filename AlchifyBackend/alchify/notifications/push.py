@@ -25,6 +25,9 @@ def _payload(event, *, sound: bool) -> dict:
         "alta": "Nueva reserva de Alchify",
         "modificacion": "Reserva modificada por Alchify",
         "cancelacion": "Reserva cancelada por Alchify",
+        "solicitud": "Nueva solicitud por confirmar",
+        "aceptacion": "Solicitud aceptada",
+        "rechazo": "Solicitud rechazada",
     }
     body = (
         f"{data.get('nombre')} · {data.get('telefono')} · {data.get('fecha')} {data.get('hora')} · "
@@ -34,7 +37,11 @@ def _payload(event, *, sound: bool) -> dict:
         "title": titles[event.event_type],
         "body": body,
         "sound": "default" if sound else None,
-        "data": {"reserva_id": event.reservation_id, "notification_id": event.id},
+        "data": {
+            "reserva_id": event.reservation_id,
+            "notification_id": event.id,
+            "event_type": event.event_type,
+        },
     }
 
 

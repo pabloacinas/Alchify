@@ -58,3 +58,21 @@ def get_management_service() -> ManagementService:
     """Crea el adaptador de casos de uso para una petición HTTP."""
 
     return ManagementService()
+
+
+def require_complete_mode() -> None:
+    if Config.ALCHIFY_MODE != "complete":
+        from alchify.reservations.domain import ReservationDomainError
+        raise ReservationDomainError(
+            "funcionalidad_no_disponible",
+            "Esta funcionalidad no está disponible en el modo contratado.",
+        )
+
+
+def require_basic_mode() -> None:
+    if Config.ALCHIFY_MODE != "basic":
+        from alchify.reservations.domain import ReservationDomainError
+        raise ReservationDomainError(
+            "funcionalidad_no_disponible",
+            "La bandeja de solicitudes solo está disponible en modo basic.",
+        )

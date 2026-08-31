@@ -126,7 +126,8 @@ class PostgresRepository:
         event_type: str,
         origin: str,
         mesas: List[Mesa],
-    ) -> None:
+        encolar_mensaje_cliente: bool = False,
+    ) -> NotificationEvent:
         inicio = reserva.inicio.astimezone(self._timezone)
         snapshot = {
             "reserva_id": reserva.id,
@@ -150,7 +151,9 @@ class PostgresRepository:
         )
         session.add(evento)
         session.flush()
-        if origin == "voz":
+        if encolar_mensaje_cliente or (
+            origin == "voz" and event_type in {"alta", "modificacion", "cancelacion"}
+        ):
             ubicacion = session.execute(
                 select(Ubicacion).where(
                     Ubicacion.restaurant_id == self.restaurant_id,
@@ -192,6 +195,7 @@ class PostgresRepository:
             session.add_all(
                 [PushDelivery(restaurant_id=self.restaurant_id, event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
             )
+        return evento
 
     def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:
         if horas_duracion is not None:
@@ -219,7 +223,12 @@ class PostgresRepository:
         with self._session_scope() as session:
             vencidas = session.execute(
                 select(Reserva)
-                .where(Reserva.restaurant_id == self.restaurant_id, Reserva.estado == "confirmada", Reserva.inicio <= instante)
+                .where(
+                    Reserva.restaurant_id == self.restaurant_id,
+                    Reserva.estado == "confirmada",
+                    Reserva.modo_servicio == "complete",
+                    Reserva.inicio <= instante,
+                )
                 .with_for_update()
             ).scalars().all()
 
@@ -347,6 +356,7 @@ class PostgresRepository:
         modo_asignacion: str = "automatica",
         mesa_ids: Optional[List[int]] = None,
         origen: str = "asistente_textual",
+        observaciones: Optional[str] = None,
     ) -> Dict[str, Any]:
         inicio, personas, nombre, telefono, zona, codigo = self._normalizar_creacion_args(
             fecha_or_inicio,
@@ -407,7 +417,9 @@ class PostgresRepository:
                                 telefono_normalizado=telefono_normalizado,
                                 estado="confirmada",
                                 modo_asignacion=modo_asignacion,
+                                modo_servicio="complete",
                                 origen=origen,
+                                observaciones=(str(observaciones).strip() or None) if observaciones is not None else None,
                                 codigo_confirmacion=codigo_intento,
                             )
                             session.add(reserva)
@@ -474,6 +486,72 @@ class PostgresRepository:
         return {
             "ok": False,
             "reason": "conflicto_concurrencia" if ultima_colision == "uq_mesas_sin_solapamiento" else "colision_codigo",
+        }
+
+    def crear_solicitud_pendiente(
+        self,
+        fecha_or_inicio,
+        hora_or_personas,
+        personas_or_nombre,
+        nombre_or_telefono,
+        telefono_or_ubicacion,
+        codigo_confirmacion: Optional[str] = None,
+        ubicacion_id: Optional[str] = None,
+        *,
+        origen: str = "asistente_textual",
+        observaciones: Optional[str] = None,
+        **_ignored,
+    ) -> Dict[str, Any]:
+        """Registra una petición manual sin consultar ni bloquear mesas."""
+        inicio, personas, nombre, telefono, zona, _codigo = self._normalizar_creacion_args(
+            fecha_or_inicio,
+            hora_or_personas,
+            personas_or_nombre,
+            nombre_or_telefono,
+            telefono_or_ubicacion,
+            codigo_confirmacion,
+            ubicacion_id,
+        )
+        with self._session_scope() as session:
+            reserva = Reserva(
+                restaurant_id=self.restaurant_id,
+                ubicacion_id=zona,
+                inicio=inicio,
+                fin=self._a_hora_fin(inicio),
+                personas=personas,
+                nombre=str(nombre).strip(),
+                telefono=str(telefono).strip(),
+                telefono_normalizado=self._normalizar_telefono(telefono),
+                estado="pendiente",
+                modo_asignacion="externa",
+                modo_servicio="basic",
+                origen=origen,
+                observaciones=(str(observaciones).strip() or None) if observaciones is not None else None,
+                codigo_confirmacion=None,
+            )
+            session.add(reserva)
+            session.flush()
+            self._crear_evento_notificacion(
+                session,
+                reserva,
+                event_type="solicitud",
+                origin=origen,
+                mesas=[],
+            )
+            reserva_id = int(reserva.id)
+        return {
+            "ok": True,
+            "pendiente": True,
+            "estado": "pendiente",
+            "reserva_id": reserva_id,
+            "fecha": inicio.astimezone(self._timezone).strftime("%Y-%m-%d"),
+            "hora": inicio.astimezone(self._timezone).strftime("%H:%M"),
+            "personas": personas,
+            "nombre": nombre,
+            "telefono": telefono,
+            "mesa_ids": [],
+            "capacidad_asignada": 0,
+            "codigo_confirmacion": None,
         }
 
     def buscar_huecos_alternativos(
@@ -547,7 +625,12 @@ class PostgresRepository:
             "telefono": reserva.telefono,
             "estado": reserva.estado,
             "modo_asignacion": reserva.modo_asignacion,
+            "modo_servicio": reserva.modo_servicio,
             "origen": reserva.origen,
+            "observaciones": reserva.observaciones,
+            "decidida_en": en_zona_local(reserva.decidida_en),
+            "decidida_por_usuario_id": reserva.decidida_por_usuario_id,
+            "motivo_decision": reserva.motivo_decision,
             "finalizada_en": en_zona_local(reserva.finalizada_en),
             "codigo_confirmacion": reserva.codigo_confirmacion,
             "creado_en": en_zona_local(reserva.creado_en),
@@ -645,6 +728,7 @@ class PostgresRepository:
         query_text: Optional[str] = None,
         limit: int = 50,
         cursor: Optional[tuple[datetime, int]] = None,
+        modo_servicio: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Lista reservas ordenadas de forma estable sin bloquear filas."""
         query = (
@@ -654,6 +738,8 @@ class PostgresRepository:
         )
         if estado:
             query = query.where(Reserva.estado == estado)
+        if modo_servicio:
+            query = query.where(Reserva.modo_servicio == modo_servicio)
         if ubicacion_id:
             query = query.where(Reserva.ubicacion_id == ubicacion_id)
         if query_text:
@@ -1045,6 +1131,82 @@ class PostgresRepository:
             )
             session.execute(delete(ReservaMesa).where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id))
             return "cancelada"
+
+    def actualizar_solicitud_pendiente(
+        self,
+        reserva_id: int,
+        *,
+        inicio: datetime,
+        personas: int,
+        nombre: str,
+        telefono: str,
+        ubicacion_id: str,
+        observaciones: Optional[str],
+    ) -> Dict[str, Any]:
+        with self._session_scope() as session:
+            reserva = session.execute(
+                select(Reserva).where(
+                    Reserva.restaurant_id == self.restaurant_id,
+                    Reserva.id == reserva_id,
+                ).with_for_update()
+            ).scalar_one_or_none()
+            if reserva is None:
+                return {"ok": False, "reason": "no_encontrada"}
+            if reserva.estado != "pendiente" or reserva.modo_servicio != "basic":
+                return {"ok": False, "reason": "estado_no_modificable"}
+            reserva.inicio = inicio
+            reserva.fin = self._a_hora_fin(inicio)
+            reserva.personas = personas
+            reserva.nombre = str(nombre).strip()
+            reserva.telefono = str(telefono).strip()
+            reserva.telefono_normalizado = self._normalizar_telefono(telefono)
+            reserva.ubicacion_id = ubicacion_id
+            reserva.observaciones = (str(observaciones).strip() or None) if observaciones is not None else None
+        return {"ok": True}
+
+    def decidir_solicitud(
+        self,
+        reserva_id: int,
+        *,
+        aceptar: bool,
+        user_id: int,
+        motivo: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Acepta o rechaza una solicitud basic sin comprobar disponibilidad."""
+        with self._session_scope() as session:
+            reserva = session.execute(
+                select(Reserva).where(
+                    Reserva.restaurant_id == self.restaurant_id,
+                    Reserva.id == reserva_id,
+                ).with_for_update()
+            ).scalar_one_or_none()
+            if reserva is None:
+                return {"ok": False, "reason": "no_encontrada"}
+            if reserva.modo_servicio != "basic" or reserva.estado != "pendiente":
+                return {"ok": False, "reason": "decision_ya_realizada"}
+            inicio = reserva.inicio if reserva.inicio.tzinfo else reserva.inicio.replace(tzinfo=self._timezone)
+            if aceptar and inicio <= datetime.now(timezone.utc):
+                return {"ok": False, "reason": "fecha_hora_pasada"}
+
+            reserva.estado = "confirmada" if aceptar else "cancelada"
+            reserva.codigo_confirmacion = self._generar_codigo()
+            reserva.decidida_en = datetime.now(timezone.utc)
+            reserva.decidida_por_usuario_id = user_id
+            reserva.motivo_decision = (str(motivo).strip() or None) if motivo is not None else None
+            self._crear_evento_notificacion(
+                session,
+                reserva,
+                event_type="aceptacion" if aceptar else "rechazo",
+                origin="aplicacion",
+                mesas=[],
+                encolar_mensaje_cliente=True,
+            )
+            channel = str(Config.MESSAGE_MODEL or "").lower()
+        return {
+            "ok": True,
+            "channel": channel if channel in {"sms", "whatsapp"} else None,
+            "message_queued": channel in {"sms", "whatsapp"},
+        }
 
     def finalizar_reserva(self, reserva_id: int, finalizada_en: datetime) -> str:
         with self._session_scope() as session:

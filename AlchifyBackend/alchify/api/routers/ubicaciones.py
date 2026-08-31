@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Response, status
 
-from alchify.api.dependencies import UserContext, get_management_service, get_user_context
+from alchify.api.dependencies import UserContext, get_management_service, get_user_context, require_complete_mode
 from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.ubicaciones import (
     HorarioResponse,
@@ -38,6 +38,7 @@ def obtener_horario(_context: UserContext = Depends(get_user_context)) -> dict:
 
 @router.get("/ubicaciones", response_model=list[UbicacionResponse], responses=ERROR_RESPONSES, summary="Lista ubicaciones y mesas activas")
 def listar_ubicaciones(
+    _mode: None = Depends(require_complete_mode),
     _context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> list[dict]:
@@ -46,6 +47,7 @@ def listar_ubicaciones(
 
 @router.get("/mesas", response_model=list[MesaInventarioLista], responses=ERROR_RESPONSES, summary="Lista mesas del inventario")
 def listar_mesas(
+    _mode: None = Depends(require_complete_mode),
     _context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> list[dict]:
@@ -61,6 +63,7 @@ def listar_mesas(
 )
 def crear_mesa(
     payload: MesaInventarioCrear,
+    _mode: None = Depends(require_complete_mode),
     _context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> dict:
@@ -80,6 +83,7 @@ def crear_mesa(
 def actualizar_mesa(
     mesa_id: int,
     payload: MesaInventarioActualizar,
+    _mode: None = Depends(require_complete_mode),
     _context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> dict:
@@ -99,6 +103,7 @@ def actualizar_mesa(
 )
 def retirar_mesa(
     mesa_id: int,
+    _mode: None = Depends(require_complete_mode),
     _context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> Response:

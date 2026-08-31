@@ -32,11 +32,19 @@ class AuthService:
 
     @staticmethod
     def _public_user(user: AppUser) -> dict:
+        basic = Config.ALCHIFY_MODE == "basic"
         return {
             "id": int(user.id), 
             "username": user.username, 
             "active": bool(user.active),
-            "avatar_base64": user.avatar_base64
+            "avatar_base64": user.avatar_base64,
+            "service_mode": Config.ALCHIFY_MODE,
+            "capabilities": {
+                "requests": basic,
+                "reservations": not basic,
+                "tables": not basic,
+                "availability": not basic,
+            },
         }
 
     def login(self, username: str, password: str) -> dict:

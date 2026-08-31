@@ -13,11 +13,15 @@ export default function RootLayout() {
     if (Platform.OS === 'web') return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const reservationId = response.notification.request.content.data?.reserva_id;
-      if (reservationId) router.push({ pathname: '/reserva', params: { id: String(reservationId) } });
+      const eventType = response.notification.request.content.data?.event_type;
+      const requestEvent = ['solicitud', 'aceptacion', 'rechazo'].includes(String(eventType));
+      if (reservationId) router.push({ pathname: requestEvent ? '/solicitud' : '/reserva', params: { id: String(reservationId) } });
     });
     Notifications.getLastNotificationResponseAsync().then((response) => {
       const reservationId = response?.notification.request.content.data?.reserva_id;
-      if (reservationId) router.push({ pathname: '/reserva', params: { id: String(reservationId) } });
+      const eventType = response?.notification.request.content.data?.event_type;
+      const requestEvent = ['solicitud', 'aceptacion', 'rechazo'].includes(String(eventType));
+      if (reservationId) router.push({ pathname: requestEvent ? '/solicitud' : '/reserva', params: { id: String(reservationId) } });
     });
     return () => subscription.remove();
   }, []);

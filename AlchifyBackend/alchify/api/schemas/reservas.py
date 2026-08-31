@@ -170,11 +170,18 @@ class ReservaResumen(ResponseModel):
     personas: int
     nombre: str
     telefono: str
-    estado: Literal["confirmada", "cancelada", "finalizada"]
-    modo_asignacion: Literal["automatica", "manual"]
+    estado: Literal["pendiente", "confirmada", "cancelada", "finalizada"]
+    modo_asignacion: Literal["automatica", "manual", "externa"]
+    modo_servicio: Literal["basic", "complete", "integrated"] = "complete"
     origen: Literal["aplicacion", "voz", "asistente_textual", "whatsapp"]
     finalizada_en: datetime | None = None
-    codigo_confirmacion: str
+    codigo_confirmacion: str | None
+    observaciones: str | None = None
+    decidida_en: datetime | None = None
+    decidida_por_usuario_id: int | None = None
+    motivo_decision: str | None = None
+    creado_en: datetime
+    actualizado_en: datetime
     ubicacion: UbicacionResumen
     mesas: list[MesaResponse] = Field(default_factory=list)
 

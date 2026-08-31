@@ -122,6 +122,7 @@ class ManagementService:
         query: str | None,
         limit: int,
         cursor: str | None,
+        modo_servicio: str | None = None,
     ) -> dict:
         hoy = datetime.now(self._timezone).date()
         if desde is None and hasta is None:
@@ -132,8 +133,12 @@ class ManagementService:
             hasta = desde + timedelta(days=7)
         if hasta < desde:
             self._raise("rango_invalido", "El parámetro hasta no puede ser anterior a desde.")
-        if (hasta - desde).days > 31:
-            self._raise("rango_demasiado_amplio", "El rango máximo de consulta es de 32 días.")
+        max_days = 121 if modo_servicio == "basic" else 31
+        if (hasta - desde).days > max_days:
+            self._raise(
+                "rango_demasiado_amplio",
+                f"El rango máximo de consulta es de {max_days + 1} días.",
+            )
         ubicacion = self._validar_ubicacion(ubicacion_id)
         inicio, fin = self._rango_utc(desde, hasta)
         resultado = self.servicio.listar_reservas(
@@ -144,6 +149,7 @@ class ManagementService:
             query_text=query.strip() if query and query.strip() else None,
             limit=limit,
             cursor=self._decode_cursor(cursor),
+            modo_servicio=modo_servicio,
         )
         return {
             "items": resultado["items"],
@@ -153,6 +159,92 @@ class ManagementService:
                 else None
             ),
         }
+
+    def listar_solicitudes(
+        self,
+        *,
+        desde: date | None,
+        hasta: date | None,
+        estado: str | None,
+        query: str | None,
+        limit: int,
+        cursor: str | None,
+    ) -> dict:
+        hoy = datetime.now(self._timezone).date()
+        return self.listar_reservas(
+            desde=desde or hoy - timedelta(days=31),
+            hasta=hasta or hoy + timedelta(days=90),
+            estado=estado,
+            ubicacion_id=None,
+            query=query,
+            limit=limit,
+            cursor=cursor,
+            modo_servicio="basic",
+        )
+
+    def obtener_solicitud(self, reserva_id: int) -> dict:
+        solicitud = self.obtener_reserva(reserva_id)
+        if solicitud.get("modo_servicio") != "basic":
+            self._raise("reserva_no_encontrada", "La solicitud indicada no existe.")
+        return solicitud
+
+    def actualizar_solicitud(self, reserva_id: int, cambios: dict[str, Any]) -> dict:
+        actual = self.obtener_solicitud(reserva_id)
+        if actual["estado"] != "pendiente":
+            self._raise("estado_no_modificable", "Solo se pueden editar solicitudes pendientes.")
+        fecha = cambios.get("fecha", actual["fecha_local"])
+        hora = cambios.get("hora", actual["hora_local"])
+        personas = cambios.get("personas", actual["personas"])
+        nombre = cambios.get("nombre", actual["nombre"])
+        telefono = cambios.get("telefono", actual["telefono"])
+        ubicacion_id = cambios.get("ubicacion_id", actual["ubicacion_id"])
+        observaciones = cambios.get("observaciones", actual.get("observaciones"))
+        self._validar_personas(personas)
+        ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
+        inicio = self._validar_fecha_hora(fecha, hora)
+        resultado = self.servicio.actualizar_solicitud_pendiente(
+            reserva_id,
+            inicio=inicio,
+            personas=personas,
+            nombre=nombre,
+            telefono=telefono,
+            ubicacion_id=ubicacion["id"],
+            observaciones=observaciones,
+        )
+        if not resultado.get("ok"):
+            code = resultado.get("reason", "operacion_no_completada")
+            self._raise(code, "La solicitud ya no se puede modificar.")
+        return self.obtener_solicitud(reserva_id)
+
+    def decidir_solicitud(
+        self,
+        reserva_id: int,
+        *,
+        aceptar: bool,
+        user_id: int,
+        motivo: str | None = None,
+    ) -> dict:
+        resultado = self.servicio.decidir_solicitud(
+            reserva_id,
+            aceptar=aceptar,
+            user_id=user_id,
+            motivo=motivo,
+        )
+        if not resultado.get("ok"):
+            reason = resultado.get("reason")
+            if reason == "no_encontrada":
+                self._raise("reserva_no_encontrada", "La solicitud indicada no existe.")
+            if reason == "fecha_hora_pasada":
+                self._raise("fecha_hora_pasada", "Corrige la fecha y hora antes de aceptar esta solicitud.")
+            self._raise("decision_ya_realizada", "La solicitud ya ha sido resuelta desde otro dispositivo.")
+        solicitud = self.obtener_solicitud(reserva_id)
+        solicitud["aviso_cliente"] = {
+            "solicitado": bool(resultado.get("message_queued")),
+            "aceptado": bool(resultado.get("message_queued")),
+            "canal": resultado.get("channel"),
+            "error": None,
+        }
+        return solicitud
 
     def obtener_reserva(self, reserva_id: int) -> dict:
         reserva = self.servicio.obtener_reserva_por_id(reserva_id)

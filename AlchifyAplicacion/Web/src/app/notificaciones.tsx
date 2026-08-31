@@ -225,6 +225,24 @@ function NotificationItemRow({
       color: colors.danger,
       bg: colors.dangerBg,
     },
+    solicitud: {
+      title: 'Nueva solicitud',
+      icon: 'clipboard-clock-outline' as const,
+      color: colors.warning,
+      bg: colors.warningBg,
+    },
+    aceptacion: {
+      title: 'Solicitud aceptada',
+      icon: 'check-circle-outline' as const,
+      color: colors.success,
+      bg: colors.successBg,
+    },
+    rechazo: {
+      title: 'Solicitud rechazada',
+      icon: 'close-circle-outline' as const,
+      color: colors.danger,
+      bg: colors.dangerBg,
+    },
   }[item.tipo] || {
     title: 'Actualización',
     icon: 'bell-outline' as const,

@@ -17,6 +17,7 @@ from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
+from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import (
     normalizar_ubicacion,
@@ -53,9 +54,10 @@ INTERPRETATION_SCHEMA = {
         "time": {"type": ["string", "null"]},
         "people": {"type": ["integer", "null"]},
         "location": {"type": ["string", "null"]},
+        "notes": {"type": ["string", "null"], "maxLength": 1000},
         "answer": {"type": ["string", "null"], "maxLength": 700},
     },
-    "required": ["intent", "reservation_code", "name", "date", "time", "people", "location", "answer"],
+    "required": ["intent", "reservation_code", "name", "date", "time", "people", "location", "notes", "answer"],
     "additionalProperties": False,
 }
 
@@ -69,6 +71,7 @@ def _interpretation_empty() -> dict:
         "time": None,
         "people": None,
         "location": None,
+        "notes": None,
         "answer": None,
     }
 
@@ -165,7 +168,7 @@ class WhatsAppChatbotService:
 Eres el intérprete del chatbot de WhatsApp de {restaurant.name}.
 Puedes interpretar solicitudes para crear reservas, pero nunca cambiar el nombre o el teléfono de
 una reserva existente. Clasifica la petición y extrae únicamente el nombre que el cliente indique
-explícitamente, fecha ISO YYYY-MM-DD, hora HH:MM, personas, ubicación y código. Nunca extraigas ni
+explícitamente, fecha ISO YYYY-MM-DD, hora HH:MM, personas, ubicación, observaciones y código. Nunca extraigas ni
 propongas un teléfono: el backend usa de forma segura el número remitente. Para preguntas sobre el
 local, responde de forma breve usando exclusivamente el contexto anterior. No afirmes que una
 reserva se ha creado, modificado o cancelado: el backend lo hará tras una confirmación independiente.
@@ -331,6 +334,7 @@ Mensaje del cliente: {body}
             "time": "hora",
             "people": "personas",
             "location": "ubicacion",
+            "notes": "observaciones",
         }
         for source, target in field_map.items():
             value = interpretation.get(source)
@@ -382,18 +386,19 @@ Mensaje del cliente: {body}
             return f"Esa ubicación no existe. Puedes elegir: {options}."
         data["ubicacion"] = location["id"]
 
-        tables = self.reservations.encontrar_combinacion_mesas_disponibles(
-            fecha,
-            validated_time,
-            people,
-            ubicacion_id=location["id"],
-        )
-        if not tables:
-            alternatives = self.reservations.buscar_huecos_alternativos(
-                fecha, validated_time, people, ubicacion_id=location["id"]
+        if Config.ALCHIFY_MODE != "basic":
+            tables = self.reservations.encontrar_combinacion_mesas_disponibles(
+                fecha,
+                validated_time,
+                people,
+                ubicacion_id=location["id"],
             )
-            suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
-            return f"No hay disponibilidad para esa reserva.{suffix} Puedes indicarme otra hora o fecha."
+            if not tables:
+                alternatives = self.reservations.buscar_huecos_alternativos(
+                    fecha, validated_time, people, ubicacion_id=location["id"]
+                )
+                suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
+                return f"No hay disponibilidad para esa reserva.{suffix} Puedes indicarme otra hora o fecha."
 
         proposal = {
             "nombre": name,
@@ -402,6 +407,7 @@ Mensaje del cliente: {body}
             "personas": people,
             "ubicacion_id": location["id"],
             "ubicacion": location["nombre"],
+            "observaciones": data.get("observaciones"),
         }
         state.clear()
         state.update({
@@ -450,9 +456,20 @@ Mensaje del cliente: {body}
                 _normalizar_telefono(phone),
                 ubicacion_id=location["id"],
                 origen="whatsapp",
+                **({"observaciones": proposal["observaciones"]} if proposal.get("observaciones") else {}),
             )
             if result.get("ok"):
                 state.clear()
+                if result.get("pendiente") or Config.ALCHIFY_MODE == "basic":
+                    seguimiento = (
+                        " Recibirás la decisión por el canal configurado cuando la revisen."
+                        if canal_para_cliente()
+                        else " El restaurante debe revisarla antes de que sea una reserva."
+                    )
+                    return (
+                        "He enviado tu solicitud al equipo del restaurante. "
+                        f"Todavía no está confirmada.{seguimiento}"
+                    )
                 return (
                     f"Tu reserva está confirmada a nombre de {name}.\n"
                     f"Fecha: {result.get('fecha', proposal['fecha'])}\n"
@@ -469,6 +486,7 @@ Mensaje del cliente: {body}
                     "hora": validated_time,
                     "personas": people,
                     "ubicacion": location["id"],
+                    "observaciones": proposal.get("observaciones"),
                 }
                 state.clear()
                 state.update({"mode": "collect_create", "data": data})
@@ -522,6 +540,8 @@ Mensaje del cliente: {body}
         # dentro de process_message también queda protegido por MessageSid.
         fast_cancel_code = _codigo_cancelacion_rapida(body)
         if fast_cancel_code:
+            if Config.ALCHIFY_MODE == "basic":
+                return "Para consultar, modificar o cancelar una reserva, contacta directamente con el equipo del restaurante.", "unsupported_basic"
             reservation = self._select_owned(self._owned_reservations(phone), fast_cancel_code)
             state.clear()
             if not reservation:
@@ -535,6 +555,11 @@ Mensaje del cliente: {body}
 
         mode = state.get("mode", "idle")
         if mode == "idle" and _greeting(body):
+            if Config.ALCHIFY_MODE == "basic":
+                return (
+                    "¡Hola! Puedo ayudarte a enviar una solicitud de reserva y responder preguntas sobre el local. "
+                    "¿Qué necesitas?"
+                ), "greeting"
             return (
                 "¡Hola! Puedo ayudarte a crear, consultar, modificar o cancelar una reserva, "
                 "y también responder preguntas sobre el local. ¿Qué necesitas?"
@@ -577,6 +602,13 @@ Mensaje del cliente: {body}
         if intent == "faq":
             answer = str(interpretation.get("answer") or "No dispongo de esa información.").strip()
             return answer[:MAX_RESPONSE_LENGTH], intent
+
+        if Config.ALCHIFY_MODE == "basic" and intent in {"consult", "modify", "cancel"}:
+            state.clear()
+            return (
+                "Para consultar, modificar o cancelar una reserva, contacta directamente con el equipo del restaurante. "
+                "Sí puedo ayudarte a enviar una nueva solicitud."
+            ), intent
 
         if mode.startswith("select_"):
             intent = mode.removeprefix("select_")

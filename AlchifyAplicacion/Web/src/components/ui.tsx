@@ -374,6 +374,13 @@ export function SegmentedControl<T extends string>({
 
 export function StatusBadge({ status }: { status: ReservationStatus }) {
   const config = {
+    pendiente: {
+      label: 'Pendiente',
+      icon: 'clock-alert-outline' as const,
+      color: colors.warning,
+      bg: colors.warningBg,
+      border: colors.warningBorder,
+    },
     confirmada: {
       label: 'Confirmada',
       icon: 'check-circle-outline' as const,
@@ -557,7 +564,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   buttonSm: {
-    minHeight: 38,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     borderRadius: radius.sm,
   },
@@ -767,7 +774,7 @@ const styles = StyleSheet.create({
   },
   segmentedTab: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -775,7 +782,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   segmentedTabSm: {
-    minHeight: 32,
+    minHeight: 40,
     paddingHorizontal: spacing.xs,
   },
   segmentedTabActive: {

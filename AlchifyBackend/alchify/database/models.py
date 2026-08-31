@@ -159,17 +159,24 @@ class Reserva(Base):
         server_default=text("'confirmada'"),
     )
     modo_asignacion = Column(String, nullable=False, default="automatica", server_default=text("'automatica'"))
+    modo_servicio = Column(String(16), nullable=False, default="complete", server_default=text("'complete'"))
     origen = Column(String, nullable=False, default="aplicacion", server_default=text("'aplicacion'"))
+    observaciones = Column(Text, nullable=True)
+    decidida_en = Column(DateTime(timezone=True), nullable=True)
+    decidida_por_usuario_id = Column(BigInteger, nullable=True)
+    motivo_decision = Column(Text, nullable=True)
     finalizada_en = Column(DateTime(timezone=True), nullable=True)
-    codigo_confirmacion = Column(String, nullable=False)
+    codigo_confirmacion = Column(String, nullable=True)
     creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     actualizado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
         CheckConstraint("fin > inicio", name="reservas_fin_mayor_inicio"),
         CheckConstraint("personas > 0", name="reservas_personas_check"),
-        CheckConstraint("estado IN ('confirmada', 'cancelada', 'finalizada')", name="reservas_estado_check"),
-        CheckConstraint("modo_asignacion IN ('automatica', 'manual')", name="reservas_modo_asignacion_check"),
+        CheckConstraint("estado IN ('pendiente', 'confirmada', 'cancelada', 'finalizada')", name="reservas_estado_check"),
+        CheckConstraint("modo_asignacion IN ('automatica', 'manual', 'externa')", name="reservas_modo_asignacion_check"),
+        CheckConstraint("modo_servicio IN ('basic', 'complete', 'integrated')", name="reservas_modo_servicio_check"),
+        CheckConstraint("estado = 'pendiente' OR codigo_confirmacion IS NOT NULL", name="reservas_codigo_estado_check"),
         CheckConstraint(
             "origen IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')",
             name="reservas_origen_check",
@@ -180,6 +187,11 @@ class Reserva(Base):
             ["restaurant_id", "ubicacion_id"],
             ["ubicaciones.restaurant_id", "ubicaciones.id"],
             name="fk_reservas_restaurant_ubicacion",
+        ),
+        ForeignKeyConstraint(
+            ["restaurant_id", "decidida_por_usuario_id"],
+            ["app_users.restaurant_id", "app_users.id"],
+            name="fk_reservas_decidida_por_usuario",
         ),
         Index("ix_reservas_busqueda_telefono", "restaurant_id", "telefono_normalizado", "estado", "inicio"),
         Index("ix_reservas_busqueda_estado", "restaurant_id", "estado", "inicio"),
@@ -285,7 +297,10 @@ class NotificationEvent(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("event_type IN ('alta', 'modificacion', 'cancelacion')", name="notification_events_type_check"),
+        CheckConstraint(
+            "event_type IN ('alta', 'modificacion', 'cancelacion', 'solicitud', 'aceptacion', 'rechazo')",
+            name="notification_events_type_check",
+        ),
         CheckConstraint("origin IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')", name="notification_events_origin_check"),
         ForeignKeyConstraint(
             ["restaurant_id", "reservation_id"],

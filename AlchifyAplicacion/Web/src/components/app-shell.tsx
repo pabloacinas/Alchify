@@ -17,10 +17,14 @@ import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 import { api } from '@/lib/api';
 import { useAuth } from '@/auth/auth-context';
 
-const navItems = [
+const completeNavItems = [
   { href: '/agenda', label: 'Agenda', icon: 'calendar-month-outline' as const, activeIcon: 'calendar-month' as const },
   { href: '/mesas', label: 'Mesas', icon: 'table-chair' as const, activeIcon: 'table-furniture' as const },
   { href: '/notificaciones', label: 'Avisos', icon: 'bell-outline' as const, activeIcon: 'bell' as const },
+] as const;
+
+const basicNavItems = [
+  { href: '/solicitudes', label: 'Solicitudes', icon: 'inbox-arrow-down-outline' as const, activeIcon: 'inbox-arrow-down' as const },
 ] as const;
 
 export function BrandLogo({ size = 32, textVariant = 'light' }: { size?: number; textVariant?: 'light' | 'dark' }) {
@@ -59,10 +63,13 @@ export function AppShell({
   const compact = width < 840;
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
-  const { restaurant } = useAuth();
+  const { restaurant, user } = useAuth();
   const [liveUnread, setLiveUnread] = useState(unread);
 
   useEffect(() => {
+    if (user?.service_mode === 'basic') {
+      return;
+    }
     const load = () =>
       api
         .unreadCount()
@@ -77,9 +84,11 @@ export function AppShell({
       clearInterval(timer);
       state.remove();
     };
-  }, [pathname]);
+  }, [pathname, user?.service_mode]);
 
-  const displayedUnread = pathname === '/notificaciones' ? unread : liveUnread;
+  const displayedUnread = user?.service_mode === 'basic'
+    ? 0
+    : pathname === '/notificaciones' ? unread : liveUnread;
 
   const content = (
     <View style={[styles.content, compact ? styles.contentCompact : styles.contentWide]}>
@@ -127,7 +136,7 @@ export function AppShell({
                 {restaurant.location || restaurant.name}
               </Text>
             </View>
-            {pathname !== '/notificaciones' && displayedUnread > 0 ? (
+            {user?.service_mode !== 'basic' && pathname !== '/notificaciones' && displayedUnread > 0 ? (
               <Pressable
                 onPress={() => router.navigate('/notificaciones')}
                 style={styles.mobileBellBtn}
@@ -178,6 +187,7 @@ export function AppShell({
 
 function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
   const { user, restaurant } = useAuth();
+  const navItems = user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
   const avatarUri = user?.avatar_base64;
 
   return (
@@ -268,6 +278,7 @@ function BottomNav({
   bottomInset: number;
 }) {
   const { user } = useAuth();
+  const navItems = user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
   const avatarUri = user?.avatar_base64;
 
   return (

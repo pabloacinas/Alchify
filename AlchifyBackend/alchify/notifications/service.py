@@ -285,7 +285,7 @@ class NotificationService:
             try:
                 from alchify.messaging import service as messaging
 
-                if payload.get("event_type") == "cancelacion":
+                if payload.get("event_type") in {"cancelacion", "rechazo"}:
                     result = messaging.enviar_cancelacion_async(
                         payload.get("telefono"), payload.get("nombre"),
                         preferred_channel=delivery.channel,

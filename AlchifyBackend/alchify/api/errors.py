@@ -67,6 +67,8 @@ DOMAIN_ERROR_STATUS = {
     "sin_disponibilidad": 409,
     "conflicto_concurrencia": 409,
     "estado_no_modificable": 409,
+    "decision_ya_realizada": 409,
+    "funcionalidad_no_disponible": 403,
     "operacion_no_completada": 409,
     "base_de_datos_no_disponible": 503,
 }

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from alchify.config import Config
 from alchify.database.repository import PostgresRepository
 
 
@@ -53,9 +54,21 @@ class ServicioReservasReal:
 
     def crear_reserva_confirmada(self, *args, **kwargs):
         self._finalizar_reservas_vencidas()
-        result = self.db.crear_reserva_confirmada(*args, **kwargs)
+        if Config.ALCHIFY_MODE == "basic":
+            result = self.db.crear_solicitud_pendiente(*args, **kwargs)
+        else:
+            result = self.db.crear_reserva_confirmada(*args, **kwargs)
         if isinstance(result, dict) and result.get("ok"):
             self._despachar_notificaciones(kwargs.get("origen", "asistente_textual"))
+        return result
+
+    def actualizar_solicitud_pendiente(self, *args, **kwargs):
+        return self.db.actualizar_solicitud_pendiente(*args, **kwargs)
+
+    def decidir_solicitud(self, *args, **kwargs):
+        result = self.db.decidir_solicitud(*args, **kwargs)
+        if isinstance(result, dict) and result.get("ok"):
+            self._despachar_notificaciones("asistente_textual")
         return result
 
     def obtener_reserva_por_codigo(self, *args, **kwargs):

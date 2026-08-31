@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import type {
   ApiErrorBody,
+  AppUser,
   Location,
   NotificationItem,
   Reservation,
@@ -11,6 +12,7 @@ import type {
   TableAvailability,
   TableInput,
   RestaurantSchedule,
+  RequestUpdate,
 } from '@/types/api';
 import { defaultRestaurant, type RestaurantOption } from '../config/restaurants';
 
@@ -137,7 +139,7 @@ export const api = {
     const data = await request<{
       access_token: string;
       refresh_token?: string | null;
-      user: { id: number; username: string; active: boolean; avatar_base64?: string | null };
+      user: AppUser;
     }>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password, client_type: Platform.OS === 'web' ? 'web' : 'native' }),
@@ -148,7 +150,7 @@ export const api = {
   },
   async restore() {
     if (!accessToken && !await refreshSession()) return null;
-    return request<{ id: number; username: string; active: boolean; avatar_base64?: string | null }>('/api/v1/auth/me');
+    return request<AppUser>('/api/v1/auth/me');
   },
   async logout() {
     const token = await readRefreshToken();
@@ -186,6 +188,20 @@ export const api = {
   tables() { return request<Table[]>('/api/v1/mesas'); },
   createTable(input: TableInput) {
     return request<Table>('/api/v1/mesas', { method: 'POST', body: JSON.stringify(input) });
+  },
+  requests(params: Record<string, string> = {}) {
+    return request<{ items: Reservation[]; next_cursor: string | null }>(`/api/v1/solicitudes?${new URLSearchParams(params)}`);
+  },
+  requestDetail(id: number) { return request<Reservation>(`/api/v1/solicitudes/${id}`); },
+  requestLocations() { return request<{ items: { id: string; nombre: string }[] }>('/api/v1/solicitudes/ubicaciones'); },
+  updateRequest(id: number, input: RequestUpdate) {
+    return request<Reservation>(`/api/v1/solicitudes/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+  },
+  acceptRequest(id: number) {
+    return request<Reservation>(`/api/v1/solicitudes/${id}/aceptacion`, { method: 'POST', body: '{}' });
+  },
+  rejectRequest(id: number, motivo?: string) {
+    return request<Reservation>(`/api/v1/solicitudes/${id}/rechazo`, { method: 'POST', body: JSON.stringify({ motivo: motivo || null }) });
   },
   updateTable(id: number, input: TableInput) {
     return request<Table>(`/api/v1/mesas/${id}`, { method: 'PATCH', body: JSON.stringify(input) });

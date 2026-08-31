@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from alchify.config import Config
 from alchify.llm.chat import generar_respuesta
-from alchify.messaging.service import enviar_comprobante_reserva_async, enviar_cancelacion_async
+from alchify.messaging.service import canal_para_cliente, enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import fecha_es_abierta, hora_en_horario_cocina
 from alchify.restaurant.schedule import closed_days_text
@@ -34,6 +34,7 @@ class GestorReservas:
             "ubicacion": None,
             "nombre": None,
             "telefono": None,
+            "observaciones": None,
             "mesa_ids": [],
             "codigo_confirmacion": None
         }
@@ -201,10 +202,25 @@ class GestorReservas:
                 self.datos["nombre"],
                 self.datos["telefono"],
                 codigo_confirmacion,
-                ubicacion_id=self.datos["ubicacion"]
+                ubicacion_id=self.datos["ubicacion"],
+                **({"observaciones": self.datos["observaciones"]} if self.datos.get("observaciones") else {}),
             )
 
             if resultado.get("ok"):
+                if resultado.get("pendiente") or Config.ALCHIFY_MODE == "basic":
+                    seguimiento = (
+                        " Recibirás la decisión por el canal configurado cuando la revisen."
+                        if canal_para_cliente()
+                        else " El restaurante debe revisarla antes de que sea una reserva."
+                    )
+                    respuesta = (
+                        "He enviado tu solicitud al equipo del restaurante. "
+                        f"Todavía no está confirmada.{seguimiento}"
+                    )
+                    self.reset()
+                    self.ultima_respuesta_sistema = respuesta
+                    self.ultima_accion = "SOLICITUD_PENDIENTE"
+                    return respuesta
                 codigo_confirmacion = resultado.get("codigo_confirmacion") or codigo_confirmacion
                 self.datos["codigo_confirmacion"] = codigo_confirmacion
                 fecha_mostrar = datetime.strptime(fecha_iso, "%Y-%m-%d").strftime("%d/%m/%Y")
@@ -569,7 +585,8 @@ Devuelve SOLO un JSON válido con este esquema:
   "personas": numero o null,
   "ubicacion": una de las ubicaciones configuradas o null,
   "nombre": "texto" o null,
-  "telefono": "9 digitos" o null
+  "telefono": "9 digitos" o null,
+  "observaciones": "petición adicional del cliente" o null
 }}
 
 Reglas CRÍTICAS:
@@ -592,6 +609,7 @@ Datos ya capturados:
 - ubicacion: {self.datos["ubicacion"]}
 - nombre: {self.datos["nombre"]}
 - telefono: {self.datos["telefono"]}
+- observaciones: {self.datos.get("observaciones")}
 
 Mensaje del cliente:
 {mensaje}
@@ -667,6 +685,7 @@ Mensaje del cliente:
         nueva_ubicacion = self._normalizar_ubicacion_extraida(extraidos.get("ubicacion"))
         nuevo_nombre = self._normalizar_nombre_extraido(extraidos.get("nombre"))
         nuevo_telefono = self._normalizar_telefono_extraido(extraidos.get("telefono"))
+        nuevas_observaciones = str(extraidos.get("observaciones") or "").strip() or None
 
         if nueva_fecha and nueva_fecha != self.datos["fecha"]:
             self.datos["fecha"] = nueva_fecha
@@ -689,6 +708,9 @@ Mensaje del cliente:
 
         if nuevo_telefono and nuevo_telefono != self.datos["telefono"]:
             self.datos["telefono"] = nuevo_telefono
+
+        if nuevas_observaciones:
+            self.datos["observaciones"] = nuevas_observaciones[:1000]
 
     def _normalizar_fecha_extraida(self, fecha):
         if not fecha or not isinstance(fecha, str):
@@ -1278,7 +1300,7 @@ Mensaje del cliente:
         elif not self.disponibilidad_comprobada:
             self.estado = "COMPROBANDO_DISPONIBILIDAD"
             self.ultima_accion = "COMPROBAR_DISPONIBILIDAD"
-        elif not self.datos["mesa_ids"]:
+        elif Config.ALCHIFY_MODE != "basic" and not self.datos["mesa_ids"]:
             self.estado = "OFRECIENDO_ALTERNATIVAS"
             self.ultima_accion = "OFRECER_ALTERNATIVAS"
         elif not self.datos["nombre"]:
@@ -1296,6 +1318,12 @@ Mensaje del cliente:
 
     def comprobar_disponibilidad(self):
         if not self.datos["fecha"] or not self.datos["hora"] or not self.datos["personas"] or not self.datos["ubicacion"]:
+            return
+
+        if Config.ALCHIFY_MODE == "basic":
+            self.disponibilidad_comprobada = True
+            self.datos["mesa_ids"] = []
+            self.alternativas = []
             return
 
         mesas = self.servicio.encontrar_combinacion_mesas_disponibles(

@@ -34,6 +34,8 @@ class UserResponse(BaseModel):
     username: str
     active: bool
     avatar_base64: str | None = None
+    service_mode: Literal["basic", "complete", "integrated"]
+    capabilities: dict[str, bool]
 
 
 class TokenResponse(BaseModel):

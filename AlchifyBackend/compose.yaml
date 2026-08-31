@@ -36,6 +36,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
+      ALCHIFY_MODE: ${ALCHIFY_MODE:-complete}
       RESTAURANT_TIMEZONE: ${RESTAURANT_TIMEZONE:-Europe/Madrid}
       DATABASE_URL: ${BACKEND_DATABASE_URL:-postgresql+psycopg://alchify:alchify_local@postgres:5432/alchify}
       RESTAURANT_ID: ${RESTAURANT_ID:-alchi-burger}

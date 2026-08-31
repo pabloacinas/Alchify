@@ -101,6 +101,7 @@ class Config:
     """Parámetros del sistema, tipados y configurables por entorno."""
 
     APP_ENV = _setting("APP_ENV", "development").lower()
+    ALCHIFY_MODE = _setting("ALCHIFY_MODE", "complete").lower()
     RESTAURANT_ID = _setting(
         "RESTAURANT_ID",
         "alchi-burger" if APP_ENV != "production" else "",
@@ -138,7 +139,7 @@ class Config:
     # Si no se declara, la duración autoritativa sigue siendo la configurada
     # para el restaurante en PostgreSQL.
     RESERVATION_DURATION_OVERRIDE_MINUTES = _reservation_duration_override_minutes()
-    EXPECTED_SCHEMA_REVISION = "e6f7a8b9c0d1"
+    EXPECTED_SCHEMA_REVISION = "f7a8b9c0d1e2"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -235,6 +236,10 @@ class Config:
     @classmethod
     def validate_runtime(cls) -> None:
         """Impide publicar una revisión productiva con valores locales o incompletos."""
+        if cls.ALCHIFY_MODE not in {"basic", "complete", "integrated"}:
+            raise RuntimeError("ALCHIFY_MODE debe ser 'basic', 'complete' o 'integrated'.")
+        if cls.ALCHIFY_MODE == "integrated":
+            raise RuntimeError("ALCHIFY_MODE=integrated todavía no está implementado.")
         if cls.APP_ENV != "production":
             return
 

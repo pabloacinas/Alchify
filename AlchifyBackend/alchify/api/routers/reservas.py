@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Query, status
 
-from alchify.api.dependencies import UserContext, get_management_service, get_user_context
+from alchify.api.dependencies import UserContext, get_management_service, get_user_context, require_complete_mode
 from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.reservas import (
     CancelacionReserva,
@@ -25,7 +25,7 @@ from alchify.reservations.domain import (
 from alchify.reservations.management_service import ManagementService
 
 
-router = APIRouter(prefix="/reservas", tags=["Reservas"])
+router = APIRouter(prefix="/reservas", tags=["Reservas"], dependencies=[Depends(require_complete_mode)])
 
 
 @router.get("", response_model=ReservaLista, responses=ERROR_RESPONSES, summary="Lista reservas administrativas")

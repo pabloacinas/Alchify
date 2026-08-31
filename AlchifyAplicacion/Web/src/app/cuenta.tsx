@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import * as ImagePicker from 'expo-image-picker';
@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/auth-context';
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, Field, PrimaryButton, SectionCard } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { enablePush } from '@/lib/push';
 import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 
 export default function AccountScreen() {
@@ -21,6 +22,35 @@ export default function AccountScreen() {
   const avatarUri = user?.avatar_base64;
   const [cropImageUri, setCropImageUri] = useState<string | null>(null);
   const [cropImageDims, setCropImageDims] = useState({ width: 0, height: 0 });
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState('');
+
+  useEffect(() => {
+    if (user?.service_mode !== 'basic') return;
+    api.pushConfiguration()
+      .then((configuration) => setPushEnabled(configuration.enabled))
+      .catch(() => setPushMessage('No se pudo consultar el estado de las notificaciones.'));
+  }, [user?.service_mode]);
+
+  async function togglePush() {
+    setPushBusy(true);
+    setPushMessage('');
+    try {
+      if (pushEnabled) {
+        await api.updatePushConfiguration(false);
+        setPushEnabled(false);
+        setPushMessage('Notificaciones pausadas en este dispositivo.');
+      } else {
+        setPushMessage(await enablePush());
+        setPushEnabled(true);
+      }
+    } catch (reason) {
+      setPushMessage(reason instanceof Error ? reason.message : 'No se pudo actualizar la configuración.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   async function pickImage() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -86,6 +116,28 @@ export default function AccountScreen() {
             </View>
           </View>
         </SectionCard>
+
+        {user?.service_mode === 'basic' ? (
+          <SectionCard title="Avisos de solicitudes" subtitle="Recibe nuevas peticiones aunque la aplicación esté cerrada">
+            <View style={styles.pushRow}>
+              <View style={styles.pushIcon}>
+                <MaterialCommunityIcons name={pushEnabled ? 'bell-check' : 'bell-outline'} size={24} color={colors.primary} />
+              </View>
+              <View style={styles.pushCopy}>
+                <Text style={styles.sessionTitle}>{pushEnabled ? 'Notificaciones activas' : 'Notificaciones pausadas'}</Text>
+                <Text style={styles.sessionSubtitle}>La bandeja de Solicitudes seguirá guardando todas las peticiones aunque falle un aviso.</Text>
+              </View>
+              <PrimaryButton
+                label={pushEnabled ? 'Pausar' : 'Activar'}
+                tone={pushEnabled ? 'quiet' : 'primary'}
+                onPress={togglePush}
+                loading={pushBusy}
+                size="sm"
+              />
+            </View>
+            {pushMessage ? <CalloutBanner title={pushMessage} tone={pushEnabled ? 'success' : 'info'} /> : null}
+          </SectionCard>
+        ) : null}
 
         {/* 2. Security / Change Password (Collapsible) */}
         <SectionCard
@@ -212,6 +264,25 @@ const styles = StyleSheet.create({
   layout: {
     gap: spacing.md,
     maxWidth: 880,
+  },
+  pushRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  pushIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pushCopy: {
+    flex: 1,
+    minWidth: 220,
+    gap: spacing.xs,
   },
 
   // 1. Profile Row

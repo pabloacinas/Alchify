@@ -152,6 +152,18 @@ class ControladorTelefoniaLive:
             if Config.WHATSAPP_CHATBOT_ENABLED
             else ""
         )
+        _bloque_modo_servicio = (
+            "\n- MODO BASIC: no compruebes ni prometas disponibilidad real. "
+            "Cuando confirmar_reserva devuelva estado=pendiente, explica que la solicitud se ha enviado al restaurante, "
+            + (
+                "que todavía no está confirmada y que recibirá la decisión posteriormente por el canal configurado. "
+                if str(Config.MESSAGE_MODEL or '').lower() in {'sms', 'whatsapp'}
+                else "que todavía no está confirmada y que el restaurante debe revisarla. No prometas ningún mensaje posterior. "
+            )
+            + "No menciones código, comprobante ni mensaje programado en ese momento. "
+            "En este modo no puedes consultar, modificar ni cancelar reservas existentes; si lo solicitan, indica que debe gestionarlo el equipo del restaurante.\n"
+            if Config.ALCHIFY_MODE == "basic" else ""
+        )
 
         instrucciones_agente = f"""{system_instruction}
 
@@ -176,6 +188,7 @@ Flujo seguro de reservas:
 - Las herramientas devuelven hechos y estados, no frases obligatorias: decide tú una respuesta corta y fiel a esos datos.
 - Una operación solo terminó si la herramienta confirmar correspondiente devuelve exito=true. Si devuelve `comprobante` y `canal`, indica únicamente que el comprobante quedó programado por ese canal y despídete. Si no devuelve esos campos, confirma únicamente que la operación se completó y despídete, sin mencionar mensajes ni resguardos.
 {_bloque_chatbot_whatsapp}
+{_bloque_modo_servicio}
 - Nunca llames teléfono a un DNI o documento. No afirmes que un mensaje fue entregado, solo que quedó programado.
 {_bloque_transferencia}
 {recordatorio_estilo_live()}

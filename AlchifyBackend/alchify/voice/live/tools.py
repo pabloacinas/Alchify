@@ -71,6 +71,7 @@ def _obtener_herramientas_live(location_names):
             **disponibilidad_schema["properties"],
             "nombre": {"type": "string", "description": "Nombre real dicho expresamente por el cliente; nunca uses Cliente, Usuario ni un valor inventado"},
             "telefono": {"type": "string", "description": "Teléfono real de nueve dígitos"},
+            "observaciones": {"type": "string", "description": "Petición adicional expresada por el cliente, si existe; nunca inventarla"},
         },
     }
     modificar_schema = {
@@ -154,6 +155,14 @@ def _obtener_herramientas_live(location_names):
             parameters_json_schema={"type": "object", "properties": {}},
         ),
     ]
+    if Config.ALCHIFY_MODE == "basic":
+        declaraciones = [
+            declaration for declaration in declaraciones
+            if declaration.name not in {
+                "consultar_reserva", "preparar_modificacion", "confirmar_modificacion",
+                "preparar_cancelacion", "confirmar_cancelacion",
+            }
+        ]
     if Config.TRANSFER_ENABLED:
         declaraciones.extend([
             types.FunctionDeclaration(
@@ -259,6 +268,13 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
                     "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in _locations()),
                 }
 
+            if Config.ALCHIFY_MODE == "basic":
+                return {
+                    "estado": "solicitud_admisible",
+                    "disponible": True,
+                    "requiere_confirmacion_restaurante": True,
+                }
+
             mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
             if mesas:
                 return {"estado": "disponible", "disponible": True}
@@ -280,6 +296,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
         ubicacion = args.get("ubicacion")
         nombre = args.get("nombre")
         telefono = args.get("telefono")
+        observaciones = args.get("observaciones")
         
         ok_pers, val_pers = _validar_personas(personas)
         if not ok_pers:
@@ -335,9 +352,17 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
             resultado = db.crear_reserva_confirmada(
                 fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo,
                 ubicacion_id=ubi_id, origen="voz",
+                **({"observaciones": observaciones} if observaciones else {}),
             )
             
             if resultado.get("ok"):
+                if resultado.get("pendiente") or Config.ALCHIFY_MODE == "basic":
+                    return {
+                        "exito": True,
+                        "estado": "pendiente",
+                        "solicitud_id": resultado.get("reserva_id"),
+                        "requiere_confirmacion_restaurante": True,
+                    }
                 codigo = resultado.get("codigo_confirmacion") or codigo
                 response = {"exito": True, "estado": "confirmada", "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
                 msg_envio = canal_para_cliente()

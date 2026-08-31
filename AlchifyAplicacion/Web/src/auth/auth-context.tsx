@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { AppUser } from '@/types/api';
 
 import { ApiError, api, configureApiRestaurant, setSessionExpiredHandler } from '@/lib/api';
 import {
@@ -12,12 +13,11 @@ import {
 
 const SELECTED_RESTAURANT_KEY = 'alchify_selected_restaurant';
 
-type User = { id: number; username: string; active: boolean; avatar_base64?: string | null };
 type AuthValue = {
-  user: User | null;
+  user: AppUser | null;
   loading: boolean;
   restaurant: RestaurantOption;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<AppUser>;
   logout: () => Promise<void>;
   updateUserAvatar: (base64: string | null) => Promise<void>;
 };
@@ -25,7 +25,7 @@ type AuthValue = {
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [restaurant, setRestaurant] = useState(defaultRestaurant);
   const [loading, setLoading] = useState(true);
   const pathname = usePathname();
@@ -65,8 +65,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const suffix = query.toString();
       const next = pathname === '/' ? '/agenda' : `${pathname}${suffix ? `?${suffix}` : ''}`;
       router.replace({ pathname: '/login', params: { next } });
-    } else if (user && (pathname === '/' || pathname === '/login')) {
-      router.replace('/agenda');
+    } else if (user) {
+      const basic = user.service_mode === 'basic';
+      const basicOnly = pathname === '/solicitudes' || pathname === '/solicitud';
+      const completeOnly = pathname === '/agenda' || pathname === '/reserva' || pathname === '/mesas' || pathname === '/mesas-configuracion' || pathname === '/notificaciones';
+      if (pathname === '/' || pathname === '/login' || (basic && completeOnly)) {
+        router.replace(basic ? '/solicitudes' : '/agenda');
+      } else if (!basic && basicOnly) {
+        router.replace('/agenda');
+      }
     }
   }, [loading, pathname, router, searchParams, user]);
 
@@ -83,7 +90,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (selected.id !== restaurant.id) configureApiRestaurant(selected);
       setRestaurant(selected);
       await AsyncStorage.setItem(SELECTED_RESTAURANT_KEY, selected.id);
-      setUser(await api.login(normalizedUsername, password));
+      const authenticated = await api.login(normalizedUsername, password);
+      setUser(authenticated);
+      return authenticated;
     },
     async logout() { await api.logout(); setUser(null); },
     async updateUserAvatar(base64) {
