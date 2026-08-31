@@ -1,0 +1,19 @@
+services:
+  alchify-mcp:
+    build:
+      context: .
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-8080}
+      MCP_SECRET: ${MCP_SECRET:?MCP_SECRET debe definirse en .env}
+      ALLOWED_WORKSPACE: /workspace
+      ALLOWED_BROWSER_HOSTS: ${ALLOWED_BROWSER_HOSTS:-app.alchify.co,alchify.co,www.alchify.co}
+      ALLOWED_COMMANDS: ${ALLOWED_COMMANDS:-git,node,npm,npx,python,python3,pytest}
+      COMMAND_TIMEOUT_MS: ${COMMAND_TIMEOUT_MS:-120000}
+    volumes:
+      - ../:/workspace
+    init: true
+    shm_size: 1gb
+    restart: unless-stopped
