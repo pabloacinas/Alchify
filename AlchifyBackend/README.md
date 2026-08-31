@@ -53,8 +53,9 @@ python scripts/bootstrap_restaurant.py scripts/restaurant.manifest.example.json
 python -m alchify.database.seed
 ```
 
-El segundo comando solo crea el usuario inicial indicado por
-`INITIAL_APP_USERNAME` y `INITIAL_APP_PASSWORD`.
+El segundo comando crea el usuario inicial indicado por `INITIAL_APP_USERNAME`
+y `INITIAL_APP_PASSWORD`. Para los tres restaurantes de demostración también
+inserta, solo si faltan, los ejemplos de plan descritos más abajo.
 
 ## Ejecución y pruebas
 
@@ -73,3 +74,7 @@ python -m pytest -q tests/test_postgresql_migration.py tests/test_multirestauran
 
 Consulta [multi-restaurant.md](docs/multi-restaurant.md) para migración,
 onboarding, despliegue, seguridad y rollback.
+
+Consulta [planes-y-consumo.md](docs/planes-y-consumo.md) para configurar planes,
+ciclos, add-ons, mediciones y pools compartidos. Esta capa es informativa y no
+bloquea funcionalidades ni procesa pagos.

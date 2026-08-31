@@ -27,6 +27,10 @@ const basicNavItems = [
   { href: '/solicitudes', label: 'Solicitudes', icon: 'inbox-arrow-down-outline' as const, activeIcon: 'inbox-arrow-down' as const },
 ] as const;
 
+function isAccountPath(pathname: string) {
+  return pathname === '/cuenta' || pathname === '/mi-plan' || pathname === '/consumo';
+}
+
 export function BrandLogo({ size = 32, textVariant = 'light' }: { size?: number; textVariant?: 'light' | 'dark' }) {
   return (
     <View style={styles.brandLogoRow}>
@@ -189,6 +193,7 @@ function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
   const { user, restaurant } = useAuth();
   const navItems = user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
   const avatarUri = user?.avatar_base64;
+  const accountActive = isAccountPath(pathname);
 
   return (
     <View style={styles.sidebar}>
@@ -238,7 +243,12 @@ function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
         <Pressable
           onPress={() => router.navigate('/cuenta')}
           accessibilityRole="link"
-          style={({ pressed }) => [styles.sidebarAccountBadge, pressed && styles.pressed]}
+          accessibilityState={{ selected: accountActive }}
+          style={({ pressed }) => [
+            styles.sidebarAccountBadge,
+            accountActive && styles.sidebarAccountBadgeActive,
+            pressed && styles.pressed,
+          ]}
         >
           {avatarUri ? (
             <Image
@@ -280,9 +290,11 @@ function BottomNav({
   const { user } = useAuth();
   const navItems = user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
   const avatarUri = user?.avatar_base64;
+  const accountActive = isAccountPath(pathname);
 
   return (
     <View
+      role="tablist"
       style={[
         styles.bottomNav,
         { paddingBottom: Math.max(bottomInset, 10) },
@@ -327,27 +339,27 @@ function BottomNav({
         key="/cuenta"
         onPress={() => router.navigate('/cuenta')}
         accessibilityRole="tab"
-        accessibilityState={{ selected: pathname === '/cuenta' }}
+        accessibilityState={{ selected: accountActive }}
         style={({ pressed }) => [
           styles.bottomNavItem,
           pressed && styles.bottomNavItemPressed,
         ]}
       >
-        <View style={[styles.bottomIconWrap, pathname === '/cuenta' && styles.bottomIconWrapActive]}>
+        <View style={[styles.bottomIconWrap, accountActive && styles.bottomIconWrapActive]}>
           {avatarUri ? (
              <Image
                source={{ uri: avatarUri }}
-               style={[styles.bottomAvatar, pathname === '/cuenta' && styles.bottomAvatarActive]}
+               style={[styles.bottomAvatar, accountActive && styles.bottomAvatarActive]}
              />
           ) : (
             <MaterialCommunityIcons
-              name={pathname === '/cuenta' ? 'account-circle' : 'account-circle-outline'}
+              name={accountActive ? 'account-circle' : 'account-circle-outline'}
               size={22}
-              color={pathname === '/cuenta' ? colors.primary : '#A39D95'}
+              color={accountActive ? colors.primary : '#A39D95'}
             />
           )}
         </View>
-        <Text style={[styles.bottomNavLabel, pathname === '/cuenta' && styles.bottomNavLabelActive]}>
+        <Text style={[styles.bottomNavLabel, accountActive && styles.bottomNavLabelActive]}>
           Cuenta
         </Text>
       </Pressable>
@@ -415,6 +427,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderDark,
     gap: spacing.sm,
+  },
+  sidebarAccountBadgeActive: {
+    backgroundColor: colors.charcoalSoft,
   },
   sidebarAvatar: {
     width: 32,
@@ -586,6 +601,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   backBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
@@ -620,7 +636,7 @@ const styles = StyleSheet.create({
   },
   pageSubtitle: {
     fontFamily: typography.fontFamily,
-    color: colors.muted,
+    color: colors.inkSecondary,
     fontSize: 14,
     lineHeight: 20,
   },

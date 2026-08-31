@@ -11,6 +11,7 @@ from contextlib import nullcontext
 from sqlalchemy import select
 
 from alchify.auth.security import hash_password
+from alchify.billing.sample_data import ensure_example_billing
 from alchify.config import Config
 from alchify.database.engine import get_db_session
 from alchify.database.models import AppUser, Restaurant
@@ -45,6 +46,7 @@ def seed_database(session_context=None):
                 password_hash=hash_password(password),
                 active=True,
             ))
+        ensure_example_billing(session)
     logger.info("Usuario inicial creado o ya existente para restaurant_id=%s", Config.RESTAURANT_ID)
 
 

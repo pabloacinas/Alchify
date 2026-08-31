@@ -64,6 +64,7 @@ DOMAIN_ERROR_STATUS = {
     "notificacion_no_encontrada": 404,
     "suscripcion_invalida": 400,
     "suscripcion_no_encontrada": 404,
+    "plan_no_configurado": 404,
     "sin_disponibilidad": 409,
     "conflicto_concurrencia": 409,
     "estado_no_modificable": 409,

@@ -103,3 +103,76 @@ export type RestaurantSchedule = {
   exceptions: { service_date: string; period_type: 'opening' | 'kitchen'; closed: boolean; start_time: string | null; end_time: string | null }[];
 };
 
+export type BillingMember = {
+  restaurant_id: string;
+  name: string;
+};
+
+export type BillingPlanComponent = {
+  code: string;
+  name: string;
+  description: string | null;
+  fixed_fee: number;
+  meter_code: string | null;
+  included_units: number;
+  unit_label: string | null;
+  overage_unit_price: number;
+  is_addon: boolean;
+};
+
+export type BillingPlan = {
+  informational_only: boolean;
+  subscription: {
+    id: number;
+    display_name: string;
+    starts_on: string;
+    billing_interval_months: number;
+    cycle_start: string;
+    cycle_end: string;
+    next_charge_on: string;
+    shared_pool: boolean;
+    members: BillingMember[];
+  };
+  plan: {
+    id: string;
+    name: string;
+    description: string | null;
+    currency: string;
+    monthly_fixed_amount: number;
+    cycle_fixed_amount: number;
+    components: BillingPlanComponent[];
+  };
+};
+
+export type BillingMeter = {
+  code: string;
+  name: string;
+  unit_label: string;
+  used: number;
+  included: number;
+  remaining: number;
+  overage: number;
+  overage_unit_price: number;
+  overage_amount: number;
+  percentage: number;
+};
+
+export type BillingConsumption = {
+  informational_only: boolean;
+  display_name: string;
+  currency: string;
+  cycle_start: string;
+  cycle_end: string;
+  next_charge_on: string;
+  billing_interval_months: number;
+  shared_pool: boolean;
+  fixed_amount: number;
+  variable_amount: number;
+  current_total: number;
+  meters: BillingMeter[];
+  members: {
+    restaurant_id: string;
+    name: string;
+    usage: Record<string, number>;
+  }[];
+};

@@ -1,4 +1,5 @@
 import { Stack, router } from 'expo-router';
+import Head from 'expo-router/head';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
@@ -28,6 +29,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
+        <Head>
+          <title>Alchify</title>
+        </Head>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
       </AuthProvider>

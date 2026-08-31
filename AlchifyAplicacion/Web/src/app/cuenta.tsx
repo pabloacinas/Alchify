@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -139,6 +140,24 @@ export default function AccountScreen() {
           </SectionCard>
         ) : null}
 
+        <SectionCard title="Plan y consumo" subtitle="Información orientativa de tu suscripción">
+          <View style={styles.accountLinks}>
+            <AccountLink
+              icon="wallet-membership"
+              title="Mi Plan"
+              subtitle="Qué incluye, periodicidad y restaurantes asociados"
+              onPress={() => router.push('/mi-plan' as any)}
+            />
+            <View style={styles.accountLinkDivider} />
+            <AccountLink
+              icon="chart-donut"
+              title="Consumo"
+              subtitle="Uso del ciclo y estimación de fijo más variable"
+              onPress={() => router.push('/consumo' as any)}
+            />
+          </View>
+        </SectionCard>
+
         {/* 2. Security / Change Password (Collapsible) */}
         <SectionCard
           title="Seguridad"
@@ -253,6 +272,36 @@ export default function AccountScreen() {
   );
 }
 
+function AccountLink({
+  icon,
+  title,
+  subtitle,
+  onPress,
+}: {
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={`${title}. ${subtitle}`}
+      style={({ pressed }) => [styles.accountLink, pressed && styles.accountLinkPressed]}
+    >
+      <View style={styles.accountLinkIcon}>
+        <MaterialCommunityIcons name={icon} size={22} color={colors.primary} />
+      </View>
+      <View style={styles.accountLinkCopy}>
+        <Text style={styles.accountLinkTitle}>{title}</Text>
+        <Text style={styles.accountLinkSubtitle}>{subtitle}</Text>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={22} color={colors.muted} />
+    </Pressable>
+  );
+}
+
 // ==========================================
 // STYLES
 // ==========================================
@@ -283,6 +332,51 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 220,
     gap: spacing.xs,
+  },
+  accountLinks: {
+    marginHorizontal: -spacing.lg,
+    marginVertical: -spacing.sm,
+  },
+  accountLink: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  accountLinkPressed: {
+    backgroundColor: colors.surfaceSubtle,
+  },
+  accountLinkIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountLinkCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  accountLinkTitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  accountLinkSubtitle: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.muted,
+  },
+  accountLinkDivider: {
+    height: 1,
+    backgroundColor: colors.lineSubtle,
+    marginLeft: spacing.lg + 44 + spacing.md,
   },
 
   // 1. Profile Row

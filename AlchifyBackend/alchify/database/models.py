@@ -104,6 +104,135 @@ class RestaurantResource(Base):
         Index("ix_restaurant_resource_loading", "restaurant_id", "enabled", "sort_order"),
     )
 
+
+class BillingPlan(Base):
+    """Catálogo comercial editable sin efectos de autorización."""
+
+    __tablename__ = "billing_plans"
+
+    id = Column(String(64), primary_key=True)
+    name = Column(String(160), nullable=False)
+    description = Column(Text, nullable=True)
+    currency = Column(String(3), nullable=False, server_default=text("'EUR'"))
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint("char_length(currency) = 3", name="billing_plans_currency_check"),
+    )
+
+
+class BillingPlanComponent(Base):
+    """Línea fija del plan y, opcionalmente, su contador de consumo."""
+
+    __tablename__ = "billing_plan_components"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    plan_id = Column(String(64), ForeignKey("billing_plans.id", ondelete="CASCADE"), nullable=False)
+    code = Column(String(64), nullable=False)
+    name = Column(String(160), nullable=False)
+    description = Column(Text, nullable=True)
+    fixed_fee = Column(Numeric(12, 2), nullable=False, server_default=text("0"))
+    meter_code = Column(String(64), nullable=True)
+    included_units = Column(Numeric(14, 2), nullable=False, server_default=text("0"))
+    unit_label = Column(String(40), nullable=True)
+    overage_unit_price = Column(Numeric(12, 4), nullable=False, server_default=text("0"))
+    is_addon = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    sort_order = Column(Integer, nullable=False, server_default=text("0"))
+
+    __table_args__ = (
+        CheckConstraint("fixed_fee >= 0", name="billing_components_fixed_fee_check"),
+        CheckConstraint("included_units >= 0", name="billing_components_included_check"),
+        CheckConstraint("overage_unit_price >= 0", name="billing_components_overage_check"),
+        UniqueConstraint("plan_id", "code", name="uq_billing_components_plan_code"),
+        Index("ix_billing_components_plan_order", "plan_id", "enabled", "sort_order"),
+    )
+
+
+class BillingSubscription(Base):
+    """Contrato visual asociado a uno o varios restaurantes."""
+
+    __tablename__ = "billing_subscriptions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    plan_id = Column(String(64), ForeignKey("billing_plans.id", ondelete="RESTRICT"), nullable=False)
+    display_name = Column(String(160), nullable=True)
+    starts_on = Column(Date, nullable=False)
+    billing_interval_months = Column(Integer, nullable=False, server_default=text("1"))
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "billing_interval_months BETWEEN 1 AND 120",
+            name="billing_subscriptions_interval_check",
+        ),
+        Index("ix_billing_subscriptions_plan_active", "plan_id", "active"),
+    )
+
+
+class BillingSubscriptionRestaurant(Base):
+    """Membresía que convierte una suscripción en un pool compartido."""
+
+    __tablename__ = "billing_subscription_restaurants"
+
+    subscription_id = Column(
+        BigInteger,
+        ForeignKey("billing_subscriptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    restaurant_id = Column(
+        String(64),
+        ForeignKey("restaurantes.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    joined_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        PrimaryKeyConstraint("subscription_id", "restaurant_id"),
+        UniqueConstraint("restaurant_id", name="uq_billing_active_subscription_restaurant"),
+        Index("ix_billing_membership_restaurant", "restaurant_id", "subscription_id"),
+    )
+
+
+class BillingUsageEvent(Base):
+    """Medición importada; nunca se consulta para autorizar funcionalidades."""
+
+    __tablename__ = "billing_usage_events"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    subscription_id = Column(
+        BigInteger,
+        ForeignKey("billing_subscriptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    restaurant_id = Column(
+        String(64),
+        ForeignKey("restaurantes.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    meter_code = Column(String(64), nullable=False)
+    quantity = Column(Numeric(14, 2), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    source = Column(String(64), nullable=False, server_default=text("'manual'"))
+    reference = Column(String(160), nullable=True)
+    details = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+
+    __table_args__ = (
+        CheckConstraint("quantity >= 0", name="billing_usage_quantity_check"),
+        UniqueConstraint("subscription_id", "reference", name="uq_billing_usage_reference"),
+        Index(
+            "ix_billing_usage_cycle",
+            "subscription_id",
+            "occurred_at",
+            "meter_code",
+        ),
+        Index("ix_billing_usage_restaurant", "restaurant_id", "occurred_at"),
+    )
+
 class Ubicacion(Base):
     __tablename__ = "ubicaciones"
 

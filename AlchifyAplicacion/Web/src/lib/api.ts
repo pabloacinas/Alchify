@@ -13,6 +13,8 @@ import type {
   TableInput,
   RestaurantSchedule,
   RequestUpdate,
+  BillingPlan,
+  BillingConsumption,
 } from '@/types/api';
 import { defaultRestaurant, type RestaurantOption } from '../config/restaurants';
 
@@ -164,6 +166,8 @@ export const api = {
   changePassword(current_password: string, new_password: string) {
     return request('/api/v1/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });
   },
+  billingPlan() { return request<BillingPlan>('/api/v1/cuenta/plan'); },
+  billingConsumption() { return request<BillingConsumption>('/api/v1/cuenta/consumo'); },
   updateAvatar(avatar_base64: string | null) {
     return request<void>('/api/v1/auth/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatar_base64 }) });
   },

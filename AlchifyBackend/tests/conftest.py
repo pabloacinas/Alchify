@@ -155,6 +155,11 @@ def db_engine():
         "push_deliveries",
         "message_deliveries",
         "whatsapp_chat_sessions",
+        "billing_plans",
+        "billing_plan_components",
+        "billing_subscriptions",
+        "billing_subscription_restaurants",
+        "billing_usage_events",
         "alembic_version",
     }
     missing = expected - tables
@@ -176,7 +181,8 @@ def db_session(db_engine):
     try:
         session.execute(
             text(
-                "TRUNCATE TABLE whatsapp_chat_sessions, message_deliveries, push_deliveries, push_subscriptions, push_settings, notification_reads, "
+                "TRUNCATE TABLE billing_usage_events, billing_subscription_restaurants, billing_subscriptions, billing_plan_components, billing_plans, "
+                "whatsapp_chat_sessions, message_deliveries, push_deliveries, push_subscriptions, push_settings, notification_reads, "
                 "notification_events, refresh_sessions, app_users, reservas_mesas, reservas, mesas, ubicaciones "
                 "RESTART IDENTITY CASCADE"
             )
