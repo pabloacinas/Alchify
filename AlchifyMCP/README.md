@@ -11,7 +11,7 @@ ChatGPT -> HTTPS (ngrok/cloudflared) -> Docker local -> AlchifyMCP
                                                     `- repo en /workspace
 ```
 
-`GET /health` es público. `POST`, `GET` y `DELETE /mcp` exigen `Authorization: Bearer <MCP_SECRET>`.
+`GET /health` es público. En el modo predeterminado `MCP_AUTH_MODE=oauth`, `POST`, `GET` y `DELETE /mcp` exigen un access token OAuth 2.1 con `mcp:tools`; no se pega un Bearer estático en ChatGPT.
 
 ## Requisitos
 
@@ -30,10 +30,11 @@ cd AlchifyMCP
 cp .env.example .env
 ```
 
-Genera un secreto seguro y sustituye `MCP_SECRET` en `.env`:
+Configura `PUBLIC_BASE_URL` con la URL HTTPS actual de tu túnel y genera secretos distintos para la firma OAuth y la página de autorización:
 
 ```bash
-openssl rand -hex 32
+openssl rand -hex 32 # OAUTH_SIGNING_SECRET
+openssl rand -base64 24 # OAUTH_ADMIN_PASSWORD
 ```
 
 En PowerShell también puedes generarlo así:
@@ -76,13 +77,19 @@ ngrok config add-authtoken TU_NGROK_AUTHTOKEN
 ngrok http 8080
 ```
 
-ngrok mostrará una URL parecida a `https://xxxx.ngrok-free.app`. La URL MCP que debes introducir en ChatGPT es:
+ngrok mostrará una URL parecida a `https://xxxx.ngrok-free.app`. Actualiza `PUBLIC_BASE_URL` en `.env` con esa URL y reinicia el servicio antes de conectar ChatGPT:
+
+```bash
+docker compose up -d --force-recreate
+```
+
+La URL MCP que debes introducir en ChatGPT es:
 
 ```text
 https://xxxx.ngrok-free.app/mcp
 ```
 
-Configura como autenticación Bearer el mismo valor de `MCP_SECRET` que guardaste en `.env`.
+En ChatGPT selecciona autenticación **OAuth**. El servidor publica Protected Resource Metadata, Authorization Server Metadata, Dynamic Client Registration y PKCE S256 automáticamente.
 
 ### Opción B: ngrok como contenedor opcional
 
@@ -115,13 +122,42 @@ No hace falta configurar un dominio de Cloudflare.
 | Variable | Valor predeterminado | Uso |
 | --- | --- | --- |
 | `PORT` | `8080` | Puerto HTTP del servidor. |
-| `MCP_SECRET` | sin valor | Token Bearer; obligatorio en `production`. |
+| `MCP_AUTH_MODE` | `oauth` | `oauth` para ChatGPT; `bearer` solo para compatibilidad de desarrollo. |
+| `PUBLIC_BASE_URL` | sin valor en producción | URL HTTPS pública canónica, por ejemplo la de ngrok. |
+| `OAUTH_ISSUER` | `PUBLIC_BASE_URL` | Issuer del Authorization Server. |
+| `OAUTH_SIGNING_SECRET` | sin valor | Secreto HMAC de al menos 32 bytes para access tokens JWT. |
+| `OAUTH_ADMIN_PASSWORD` | sin valor | Contraseña mostrada antes de autorizar a ChatGPT. |
+| `OAUTH_ACCESS_TOKEN_TTL_SECONDS` | `3600` | Vida de los JWT de acceso. |
+| `OAUTH_REFRESH_TOKEN_TTL_SECONDS` | `2592000` | Vida de refresh tokens opacos rotatorios. |
+| `OAUTH_ALLOWED_SCOPES` | `mcp:tools,offline_access` | Scopes permitidos. |
+| `MCP_SECRET` | sin valor | Solo para el modo legacy `MCP_AUTH_MODE=bearer`. |
 | `ALLOWED_WORKSPACE` | `/workspace` | Raíz permitida para archivos y `cwd`. |
 | `ALLOWED_BROWSER_HOSTS` | dominios de Alchify | Allowlist CSV de hosts navegables. |
 | `ALLOWED_COMMANDS` | `git,node,npm,npx,python,python3,pytest` | Allowlist CSV de ejecutables. |
 | `COMMAND_TIMEOUT_MS` | `120000` | Timeout de cada proceso. |
 
 Los procesos de terminal se lanzan con `shell: false`, no reciben `MCP_SECRET` ni `NGROK_AUTHTOKEN`, y su salida se limita a 1 MiB por canal. Las rutas se resuelven y se validan contra `/workspace`, incluidos escapes mediante enlaces simbólicos.
+
+## OAuth 2.1 para ChatGPT
+
+El mismo proceso actúa como MCP Resource Server y Authorization Server local. Implementa OAuth Authorization Code + PKCE S256, RFC 8414, RFC 9728, Resource Indicators, DCR RFC 7591, JWT HS256 de acceso y refresh-token rotation.
+
+Rutas de discovery públicas:
+
+```text
+/.well-known/oauth-protected-resource
+/.well-known/oauth-protected-resource/mcp
+/.well-known/oauth-authorization-server
+```
+
+Los clientes, authorization codes y refresh tokens se guardan en el volumen Docker `alchify-mcp-data` en `/data/oauth-state.json`; no contienen los secretos de firma ni la contraseña administrativa. Los authorization codes expiran a los cinco minutos y se invalidan al intercambiarlos.
+
+Para probar el flujo completo local y público:
+
+```bash
+npm run test:oauth
+OAUTH_TEST_BASE_URL=https://TU-SUBDOMINIO.ngrok-free.dev npm run test:oauth
+```
 
 ## Herramientas MCP
 
@@ -136,14 +172,18 @@ Chromium usa un único `BrowserContext` durante toda la vida del proceso, por lo
 ```bash
 npm install
 npm run build
-MCP_SECRET=un-secreto NODE_ENV=production npm start
+PUBLIC_BASE_URL=https://tu-dominio-de-prueba.example \
+OAUTH_SIGNING_SECRET=un-secreto-de-32-bytes-o-mas \
+OAUTH_ADMIN_PASSWORD=una-contrasena-segura \
+NODE_ENV=production npm start
 ```
 
 La imagen Docker oficial de Playwright ya incluye Chromium y sus dependencias. Para ejecución directa en el host puede ser necesario instalar el navegador con `npx playwright install chromium`.
 
 ## Notas de seguridad
 
-- No publiques el endpoint sin un `MCP_SECRET` largo y aleatorio.
+- No publiques el endpoint OAuth sin `OAUTH_SIGNING_SECRET` y `OAUTH_ADMIN_PASSWORD` fuertes y distintos.
+- Si ngrok cambia de URL, actualiza `PUBLIC_BASE_URL` y reinicia Docker antes de intentar la conexión OAuth: el issuer, resource y todos los documentos discovery usan esa fuente canónica.
 - Mantén la allowlist de navegador tan pequeña como sea posible.
 - El volumen `../:/workspace` concede al contenedor acceso al repositorio completo; no montes carpetas más amplias.
 - `.env`, `node_modules`, `dist`, logs y screenshots están excluidos de Git/Docker context según corresponda.

@@ -1,11 +1,70 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { createHash, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 
-const secret = process.env.MCP_SECRET;
-if (!secret) throw new Error("Define MCP_SECRET para ejecutar esta prueba");
+function envFile(text) {
+  return Object.fromEntries(text.split(/\r?\n/).flatMap((line) => {
+    const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    return match ? [[match[1], match[2]]] : [];
+  }));
+}
+
+async function oauthAccessToken() {
+  if (process.env.MCP_ACCESS_TOKEN) return process.env.MCP_ACCESS_TOKEN;
+  const settings = { ...envFile(await readFile(new URL("../.env", import.meta.url), "utf8")), ...process.env };
+  const baseUrl = (process.env.MCP_OAUTH_BASE_URL ?? "http://localhost:8080").replace(/\/$/, "");
+  const publicBaseUrl = settings.PUBLIC_BASE_URL.replace(/\/$/, "");
+  const resource = `${publicBaseUrl}/mcp`;
+  const redirectUri = "https://integration-test.example/callback";
+  const registrationResponse = await fetch(`${baseUrl}/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ redirect_uris: [redirectUri], client_name: "Alchify MCP tool integration test", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }),
+  });
+  const registration = await registrationResponse.json();
+  if (!registrationResponse.ok) throw new Error(`No se pudo registrar cliente OAuth: ${registration.error}`);
+  const verifier = randomBytes(48).toString("base64url");
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: registration.client_id,
+    redirect_uri: redirectUri,
+    scope: "mcp:tools offline_access",
+    state: "integration-test",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256",
+    resource,
+  });
+  await fetch(`${baseUrl}/authorize?${params}`, { redirect: "manual" });
+  const loggedIn = await fetch(`${baseUrl}/authorize`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ ...Object.fromEntries(params), action: "login", password: settings.OAUTH_ADMIN_PASSWORD }),
+  });
+  const cookie = (typeof loggedIn.headers.getSetCookie === "function" ? loggedIn.headers.getSetCookie()[0] : loggedIn.headers.get("set-cookie"))?.split(";", 1)[0];
+  if (!loggedIn.ok || !cookie) throw new Error("No se pudo autenticar la sesión OAuth de pruebas");
+  const approved = await fetch(`${baseUrl}/authorize`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { "content-type": "application/x-www-form-urlencoded", cookie },
+    body: new URLSearchParams({ ...Object.fromEntries(params), action: "approve" }),
+  });
+  const code = new URL(approved.headers.get("location")).searchParams.get("code");
+  if (!code) throw new Error("No se recibió authorization code para prueba de herramientas");
+  const tokenResponse = await fetch(`${baseUrl}/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: registration.client_id, code_verifier: verifier, resource }),
+  });
+  const token = await tokenResponse.json();
+  if (!tokenResponse.ok) throw new Error(`No se pudo intercambiar token OAuth: ${token.error}`);
+  return token.access_token;
+}
+
+const accessToken = await oauthAccessToken();
 
 const transport = new StreamableHTTPClientTransport(new URL(process.env.MCP_URL ?? "http://localhost:8080/mcp"), {
-  requestInit: { headers: { Authorization: `Bearer ${secret}` } },
+  requestInit: { headers: { Authorization: `Bearer ${accessToken}` } },
 });
 const client = new Client({ name: "alchify-mcp-integration-test", version: "0.1.0" });
 

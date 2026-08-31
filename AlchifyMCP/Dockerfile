@@ -13,8 +13,8 @@ COPY src ./src
 RUN npm run build \
     && npm prune --omit=dev
 
-RUN mkdir -p /tmp/alchify-mcp/screenshots /workspace \
-    && chown -R pwuser:pwuser /app /tmp/alchify-mcp /workspace
+RUN mkdir -p /tmp/alchify-mcp/screenshots /workspace /data \
+    && chown -R pwuser:pwuser /app /tmp/alchify-mcp /workspace /data
 
 USER pwuser
 EXPOSE 8080
