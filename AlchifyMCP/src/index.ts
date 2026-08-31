@@ -30,7 +30,7 @@ function text(value: unknown) {
 }
 
 function createServer(): McpServer {
-  const server = new McpServer({ name: "alchify-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "alchify-mcp", version: "0.2.0" });
 
   server.registerTool("browser_open", {
     description: "Abre una URL permitida en Chromium y conserva la sesión entre llamadas.",

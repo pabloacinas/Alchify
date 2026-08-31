@@ -80,7 +80,14 @@ async function call(name, args = {}) {
 try {
   await client.connect(transport);
   const tools = await client.listTools();
-  console.log(JSON.stringify({ test: "mcp_connect", ok: true, toolCount: tools.tools.length }));
+  const toolNames = tools.tools.map((tool) => tool.name).sort();
+  const hasShellExec = toolNames.includes("shell_exec");
+  const hasLegacyTerminal = toolNames.includes("terminal_run");
+  const toolsListOk = hasShellExec && !hasLegacyTerminal;
+  console.log(JSON.stringify({ test: "tools_list", ok: toolsListOk, toolCount: toolNames.length, tools: toolNames }));
+  if (!toolsListOk) {
+    throw new Error(`tools/list inconsistente: shell_exec=${hasShellExec}, terminal_run=${hasLegacyTerminal}`);
+  }
 
   const opened = await call("browser_open", { url: "https://app.alchify.co" });
   console.log(JSON.stringify({ test: "browser_open", ok: !opened.isError, result: opened.text.slice(0, 1000) }));
