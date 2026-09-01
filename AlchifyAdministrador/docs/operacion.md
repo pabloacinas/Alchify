@@ -1,0 +1,54 @@
+# Guía operativa
+
+## Primera puesta en marcha
+
+1. Aplicar la migración de backend y comprobar que `alembic_version` es `1b2c3d4e5f60`.
+2. Crear/usar la cuenta `alchify-admin-vercel@alchify.iam.gserviceaccount.com` y el proveedor WIF `vercel/alchify-administrador`.
+3. En Vercel, añadir a producción las variables de `.env.example`. `GCP_AUDIENCE` debe ser `https://oidc.vercel.com/alchify`; `INSTANCE_CONNECTION_NAME` es `alchify:europe-southwest1:alchify-database`.
+4. Generar `ADMIN_SESSION_SECRET` con un generador criptográfico y guardarlo como variable sensible. Nunca lo subas a Git.
+5. Añadir `admin.alchify.co` al proyecto `alchify-administrador` y verificar el CNAME que indique Vercel.
+
+Con CLI autenticada, el flujo mínimo es:
+
+```powershell
+vercel link --yes --project alchify-administrador --scope alchify
+vercel env add ADMIN_SESSION_SECRET production
+vercel env add GCP_PROJECT_NUMBER production
+vercel env add GCP_AUDIENCE production
+vercel --prod --yes
+vercel domains add admin.alchify.co alchify-administrador
+```
+
+## Gestión diaria
+
+- **Resumen** muestra restaurantes, plan activo, cuota mensual y eventos.
+- **Planes** edita componentes y ofrece duplicar antes de tocar un plan reutilizado.
+- **Suscripciones y pools** asigna uno o varios restaurantes; al guardar se mueve la membresía para mantener la unicidad.
+- **Consumo** permite crear, editar y borrar eventos históricos; cada operación recalcula la estimación informativa.
+- **Auditoría** conserva antes/después y `batch_id` para cascadas.
+- **Cuenta** permite rotar la contraseña; al cambiarla se invalidan las sesiones anteriores.
+
+El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las unidades incluidas. No se cobran pagos reales ni se bloquean servicios.
+
+## Cambios manuales SQL
+
+Los planes se pueden modificar desde el panel o con SQL ejecutado por un operador con permisos de migración. Un cambio típico conserva los códigos únicos:
+
+```sql
+UPDATE billing_plans
+SET name = 'Plan actualizado', updated_at = now()
+WHERE id = 'plan-id';
+
+UPDATE billing_plan_components
+SET included_units = 1000, overage_unit_price = 0.03
+WHERE plan_id = 'plan-id' AND code = 'whatsapp';
+```
+
+No borres filas de `admin_audit_log`. Para un borrado físico usa la zona de peligro del panel, que guarda snapshots y elimina en una única transacción.
+
+## Incidencias y rollback
+
+- Si el readiness del backend falla por revisión, despliega una imagen con `EXPECTED_SCHEMA_REVISION` igual a Alembic; no edites la tabla de versión a mano.
+- Si una migración falla, consulta la ejecución del job `alchify-migrate` y sus logs antes de reintentar.
+- Revocar el acceso del panel consiste en quitar `roles/iam.workloadIdentityUser` al principal WIF o desactivar `admin_users.active`; no es necesario tocar reservas ni otras tablas operativas.
+- La contraseña inicial es `alchify/alchify` y es pública por decisión del proyecto: rótala antes de dar acceso a la URL.
