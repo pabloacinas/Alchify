@@ -1,0 +1,5 @@
+interface:
+  display_name: "Build"
+  short_description: "Publica Alchify en producción con seguridad"
+  default_prompt: "Usa $build para publicar en producción los cambios de Alchify."
+

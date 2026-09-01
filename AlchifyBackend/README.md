@@ -75,6 +75,9 @@ python -m pytest -q tests/test_postgresql_migration.py tests/test_multirestauran
 Consulta [multi-restaurant.md](docs/multi-restaurant.md) para migración,
 onboarding, despliegue, seguridad y rollback.
 
+Consulta [build.md](docs/build.md) para publicar producción mediante la skill
+`build` de Codex.
+
 Consulta [planes-y-consumo.md](docs/planes-y-consumo.md) para configurar planes,
 ciclos, add-ons, mediciones y pools compartidos. Esta capa es informativa y no
 bloquea funcionalidades ni procesa pagos.
