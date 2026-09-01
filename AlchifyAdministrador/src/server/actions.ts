@@ -53,7 +53,7 @@ export async function savePlanAction(formData: FormData) {
       const existing = await client.query<Record<string, unknown>>('SELECT * FROM billing_plans WHERE id = $1 FOR UPDATE', [planId]);
       const beforePlan = existing.rows[0] ?? null;
       if (beforePlan && payload.expectedVersion) {
-        const version = String(beforePlan.updated_at ?? '');
+        const version = beforePlan.updated_at ? new Date(String(beforePlan.updated_at)).toISOString() : '';
         if (version !== payload.expectedVersion) throw new Error('El plan ha cambiado en otra ventana. Recarga y vuelve a revisar el resumen.');
       }
       if (beforePlan) {

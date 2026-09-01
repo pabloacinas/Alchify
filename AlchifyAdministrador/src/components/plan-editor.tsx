@@ -21,7 +21,9 @@ export function PlanEditor({ initial, isNew = false }: { initial?: PlanDetail; i
     setMessage('');
     if (!draft.name.trim()) { setMessage('El plan necesita un nombre.'); return; }
     const total = draft.components.filter((component) => component.enabled).reduce((sum, component) => sum + Number(component.fixed_fee || 0), 0);
-    const summary = `${isNew ? 'Crear' : 'Guardar'} «${draft.name}» con ${draft.components.filter((component) => component.enabled).length} componentes y ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: draft.currency }).format(total)} al mes.`;
+    const beforeTotal = initial?.components.filter((component) => component.enabled).reduce((sum, component) => sum + Number(component.fixed_fee || 0), 0) ?? 0;
+    const before = isNew ? 'Antes: sin plan.' : `Antes: «${initial?.name}», ${initial?.components.length ?? 0} componentes, ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: initial?.currency ?? draft.currency }).format(beforeTotal)} al mes.`;
+    const summary = `${isNew ? 'Crear' : 'Guardar'} «${draft.name}» con ${draft.components.filter((component) => component.enabled).length} componentes y ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: draft.currency }).format(total)} al mes.\n${before}\nDespués: «${draft.name}», ${draft.components.length} componentes, ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: draft.currency }).format(total)} al mes.`;
     if (!window.confirm(`${summary}\n\nSe registrará la operación en auditoría. ¿Confirmas?`)) return;
     const formData = new FormData(); formData.set('payload', JSON.stringify(draft));
     startTransition(async () => {
