@@ -47,6 +47,7 @@ export async function savePlanAction(formData: FormData) {
   const { session } = await auditContext();
   let payload;
   try { payload = planSchema.parse(parseJson<unknown>(formData, 'payload')); } catch { return { error: 'Revisa el nombre, moneda, precios y límites del plan.' }; }
+  if (new Set(payload.components.map((component) => component.code)).size !== payload.components.length) return { error: 'Cada código de componente debe ser único dentro del plan.' };
   const planId = payload.id || `${payload.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || 'plan'}-${randomUUID().slice(0, 8)}`;
   try {
     await transaction(async (client) => {

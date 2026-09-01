@@ -6,11 +6,13 @@ import { PlanDangerZone } from '@/components/plan-danger-zone';
 import { SubscriptionEditor } from '@/components/subscription-editor';
 import { NewSubscriptionEditor } from '@/components/new-subscription';
 import { DuplicatePlan } from '@/components/duplicate-plan';
+import { requireSession } from '@/server/auth';
 import { getPlanDetail, getRestaurants } from '@/server/data';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireSession();
   const { id } = await params;
   if (id === 'nuevo') return <AdminShell active="planes" title="Crear un plan" subtitle="Define el acuerdo que después podrás asignar a uno o varios restaurantes."><PlanEditor isNew /><div style={{ marginTop: 25 }}><Link href="/planes" className="button button-quiet">Volver al catálogo</Link></div></AdminShell>;
   const [plan, restaurants] = await Promise.all([getPlanDetail(id), getRestaurants()]);

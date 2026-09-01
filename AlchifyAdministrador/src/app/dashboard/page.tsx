@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AdminShell } from '@/components/shell';
+import { requireSession } from '@/server/auth';
 import { getDashboard } from '@/server/data';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,7 @@ export const dynamic = 'force-dynamic';
 const money = (value: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(value);
 
 export default async function DashboardPage() {
+  await requireSession();
   const data = await getDashboard();
   return <AdminShell active="dashboard" title="Resumen operativo" subtitle="La lectura rápida de planes, restaurantes y coste mostrado en este momento.">
     <section className="grid grid-4" aria-label="Indicadores generales">
