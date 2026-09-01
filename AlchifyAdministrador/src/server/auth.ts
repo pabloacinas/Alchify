@@ -55,46 +55,57 @@ export async function requireSession() {
 }
 
 export async function logout() {
+  const session = await getSession();
+  if (session) {
+    await transaction(async (client) => {
+      await client.query('UPDATE admin_users SET session_version = session_version + 1, updated_at = now() WHERE id = $1', [session.id]);
+      await client.query(
+        `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, metadata)
+         VALUES ($1, $2, 'auth.logout', 'admin_user', $1::text, '{}'::jsonb)`,
+        [session.id, session.username],
+      );
+    });
+  }
   (await cookies()).delete(COOKIE);
 }
 
 export async function login(username: string, password: string) {
   const normalized = username.trim().toLowerCase();
-  const rows = await query<{
-    id: number; username: string; password_hash: string; active: boolean;
-    failed_login_attempts: number; locked_until: string | null; session_version: number;
-  }>(
-    'SELECT id, username, password_hash, active, failed_login_attempts, locked_until, session_version FROM admin_users WHERE username = $1',
-    [normalized],
-  );
-  const user = rows[0];
-  const now = new Date();
-  if (!user || !user.active || (user.locked_until && new Date(user.locked_until) > now)) return false;
-  const valid = await verify(user.password_hash, password);
-  if (!valid) {
-    await transaction(async (client) => {
+  const user = await transaction(async (client) => {
+    const rows = await client.query<{
+      id: number; username: string; password_hash: string; active: boolean;
+      failed_login_attempts: number; locked_until: string | null; session_version: number;
+    }>(
+      'SELECT id, username, password_hash, active, failed_login_attempts, locked_until, session_version FROM admin_users WHERE username = $1 FOR UPDATE',
+      [normalized],
+    );
+    const found = rows.rows[0];
+    const now = new Date();
+    if (!found || !found.active || (found.locked_until && new Date(found.locked_until) > now)) return null;
+    const valid = await verify(found.password_hash, password);
+    if (!valid) {
       await client.query(
         `UPDATE admin_users SET failed_login_attempts = failed_login_attempts + 1,
           locked_until = CASE WHEN failed_login_attempts + 1 >= 5 THEN now() + interval '15 minutes' ELSE locked_until END,
           updated_at = now() WHERE id = $1`,
-        [user.id],
+        [found.id],
       );
       await client.query(
         `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, metadata)
          VALUES ($1, $2, 'auth.login_failed', 'admin_user', $1::text, $3::jsonb)`,
-        [user.id, normalized, JSON.stringify({ failed_attempt: user.failed_login_attempts + 1 })],
+        [found.id, normalized, JSON.stringify({ failed_attempt: found.failed_login_attempts + 1 })],
       );
-    });
-    return false;
-  }
-  await transaction(async (client) => {
-    await client.query('UPDATE admin_users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = now(), updated_at = now() WHERE id = $1', [user.id]);
+      return null;
+    }
+    await client.query('UPDATE admin_users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = now(), updated_at = now() WHERE id = $1', [found.id]);
     await client.query(
       `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, metadata)
        VALUES ($1, $2, 'auth.login_success', 'admin_user', $1::text, '{}'::jsonb)`,
-      [user.id, normalized],
+      [found.id, normalized],
     );
+    return found;
   });
+  if (!user) return false;
   await createSession(user);
   return true;
 }

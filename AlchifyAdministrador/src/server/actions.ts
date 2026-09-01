@@ -21,11 +21,11 @@ function jsonValue(value: unknown) { return value == null ? null : JSON.stringif
 function parseJson<T>(formData: FormData, key: string) { return JSON.parse(String(formData.get(key) ?? '{}')) as T; }
 function errorMessage(error: unknown) { return error instanceof Error ? error.message : 'No se pudo completar la operación.'; }
 
-async function audit(client: import('pg').PoolClient, session: { id: number; username: string }, action: string, entityType: string, entityId: string | null, before: unknown, after: unknown, metadata: unknown = {}) {
+async function audit(client: import('pg').PoolClient, session: { id: number; username: string }, action: string, entityType: string, entityId: string | null, before: unknown, after: unknown, metadata: unknown = {}, batchId: string | null = null) {
   await client.query(
-    `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, before_snapshot, after_snapshot, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb)`,
-    [session.id, session.username, action, entityType, entityId, jsonValue(before), jsonValue(after), JSON.stringify(metadata ?? {})],
+    `INSERT INTO admin_audit_log (batch_id, admin_user_id, username_snapshot, action, entity_type, entity_id, before_snapshot, after_snapshot, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb)`,
+    [batchId, session.id, session.username, action, entityType, entityId, jsonValue(before), jsonValue(after), JSON.stringify(metadata ?? {})],
   );
 }
 
@@ -124,8 +124,11 @@ export async function deletePlanAction(formData: FormData) {
       const subscriptionIds = subscriptions.rows.map((row) => Number(row.id));
       const memberships = subscriptionIds.length ? await client.query<Record<string, unknown>>('SELECT * FROM billing_subscription_restaurants WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]) : { rows: [] };
       const events = subscriptionIds.length ? await client.query<Record<string, unknown>>('SELECT * FROM billing_usage_events WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]) : { rows: [] };
-      await audit(client, session, 'plan.deleted', 'billing_plan', id, { plan: plan.rows[0], components: components.rows, subscriptions: subscriptions.rows, memberships: memberships.rows, events: events.rows }, null, { batch_id: batchId });
-      for (const event of events.rows) await audit(client, session, 'usage.deleted.cascade', 'billing_usage_event', String(event.id), event, null, { batch_id: batchId });
+      await audit(client, session, 'plan.deleted', 'billing_plan', id, { plan: plan.rows[0], components: components.rows, subscriptions: subscriptions.rows, memberships: memberships.rows, events: events.rows }, null, {}, batchId);
+      for (const component of components.rows) await audit(client, session, 'component.deleted.cascade', 'billing_plan_component', `${id}:${component.code}`, component, null, {}, batchId);
+      for (const subscription of subscriptions.rows) await audit(client, session, 'subscription.deleted.cascade', 'billing_subscription', String(subscription.id), subscription, null, {}, batchId);
+      for (const membership of memberships.rows) await audit(client, session, 'membership.deleted.cascade', 'billing_subscription_restaurant', `${membership.subscription_id}:${membership.restaurant_id}`, membership, null, {}, batchId);
+      for (const event of events.rows) await audit(client, session, 'usage.deleted.cascade', 'billing_usage_event', String(event.id), event, null, {}, batchId);
       await client.query('DELETE FROM billing_usage_events WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]);
       await client.query('DELETE FROM billing_subscription_restaurants WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]);
       await client.query('DELETE FROM billing_subscriptions WHERE plan_id = $1', [id]);
