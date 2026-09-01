@@ -45,7 +45,7 @@ export async function getDashboard(): Promise<DashboardData> {
     query<Record<string, unknown>>(`
       SELECT r.id, r.name, r.timezone, s.id AS subscription_id, s.starts_on, s.billing_interval_months, p.id AS plan_id, p.name AS plan_name,
         COALESCE((SELECT SUM(c.fixed_fee) FROM billing_plan_components c WHERE c.plan_id = p.id AND c.enabled), 0) AS fixed_monthly,
-        COALESCE((SELECT SUM(u.quantity) FROM billing_usage_events u WHERE u.subscription_id = s.id AND u.restaurant_id = r.id), 0) AS used_units,
+        COALESCE((SELECT SUM(u.quantity) FROM billing_usage_events u WHERE u.subscription_id = s.id AND u.restaurant_id = r.id), 0) AS used_units
       FROM restaurantes r
       LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id
       LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true
