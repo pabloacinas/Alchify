@@ -112,12 +112,13 @@ export async function deletePlanAction(formData: FormData) {
   const { session } = await auditContext();
   const id = String(formData.get('plan_id') ?? '');
   const confirmation = String(formData.get('confirmation') ?? '');
-  if (!id || confirmation !== id) return { error: 'La confirmación no coincide con el ID del plan.' };
+  if (!id) return { error: 'Plan no válido.' };
   try {
     const batchId = randomUUID();
     await transaction(async (client) => {
       const plan = await client.query<Record<string, unknown>>('SELECT * FROM billing_plans WHERE id = $1 FOR UPDATE', [id]);
       if (!plan.rows[0]) throw new Error('El plan no existe.');
+      if (confirmation !== String(plan.rows[0].name)) throw new Error('La confirmación no coincide con el nombre del plan.');
       const subscriptions = await client.query<Record<string, unknown>>('SELECT * FROM billing_subscriptions WHERE plan_id = $1 FOR UPDATE', [id]);
       const components = await client.query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 FOR UPDATE', [id]);
       const subscriptionIds = subscriptions.rows.map((row) => Number(row.id));
