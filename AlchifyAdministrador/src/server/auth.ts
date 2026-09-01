@@ -26,7 +26,7 @@ export async function createSession(user: { id: number; username: string; sessio
     .setExpirationTime('8h')
     .sign(sessionSecret());
   const store = await cookies();
-  store.set(COOKIE, token, { httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: 8 * 60 * 60 });
+  store.set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/', maxAge: 8 * 60 * 60 });
 }
 
 export async function getSession(): Promise<AdminSession | null> {
