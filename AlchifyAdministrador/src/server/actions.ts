@@ -1,0 +1,206 @@
+'use server';
+
+import { randomUUID } from 'node:crypto';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+
+import { login as authenticate, logout as clearSession, auditContext, updatePassword } from './auth';
+import { transaction } from './db';
+
+const componentSchema = z.object({
+  code: z.string().trim().min(1).max(64), name: z.string().trim().min(1).max(160), description: z.string().max(2000),
+  fixed_fee: z.number().finite().min(0), meter_code: z.string().trim().max(64), included_units: z.number().finite().min(0), unit_label: z.string().trim().max(40),
+  overage_unit_price: z.number().finite().min(0), is_addon: z.boolean(), enabled: z.boolean(), sort_order: z.number().int().min(0).max(999),
+});
+const planSchema = z.object({ id: z.string().trim().max(64).optional(), name: z.string().trim().min(1).max(160), description: z.string().max(4000), currency: z.string().length(3).default('EUR'), active: z.boolean(), components: z.array(componentSchema).max(100), expectedVersion: z.string().optional() });
+const subscriptionSchema = z.object({ id: z.number().int().positive().optional(), plan_id: z.string().trim().min(1).max(64), display_name: z.string().max(160), starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), billing_interval_months: z.number().int().min(1).max(120), active: z.boolean(), restaurant_ids: z.array(z.string().trim().min(1).max(64)).max(500) });
+const usageSchema = z.object({ id: z.number().int().positive().optional(), subscription_id: z.number().int().positive(), restaurant_id: z.string().trim().min(1).max(64), meter_code: z.string().trim().min(1).max(64), quantity: z.number().finite().min(0), occurred_at: z.string().datetime({ offset: true }), source: z.string().trim().min(1).max(64), reference: z.string().trim().max(160).nullable(), details: z.record(z.string(), z.unknown()) });
+
+function jsonValue(value: unknown) { return value == null ? null : JSON.stringify(value); }
+function parseJson<T>(formData: FormData, key: string) { return JSON.parse(String(formData.get(key) ?? '{}')) as T; }
+function errorMessage(error: unknown) { return error instanceof Error ? error.message : 'No se pudo completar la operación.'; }
+
+async function audit(client: import('pg').PoolClient, session: { id: number; username: string }, action: string, entityType: string, entityId: string | null, before: unknown, after: unknown, metadata: unknown = {}) {
+  await client.query(
+    `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, before_snapshot, after_snapshot, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb)`,
+    [session.id, session.username, action, entityType, entityId, jsonValue(before), jsonValue(after), JSON.stringify(metadata ?? {})],
+  );
+}
+
+export async function loginAction(_previous: { error?: string }, formData: FormData) {
+  const username = String(formData.get('username') ?? '');
+  const password = String(formData.get('password') ?? '');
+  if (!username || !password) return { error: 'Introduce usuario y contraseña.' };
+  try {
+    if (!(await authenticate(username, password))) return { error: 'Usuario o contraseña incorrectos.' };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  redirect('/dashboard');
+}
+
+export async function logoutAction() { await clearSession(); redirect('/login'); }
+
+export async function savePlanAction(formData: FormData) {
+  const { session } = await auditContext();
+  let payload;
+  try { payload = planSchema.parse(parseJson<unknown>(formData, 'payload')); } catch { return { error: 'Revisa el nombre, moneda, precios y límites del plan.' }; }
+  const planId = payload.id || `${payload.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || 'plan'}-${randomUUID().slice(0, 8)}`;
+  try {
+    await transaction(async (client) => {
+      const existing = await client.query<Record<string, unknown>>('SELECT * FROM billing_plans WHERE id = $1 FOR UPDATE', [planId]);
+      const beforePlan = existing.rows[0] ?? null;
+      if (beforePlan && payload.expectedVersion) {
+        const version = String(beforePlan.updated_at ?? '');
+        if (version !== payload.expectedVersion) throw new Error('El plan ha cambiado en otra ventana. Recarga y vuelve a revisar el resumen.');
+      }
+      if (beforePlan) {
+        await client.query('UPDATE billing_plans SET name = $1, description = $2, currency = $3, active = $4, updated_at = now() WHERE id = $5', [payload.name, payload.description || null, payload.currency, payload.active, planId]);
+      } else {
+        await client.query('INSERT INTO billing_plans (id, name, description, currency, active) VALUES ($1, $2, $3, $4, $5)', [planId, payload.name, payload.description || null, payload.currency, payload.active]);
+      }
+      await audit(client, session, beforePlan ? 'plan.updated' : 'plan.created', 'billing_plan', planId, beforePlan, payload, { component_count: payload.components.length });
+      const oldComponents = await client.query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 FOR UPDATE', [planId]);
+      const incomingCodes = new Set(payload.components.map((component) => component.code));
+      for (const old of oldComponents.rows) {
+        if (!incomingCodes.has(String(old.code))) {
+          await audit(client, session, 'component.deleted', 'billing_plan_component', `${planId}:${old.code}`, old, null);
+          await client.query('DELETE FROM billing_plan_components WHERE plan_id = $1 AND code = $2', [planId, old.code]);
+        }
+      }
+      for (const component of payload.components) {
+        const old = oldComponents.rows.find((row) => String(row.code) === component.code) ?? null;
+        await client.query(
+          `INSERT INTO billing_plan_components (plan_id, code, name, description, fixed_fee, meter_code, included_units, unit_label, overage_unit_price, is_addon, enabled, sort_order)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+           ON CONFLICT (plan_id, code) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, fixed_fee=EXCLUDED.fixed_fee,
+             meter_code=EXCLUDED.meter_code, included_units=EXCLUDED.included_units, unit_label=EXCLUDED.unit_label,
+             overage_unit_price=EXCLUDED.overage_unit_price, is_addon=EXCLUDED.is_addon, enabled=EXCLUDED.enabled, sort_order=EXCLUDED.sort_order`,
+          [planId, component.code, component.name, component.description || null, component.fixed_fee, component.meter_code || null, component.included_units, component.unit_label || null, component.overage_unit_price, component.is_addon, component.enabled, component.sort_order],
+        );
+        await audit(client, session, old ? 'component.updated' : 'component.created', 'billing_plan_component', `${planId}:${component.code}`, old, component);
+      }
+    });
+    revalidatePath('/dashboard'); revalidatePath('/planes'); revalidatePath(`/planes/${planId}`);
+    return { ok: true, id: planId };
+  } catch (error) { return { error: errorMessage(error) }; }
+}
+
+export async function duplicatePlanAction(formData: FormData) {
+  const { session } = await auditContext();
+  const sourceId = String(formData.get('plan_id') ?? '');
+  const name = String(formData.get('name') ?? '').trim();
+  if (!sourceId || !name) return { error: 'Indica un nombre para el duplicado.' };
+  try {
+    const id = `${name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || 'plan'}-${randomUUID().slice(0, 8)}`;
+    await transaction(async (client) => {
+      const source = await client.query<Record<string, unknown>>('SELECT * FROM billing_plans WHERE id = $1 FOR UPDATE', [sourceId]);
+      if (!source.rows[0]) throw new Error('El plan original no existe.');
+      const components = await client.query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 ORDER BY sort_order, id', [sourceId]);
+      await client.query('INSERT INTO billing_plans (id, name, description, currency, active) VALUES ($1,$2,$3,$4,true)', [id, name, source.rows[0].description, source.rows[0].currency]);
+      for (const component of components.rows) await client.query('INSERT INTO billing_plan_components (plan_id, code, name, description, fixed_fee, meter_code, included_units, unit_label, overage_unit_price, is_addon, enabled, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [id, component.code, component.name, component.description, component.fixed_fee, component.meter_code, component.included_units, component.unit_label, component.overage_unit_price, component.is_addon, component.enabled, component.sort_order]);
+      await audit(client, session, 'plan.duplicated', 'billing_plan', id, null, { source_plan_id: sourceId, name, components: components.rows });
+    });
+    revalidatePath('/planes');
+    return { ok: true, id };
+  } catch (error) { return { error: errorMessage(error) }; }
+}
+
+export async function deletePlanAction(formData: FormData) {
+  const { session } = await auditContext();
+  const id = String(formData.get('plan_id') ?? '');
+  const confirmation = String(formData.get('confirmation') ?? '');
+  if (!id || confirmation !== id) return { error: 'La confirmación no coincide con el ID del plan.' };
+  try {
+    const batchId = randomUUID();
+    await transaction(async (client) => {
+      const plan = await client.query<Record<string, unknown>>('SELECT * FROM billing_plans WHERE id = $1 FOR UPDATE', [id]);
+      if (!plan.rows[0]) throw new Error('El plan no existe.');
+      const subscriptions = await client.query<Record<string, unknown>>('SELECT * FROM billing_subscriptions WHERE plan_id = $1 FOR UPDATE', [id]);
+      const components = await client.query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 FOR UPDATE', [id]);
+      const subscriptionIds = subscriptions.rows.map((row) => Number(row.id));
+      const memberships = subscriptionIds.length ? await client.query<Record<string, unknown>>('SELECT * FROM billing_subscription_restaurants WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]) : { rows: [] };
+      const events = subscriptionIds.length ? await client.query<Record<string, unknown>>('SELECT * FROM billing_usage_events WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]) : { rows: [] };
+      await audit(client, session, 'plan.deleted', 'billing_plan', id, { plan: plan.rows[0], components: components.rows, subscriptions: subscriptions.rows, memberships: memberships.rows, events: events.rows }, null, { batch_id: batchId });
+      for (const event of events.rows) await audit(client, session, 'usage.deleted.cascade', 'billing_usage_event', String(event.id), event, null, { batch_id: batchId });
+      await client.query('DELETE FROM billing_usage_events WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]);
+      await client.query('DELETE FROM billing_subscription_restaurants WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]);
+      await client.query('DELETE FROM billing_subscriptions WHERE plan_id = $1', [id]);
+      await client.query('DELETE FROM billing_plan_components WHERE plan_id = $1', [id]);
+      await client.query('DELETE FROM billing_plans WHERE id = $1', [id]);
+    });
+    revalidatePath('/dashboard'); revalidatePath('/planes'); revalidatePath('/consumo');
+    return { ok: true };
+  } catch (error) { return { error: errorMessage(error) }; }
+}
+
+export async function saveSubscriptionAction(formData: FormData) {
+  const { session } = await auditContext();
+  let payload;
+  try { payload = subscriptionSchema.parse(parseJson<unknown>(formData, 'payload')); } catch { return { error: 'Revisa la fecha, periodicidad y restaurantes.' }; }
+  try {
+    const result = await transaction(async (client) => {
+      const existing = payload.id ? await client.query<Record<string, unknown>>('SELECT * FROM billing_subscriptions WHERE id = $1 FOR UPDATE', [payload.id]) : { rows: [] };
+      let id = payload.id;
+      if (existing.rows[0]) await client.query('UPDATE billing_subscriptions SET display_name=$1, starts_on=$2, billing_interval_months=$3, active=$4, updated_at=now() WHERE id=$5', [payload.display_name || null, payload.starts_on, payload.billing_interval_months, payload.active, id]);
+      else id = Number((await client.query<{ id: number }>('INSERT INTO billing_subscriptions (plan_id, display_name, starts_on, billing_interval_months, active) VALUES ($1,$2,$3,$4,$5) RETURNING id', [payload.plan_id, payload.display_name || null, payload.starts_on, payload.billing_interval_months, payload.active])).rows[0].id);
+      const beforeMembers = await client.query<Record<string, unknown>>('SELECT * FROM billing_subscription_restaurants WHERE subscription_id = $1', [id]);
+      await client.query('DELETE FROM billing_subscription_restaurants WHERE subscription_id = $1', [id]);
+      for (const restaurantId of payload.restaurant_ids) {
+        await client.query('DELETE FROM billing_subscription_restaurants WHERE restaurant_id = $1', [restaurantId]);
+        await client.query('INSERT INTO billing_subscription_restaurants (subscription_id, restaurant_id) VALUES ($1,$2)', [id, restaurantId]);
+      }
+      await audit(client, session, existing.rows[0] ? 'subscription.updated' : 'subscription.created', 'billing_subscription', String(id), existing.rows[0] ?? null, payload, { members_before: beforeMembers.rows, members_after: payload.restaurant_ids });
+      return id;
+    });
+    revalidatePath('/dashboard'); revalidatePath('/planes');
+    return { ok: true, id: result };
+  } catch (error) { return { error: errorMessage(error) }; }
+}
+
+export async function saveUsageEventAction(formData: FormData) {
+  const { session } = await auditContext();
+  let payload;
+  try { payload = usageSchema.parse(parseJson<unknown>(formData, 'payload')); } catch { return { error: 'Revisa el restaurante, contador, fecha y cantidad.' }; }
+  try {
+    const result = await transaction(async (client) => {
+      const member = await client.query('SELECT 1 FROM billing_subscription_restaurants WHERE subscription_id = $1 AND restaurant_id = $2', [payload.subscription_id, payload.restaurant_id]);
+      if (!member.rows[0]) throw new Error('El restaurante no pertenece a esa suscripción.');
+      const old = payload.id ? await client.query<Record<string, unknown>>('SELECT * FROM billing_usage_events WHERE id = $1 FOR UPDATE', [payload.id]) : { rows: [] };
+      let id = payload.id;
+      const values = [payload.subscription_id, payload.restaurant_id, payload.meter_code, payload.quantity, payload.occurred_at, payload.source, payload.reference, JSON.stringify(payload.details)];
+      if (old.rows[0]) { await client.query('UPDATE billing_usage_events SET subscription_id=$1, restaurant_id=$2, meter_code=$3, quantity=$4, occurred_at=$5, source=$6, reference=$7, details=$8::jsonb WHERE id=$9', [...values, id]); }
+      else id = Number((await client.query<{ id: number }>('INSERT INTO billing_usage_events (subscription_id, restaurant_id, meter_code, quantity, occurred_at, source, reference, details) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING id', values)).rows[0].id);
+      await audit(client, session, old.rows[0] ? 'usage.updated' : 'usage.created', 'billing_usage_event', String(id), old.rows[0] ?? null, payload);
+      return id;
+    });
+    revalidatePath('/dashboard'); revalidatePath('/consumo');
+    return { ok: true, id: result };
+  } catch (error) { return { error: errorMessage(error) }; }
+}
+
+export async function deleteUsageEventAction(formData: FormData) {
+  const { session } = await auditContext();
+  const id = Number(formData.get('id'));
+  if (!Number.isInteger(id) || id <= 0) return { error: 'Evento no válido.' };
+  try {
+    await transaction(async (client) => {
+      const old = await client.query<Record<string, unknown>>('SELECT * FROM billing_usage_events WHERE id = $1 FOR UPDATE', [id]);
+      if (!old.rows[0]) throw new Error('El evento ya no existe.');
+      await audit(client, session, 'usage.deleted', 'billing_usage_event', String(id), old.rows[0], null);
+      await client.query('DELETE FROM billing_usage_events WHERE id = $1', [id]);
+    });
+    revalidatePath('/dashboard'); revalidatePath('/consumo');
+    return { ok: true };
+  } catch (error) { return { error: errorMessage(error) }; }
+}
+
+export async function changePasswordAction(formData: FormData) {
+  const current = String(formData.get('current_password') ?? '');
+  const next = String(formData.get('new_password') ?? '');
+  if (next.length < 8) return { error: 'La nueva contraseña debe tener al menos 8 caracteres.' };
+  try { await updatePassword(current, next); } catch (error) { return { error: errorMessage(error) }; }
+  redirect('/login?changed=1');
+}

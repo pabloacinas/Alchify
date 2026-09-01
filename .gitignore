@@ -26,6 +26,7 @@ Logs
 llamar-ia.js
 package-lock.json
 !/AlchifyAplicacion/Web/package-lock.json
+!/AlchifyAdministrador/package-lock.json
 package.json
 node_modules
 Tests/diseno_pruebas_e2e.md
@@ -52,5 +53,7 @@ htmlcov/
 .vercel
 .env*
 !/AlchifyRealtimeTest/.env.example
+!/AlchifyAdministrador/.env.example
 AlchifyMCP/token
 .gitignore
+!/AlchifyAdministrador/.gitignore
