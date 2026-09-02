@@ -67,13 +67,33 @@ disponibles de cada frontend afectado. Luego:
    `npx vercel --prod --yes`;
 5. despliega la aplicación solo si cambió `AlchifyAplicacion/**`, desde
    `AlchifyAplicacion/Web`, verificando que `.vercel/project.json` sea
-   `alchify-aplicacion` y ejecutando `npx vercel --prod --yes`.
+   `alchify-aplicacion` y ejecutando `npx vercel --prod --yes`;
+6. despliega el administrador solo si cambió `AlchifyAdministrador/**`, desde
+   `AlchifyAdministrador`, verificando que `.vercel/project.json` sea
+   `alchify-administrador` y ejecutando `npx vercel --prod --yes`.
 
 Para `AlchifyWeb`, usa sus scripts `lint` y `build` como preflight. Para
-`AlchifyAplicacion/Web`, usa `lint`, `typecheck`, `test` y `export:web`. No
-despliegues nada si una comprobación falla. Si el usuario pide explícitamente
-republicar todo aunque no haya cambios, despliega ambos frontends además del
-backend.
+`AlchifyAplicacion/Web`, usa `lint`, `typecheck`, `test` y `export:web`. Para
+`AlchifyAdministrador`, usa `lint`, `typecheck`, `test` y `build`. No despliegues
+nada si una comprobación falla. Si el usuario pide explícitamente republicar todo
+aunque no haya cambios, despliega los tres frontends además del backend.
+
+### Vercel en este monorepo
+
+Cada frontend está enlazado con su propio proyecto Vercel y tiene configurado
+`Root Directory = .`. Ejecuta siempre el CLI desde la carpeta de la aplicación,
+nunca desde la raíz del repositorio, y verifica el nombre en `.vercel/project.json`
+antes de desplegar:
+
+```powershell
+# AlchifyWeb, AlchifyAplicacion/Web o AlchifyAdministrador
+Set-Location <carpeta-del-frontend>
+npx vercel --prod --yes
+```
+
+Después de cada despliegue Vercel, espera a que el estado sea `Ready` mediante
+`npx vercel inspect <url> --wait` y comprueba la URL de producción con una petición
+HTTP antes de continuar con el siguiente frontend.
 
 ### `/build backend [restaurante]`
 
