@@ -34,10 +34,8 @@ from alchify.api.router import api_router
 from alchify.api.routers.internal import router as internal_router
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
-from alchify.reservations.service import ServicioReservasReal
 from alchify.messaging.service import enviar_comprobante_reserva_async
-from alchify.messaging.chatbot import WhatsAppChatbotService
-from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo
+from alchify.whatsapp_chatbot import WhatsAppChatbotService, create_whatsapp_chatbot_router
 from alchify.telephony.history import ConversationAuditService
 from alchify.telephony.transfer import construir_twiml_transferencia
 from alchify.restaurant import get_restaurant_config, initialize_restaurant_config
@@ -51,11 +49,6 @@ from zoneinfo import ZoneInfo
 
 CARTA_MD, HORARIO_MD = "", ""
 
-# Instancia compartida del repositorio para el webhook de WhatsApp. El
-# repositorio abre una sesión breve por operación y no conserva conexiones.
-DB_WHATSAPP = None
-RESERVAS_WHATSAPP = None
-WHATSAPP_CHATBOT = None
 HISTORIAL_LLAMADAS = ConversationAuditService()
 STARTUP_ERROR = None
 
@@ -71,15 +64,14 @@ def _log(msg):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global CARTA_MD, HORARIO_MD, DB_WHATSAPP, RESERVAS_WHATSAPP, WHATSAPP_CHATBOT, STARTUP_ERROR
+    global CARTA_MD, HORARIO_MD, STARTUP_ERROR
     try:
         Config.validate_runtime()
         _comprobar_base_de_datos()
         initialize_restaurant_config()
         CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
-        DB_WHATSAPP = ServicioReservasReal()
-        RESERVAS_WHATSAPP = DB_WHATSAPP
-        WHATSAPP_CHATBOT = WhatsAppChatbotService(DB_WHATSAPP) if Config.WHATSAPP_CHATBOT_ENABLED else None
+        if not hasattr(app.state, "whatsapp_chatbot_service"):
+            app.state.whatsapp_chatbot_service = WhatsAppChatbotService() if Config.WHATSAPP_CHATBOT_ENABLED else None
         STARTUP_ERROR = None
     except Exception as error:
         STARTUP_ERROR = f"{type(error).__name__}: {error}"
@@ -182,68 +174,7 @@ def _telefono_enmascarado(telefono) -> str:
     return f"***{raw[-3:]}" if len(raw) >= 3 else "***"
 
 
-async def _enviar_whatsapp_acotado(destino: str, mensaje: str) -> bool:
-    try:
-        await asyncio.wait_for(
-            asyncio.to_thread(whatsapp_enviar_directo, destino, mensaje),
-            timeout=2,
-        )
-        return True
-    except Exception as error:
-        _log(f"[WhatsApp Chatbot] kind=twilio_send_failed error={type(error).__name__}")
-        return False
-
-
-@app.api_route("/whatsapp/reply", methods=["GET", "POST"])
-async def whatsapp_reply(request: Request):
-    """Webhook que Twilio invoca cuando el usuario responde al WhatsApp de reserva.
-
-    Solo procesa mensajes entrantes cuando el chatbot está activado. Con el
-    chatbot desactivado este endpoint permanece disponible para no romper la
-    configuración de Twilio, pero no permite interactuar ni cancelar reservas.
-    Configurar en Twilio: Messaging > WhatsApp Sandbox > "When a message comes in" → https://<ngrok>/whatsapp/reply
-    """
-    repository = DB_WHATSAPP or ServicioReservasReal()
-    form = await _formulario_twilio_validado(request)
-    numero_raw = form.get("From", "")           # ej: "whatsapp:+34612345678"
-    body = (form.get("Body") or form.get("ButtonText") or form.get("ButtonPayload") or "").strip()
-    message_sid = str(form.get("MessageSid") or form.get("SmsMessageSid") or "").strip()
-    _log(f"[WhatsApp Reply] Mensaje recibido de {_telefono_enmascarado(numero_raw)}")
-    # Extraer número destino para respuestas
-    destino = numero_raw  # ya viene en formato "whatsapp:+34..."
-    if Config.WHATSAPP_CHATBOT_ENABLED:
-        chatbot = WHATSAPP_CHATBOT or WhatsAppChatbotService(repository)
-        try:
-            result = await asyncio.wait_for(
-                asyncio.to_thread(
-                    chatbot.process_message,
-                    phone=numero_raw,
-                    body=body,
-                    message_sid=message_sid,
-                ),
-                timeout=10,
-            )
-        except asyncio.TimeoutError:
-            _log("[WhatsApp Chatbot] kind=webhook_timeout")
-            await _enviar_whatsapp_acotado(
-                destino, "Estoy tardando más de lo habitual. Inténtalo de nuevo en unos minutos o llámanos."
-            )
-        except SQLAlchemyError as error:
-            _log(f"[WhatsApp Chatbot] kind=db_error error={type(error).__name__}")
-            await _enviar_whatsapp_acotado(
-                destino, "Ahora mismo no puedo acceder a las reservas. Inténtalo de nuevo en unos minutos."
-            )
-        except Exception as error:
-            _log(f"[WhatsApp Chatbot] kind=internal_error error={type(error).__name__}")
-            await _enviar_whatsapp_acotado(
-                destino, "Ahora mismo no puedo responder. Inténtalo de nuevo en unos minutos o llámanos."
-            )
-        else:
-            if not result.get("duplicate") and result.get("response"):
-                await _enviar_whatsapp_acotado(destino, result["response"])
-    else:
-        _log("[WhatsApp Reply] Chatbot desactivado; mensaje entrante ignorado.")
-    return PlainTextResponse("")
+app.include_router(create_whatsapp_chatbot_router(_formulario_twilio_validado))
 
 
 

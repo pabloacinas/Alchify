@@ -103,7 +103,7 @@ def bloquear_envios_externos_en_pruebas(monkeypatch):
     usa directamente el webhook de WhatsApp.
     """
     from alchify.messaging import sms, whatsapp
-    from alchify.telephony import server as telefonia_server
+    from alchify.whatsapp_chatbot import webhook as whatsapp_webhook
     from alchify.telephony.history import ConversationAuditService
 
     def envio_bloqueado(*_args, **_kwargs):
@@ -111,7 +111,7 @@ def bloquear_envios_externos_en_pruebas(monkeypatch):
 
     monkeypatch.setattr(whatsapp, "_enviar", envio_bloqueado)
     monkeypatch.setattr(sms, "_enviar", envio_bloqueado)
-    monkeypatch.setattr(telefonia_server, "whatsapp_enviar_directo", envio_bloqueado)
+    monkeypatch.setattr(whatsapp_webhook, "whatsapp_enviar_directo", envio_bloqueado)
     monkeypatch.setattr(ConversationAuditService, "iniciar_llamada", lambda *_args, **_kwargs: None)
 
 

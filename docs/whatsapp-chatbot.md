@@ -1,5 +1,12 @@
 # Chatbot de WhatsApp
 
+## Ubicación del código
+
+El subsistema conversacional está concentrado en `AlchifyBackend/alchify/whatsapp_chatbot/`:
+la fachada del servicio, la interpretación Gemini, los flujos de reserva, la
+selección, las sesiones PostgreSQL y el webhook de Twilio están separados por
+responsabilidad. `alchify/messaging/whatsapp.py` queda reservado al transporte.
+
 ## Activación
 
 El chatbot está desactivado por defecto. Cada servicio Cloud Run debe conservar

@@ -40,9 +40,9 @@ class TestIntegracion:
         self.mock_whatsapp_directo = MagicMock()
         self.mock_comprobante = MagicMock()
         self.mock_cancelacion = MagicMock()
-        monkeypatch.setattr(telefonia_server, "DB_WHATSAPP", ServicioReservasReal(repository))
         monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", False)
-        monkeypatch.setattr(telefonia_server, "whatsapp_enviar_directo", self.mock_whatsapp_directo)
+        from alchify.whatsapp_chatbot import webhook as whatsapp_webhook
+        monkeypatch.setattr(whatsapp_webhook, "whatsapp_enviar_directo", self.mock_whatsapp_directo)
         monkeypatch.setattr(telefonia_server, "enviar_comprobante_reserva_async", self.mock_comprobante)
         self.llm_client = MagicMock()
         self.gestor = GestorReservas(llm_client=self.llm_client)

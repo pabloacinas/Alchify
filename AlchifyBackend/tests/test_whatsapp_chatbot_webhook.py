@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from alchify.config import Config
 from alchify.telephony import server
+from alchify.whatsapp_chatbot import webhook
 
 
 class FakeRepository:
@@ -22,9 +23,8 @@ def test_webhook_delega_en_chatbot_y_envia_su_respuesta(monkeypatch):
     monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", True)
     monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", False)
     monkeypatch.setattr(server, "STARTUP_ERROR", None)
-    monkeypatch.setattr(server, "DB_WHATSAPP", FakeRepository())
-    monkeypatch.setattr(server, "WHATSAPP_CHATBOT", chatbot)
-    monkeypatch.setattr(server, "whatsapp_enviar_directo", sender)
+    monkeypatch.setattr(server.app.state, "whatsapp_chatbot_service", chatbot, raising=False)
+    monkeypatch.setattr(webhook, "whatsapp_enviar_directo", sender)
 
     response = TestClient(server.app).post(
         "/whatsapp/reply",
@@ -58,9 +58,8 @@ def test_webhook_no_reenvia_la_respuesta_de_un_messagesid_duplicado(monkeypatch)
     monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", True)
     monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", False)
     monkeypatch.setattr(server, "STARTUP_ERROR", None)
-    monkeypatch.setattr(server, "DB_WHATSAPP", FakeRepository())
-    monkeypatch.setattr(server, "WHATSAPP_CHATBOT", chatbot)
-    monkeypatch.setattr(server, "whatsapp_enviar_directo", sender)
+    monkeypatch.setattr(server.app.state, "whatsapp_chatbot_service", chatbot, raising=False)
+    monkeypatch.setattr(webhook, "whatsapp_enviar_directo", sender)
 
     response = TestClient(server.app).post(
         "/whatsapp/reply",
@@ -76,14 +75,13 @@ def test_webhook_no_reenvia_la_respuesta_de_un_messagesid_duplicado(monkeypatch)
 
 
 def test_webhook_desactivado_no_procesa_ni_responde_a_cancelar(monkeypatch):
-    repository = MagicMock()
     sender = MagicMock()
     monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", False)
     monkeypatch.setattr(Config, "TWILIO_VALIDATE_SIGNATURES", False)
     monkeypatch.setattr(server, "STARTUP_ERROR", None)
-    monkeypatch.setattr(server, "DB_WHATSAPP", repository)
-    monkeypatch.setattr(server, "WHATSAPP_CHATBOT", MagicMock())
-    monkeypatch.setattr(server, "whatsapp_enviar_directo", sender)
+    chatbot = MagicMock()
+    monkeypatch.setattr(server.app.state, "whatsapp_chatbot_service", chatbot, raising=False)
+    monkeypatch.setattr(webhook, "whatsapp_enviar_directo", sender)
 
     response = TestClient(server.app).post(
         "/whatsapp/reply",
@@ -96,5 +94,4 @@ def test_webhook_desactivado_no_procesa_ni_responde_a_cancelar(monkeypatch):
 
     assert response.status_code == 200
     sender.assert_not_called()
-    repository.obtener_reserva_por_codigo.assert_not_called()
-    repository.cancelar_reserva.assert_not_called()
+    chatbot.process_message.assert_not_called()

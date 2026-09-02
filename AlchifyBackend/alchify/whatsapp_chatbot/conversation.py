@@ -1,0 +1,169 @@
+"""Máquina de estados que dirige cada turno conversacional."""
+from __future__ import annotations
+import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+from alchify.config import Config
+from .contracts import _affirmative, _codigo_cancelacion_rapida, _codigo_en, _greeting, _negative, normalizar_interpretacion
+
+class ConversationMixin:
+    def _process(self, body: str, phone: str, state: dict, history: list, interpretation: dict | None = None) -> tuple[str, str]:
+        # Conserva el comando histórico como atajo inmediato. Al ejecutarse
+        # dentro de process_message también queda protegido por MessageSid.
+        fast_cancel_code = _codigo_cancelacion_rapida(body)
+        if fast_cancel_code:
+            if Config.ALCHIFY_MODE == "basic":
+                return "Para consultar, modificar o cancelar una reserva, contacta directamente con el equipo del restaurante.", "unsupported_basic"
+            reservation = self._select_owned(self._owned_reservations(phone), fast_cancel_code)
+            state.clear()
+            if not reservation:
+                return "Ese código no corresponde a una reserva activa de este número.", "fast_cancel"
+            result = self.reservations.cancelar_reserva(reservation["id"], origen="whatsapp")
+            if result in {"cancelada", True}:
+                return "Tu reserva ha sido cancelada correctamente. Gracias por avisarnos.", "fast_cancel"
+            if result == "ya_cancelada":
+                return "Esa reserva ya estaba cancelada.", "fast_cancel"
+            return "No he podido cancelar la reserva. Llámanos para que podamos ayudarte.", "fast_cancel"
+
+        mode = state.get("mode", "idle")
+        if mode == "idle" and _greeting(body):
+            if Config.ALCHIFY_MODE == "basic":
+                return (
+                    "¡Hola! Puedo ayudarte a enviar una solicitud de reserva y responder preguntas sobre el local. "
+                    "¿Qué necesitas?"
+                ), "greeting"
+            return (
+                "¡Hola! Puedo ayudarte a crear, consultar, modificar o cancelar una reserva, "
+                "y también responder preguntas sobre el local. ¿Qué necesitas?"
+            ), "greeting"
+        if mode == "collect_create" and _negative(body):
+            self._clear_flow(state)
+            return "De acuerdo, no crearé ninguna reserva.", "reject"
+        if mode in {"confirm_create", "confirm_modify", "confirm_cancel"}:
+            if _affirmative(body):
+                return self._confirm_pending(state, phone), "confirm"
+            if _negative(body):
+                self._clear_flow(state)
+                if mode == "confirm_create":
+                    return "De acuerdo, no crearé ninguna reserva.", "reject"
+                return "De acuerdo, no haré ningún cambio en tu reserva.", "reject"
+
+        if interpretation is None:
+            interpretation = self._interpreter(body, state, history)
+        interpretation = normalizar_interpretacion(interpretation)
+        intent = str(interpretation.get("intent") or "unknown")
+        evidence = interpretation.get("slot_evidence")
+        if isinstance(evidence, dict):
+            for field in ("name", "date", "time", "people", "location", "notes"):
+                if interpretation.get(field) is not None and not evidence.get(field):
+                    interpretation[field] = None
+            raw_date = str(evidence.get("date") or "").casefold()
+            local_date = datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).date()
+            if re.search(r"\bhoy\b", raw_date):
+                interpretation["date"] = local_date.isoformat()
+            elif re.search(r"\bmañana\b", raw_date):
+                interpretation["date"] = (local_date + timedelta(days=1)).isoformat()
+        for ambiguous_field in interpretation.get("ambiguous_fields") or []:
+            if ambiguous_field in interpretation:
+                interpretation[ambiguous_field] = None
+        reference = self._validated_reference(body, interpretation.get("reservation_reference"))
+        code_candidate = str(
+            interpretation.get("reservation_code") or reference.get("code") or _codigo_en(body) or ""
+        ).upper()
+        code = code_candidate if code_candidate and code_candidate.casefold() in body.casefold() else None
+        interpretation["time_meridiem"] = (
+            interpretation.get("time_meridiem") or self._meridiem_from_body(body)
+        )
+
+        if mode == "collect_create" and intent == "reject":
+            self._clear_flow(state)
+            return "De acuerdo, no crearé ninguna reserva.", "reject"
+
+        if mode in {"collect_modify", "select_reservation"} and intent == "reject":
+            self._clear_flow(state)
+            return "De acuerdo, dejo esa gestión pendiente.", "reject"
+
+        if mode in {"confirm_create", "confirm_modify", "confirm_cancel"}:
+            if intent == "confirm":
+                return self._confirm_pending(state, phone), intent
+            if intent == "reject":
+                self._clear_flow(state)
+                if mode == "confirm_create":
+                    return "De acuerdo, no crearé ninguna reserva.", intent
+                return "De acuerdo, no haré ningún cambio en tu reserva.", intent
+            if intent == "unknown":
+                return self._pending_proposal_summary(state), "proposal_info"
+
+        if intent == "reset":
+            state.clear()
+            return "De acuerdo. ¿Quieres crear, consultar, modificar o cancelar una reserva, o preguntar algo del local?", intent
+        if intent == "faq":
+            return self._safe_user_text(interpretation.get("answer")), intent
+
+        if Config.ALCHIFY_MODE == "basic" and intent in {"consult", "modify", "cancel"}:
+            state.clear()
+            return (
+                "Para consultar, modificar o cancelar una reserva, contacta directamente con el equipo del restaurante. "
+                "Sí puedo ayudarte a enviar una nueva solicitud."
+            ), intent
+
+        # Política de interrupciones: una acción explícita reemplaza el flujo
+        # pendiente. FAQ sólo lo suspende (se devolvió antes); unknown continúa
+        # la recogida únicamente cuando el usuario está aportando un slot.
+        explicit_actions = {"create", "consult", "modify", "cancel"}
+        intent_is_explicit = bool(interpretation.get("intent_explicit", intent in explicit_actions))
+        if intent not in explicit_actions or not intent_is_explicit:
+            if mode == "collect_create":
+                intent = "create"
+            elif mode == "collect_modify":
+                intent = "modify"
+            elif mode == "select_reservation":
+                intent = str(state.get("pending_operation") or "unknown")
+            elif not intent_is_explicit:
+                intent = "unknown"
+
+        if intent == "create":
+            return self._prepare_create(interpretation, state), intent
+
+        reservations = self._owned_reservations(phone)
+        if not reservations:
+            state.clear()
+            if intent == "consult":
+                return "No encuentro ninguna reserva activa asociada a este número. Si quieres, puedo ayudarte a crear una.", intent
+            if intent in {"modify", "cancel"}:
+                return "No encuentro ninguna reserva activa asociada a este número. Si quieres, puedo ayudarte a crear una.", intent
+
+        if intent not in {"modify", "cancel"}:
+            if intent != "consult":
+                return (
+                    "Puedo informarte sobre el local y ayudarte a crear, consultar, modificar o cancelar una reserva. "
+                    "¿Qué necesitas?"
+                ), "unknown"
+
+        reservation = self._resolve_reservation(
+            reservations, code, state, body, reference
+        )
+        if code and reservation is None:
+            return "Ese código no corresponde a una reserva activa de este número.", intent
+        if reservation is None and len(reservations) > 1:
+            state["mode"] = "select_reservation"
+            state["pending_operation"] = intent
+            options = "\n".join(f"- {self._reservation_summary(item)}" for item in reservations)
+            return f"Tienes varias reservas. Indícame el código de la que quieres gestionar:\n{options}", intent
+        reservation = reservation or reservations[0]
+        self._remember_selected(state, reservation)
+
+        if intent == "consult":
+            state["mode"] = "idle"
+            state.pop("pending_operation", None)
+            return self._reservation_detail(reservation), intent
+
+        if intent not in {"modify", "cancel"}:
+            return (
+                "Puedo informarte sobre el local y ayudarte a crear, consultar, modificar o cancelar una reserva. "
+                "¿Qué necesitas?"
+            ), "unknown"
+
+        if intent == "cancel":
+            return self._prepare_cancel(reservation, state), intent
+        return self._prepare_modify(reservation, interpretation, state), intent
