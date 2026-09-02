@@ -11,6 +11,28 @@ function required(name: string) {
   return value;
 }
 
+function safeErrorDetails(error: unknown) {
+  if (!(error instanceof Error)) return { message: String(error) };
+  const candidate = error as Error & {
+    code?: string | number;
+    status?: string | number;
+    response?: {
+      status?: number;
+      statusText?: string;
+      data?: { error?: { code?: number; message?: string; status?: string } };
+    };
+  };
+  return {
+    name: candidate.name,
+    message: candidate.message,
+    code: candidate.code,
+    status: candidate.status,
+    responseStatus: candidate.response?.status,
+    responseStatusText: candidate.response?.statusText,
+    apiError: candidate.response?.data?.error,
+  };
+}
+
 async function makePool(): Promise<{ pool: Pool; connector?: Connector }> {
   if (process.env.DATABASE_URL) {
     return { pool: new Pool({ connectionString: process.env.DATABASE_URL, max: 2, statement_timeout: 10_000 }) };
@@ -41,11 +63,18 @@ async function makePool(): Promise<{ pool: Pool; connector?: Connector }> {
     : undefined;
 
   const connector = new Connector(connectorOptions as unknown as ConstructorParameters<typeof Connector>[0]);
-  const clientOptions = await connector.getOptions({
-    instanceConnectionName: required('INSTANCE_CONNECTION_NAME'),
-    ipType: IpAddressTypes.PUBLIC,
-    authType: AuthTypes.IAM,
-  });
+  let clientOptions;
+  try {
+    clientOptions = await connector.getOptions({
+      instanceConnectionName: required('INSTANCE_CONNECTION_NAME'),
+      ipType: IpAddressTypes.PUBLIC,
+      authType: AuthTypes.IAM,
+    });
+  } catch (error) {
+    console.error('admin.db.cloud_sql_connector_failed', safeErrorDetails(error));
+    connector.close();
+    throw error;
+  }
   const pool = new Pool({
     ...clientOptions,
     user: required('IAM_DB_USER'),
@@ -60,7 +89,15 @@ async function makePool(): Promise<{ pool: Pool; connector?: Connector }> {
 
 export async function withDb<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
   const { pool, connector } = await makePool();
-  const client = await pool.connect();
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (error) {
+    console.error('admin.db.postgres_connect_failed', safeErrorDetails(error));
+    await pool.end();
+    connector?.close();
+    throw error;
+  }
   try {
     return await work(client);
   } finally {
