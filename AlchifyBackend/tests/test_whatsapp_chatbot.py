@@ -1,4 +1,6 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -216,6 +218,339 @@ def test_faq_no_descarta_una_creacion_en_curso(monkeypatch):
     assert state == saved
 
 
+def test_intencion_explicita_reemplaza_creacion_en_curso():
+    """Una orden nueva no puede quedar secuestrada por collect_create."""
+    reservations = FakeReservations([_reservation(1, "767436")])
+    interpretations = iter([
+        _interpretation("create"),
+        _interpretation("modify", reservation_code="767436"),
+    ])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: next(interpretations))
+    state = {}
+
+    service._process("Quiero reservar", "600111222", state, [])
+    response, intent = service._process("Quiero modificar la reserva 767436", "600111222", state, [])
+
+    assert intent == "modify"
+    assert state["mode"] == "collect_modify"
+    assert state["reservation_id"] == 1
+    assert "Qué quieres cambiar" in response
+
+
+def test_faq_suspende_y_conserva_referencia_para_modificar():
+    reservations = FakeReservations([_reservation(1, "ABC123")])
+    interpretations = iter([
+        _interpretation("modify", reservation_code="ABC123"),
+        _interpretation("faq", answer="Abrimos a las 20:00."),
+        _interpretation("modify", time="22:00"),
+    ])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: next(interpretations))
+    state = {}
+
+    service._process("Quiero cambiar ABC123", "600111222", state, [])
+    faq, _ = service._process("¿Qué horario tenéis?", "600111222", state, [])
+    response, intent = service._process("mejor a las diez", "600111222", state, [])
+
+    assert faq == "Abrimos a las 20:00."
+    assert intent == "modify"
+    assert state["reservation_id"] == 1
+    assert "¿Confirmas?" in response or "disponibilidad" in response.lower()
+
+
+def test_consulta_selecciona_una_reserva_y_la_reutiliza():
+    reservations = FakeReservations([_reservation(1, "ABC123"), _reservation(2, "DEF456")])
+    interpretations = iter([
+        _interpretation("consult", reservation_code="DEF456"),
+        _interpretation("consult"),
+        _interpretation("modify", time="22:00"),
+    ])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: next(interpretations))
+    state = {}
+
+    first, _ = service._process("consulta DEF456", "600111222", state, [])
+    second, _ = service._process("¿y cuántos somos?", "600111222", state, [])
+    service._process("cámbiala a las diez", "600111222", state, [])
+
+    assert "DEF456" in first and "DEF456" in second
+    assert state["reservation_id"] == 2
+
+
+def test_hora_con_am_nunca_se_convierte_a_pm(monkeypatch):
+    from alchify.reservations.validators import validar_fecha_hora_live
+
+    monkeypatch.setattr(
+        "alchify.reservations.validators.validar_fecha_live",
+        lambda *_args: (True, datetime(2026, 9, 5)),
+    )
+    monkeypatch.setattr(
+        "alchify.reservations.validators.hora_en_horario_cocina",
+        lambda hora, *_args: hora == "16:00",
+    )
+
+    ok, value = validar_fecha_hora_live("2026-09-05", "04:00", explicit_meridiem="am")
+
+    assert not ok
+    assert "horario" in str(value).lower()
+
+
+def test_errores_internos_de_dominio_no_llegan_al_cliente(monkeypatch):
+    service = WhatsAppChatbotService(FakeReservations([]))
+    monkeypatch.setattr(
+        "alchify.messaging.chatbot.validar_fecha_live",
+        lambda *_args: (False, "Error: Consulta tu contexto (horario del restaurante) para indicarle al cliente..."),
+    )
+    response = service._prepare_create(_interpretation("create", date="2026-09-05"), {})
+
+    assert "consulta tu contexto" not in response.casefold()
+    assert "prompt" not in response.casefold()
+
+
+def test_una_respuesta_faq_interna_no_llega_al_cliente():
+    service = WhatsAppChatbotService(
+        FakeReservations(),
+        interpreter=lambda *_: _interpretation("faq", answer="Consulta tu contexto (horario del restaurante)..."),
+    )
+
+    response, _ = service._process("¿Cuándo abrís?", "600111222", {}, [])
+
+    assert "contexto" not in response.casefold()
+
+
+def test_export_real_recorrido_multiturno_con_interrupciones(monkeypatch):
+    first = _reservation(1, "767436")
+    first["nombre"] = "Juanfran"
+    second = _reservation(2, "076562")
+    second.update({"fecha": "2026-09-05", "hora": "14:30", "personas": 7, "nombre": "Pablo"})
+    reservations = FakeReservations([first, second])
+    interpretations = iter([
+        _interpretation("create"),
+        _interpretation("unknown", date="2026-09-05", time="22:30"),
+        _interpretation("unknown", people=8),
+        _interpretation("unknown", name="Julio"),
+        _interpretation("faq", answer="La terraza está al aire libre."),
+        _interpretation("unknown", location="Terraza"),
+        _interpretation("modify", reservation_code="767436"),
+        _interpretation("faq", answer="Abrimos hasta las 23:00."),
+        _interpretation("modify", people=10),
+        _interpretation("unknown"),
+        _interpretation("consult", reservation_code="767436"),
+        _interpretation("consult"),
+        _interpretation("create"),
+        _interpretation("modify", reservation_code="076562"),
+        _interpretation("cancel"),
+    ])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: next(interpretations))
+    monkeypatch.setattr("alchify.messaging.chatbot.validar_fecha_live", lambda date: (True, date))
+    monkeypatch.setattr("alchify.messaging.chatbot.validar_fecha_hora_live", lambda date, time: (True, time))
+    state = {}
+
+    transcript = []
+    for body in (
+        "Quiero hacer una reserva",
+        "Para el día 5 a las 22:30",
+        "8",
+        "Julio",
+        "¿Qué diferencia hay entre las zonas?",
+        "Terraza",
+        "Sí",
+        "Quiero modificar la reserva 767436",
+        "¿Qué horario tenéis?",
+        "Vamos a ser 10",
+        "¿Qué cambio?",
+        "No",
+        "Dime los datos de 767436",
+        "¿Y a nombre de quién está?",
+        "Quiero crear otra reserva",
+        "Mejor modifica la 076562",
+        "Quiero cancelarla",
+        "No",
+    ):
+        transcript.append(service._process(body, "600111222", state, [])[0])
+
+    assert "fecha" in transcript[0].casefold()
+    assert "La terraza" in transcript[4]
+    assert "Código de reserva" in transcript[6]
+    assert "Qué quieres cambiar" in transcript[7]
+    assert transcript[8] == "Abrimos hasta las 23:00."
+    assert "10 personas" in transcript[9]
+    assert "cambia la reserva" in transcript[10]
+    assert "Juanfran" in transcript[12] and "Juanfran" in transcript[13]
+    assert "fecha" in transcript[14].casefold()
+    assert "Qué quieres cambiar" in transcript[15]
+    assert "cancelar" in transcript[16].casefold()
+    assert reservations.modify_calls == []
+    assert reservations.cancel_calls == []
+
+
+def test_modificacion_identica_no_genera_propuesta(monkeypatch):
+    reservations = FakeReservations([_reservation(1, "076562")])
+    service = WhatsAppChatbotService(
+        reservations,
+        interpreter=lambda *_: _interpretation("modify", people=2, reservation_code="076562"),
+    )
+    monkeypatch.setattr("alchify.messaging.chatbot.validar_fecha_hora_live", lambda date, time: (True, time))
+    state = {}
+
+    response, _ = service._process("Quiero modificarla para 2 personas", "600111222", state, [])
+
+    assert "datos actuales" in response
+    assert state["mode"] == "collect_modify"
+    assert "proposal" not in state
+
+
+def test_propuesta_expirada_no_olvida_la_reserva_ni_muta():
+    reservations = FakeReservations([_reservation(1, "767436")])
+    service = WhatsAppChatbotService(reservations)
+    state = {}
+    service._remember_selected(state, reservations.reservations[0])
+    state.update({
+        "mode": "confirm_cancel",
+        "proposal": {"operation": "cancel", "reservation_id": 1},
+        "proposal_expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
+    })
+
+    response = service._confirm_pending(state, "600111222")
+
+    assert "caducado" in response
+    assert state["selected_reservation"]["id"] == 1
+    assert reservations.cancel_calls == []
+
+
+def test_referencia_natural_nueva_prevalece_sobre_la_seleccion_anterior(monkeypatch):
+    first = _reservation(1, "111111")
+    first.update({"fecha": "2026-09-02", "hora": "21:00"})
+    second = _reservation(2, "222222")
+    second.update({"fecha": "2026-09-02", "hora": "23:00"})
+    reservations = FakeReservations([first, second])
+    service = WhatsAppChatbotService(reservations)
+    state = {}
+    service._remember_selected(state, first)
+    monkeypatch.setattr(chatbot_module, "datetime", SimpleNamespace(
+        now=lambda *_args, **_kwargs: datetime(2026, 9, 2, tzinfo=timezone.utc)
+    ))
+
+    selected = service._resolve_reservation(reservations.reservations, None, state, "la de hoy a las 23")
+
+    assert selected["id"] == 2
+
+
+def test_numero_ambiguo_no_se_convierte_en_hora_y_personas(monkeypatch):
+    interpretations = iter([
+        _interpretation("create", date="2026-09-05"),
+        _interpretation("create", time="14:00", people=2, ambiguous_fields=["time", "people"]),
+    ])
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: next(interpretations))
+    monkeypatch.setattr("alchify.messaging.chatbot.validar_fecha_live", lambda date: (True, date))
+    state = {}
+
+    service._process("Quiero reservar el sábado", "600111222", state, [])
+    response, _ = service._process("2", "600111222", state, [])
+
+    assert "hora" in response.casefold()
+    assert "hora" not in state["data"]
+    assert "personas" not in state["data"]
+    assert reservations.create_calls == []
+
+
+def test_timeout_del_modelo_degrada_sin_mutaciones(monkeypatch):
+    generate = MagicMock(side_effect=TimeoutError("deadline"))
+    monkeypatch.setattr(
+        chatbot_module,
+        "_vertex_client",
+        SimpleNamespace(models=SimpleNamespace(generate_content=generate)),
+    )
+    reservations = FakeReservations()
+    service = WhatsAppChatbotService(reservations)
+
+    result = service._interpret_with_vertex("Gestiona mi reserva", {}, [])
+
+    assert result["intent"] == "unknown"
+    assert generate.call_count == 1
+    assert reservations.create_calls == []
+    assert reservations.modify_calls == []
+    assert reservations.cancel_calls == []
+
+
+def test_interpretacion_confirm_sin_propuesta_no_muta():
+    reservations = FakeReservations()
+    service = WhatsAppChatbotService(
+        reservations,
+        interpreter=lambda *_: _interpretation("confirm"),
+    )
+
+    response, intent = service._process("Hazlo", "600111222", {}, [])
+
+    assert intent == "unknown"
+    assert "Qué necesitas" in response
+    assert reservations.create_calls == []
+    assert reservations.modify_calls == []
+    assert reservations.cancel_calls == []
+
+
+def test_dos_mensajes_simultaneos_se_serializan_y_deduplican(db_session):
+    def slow_interpreter(body, *_args):
+        time.sleep(0.05)
+        return _interpretation("faq", answer=f"Respuesta: {body}")
+
+    service = WhatsAppChatbotService(FakeReservations(), interpreter=slow_interpreter)
+    kwargs = dict(phone="whatsapp:+34600111222", body="¿Qué horario tenéis?", message_sid="SM-simultaneo")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _index: service.process_message(**kwargs), range(2)))
+
+    assert sorted(result["duplicate"] for result in results) == [False, True]
+
+
+def test_pausa_normal_de_whatsapp_no_descarta_el_flujo(monkeypatch):
+    assert chatbot_module.SESSION_TTL > timedelta(minutes=30)
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(
+        reservations,
+        interpreter=lambda *_: _interpretation("unknown", time="22:30"),
+    )
+    monkeypatch.setattr("alchify.messaging.chatbot.validar_fecha_live", lambda date: (True, date))
+    monkeypatch.setattr("alchify.messaging.chatbot.validar_fecha_hora_live", lambda date, time: (True, time))
+    state = {"mode": "collect_create", "data": {"fecha": "2026-09-05"}}
+
+    response, intent = service._process("A las 22:30", "600111222", state, [])
+
+    assert intent == "create"
+    assert "personas" in response.casefold()
+    assert state["data"]["fecha"] == "2026-09-05"
+    assert state["data"]["hora"] == "22:30"
+
+
+def test_export_real_4_am_no_prepara_cambio_a_16():
+    reservation = _reservation(1, "993734")
+    reservation.update({"hora": "16:08", "personas": 10})
+    reservations = FakeReservations([reservation])
+    service = WhatsAppChatbotService(
+        reservations,
+        interpreter=lambda *_: _interpretation(
+            "modify", reservation_code="993734", time="04:00", time_meridiem="am"
+        ),
+    )
+    state = {}
+
+    response, _ = service._process(
+        "993734, quiero cambiar la hora a las 4 am", "600111222", state, []
+    )
+
+    assert "16:00" not in response
+    assert "¿Confirmas?" not in response
+    assert "proposal" not in state
+
+
+def test_referencia_alucinada_sin_anclaje_se_descarta():
+    reference = WhatsAppChatbotService._validated_reference(
+        "Quiero cambiarla a las 4 am",
+        {"code": None, "date": None, "time": "23:00", "ordinal": None, "selected": False},
+    )
+
+    assert reference["time"] is None
+
+
 def test_rechazar_la_creacion_descarta_la_propuesta(monkeypatch):
     service = WhatsAppChatbotService(
         FakeReservations([]),
@@ -406,7 +741,8 @@ def test_rechazar_propuesta_no_modifica_la_reserva(monkeypatch):
     assert intent == "reject"
     assert "no haré ningún cambio" in response
     assert reservations.modify_calls == []
-    assert state == {}
+    assert "mode" not in state
+    assert state["selected_reservation"]["id"] == 1
 
 
 def test_varias_reservas_obligan_a_elegir_un_codigo():
@@ -499,7 +835,7 @@ def test_messagesid_se_deduplica_en_postgresql(db_session):
     )
 
     assert first["duplicate"] is False
-    assert second == {"response": "Respuesta de prueba", "duplicate": True}
+    assert second == {"response": first["response"], "duplicate": True}
 
 
 def test_reintento_del_messagesid_no_duplica_una_creacion(db_session, monkeypatch):

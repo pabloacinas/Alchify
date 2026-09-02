@@ -94,11 +94,12 @@ def validar_fecha_live(fecha_iso, ahora=None):
     if fecha.date() < ahora.date():
         return False, "No se pueden tramitar ni comprobar reservas en fechas pasadas."
     if not fecha_es_abierta(fecha_iso, "%Y-%m-%d"):
-        return False, "Error: El local está cerrado ese día. Consulta tu contexto (el horario del local) para indicarle al cliente los días de apertura en formato natural y coloquial."
+        return False, "El local está cerrado ese día."
     return True, fecha
 
 
-def validar_fecha_hora_live(fecha_iso, hora, ahora=None):
+def validar_fecha_hora_live(fecha_iso, hora, ahora=None, *, explicit_meridiem=None):
+    """Valida una hora canónica sin reinterpretar una meridiana explícita."""
     if not hora:
         return False, "Falta la hora por especificar."
     ok_fecha, fecha_o_error = validar_fecha_live(fecha_iso, ahora)
@@ -112,13 +113,20 @@ def validar_fecha_hora_live(fecha_iso, hora, ahora=None):
         return False, "El formato de hora no es válido (debe ser HH:MM)."
 
     ahora = _ahora_restaurante(ahora)
-    if not hora_en_horario_cocina(f"{horas:02d}:{minutos:02d}", fecha.date()) and 1 <= horas <= 11:
+    meridiem = str(explicit_meridiem or "").casefold()
+    if meridiem == "am" and not 0 <= horas <= 11:
+        return False, "La hora indicada con AM no es válida."
+    if meridiem == "pm" and 1 <= horas <= 11:
+        horas += 12
+    # Sólo una hora sin AM/PM puede conservar la compatibilidad de inferir PM
+    # desde el horario del restaurante.
+    if not meridiem and not hora_en_horario_cocina(f"{horas:02d}:{minutos:02d}", fecha.date()) and 1 <= horas <= 11:
         candidata = horas + 12
         if hora_en_horario_cocina(f"{candidata:02d}:{minutos:02d}", fecha.date()):
             horas = candidata
     hora_corregida = f"{horas:02d}:{minutos:02d}"
     if fecha.date() == ahora.date() and minutos_desde_hora(hora_corregida) <= ahora.hour * 60 + ahora.minute:
-        return False, "Error: La hora indicada para hoy ya ha transcurrido. Explícale explícitamente al cliente que no es posible hacer la reserva para esa hora porque ya ha pasado, y ofrécele reservar para otro día o para una hora futura válida."
+        return False, "La hora indicada para hoy ya ha transcurrido."
     if not hora_en_horario_cocina(hora_corregida, fecha.date()):
-        return False, "Error: La hora está fuera del horario de apertura. Consulta tu contexto (horario del restaurante) para indicarle al cliente las horas válidas usando formato natural y coloquial (ej. 'las once de la noche' en lugar de 'las 23:00')."
+        return False, "La hora está fuera del horario de apertura."
     return True, hora_corregida

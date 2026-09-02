@@ -110,7 +110,7 @@ def test_unique_y_fk_de_reserva_mesa_se_aplican(db_session):
         lambda: Reserva(
             ubicacion_id="1", inicio=futuro(), fin=futuro(15), personas=2,
             nombre="Inválida", telefono="600100000", telefono_normalizado="600100000",
-            estado="pendiente", codigo_confirmacion="800003",
+            estado="invalida", codigo_confirmacion="800003",
         ),
     ],
     ids=["personas", "fin-mayor-inicio", "estado"],

@@ -24,6 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from contextlib import asynccontextmanager
 from twilio.request_validator import RequestValidator
+from sqlalchemy.exc import SQLAlchemyError
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
@@ -181,6 +182,18 @@ def _telefono_enmascarado(telefono) -> str:
     return f"***{raw[-3:]}" if len(raw) >= 3 else "***"
 
 
+async def _enviar_whatsapp_acotado(destino: str, mensaje: str) -> bool:
+    try:
+        await asyncio.wait_for(
+            asyncio.to_thread(whatsapp_enviar_directo, destino, mensaje),
+            timeout=2,
+        )
+        return True
+    except Exception as error:
+        _log(f"[WhatsApp Chatbot] kind=twilio_send_failed error={type(error).__name__}")
+        return False
+
+
 @app.api_route("/whatsapp/reply", methods=["GET", "POST"])
 async def whatsapp_reply(request: Request):
     """Webhook que Twilio invoca cuando el usuario responde al WhatsApp de reserva.
@@ -208,18 +221,26 @@ async def whatsapp_reply(request: Request):
                     body=body,
                     message_sid=message_sid,
                 ),
-                timeout=12,
+                timeout=10,
             )
-            if not result.get("duplicate") and result.get("response"):
-                await asyncio.to_thread(whatsapp_enviar_directo, destino, result["response"])
+        except asyncio.TimeoutError:
+            _log("[WhatsApp Chatbot] kind=webhook_timeout")
+            await _enviar_whatsapp_acotado(
+                destino, "Estoy tardando más de lo habitual. Inténtalo de nuevo en unos minutos o llámanos."
+            )
+        except SQLAlchemyError as error:
+            _log(f"[WhatsApp Chatbot] kind=db_error error={type(error).__name__}")
+            await _enviar_whatsapp_acotado(
+                destino, "Ahora mismo no puedo acceder a las reservas. Inténtalo de nuevo en unos minutos."
+            )
         except Exception as error:
-            detail = " ".join(str(error).split())[:400]
-            _log(f"[WhatsApp Chatbot] Error controlado: {type(error).__name__}: {detail}")
-            await asyncio.to_thread(
-                whatsapp_enviar_directo,
-                destino,
-                "Ahora mismo no puedo responder. Inténtalo de nuevo en unos minutos o llámanos.",
+            _log(f"[WhatsApp Chatbot] kind=internal_error error={type(error).__name__}")
+            await _enviar_whatsapp_acotado(
+                destino, "Ahora mismo no puedo responder. Inténtalo de nuevo en unos minutos o llámanos."
             )
+        else:
+            if not result.get("duplicate") and result.get("response"):
+                await _enviar_whatsapp_acotado(destino, result["response"])
     else:
         _log("[WhatsApp Reply] Chatbot desactivado; mensaje entrante ignorado.")
     return PlainTextResponse("")

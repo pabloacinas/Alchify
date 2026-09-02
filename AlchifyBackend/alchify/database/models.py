@@ -525,6 +525,7 @@ class WhatsAppChatSession(Base):
     last_response = Column(Text, nullable=True)
     rate_window_started_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     rate_message_count = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    turn_revision = Column(Integer, nullable=False, default=0, server_default=text("0"))
     expires_at = Column(DateTime(timezone=True), nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
@@ -532,6 +533,7 @@ class WhatsAppChatSession(Base):
     __table_args__ = (
         UniqueConstraint("restaurant_id", "phone_normalized", name="uq_whatsapp_chat_session_phone"),
         CheckConstraint("rate_message_count >= 0", name="whatsapp_chat_rate_count_check"),
+        CheckConstraint("turn_revision >= 0", name="whatsapp_chat_turn_revision_check"),
         Index("ix_whatsapp_chat_sessions_expiry", "restaurant_id", "expires_at"),
     )
 

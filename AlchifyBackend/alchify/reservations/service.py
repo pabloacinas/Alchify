@@ -87,6 +87,15 @@ class ServicioReservasReal:
         self._finalizar_reservas_vencidas()
         return self.db.obtener_reservas_activas_por_telefono(*args, **kwargs)
 
+    def consultar_reservas_activas_por_telefono(self, *args, **kwargs):
+        """Consulta pura para canales conversacionales.
+
+        El repositorio ya filtra las reservas no vigentes. Una pregunta del
+        cliente no debe aprovecharse para ejecutar transiciones de ciclo de
+        vida en PostgreSQL.
+        """
+        return self.db.obtener_reservas_activas_por_telefono(*args, **kwargs)
+
     def cancelar_reserva(self, *args, **kwargs):
         self._finalizar_reservas_vencidas()
         result = self.db.cancelar_reserva(*args, **kwargs)

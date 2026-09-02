@@ -63,7 +63,9 @@ y responde preguntas con el contexto ya cargado del local, pero nunca escribe
 en PostgreSQL. Las modificaciones y cancelaciones naturales requieren resumen y
 una confirmación posterior; `CANCELAR <código>` conserva el atajo inmediato.
 
-Las sesiones caducan tras 30 minutos, guardan como máximo ocho turnos, limitan
-la frecuencia por teléfono y deduplican reintentos de Twilio mediante
+La conversación se conserva 24 horas y guarda como máximo ocho turnos. La
+referencia de una reserva seleccionada puede reutilizarse hasta siete días, pero una propuesta que puede crear, modificar o cancelar caduca a los cinco
+minutos. Caducar una propuesta no borra la conversación ni la referencia.
+Se limita la frecuencia por teléfono y se deduplican reintentos de Twilio con
 `MessageSid`. Los cambios se vuelven a validar y comprueban la versión de la
 reserva antes de ejecutarse.

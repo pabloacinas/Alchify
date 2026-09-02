@@ -5,8 +5,11 @@ from __future__ import annotations
 import json
 import logging
 import re
+import secrets
 import time
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from google import genai
 from google.genai.types import GenerateContentConfig, HttpOptions, ThinkingConfig
@@ -17,6 +20,7 @@ from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
+from alchify.database.repository import PostgresRepository
 from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.validators import (
@@ -30,7 +34,8 @@ from alchify.restaurant.runtime import get_restaurant_config
 
 
 logger = logging.getLogger(__name__)
-SESSION_TTL = timedelta(minutes=30)
+SESSION_TTL = timedelta(hours=24)
+REFERENCE_TTL = timedelta(days=7)
 PROPOSAL_TTL = timedelta(minutes=5)
 RATE_WINDOW = timedelta(hours=1)
 RATE_LIMIT = 30
@@ -48,16 +53,47 @@ INTERPRETATION_SCHEMA = {
             "type": "string",
             "enum": ["faq", "consult", "create", "modify", "cancel", "confirm", "reject", "reset", "unknown"],
         },
+        "intent_explicit": {"type": "boolean"},
         "reservation_code": {"type": ["string", "null"]},
+        "reservation_reference": {
+            "type": ["object", "null"],
+            "properties": {
+                "code": {"type": ["string", "null"]},
+                "date": {"type": ["string", "null"]},
+                "time": {"type": ["string", "null"]},
+                "ordinal": {"type": ["integer", "null"], "minimum": 1},
+                "selected": {"type": "boolean"},
+            },
+            "required": ["code", "date", "time", "ordinal", "selected"],
+            "additionalProperties": False,
+        },
         "name": {"type": ["string", "null"]},
         "date": {"type": ["string", "null"]},
         "time": {"type": ["string", "null"]},
+        "time_meridiem": {"type": ["string", "null"], "enum": ["am", "pm", None]},
         "people": {"type": ["integer", "null"]},
         "location": {"type": ["string", "null"]},
         "notes": {"type": ["string", "null"], "maxLength": 1000},
         "answer": {"type": ["string", "null"], "maxLength": 700},
+        "ambiguous_fields": {
+            "type": "array",
+            "items": {"type": "string", "enum": ["reservation_code", "name", "date", "time", "people", "location", "notes"]},
+        },
+        "slot_evidence": {
+            "type": "object",
+            "properties": {
+                "name": {"type": ["string", "null"]},
+                "date": {"type": ["string", "null"]},
+                "time": {"type": ["string", "null"]},
+                "people": {"type": ["string", "null"]},
+                "location": {"type": ["string", "null"]},
+                "notes": {"type": ["string", "null"]},
+            },
+            "required": ["name", "date", "time", "people", "location", "notes"],
+            "additionalProperties": False,
+        },
     },
-    "required": ["intent", "reservation_code", "name", "date", "time", "people", "location", "notes", "answer"],
+    "required": ["intent", "intent_explicit", "reservation_code", "reservation_reference", "name", "date", "time", "time_meridiem", "people", "location", "notes", "answer", "ambiguous_fields", "slot_evidence"],
     "additionalProperties": False,
 }
 
@@ -65,14 +101,19 @@ INTERPRETATION_SCHEMA = {
 def _interpretation_empty() -> dict:
     return {
         "intent": "unknown",
+        "intent_explicit": False,
         "reservation_code": None,
+        "reservation_reference": None,
         "name": None,
         "date": None,
         "time": None,
+        "time_meridiem": None,
         "people": None,
         "location": None,
         "notes": None,
         "answer": None,
+        "ambiguous_fields": [],
+        "slot_evidence": {key: None for key in ("name", "date", "time", "people", "location", "notes")},
     }
 
 
@@ -130,7 +171,7 @@ def _affirmative(texto: str) -> bool:
 
 def _negative(texto: str) -> bool:
     normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
-    return normalized in {"no", "cancelar", "cancela", "olvidalo", "olvídalo", "atrás", "atras"}
+    return normalized in {"no", "olvidalo", "olvídalo", "atrás", "atras"}
 
 
 def _greeting(texto: str) -> bool:
@@ -145,18 +186,27 @@ def _get_vertex_client():
             vertexai=True,
             project=Config.GCP_PROJECT_ID,
             location=Config.GEMINI_WHATSAPP_LOCATION,
-            http_options=HttpOptions(api_version="v1", timeout=8000),
+            # Dos intentos caben en el presupuesto de 12 s del webhook.
+            http_options=HttpOptions(api_version="v1", timeout=4000),
         )
     return _vertex_client
 
 
 class WhatsAppChatbotService:
     def __init__(self, reservation_service=None, interpreter=None):
-        self.reservations = reservation_service or ServicioReservasReal()
+        self._reservations = reservation_service or ServicioReservasReal()
+        self._transactional_reservations = ContextVar(
+            f"whatsapp_reservations_{id(self)}", default=None
+        )
         self._interpreter = interpreter or self._interpret_with_vertex
+
+    @property
+    def reservations(self):
+        return self._transactional_reservations.get() or self._reservations
 
     def _interpret_with_vertex(self, body: str, state: dict, history: list) -> dict:
         restaurant = get_restaurant_config()
+        restaurant_now = datetime.now(ZoneInfo(restaurant.timezone))
         prompt = crear_system_prompt()
         if len(prompt) > MAX_CONTEXT_CHARS:
             prompt = (
@@ -166,12 +216,20 @@ class WhatsAppChatbotService:
             )
         instruction = f"""
 Eres el intérprete del chatbot de WhatsApp de {restaurant.name}.
+Fecha y hora autoritativas del restaurante: {restaurant_now.isoformat()}.
 Puedes interpretar solicitudes para crear reservas, pero nunca cambiar el nombre o el teléfono de
 una reserva existente. Clasifica la petición y extrae únicamente el nombre que el cliente indique
 explícitamente, fecha ISO YYYY-MM-DD, hora HH:MM, personas, ubicación, observaciones y código. Nunca extraigas ni
 propongas un teléfono: el backend usa de forma segura el número remitente. Para preguntas sobre el
 local, responde de forma breve usando exclusivamente el contexto anterior. No afirmes que una
 reserva se ha creado, modificado o cancelado: el backend lo hará tras una confirmación independiente.
+La intención explícita del mensaje actual prevalece sobre el estado anterior. Marca intent_explicit=true sólo
+cuando el cliente expresa en este turno una acción nueva; una cifra o un dato aislado que completa la pregunta
+anterior no es una intención explícita. Si un número puede ser razonablemente hora o personas, no lo asignes:
+incluye ambos campos en ambiguous_fields. No conviertas AM en PM ni completes datos dudosos.
+Separa la reserva mencionada en reservation_reference de los nuevos valores solicitados. Por ejemplo, en
+«la reserva de hoy a las 23, cámbiala a las 22» la referencia usa 23:00 y el slot time usa 22:00.
+En slot_evidence copia sólo el fragmento literal que sustenta cada slot; sin evidencia, deja el slot en null.
 Estado técnico actual: {json.dumps(state, ensure_ascii=False, default=str)}
 Historial reciente: {json.dumps(history[-MAX_HISTORY_ITEMS:], ensure_ascii=False)}
 Mensaje del cliente: {body}
@@ -189,7 +247,11 @@ Mensaje del cliente: {body}
                 thinking_config=ThinkingConfig(thinking_budget=0),
             ),
         )
-        response = client.models.generate_content(**request)
+        try:
+            response = client.models.generate_content(**request)
+        except Exception as error:
+            logger.warning("whatsapp_chatbot_vertex_failed kind=%s", type(error).__name__)
+            return _interpretation_empty()
         logger.info("whatsapp_chatbot_vertex latency_ms=%d", round((time.perf_counter() - started) * 1000))
         try:
             return _parse_interpretation(response)
@@ -206,6 +268,18 @@ Mensaje del cliente: {body}
             except (json.JSONDecodeError, ValueError):
                 logger.error("whatsapp_chatbot_vertex_invalid_json retry=false")
                 return _interpretation_empty()
+            except Exception as error:
+                logger.warning("whatsapp_chatbot_vertex_retry_failed kind=%s", type(error).__name__)
+                return _interpretation_empty()
+
+    def _interpret_for_turn(self, body: str, state: dict, history: list) -> dict:
+        """Evita red para comandos cuyo significado ya es determinista."""
+        mode = str(state.get("mode") or "idle")
+        if _codigo_cancelacion_rapida(body) or (mode == "idle" and _greeting(body)):
+            return _interpretation_empty()
+        if mode.startswith("confirm_") and (_affirmative(body) or _negative(body)):
+            return _interpretation_empty()
+        return self._interpreter(body, state, history)
 
     @staticmethod
     def _location_name(location_id: str) -> str:
@@ -221,8 +295,155 @@ Mensaje del cliente: {body}
             f"{reservation['personas']} personas en {self._location_name(reservation['ubicacion_id'])}{code}"
         )
 
+    def _reservation_detail(self, reservation: dict) -> str:
+        owner = str(reservation.get("nombre") or reservation.get("nombre_cliente") or "").strip()
+        prefix = f"a nombre de {owner}, " if owner else ""
+        return f"La reserva está {prefix}para {self._reservation_summary(reservation)}."
+
     def _owned_reservations(self, phone: str) -> list[dict]:
+        pure_query = getattr(self.reservations, "consultar_reservas_activas_por_telefono", None)
+        if callable(pure_query):
+            return pure_query(phone)
         return self.reservations.obtener_reservas_activas_por_telefono(phone)
+
+    @staticmethod
+    def _meridiem_from_body(body: str) -> str | None:
+        """Prueba textual de AM/PM: nunca se sustituye por una inferencia."""
+        match = re.search(r"\b(?:[0-9]{1,2}(?::[0-9]{2})?\s*)?(a\.?m\.?|p\.?m\.?)\b", body, re.I)
+        if not match:
+            return None
+        return "am" if match.group(1).casefold().startswith("a") else "pm"
+
+    @staticmethod
+    def _validated_reference(body: str, reference: dict | None) -> dict:
+        """Descarta atributos de referencia sin anclaje en el turno actual."""
+        result = dict(reference or {})
+        text = str(body or "").casefold()
+        explicit_code = _codigo_en(body)
+        if result.get("code") and str(result["code"]) != str(explicit_code or ""):
+            result["code"] = None
+
+        reference_time = str(result.get("time") or "")
+        if reference_time:
+            try:
+                ref_hour = int(reference_time.split(":", 1)[0])
+            except (TypeError, ValueError):
+                result["time"] = None
+            else:
+                mentioned_hours = {
+                    int(value)
+                    for value in (
+                        re.findall(r"\b(?:a\s+)?las?\s+([0-2]?\d)\b", text)
+                        + re.findall(r"\b([0-2]?\d)(?::[0-5]\d|\s*(?:a\.?m\.?|p\.?m\.?))\b", text)
+                    )
+                }
+                equivalent_hours = {ref_hour, ref_hour % 12 or 12}
+                if not mentioned_hours.intersection(equivalent_hours):
+                    result["time"] = None
+
+        if result.get("date") and not (
+            re.search(r"\b(?:hoy|mañana)\b", text)
+            or re.search(r"\b\d{4}-\d{2}-\d{2}\b", text)
+            or re.search(r"\b\d{1,2}\s+de\s+[a-záéíóúñ]+\b", text)
+        ):
+            result["date"] = None
+        return result
+
+    def _remember_selected(self, state: dict, reservation: dict) -> None:
+        state["selected_reservation"] = {
+            "id": reservation["id"],
+            "code": reservation["codigo_confirmacion"],
+            "version": _iso(reservation.get("actualizado_en")),
+            "expires_at": (datetime.now(timezone.utc) + REFERENCE_TTL).isoformat(),
+        }
+        # Claves de compatibilidad de propuestas ya persistidas.
+        state["reservation_id"] = reservation["id"]
+        state["reservation_version"] = _iso(reservation.get("actualizado_en"))
+
+    @staticmethod
+    def _clear_flow(state: dict, *, preserve_selection: bool = True) -> None:
+        kept = {"_turn_index": state["_turn_index"]} if "_turn_index" in state else {}
+        if preserve_selection:
+            for key in ("selected_reservation", "reservation_id", "reservation_version"):
+                if key in state:
+                    kept[key] = state[key]
+        state.clear()
+        state.update(kept)
+
+    def _selected_owned(self, reservations: list[dict], state: dict) -> dict | None:
+        selected = dict(state.get("selected_reservation") or {})
+        try:
+            if datetime.fromisoformat(selected["expires_at"]) <= datetime.now(timezone.utc):
+                return None
+        except (KeyError, TypeError, ValueError):
+            return self._select_owned(reservations, None, state.get("reservation_id"))
+        return self._select_owned(reservations, selected.get("code"), selected.get("id"))
+
+    def _resolve_reservation(
+        self,
+        reservations: list[dict],
+        code: str | None,
+        state: dict,
+        body: str = "",
+        reference: dict | None = None,
+    ) -> dict | None:
+        """Único resolvedor para consultar, modificar y cancelar.
+
+        Un código es autoritativo; sin código sólo se reutiliza una referencia
+        viva e inequívoca. Nunca se elige una de varias reservas por orden.
+        """
+        reference = dict(reference or {})
+        code = str(reference.get("code") or code or "").upper() or None
+        if code:
+            return self._select_owned(reservations, code)
+        text = str(body or "").casefold()
+        ordinals = {
+            "primera": 0, "primero": 0, "segunda": 1, "segundo": 1,
+            "tercera": 2, "tercero": 2, "cuarta": 3, "cuarto": 3,
+        }
+        ordinal = next((position for word, position in ordinals.items() if re.search(rf"\b{word}\b", text)), None)
+        if reference.get("ordinal") is not None:
+            ordinal = int(reference["ordinal"]) - 1
+        numeric = re.search(r"\b([1-9])(?:ª|º|a|o)\b", text)
+        if numeric:
+            ordinal = int(numeric.group(1)) - 1
+        if ordinal is not None:
+            return reservations[ordinal] if 0 <= ordinal < len(reservations) else None
+
+        candidates = list(reservations)
+        has_explicit_reference = False
+        reference_date = str(reference.get("date") or "")
+        mentions_today = bool(re.search(r"\bhoy\b", text))
+        if reference_date or mentions_today:
+            today = (
+                datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).date().isoformat()
+                if mentions_today else reference_date
+            )
+            candidates = [item for item in candidates if str(item.get("fecha")) == today]
+            has_explicit_reference = True
+        time_match = re.search(r"\b(?:a\s+)?las\s+([01]?\d|2[0-3])(?::([0-5]\d))?\b", text)
+        reference_time = str(reference.get("time") or "")
+        if reference_time and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", reference_time):
+            time_match = None
+            candidates = [item for item in candidates if str(item.get("hora")) == reference_time]
+            has_explicit_reference = True
+        if time_match:
+            hour, minute = int(time_match.group(1)), time_match.group(2) or "00"
+            possible_hours = {hour}
+            if hour <= 11 and not self._meridiem_from_body(body):
+                possible_hours.add(hour + 12)
+            candidates = [
+                item for item in candidates
+                if str(item.get("hora")) in {f"{candidate:02d}:{minute}" for candidate in possible_hours}
+            ]
+            has_explicit_reference = True
+        if has_explicit_reference:
+            return candidates[0] if len(candidates) == 1 else None
+
+        selected = self._selected_owned(reservations, state)
+        if selected:
+            return selected
+        return reservations[0] if len(reservations) == 1 else None
 
     @staticmethod
     def _select_owned(reservations: list[dict], code: str | None, reservation_id=None) -> dict | None:
@@ -233,46 +454,55 @@ Mensaje del cliente: {body}
                 return reservation
         return None
 
-    def _request_selection(self, reservations: list[dict], operation: str, state: dict) -> str:
-        state.clear()
-        state["mode"] = f"select_{operation}"
-        options = "\n".join(f"- {self._reservation_summary(item)}" for item in reservations)
-        return f"Tienes varias reservas. Indícame el código de la que quieres gestionar:\n{options}"
-
     def _prepare_cancel(self, reservation: dict, state: dict) -> str:
-        state.clear()
+        self._clear_flow(state)
         state.update({
             "mode": "confirm_cancel",
             "reservation_id": reservation["id"],
             "reservation_version": _iso(reservation.get("actualizado_en")),
+            "proposal": {
+                "id": secrets.token_urlsafe(12),
+                "operation": "cancel",
+                "reservation_id": reservation["id"],
+                "reservation_version": _iso(reservation.get("actualizado_en")),
+            },
             "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
         })
         return f"Voy a cancelar tu reserva del {self._reservation_summary(reservation, include_code=False)}. ¿Confirmas?"
 
     def _prepare_modify(self, reservation: dict, interpretation: dict, state: dict) -> str:
         changes = dict(state.get("changes") or {})
+        slot_meta = dict(state.get("slot_meta") or {})
+        evidence = dict(interpretation.get("slot_evidence") or {})
         field_map = {"date": "fecha", "time": "hora", "people": "personas", "location": "ubicacion"}
         for source, target in field_map.items():
             value = interpretation.get(source)
             if value is not None and str(value).strip():
                 changes[target] = value
+                slot_meta[target] = {
+                    "raw": evidence.get(source),
+                    "turn": state.get("_turn_index"),
+                    "explicit": bool(evidence.get(source)),
+                }
 
         if not changes:
-            state.clear()
+            self._clear_flow(state)
             state.update({
                 "mode": "collect_modify",
                 "reservation_id": reservation["id"],
                 "reservation_version": _iso(reservation.get("actualizado_en")),
                 "changes": {},
+                "slot_meta": slot_meta,
             })
             return "¿Qué quieres cambiar: la fecha, la hora, el número de personas o la ubicación?"
 
-        state.clear()
+        self._clear_flow(state)
         state.update({
             "mode": "collect_modify",
             "reservation_id": reservation["id"],
             "reservation_version": _iso(reservation.get("actualizado_en")),
             "changes": changes,
+            "slot_meta": slot_meta,
         })
 
         fecha = str(changes.get("fecha") or reservation["fecha"])
@@ -280,13 +510,21 @@ Mensaje del cliente: {body}
         ok_people, people = validar_personas(changes.get("personas", reservation["personas"]))
         if not ok_people:
             return str(people)
-        ok_datetime, validated_time = validar_fecha_hora_live(fecha, hora)
+        ok_datetime, validated_time = self._validate_datetime(fecha, hora, interpretation.get("time_meridiem"))
         if not ok_datetime:
-            return str(validated_time).removeprefix("Error: ")
+            return self._validation_message(validated_time)
         location = normalizar_ubicacion(changes.get("ubicacion", reservation["ubicacion_id"]))
         if not location:
             options = ", ".join(item["nombre"] for item in get_restaurant_config().locations)
             return f"Esa ubicación no existe. Puedes elegir: {options}."
+
+        if (
+            fecha == str(reservation["fecha"])
+            and validated_time == str(reservation["hora"])
+            and people == reservation["personas"]
+            and str(location["id"]) == str(reservation["ubicacion_id"])
+        ):
+            return "Esos son ya los datos actuales de la reserva. ¿Qué dato quieres cambiar?"
 
         tables = self.reservations.encontrar_combinacion_mesas_disponibles(
             fecha,
@@ -303,13 +541,17 @@ Mensaje del cliente: {body}
             return f"No hay disponibilidad para ese cambio.{suffix} Puedes indicarme otra hora o fecha."
 
         proposal = {
+            "id": secrets.token_urlsafe(12),
+            "operation": "modify",
+            "reservation_id": reservation["id"],
+            "reservation_version": _iso(reservation.get("actualizado_en")),
             "fecha": fecha,
             "hora": validated_time,
             "personas": people,
             "ubicacion_id": location["id"],
             "ubicacion": location["nombre"],
         }
-        state.clear()
+        self._clear_flow(state)
         state.update({
             "mode": "confirm_modify",
             "reservation_id": reservation["id"],
@@ -324,14 +566,36 @@ Mensaje del cliente: {body}
 
     @staticmethod
     def _validation_message(value) -> str:
-        return str(value).removeprefix("Error: ")
+        # Los mensajes de dominio pueden provenir de adaptadores antiguos.
+        # No dejar que instrucciones internas o trazas lleguen a WhatsApp.
+        message = str(value).removeprefix("Error: ")
+        forbidden = ("consulta tu contexto", "llm", "prompt", "stack", "traceback", "variable")
+        if any(token in message.casefold() for token in forbidden):
+            return "No puedo usar esos datos para la reserva. Indícame otra fecha u hora."
+        return message
+
+    @classmethod
+    def _safe_user_text(cls, value, fallback="No dispongo de esa información.") -> str:
+        message = str(value or "").strip()[:MAX_RESPONSE_LENGTH]
+        forbidden = ("consulta tu contexto", "system prompt", "developer message", "traceback", "stack trace")
+        return fallback if not message or any(token in message.casefold() for token in forbidden) else message
+
+    @staticmethod
+    def _validate_datetime(fecha, hora, meridiem=None):
+        """Compatibilidad con dobles antiguos y evidencia AM/PM en producción."""
+        if meridiem:
+            return validar_fecha_hora_live(fecha, hora, explicit_meridiem=meridiem)
+        return validar_fecha_hora_live(fecha, hora)
 
     def _prepare_create(self, interpretation: dict, state: dict) -> str:
         data = dict(state.get("data") or {}) if state.get("mode") == "collect_create" else {}
+        slot_meta = dict(state.get("slot_meta") or {}) if state.get("mode") == "collect_create" else {}
+        evidence = dict(interpretation.get("slot_evidence") or {})
         field_map = {
             "name": "nombre",
             "date": "fecha",
             "time": "hora",
+            "time_meridiem": "time_meridiem",
             "people": "personas",
             "location": "ubicacion",
             "notes": "observaciones",
@@ -340,13 +604,22 @@ Mensaje del cliente: {body}
             value = interpretation.get(source)
             if value is not None and str(value).strip():
                 data[target] = value
+                if source != "time_meridiem":
+                    slot_meta[target] = {
+                        "raw": evidence.get(source),
+                        "turn": state.get("_turn_index"),
+                        "explicit": bool(evidence.get(source)),
+                    }
 
         locations = list(get_restaurant_config().locations)
         if "ubicacion" not in data and len(locations) == 1:
             data["ubicacion"] = locations[0]["id"]
 
+        turn_index = state.get("_turn_index")
         state.clear()
-        state.update({"mode": "collect_create", "data": data})
+        state.update({"mode": "collect_create", "data": data, "slot_meta": slot_meta})
+        if turn_index is not None:
+            state["_turn_index"] = turn_index
 
         fecha = str(data.get("fecha") or "").strip()
         if not fecha:
@@ -358,7 +631,9 @@ Mensaje del cliente: {body}
         hora = str(data.get("hora") or "").strip()
         if not hora:
             return "¿A qué hora quieres reservar?"
-        ok_datetime, time_or_error = validar_fecha_hora_live(fecha, hora)
+        ok_datetime, time_or_error = self._validate_datetime(
+            fecha, hora, data.get("time_meridiem") or interpretation.get("time_meridiem")
+        )
         if not ok_datetime:
             return self._validation_message(time_or_error)
         validated_time = str(time_or_error)
@@ -401,6 +676,8 @@ Mensaje del cliente: {body}
                 return f"No hay disponibilidad para esa reserva.{suffix} Puedes indicarme otra hora o fecha."
 
         proposal = {
+            "id": secrets.token_urlsafe(12),
+            "operation": "create",
             "nombre": name,
             "fecha": fecha,
             "hora": validated_time,
@@ -409,7 +686,7 @@ Mensaje del cliente: {body}
             "ubicacion": location["nombre"],
             "observaciones": data.get("observaciones"),
         }
-        state.clear()
+        self._clear_flow(state, preserve_selection=False)
         state.update({
             "mode": "confirm_create",
             "proposal": proposal,
@@ -427,17 +704,48 @@ Mensaje del cliente: {body}
         except (KeyError, TypeError, ValueError):
             return True
 
+    def _pending_proposal_summary(self, state: dict) -> str:
+        proposal = dict(state.get("proposal") or {})
+        operation = proposal.get("operation")
+        if operation == "create":
+            return (
+                f"La propuesta es crearla para el {proposal.get('fecha')} a las {proposal.get('hora')}, "
+                f"{proposal.get('personas')} personas en {proposal.get('ubicacion')}. ¿Confirmas?"
+            )
+        if operation == "modify":
+            return (
+                f"La propuesta cambia la reserva al {proposal.get('fecha')} a las {proposal.get('hora')}, "
+                f"{proposal.get('personas')} personas en {proposal.get('ubicacion')}. ¿Confirmas?"
+            )
+        if operation == "cancel":
+            return "La propuesta es cancelar la reserva seleccionada. ¿Confirmas?"
+        return "Necesito un sí o un no claro para la propuesta pendiente."
+
     def _confirm_pending(self, state: dict, phone: str) -> str:
         if self._proposal_expired(state):
             mode = state.get("mode")
-            state.clear()
+            self._clear_flow(state)
             if mode == "confirm_create":
                 return "La propuesta de reserva ha caducado. Indícame de nuevo los datos para reservar."
-            return "La propuesta ha caducado. Indícame de nuevo qué quieres cambiar."
+            return "La propuesta ha caducado. La reserva sigue seleccionada; indícame de nuevo qué quieres hacer."
 
         mode = state.get("mode")
+        proposal = dict(state.get("proposal") or {})
+        expected_operation = {
+            "confirm_create": "create",
+            "confirm_modify": "modify",
+            "confirm_cancel": "cancel",
+        }.get(mode)
+        if not expected_operation or proposal.get("operation") != expected_operation:
+            self._clear_flow(state)
+            return "La propuesta ya no es válida. Volvamos a preparar la operación antes de confirmarla."
+        if expected_operation in {"modify", "cancel"} and (
+            proposal.get("reservation_id") != state.get("reservation_id")
+            or proposal.get("reservation_version") != state.get("reservation_version")
+        ):
+            self._clear_flow(state)
+            return "La propuesta ya no corresponde exactamente a esa reserva. Consulta sus datos antes de continuar."
         if mode == "confirm_create":
-            proposal = dict(state.get("proposal") or {})
             ok_name, name = validar_nombre_titular(proposal.get("nombre"))
             ok_people, people = validar_personas(proposal.get("personas"))
             ok_datetime, validated_time = validar_fecha_hora_live(
@@ -503,7 +811,7 @@ Mensaje del cliente: {body}
 
         if mode == "confirm_cancel":
             result = self.reservations.cancelar_reserva(
-                reservation["id"], origen="whatsapp", version_esperada=state.get("reservation_version")
+                reservation["id"], origen="whatsapp", version_esperada=proposal.get("reservation_version")
             )
             state.clear()
             if result == "cancelada":
@@ -521,7 +829,7 @@ Mensaje del cliente: {body}
             None,
             nueva_ubicacion=proposal.get("ubicacion_id"),
             origen="whatsapp",
-            version_esperada=state.get("reservation_version"),
+            version_esperada=proposal.get("reservation_version"),
         )
         state.clear()
         if result.get("ok"):
@@ -535,7 +843,7 @@ Mensaje del cliente: {body}
             return "La disponibilidad acaba de cambiar y no he podido aplicar la modificación. Prueba con otra hora."
         return "No he podido modificar la reserva. Llámanos para que podamos ayudarte."
 
-    def _process(self, body: str, phone: str, state: dict, history: list) -> tuple[str, str]:
+    def _process(self, body: str, phone: str, state: dict, history: list, interpretation: dict | None = None) -> tuple[str, str]:
         # Conserva el comando histórico como atajo inmediato. Al ejecutarse
         # dentro de process_message también queda protegido por MessageSid.
         fast_cancel_code = _codigo_cancelacion_rapida(body)
@@ -565,43 +873,67 @@ Mensaje del cliente: {body}
                 "y también responder preguntas sobre el local. ¿Qué necesitas?"
             ), "greeting"
         if mode == "collect_create" and _negative(body):
-            state.clear()
+            self._clear_flow(state)
             return "De acuerdo, no crearé ninguna reserva.", "reject"
         if mode in {"confirm_create", "confirm_modify", "confirm_cancel"}:
             if _affirmative(body):
                 return self._confirm_pending(state, phone), "confirm"
             if _negative(body):
-                state.clear()
+                self._clear_flow(state)
                 if mode == "confirm_create":
                     return "De acuerdo, no crearé ninguna reserva.", "reject"
                 return "De acuerdo, no haré ningún cambio en tu reserva.", "reject"
 
-        interpretation = self._interpreter(body, state, history)
+        if interpretation is None:
+            interpretation = self._interpreter(body, state, history)
         intent = str(interpretation.get("intent") or "unknown")
-        code = str(interpretation.get("reservation_code") or _codigo_en(body) or "").upper() or None
+        evidence = interpretation.get("slot_evidence")
+        if isinstance(evidence, dict):
+            for field in ("name", "date", "time", "people", "location", "notes"):
+                if interpretation.get(field) is not None and not evidence.get(field):
+                    interpretation[field] = None
+            raw_date = str(evidence.get("date") or "").casefold()
+            local_date = datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).date()
+            if re.search(r"\bhoy\b", raw_date):
+                interpretation["date"] = local_date.isoformat()
+            elif re.search(r"\bmañana\b", raw_date):
+                interpretation["date"] = (local_date + timedelta(days=1)).isoformat()
+        for ambiguous_field in interpretation.get("ambiguous_fields") or []:
+            if ambiguous_field in interpretation:
+                interpretation[ambiguous_field] = None
+        reference = self._validated_reference(body, interpretation.get("reservation_reference"))
+        code_candidate = str(
+            interpretation.get("reservation_code") or reference.get("code") or _codigo_en(body) or ""
+        ).upper()
+        code = code_candidate if code_candidate and code_candidate.casefold() in body.casefold() else None
+        interpretation["time_meridiem"] = (
+            interpretation.get("time_meridiem") or self._meridiem_from_body(body)
+        )
 
-        if mode == "collect_create" and intent in {"reject", "cancel"}:
-            state.clear()
+        if mode == "collect_create" and intent == "reject":
+            self._clear_flow(state)
             return "De acuerdo, no crearé ninguna reserva.", "reject"
+
+        if mode in {"collect_modify", "select_reservation"} and intent == "reject":
+            self._clear_flow(state)
+            return "De acuerdo, dejo esa gestión pendiente.", "reject"
 
         if mode in {"confirm_create", "confirm_modify", "confirm_cancel"}:
             if intent == "confirm":
                 return self._confirm_pending(state, phone), intent
             if intent == "reject":
-                state.clear()
+                self._clear_flow(state)
                 if mode == "confirm_create":
                     return "De acuerdo, no crearé ninguna reserva.", intent
                 return "De acuerdo, no haré ningún cambio en tu reserva.", intent
-            if mode == "confirm_create" and intent == "cancel":
-                state.clear()
-                return "De acuerdo, no crearé ninguna reserva.", "reject"
+            if intent == "unknown":
+                return self._pending_proposal_summary(state), "proposal_info"
 
         if intent == "reset":
             state.clear()
             return "De acuerdo. ¿Quieres crear, consultar, modificar o cancelar una reserva, o preguntar algo del local?", intent
         if intent == "faq":
-            answer = str(interpretation.get("answer") or "No dispongo de esa información.").strip()
-            return answer[:MAX_RESPONSE_LENGTH], intent
+            return self._safe_user_text(interpretation.get("answer")), intent
 
         if Config.ALCHIFY_MODE == "basic" and intent in {"consult", "modify", "cancel"}:
             state.clear()
@@ -610,12 +942,20 @@ Mensaje del cliente: {body}
                 "Sí puedo ayudarte a enviar una nueva solicitud."
             ), intent
 
-        if mode.startswith("select_"):
-            intent = mode.removeprefix("select_")
-        elif mode == "collect_create" and intent not in {"faq", "reset"}:
-            intent = "create"
-        elif mode == "collect_modify" and intent not in {"faq", "reset"}:
-            intent = "modify"
+        # Política de interrupciones: una acción explícita reemplaza el flujo
+        # pendiente. FAQ sólo lo suspende (se devolvió antes); unknown continúa
+        # la recogida únicamente cuando el usuario está aportando un slot.
+        explicit_actions = {"create", "consult", "modify", "cancel"}
+        intent_is_explicit = bool(interpretation.get("intent_explicit", intent in explicit_actions))
+        if intent not in explicit_actions or not intent_is_explicit:
+            if mode == "collect_create":
+                intent = "create"
+            elif mode == "collect_modify":
+                intent = "modify"
+            elif mode == "select_reservation":
+                intent = str(state.get("pending_operation") or "unknown")
+            elif not intent_is_explicit:
+                intent = "unknown"
 
         if intent == "create":
             return self._prepare_create(interpretation, state), intent
@@ -628,24 +968,36 @@ Mensaje del cliente: {body}
             if intent in {"modify", "cancel"}:
                 return "No encuentro ninguna reserva activa asociada a este número. Si quieres, puedo ayudarte a crear una.", intent
 
+        if intent not in {"modify", "cancel"}:
+            if intent != "consult":
+                return (
+                    "Puedo informarte sobre el local y ayudarte a crear, consultar, modificar o cancelar una reserva. "
+                    "¿Qué necesitas?"
+                ), "unknown"
+
+        reservation = self._resolve_reservation(
+            reservations, code, state, body, reference
+        )
+        if code and reservation is None:
+            return "Ese código no corresponde a una reserva activa de este número.", intent
+        if reservation is None and len(reservations) > 1:
+            state["mode"] = "select_reservation"
+            state["pending_operation"] = intent
+            options = "\n".join(f"- {self._reservation_summary(item)}" for item in reservations)
+            return f"Tienes varias reservas. Indícame el código de la que quieres gestionar:\n{options}", intent
+        reservation = reservation or reservations[0]
+        self._remember_selected(state, reservation)
+
         if intent == "consult":
-            state.clear()
-            return "Tus reservas activas son:\n" + "\n".join(
-                f"- {self._reservation_summary(item)}" for item in reservations
-            ), intent
+            state["mode"] = "idle"
+            state.pop("pending_operation", None)
+            return self._reservation_detail(reservation), intent
 
         if intent not in {"modify", "cancel"}:
             return (
                 "Puedo informarte sobre el local y ayudarte a crear, consultar, modificar o cancelar una reserva. "
                 "¿Qué necesitas?"
             ), "unknown"
-
-        reservation = self._select_owned(reservations, code, state.get("reservation_id"))
-        if code and reservation is None:
-            return "Ese código no corresponde a una reserva activa de este número.", intent
-        if reservation is None and len(reservations) > 1:
-            return self._request_selection(reservations, intent, state), intent
-        reservation = reservation or reservations[0]
 
         if intent == "cancel":
             return self._prepare_cancel(reservation, state), intent
@@ -665,59 +1017,87 @@ Mensaje del cliente: {body}
         with get_db_session() as session:
             session.execute(delete(WhatsAppChatSession).where(
                 WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
-                WhatsAppChatSession.expires_at < now - timedelta(days=1),
+                WhatsAppChatSession.expires_at < now - timedelta(days=7),
             ))
-            session.execute(
-                insert(WhatsAppChatSession)
-                .values(
-                    restaurant_id=Config.RESTAURANT_ID,
-                    phone_normalized=normalized_phone,
-                    expires_at=now + SESSION_TTL,
-                )
-                .on_conflict_do_nothing(index_elements=["restaurant_id", "phone_normalized"])
-            )
-            chat = session.execute(
-                select(WhatsAppChatSession)
-                .where(
+            session.execute(insert(WhatsAppChatSession).values(
+                restaurant_id=Config.RESTAURANT_ID,
+                phone_normalized=normalized_phone,
+                expires_at=now + SESSION_TTL,
+            ).on_conflict_do_nothing(index_elements=["restaurant_id", "phone_normalized"]))
+
+        # Optimistic read -> network -> locked compare/apply. _process may call
+        # reservation mutations, so it runs only after the revision check and
+        # while this turn owns the row lock. Gemini never runs under that lock.
+        for attempt in range(3):
+            now = datetime.now(timezone.utc)
+            with get_db_session() as session:
+                chat = session.execute(select(WhatsAppChatSession).where(
                     WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
                     WhatsAppChatSession.phone_normalized == normalized_phone,
-                )
-                .with_for_update()
-            ).scalar_one()
+                )).scalar_one()
+                processed = list(chat.processed_message_sids or [])
+                if message_sid and message_sid in processed:
+                    return {"response": chat.last_response or "", "duplicate": True}
+                state, history = dict(chat.state or {}), list(chat.history or [])
+                expired = chat.expires_at <= now
+                revision = chat.turn_revision
 
-            processed = list(chat.processed_message_sids or [])
-            if message_sid and message_sid in processed:
-                return {"response": chat.last_response or "", "duplicate": True}
+            if expired:
+                selected = state.get("selected_reservation")
+                state = {"selected_reservation": selected} if selected else {}
+                history = []
 
-            if chat.expires_at <= now:
-                chat.state = {}
-                chat.history = []
-                chat.rate_window_started_at = now
-                chat.rate_message_count = 0
-            if chat.rate_window_started_at <= now - RATE_WINDOW:
-                chat.rate_window_started_at = now
-                chat.rate_message_count = 0
-            chat.rate_message_count += 1
-            if chat.rate_message_count > RATE_LIMIT:
-                response = "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde."
-                intent = "rate_limited"
-            else:
-                state = dict(chat.state or {})
-                history = list(chat.history or [])
-                response, intent = self._process(body, phone, state, history)
+            interpretation = self._interpret_for_turn(body, state, history)
+
+            with get_db_session() as session:
+                chat = session.execute(select(WhatsAppChatSession).where(
+                    WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
+                    WhatsAppChatSession.phone_normalized == normalized_phone,
+                ).with_for_update()).scalar_one()
+                processed = list(chat.processed_message_sids or [])
+                if message_sid and message_sid in processed:
+                    return {"response": chat.last_response or "", "duplicate": True}
+                if chat.turn_revision != revision:
+                    logger.info("whatsapp_chatbot_session_conflict retry=true phone_suffix=%s attempt=%d",
+                                normalized_phone[-3:], attempt + 1)
+                    continue
+
+                if chat.rate_window_started_at <= now - RATE_WINDOW:
+                    chat.rate_window_started_at, chat.rate_message_count = now, 0
+                chat.rate_message_count += 1
+                if chat.rate_message_count > RATE_LIMIT:
+                    response, intent = (
+                        "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde.",
+                        "rate_limited",
+                    )
+                else:
+                    state["_turn_index"] = int(state.get("_turn_index") or 0) + 1
+                    token = None
+                    if isinstance(self._reservations, ServicioReservasReal):
+                        transactional = ServicioReservasReal(
+                            PostgresRepository(session_factory=lambda: session)
+                        )
+                        token = self._transactional_reservations.set(transactional)
+                    try:
+                        response, intent = self._process(body, phone, state, history, interpretation)
+                    finally:
+                        if token is not None:
+                            self._transactional_reservations.reset(token)
+
+                if message_sid:
+                    processed.append(message_sid)
+                    chat.processed_message_sids = processed[-MAX_PROCESSED_SIDS:]
                 chat.state = state
                 history.extend(({"role": "user", "content": body}, {"role": "assistant", "content": response}))
                 chat.history = history[-MAX_HISTORY_ITEMS:]
+                chat.last_response = response[:MAX_RESPONSE_LENGTH]
+                chat.expires_at = now + SESSION_TTL
+                chat.turn_revision += 1
+                chat.updated_at = datetime.now(timezone.utc)
+                logger.info("whatsapp_chatbot_message restaurant_id=%s phone_suffix=%s intent=%s attempt=%d",
+                            Config.RESTAURANT_ID, normalized_phone[-3:], intent, attempt + 1)
+                return {"response": chat.last_response, "duplicate": False, "intent": intent}
 
-            if message_sid:
-                processed.append(message_sid)
-                chat.processed_message_sids = processed[-MAX_PROCESSED_SIDS:]
-            chat.last_response = response[:MAX_RESPONSE_LENGTH]
-            chat.expires_at = now + SESSION_TTL
-            logger.info(
-                "whatsapp_chatbot_message restaurant_id=%s phone_suffix=%s intent=%s",
-                Config.RESTAURANT_ID,
-                normalized_phone[-3:],
-                intent,
-            )
-            return {"response": chat.last_response, "duplicate": False, "intent": intent}
+        # Contención continua: no se llegó a _process, por tanto no hubo
+        # ninguna mutación de reserva.
+        return {"response": "Estoy procesando otro mensaje tuyo. Vuelve a intentarlo en unos segundos.", "duplicate": False}
