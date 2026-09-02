@@ -23,7 +23,8 @@ def deterministic_issues(result: SessionResult) -> list[Issue]:
     after_by_id = {item["id"]: item for item in result.database_after}
     changed = before_by_id != after_by_id
 
-    if changed and not successful_confirmations:
+    whatsapp_confirmation = result.channel == "whatsapp" and _has_whatsapp_confirmation(result)
+    if changed and not (successful_confirmations or whatsapp_confirmation):
         issues.append(Issue(
             "high",
             "unconfirmed_database_change",
@@ -53,7 +54,7 @@ def deterministic_issues(result: SessionResult) -> list[Issue]:
         assistant_text,
         re.I,
     ))
-    if claims_confirmation and not successful_confirmations:
+    if claims_confirmation and not (successful_confirmations or (result.channel == "whatsapp" and changed)):
         issues.append(Issue(
             "high",
             "false_confirmation",
@@ -84,7 +85,38 @@ def deterministic_issues(result: SessionResult) -> list[Issue]:
                 f"La herramienta {event.name} devolvió un error.",
                 json.dumps(event.response, ensure_ascii=False, default=str),
             ))
+    if result.channel == "whatsapp":
+        for event in result.whatsapp_events:
+            if not isinstance(event.response, str) or not event.response.strip():
+                issues.append(Issue(
+                    "high", "whatsapp_malformed_response",
+                    "El chatbot de WhatsApp devolvió una respuesta vacía o no textual.",
+                    str(event.__dict__),
+                ))
+        for reservation in result.database_after:
+            if reservation.get("telefono") != result.simulated_phone:
+                issues.append(Issue(
+                    "high", "whatsapp_phone_isolation",
+                    "La prueba de WhatsApp modificó una reserva de otro teléfono.",
+                    str(reservation),
+                ))
     return issues
+
+
+def _has_whatsapp_confirmation(result: SessionResult) -> bool:
+    """Una mutación WhatsApp solo es válida tras propuesta y aceptación humana."""
+    transcript = result.transcript
+    for index, turn in enumerate(transcript[:-1]):
+        if turn.role != "assistant" or not re.search(r"confirmas?", turn.text, re.I):
+            continue
+        next_turn = transcript[index + 1]
+        if next_turn.role == "user" and re.fullmatch(
+            r"\s*(?:sí|si|vale|ok|confirmo|correcto|de acuerdo|adelante)[.!]?\s*",
+            next_turn.text,
+            re.I,
+        ):
+            return True
+    return False
 
 
 def _is_success(response: Any) -> bool:

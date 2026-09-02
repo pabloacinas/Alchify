@@ -1,8 +1,9 @@
 # AlchifyRealtimeTest
 
-Simulador local que enfrenta un cliente autónomo `gemini-3.7-flash` con el
-Alchi telefónico real (`gemini-live-2.5-flash-native-audio`). La entrada hacia
-Live es texto; el audio de salida se descarta y se analiza su transcripción.
+Simulador local que enfrenta un cliente autónomo `gemini-3.7-flash` con Alchi.
+Al iniciar, permite elegir entre el modo de voz real (`gemini-live-2.5-flash-native-audio`)
+y el chatbot de WhatsApp. La entrada hacia Live es texto; el audio de salida se
+descarta y se analiza su transcripción.
 
 La URL del restaurante se usa **solo para leer** horario, zonas y mesas. Todas
 las reservas de la simulación se crean en un PostgreSQL local separado. El
@@ -63,6 +64,11 @@ El contenedor usa el puerto `55433` y la base `alchify_realtime_test`. Antes de
 cada conversación se borran y reconstruyen **solo** los datos de esa base. SMS,
 WhatsApp y transferencia se fuerzan a `false` antes de importar el backend.
 
+En el modo WhatsApp se llama directamente al servicio real del chatbot con
+mensajes y `MessageSid` simulados. Gemini, sesiones y reservas se ejecutan de
+verdad contra PostgreSQL local, pero Twilio, SMS y los envíos WhatsApp permanecen
+deshabilitados: no es una prueba E2E del transporte físico.
+
 Para parar y eliminar también el volumen de pruebas:
 
 ```powershell
@@ -77,4 +83,3 @@ python -m pytest
 
 Estas pruebas no consumen Vertex. Una ejecución real corta se realiza desde el
 menú seleccionando una sola sesión.
-

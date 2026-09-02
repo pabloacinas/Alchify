@@ -57,7 +57,7 @@ class Settings:
         if self.max_turns < 1 or self.session_timeout_seconds < 10:
             raise RuntimeError("Los límites de sesión no son válidos.")
 
-    def configure_backend_environment(self, profile: RestaurantProfile) -> None:
+    def configure_backend_environment(self, profile: RestaurantProfile, *, channel: str = "voice") -> None:
         assets = Path(profile.assets_dir)
         if not assets.is_absolute():
             assets = (PROJECT_DIR / assets).resolve()
@@ -76,6 +76,7 @@ class Settings:
             "GEMINI_LIVE_VOICE": self.live_voice,
             "SMS_ENABLED": "false",
             "WHATSAPP_ENABLED": "false",
+            "WHATSAPP_CHATBOT_ENABLED": "true" if channel == "whatsapp" else "false",
             "CALL_TRANSFER_ENABLED": "false",
             "TWILIO_TRANSFER_PHONE_NUMBER": "",
             "MESSAGE_CHANNEL": "sms",
@@ -83,4 +84,3 @@ class Settings:
             "LOG_CALL_CONTENT": "false",
         }
         os.environ.update(values)
-

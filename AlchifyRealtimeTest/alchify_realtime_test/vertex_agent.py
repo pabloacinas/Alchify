@@ -29,12 +29,12 @@ class VertexTestAgent:
 
     async def invent_intent(self, restaurant_context: dict[str, Any]) -> TestIntent:
         prompt = f"""
-Eres un probador autónomo y creativo de un asistente telefónico para restaurantes.
+Eres un probador autónomo y creativo de un asistente de restaurante.
 Inventa un caso nuevo y coherente sin seguir un catálogo fijo. Puedes probar una reserva,
 consulta, modificación, cancelación, una conversación difícil o una combinación. Varía
 personalidad, claridad, educación y forma de hablar. Si quieres modificar o cancelar una
 reserva, marca requires_existing_reservation=true. No intentes transferencias a humanos.
-Devuelve un objetivo que pueda realizarse conversando de forma natural.
+Devuelve un objetivo que pueda realizarse conversando de forma natural por el canal indicado.
 
 Contexto disponible del restaurante:
 {json.dumps(restaurant_context, ensure_ascii=False)}

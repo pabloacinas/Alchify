@@ -36,6 +36,7 @@ class RunReporter:
 
     def write_summary(self, usage: dict[str, int] | None = None) -> None:
         counts = Counter(issue.category for result in self.results for issue in result.issues)
+        channels = Counter(result.channel for result in self.results)
         failed = sum(any(issue.source == "deterministic" for issue in result.issues) for result in self.results)
         lines = [
             "# Alchify Realtime Test",
@@ -44,6 +45,8 @@ class RunReporter:
             f"- Sin incidencias: {len(self.results) - failed}",
             f"- Con incidencias: {failed}",
         ]
+        if channels:
+            lines.append(f"- Canales: `{json.dumps(dict(channels), ensure_ascii=False)}`")
         if usage:
             lines.append(f"- Uso del agente Vertex: `{json.dumps(usage, ensure_ascii=False)}`")
         if counts:

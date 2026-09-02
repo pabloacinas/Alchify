@@ -38,3 +38,15 @@ def test_configures_external_channels_as_disabled(tmp_path, monkeypatch):
     assert __import__("os").environ["SMS_ENABLED"] == "false"
     assert __import__("os").environ["WHATSAPP_ENABLED"] == "false"
     assert __import__("os").environ["CALL_TRANSFER_ENABLED"] == "false"
+
+
+def test_whatsapp_mode_enables_only_the_local_chatbot(tmp_path):
+    (tmp_path / "assets").mkdir()
+    profile = RestaurantProfile(name="Local", restaurant_id="local-test", api_url="http://localhost", assets_dir=str(tmp_path / "assets"))
+    settings = make_settings("postgresql+psycopg://user:pass@localhost:5432/alchify_test")
+
+    settings.configure_backend_environment(profile, channel="whatsapp")
+
+    environment = __import__("os").environ
+    assert environment["WHATSAPP_ENABLED"] == "false"
+    assert environment["WHATSAPP_CHATBOT_ENABLED"] == "true"

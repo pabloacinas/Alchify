@@ -94,6 +94,14 @@ class ToolEvent:
 
 
 @dataclass
+class WhatsAppEvent:
+    message_sid: str
+    intent: str | None
+    duplicate: bool
+    response: Any
+
+
+@dataclass
 class TranscriptTurn:
     role: Literal["user", "assistant"]
     text: str
@@ -112,8 +120,11 @@ class Issue:
 class SessionResult:
     number: int
     intent: dict[str, Any]
+    channel: Literal["voice", "whatsapp"] = "voice"
+    simulated_phone: str = "600123123"
     transcript: list[TranscriptTurn] = field(default_factory=list)
     tools: list[ToolEvent] = field(default_factory=list)
+    whatsapp_events: list[WhatsAppEvent] = field(default_factory=list)
     database_before: list[dict[str, Any]] = field(default_factory=list)
     database_after: list[dict[str, Any]] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
@@ -123,4 +134,3 @@ class SessionResult:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
-
