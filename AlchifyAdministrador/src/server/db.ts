@@ -25,7 +25,6 @@ async function makePool(): Promise<{ pool: Pool; connector?: Connector }> {
         const poolId = required('GCP_WORKLOAD_IDENTITY_POOL_ID');
         const providerId = required('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID');
         const serviceAccount = required('GCP_SERVICE_ACCOUNT_EMAIL');
-        const audience = required('GCP_AUDIENCE');
         const authClient = ExternalAccountClient.fromJSON({
           type: 'external_account',
           audience: `//iam.googleapis.com/projects/${projectNumber}/locations/global/workloadIdentityPools/${poolId}/providers/${providerId}`,
@@ -33,7 +32,7 @@ async function makePool(): Promise<{ pool: Pool; connector?: Connector }> {
           token_url: 'https://sts.googleapis.com/v1/token',
           service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccount}:generateAccessToken`,
           subject_token_supplier: {
-            getSubjectToken: () => getVercelOidcToken({ audience }),
+            getSubjectToken: getVercelOidcToken,
           },
         });
         if (!authClient) throw new Error('No se pudo crear el cliente OIDC de Vercel');
