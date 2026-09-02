@@ -29,14 +29,24 @@ PLAN_DEFINITIONS = {
             ("whatsapp-ai", "Asistente WhatsApp IA", "Chatbot y 2.000 mensajes adicionales al mes", "49.00", "whatsapp_messages", "2000", "mensajes", "0.0300", True),
         ),
     },
-    "caprichos-pool": {
-        "name": "Caprichos Pool",
-        "description": "Plan trimestral orientativo compartido por Salinas y Oviedo.",
+    "caprichos-salinas-coste": {
+        "name": "Caprichos Salinas · coste",
+        "description": "Plan mensual individual configurado al coste del servicio.",
         "components": (
-            ("voice", "Atención telefónica IA", "4.200 minutos compartidos al mes", "259.00", "voice_minutes", "4200", "minutos", "0.0900", False),
-            ("sms", "SMS compartidos", "800 SMS compartidos al mes", "49.00", "sms_messages", "800", "SMS", "0.1200", True),
-            ("whatsapp", "WhatsApp compartido", "1.500 mensajes compartidos al mes", "25.00", "whatsapp_messages", "1500", "mensajes", "0.0250", True),
-            ("whatsapp-ai", "Asistente WhatsApp IA", "Chatbot y 3.500 mensajes adicionales al mes", "45.00", "whatsapp_messages", "3500", "mensajes", "0.0250", True),
+            ("voice", "Atención telefónica IA", "900 minutos al mes", "40.00", "voice_minutes", "900", "minutos", "0.0400", False),
+            ("sms", "Add-on SMS", "315 SMS al mes", "24.00", "sms_messages", "315", "SMS", "0.0750", True),
+            ("whatsapp", "Add-on WhatsApp", "315 mensajes al mes", "3.00", "whatsapp_messages", "315", "mensajes", "0.0080", True),
+            ("whatsapp-ai", "Asistente WhatsApp IA", "Chatbot con el mismo límite de WhatsApp", "0.00", "whatsapp_chatbot_messages", "315", "mensajes", "0.0080", True),
+        ),
+    },
+    "caprichos-oviedo-coste": {
+        "name": "Caprichos Oviedo · coste",
+        "description": "Plan mensual individual configurado al coste del servicio.",
+        "components": (
+            ("voice", "Atención telefónica IA", "1.300 minutos al mes", "50.00", "voice_minutes", "1300", "minutos", "0.0400", False),
+            ("sms", "Add-on SMS", "455 SMS al mes", "34.00", "sms_messages", "455", "SMS", "0.0750", True),
+            ("whatsapp", "Add-on WhatsApp", "455 mensajes al mes", "4.00", "whatsapp_messages", "455", "mensajes", "0.0080", True),
+            ("whatsapp-ai", "Asistente WhatsApp IA", "Chatbot con el mismo límite de WhatsApp", "0.00", "whatsapp_chatbot_messages", "455", "mensajes", "0.0080", True),
         ),
     },
 }
@@ -82,7 +92,10 @@ def _ensure_plan(session: Session, plan_id: str) -> BillingPlan:
 def _membership(session: Session, restaurant_id: str) -> BillingSubscriptionRestaurant | None:
     return session.execute(
         select(BillingSubscriptionRestaurant)
-        .where(BillingSubscriptionRestaurant.restaurant_id == restaurant_id)
+        .where(
+            BillingSubscriptionRestaurant.restaurant_id == restaurant_id,
+            BillingSubscriptionRestaurant.left_at.is_(None),
+        )
         .execution_options(skip_tenant_scope=True)
     ).scalar_one_or_none()
 
@@ -174,8 +187,9 @@ def ensure_example_billing(session: Session) -> None:
 
     today = date.today()
     alchi_plan = _ensure_plan(session, "base-medio-completo")
-    caprichos_plan = _ensure_plan(session, "caprichos-pool")
-    del alchi_plan, caprichos_plan
+    for plan_id in ("caprichos-salinas-coste", "caprichos-oviedo-coste"):
+        _ensure_plan(session, plan_id)
+    del alchi_plan
 
     alchi_subscription = None
     if "alchi-burger" in known_ids:
@@ -198,22 +212,19 @@ def ensure_example_billing(session: Session) -> None:
                 "whatsapp_messages": Decimal("3210"),
             })
 
-    caprichos_ids = [item for item in ("caprichos-salinas", "caprichos-oviedo") if item in known_ids]
-    caprichos_subscription = _ensure_subscription(
-        session,
-        plan_id="caprichos-pool",
-        display_name="Caprichos Pool",
-        starts_on=today - timedelta(days=45),
-        interval_months=3,
-        restaurant_ids=caprichos_ids,
-    ) if caprichos_ids else None
-    if caprichos_subscription:
-        samples = {
-            "caprichos-salinas": {"voice_minutes": Decimal("5200"), "sms_messages": Decimal("510"), "whatsapp_messages": Decimal("3400")},
-            "caprichos-oviedo": {"voice_minutes": Decimal("4700"), "sms_messages": Decimal("620"), "whatsapp_messages": Decimal("4200")},
-        }
-        for restaurant_id in caprichos_ids:
-            _ensure_usage(session, caprichos_subscription, restaurant_id, samples[restaurant_id])
+    for restaurant_id, plan_id, display_name in (
+        ("caprichos-salinas", "caprichos-salinas-coste", "Caprichos Salinas · coste"),
+        ("caprichos-oviedo", "caprichos-oviedo-coste", "Caprichos Oviedo · coste"),
+    ):
+        if restaurant_id in known_ids:
+            _ensure_subscription(
+                session,
+                plan_id=plan_id,
+                display_name=display_name,
+                starts_on=today,
+                interval_months=1,
+                restaurant_ids=[restaurant_id],
+            )
 
 
 def main() -> None:

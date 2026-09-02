@@ -1,9 +1,9 @@
 import 'server-only';
 
 import { query } from './db';
-export { addMonths, calculateEstimate, currentCycle } from './billing';
-import { currentCycle } from './billing';
-import type { AuditEntry, Component, DashboardData, PlanDetail, PlanSummary, Restaurant, UsageEvent } from '@/lib/types';
+export { addMonths, calculateEstimate, currentCycle, dateOnly } from './billing';
+import { calculateEstimate, currentCycle, dateOnly } from './billing';
+import type { AuditEntry, Component, ConsumptionPreview, DashboardData, PlanDetail, PlanSummary, Restaurant, UsageEvent } from '@/lib/types';
 
 const numberValue = (value: unknown) => Number(value ?? 0);
 
@@ -24,7 +24,7 @@ async function activePlanRows() {
       COALESCE((SELECT SUM(c2.fixed_fee) FROM billing_plan_components c2 WHERE c2.plan_id = p.id AND c2.enabled), 0) AS monthly_fixed
     FROM billing_plans p
     LEFT JOIN billing_subscriptions s ON s.plan_id = p.id AND s.active = true
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL
     LEFT JOIN billing_plan_components c ON c.plan_id = p.id
     GROUP BY p.id
     ORDER BY p.active DESC, p.name, p.id
@@ -47,7 +47,7 @@ export async function getDashboard(): Promise<DashboardData> {
         COALESCE((SELECT SUM(c.fixed_fee) FROM billing_plan_components c WHERE c.plan_id = p.id AND c.enabled), 0) AS fixed_monthly,
         COALESCE((SELECT SUM(u.quantity) FROM billing_usage_events u WHERE u.subscription_id = s.id AND u.restaurant_id = r.id), 0) AS used_units
       FROM restaurantes r
-      LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id
+      LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL
       LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true
       LEFT JOIN billing_plans p ON p.id = s.plan_id AND p.active = true
       ORDER BY r.name, r.id
@@ -58,7 +58,7 @@ export async function getDashboard(): Promise<DashboardData> {
   const restaurants = restaurantsRows.map((row) => ({
     id: String(row.id), name: String(row.name), timezone: String(row.timezone ?? 'Europe/Madrid'), subscription_id: row.subscription_id ? Number(row.subscription_id) : null,
     plan_id: row.plan_id ? String(row.plan_id) : null, plan_name: row.plan_name ? String(row.plan_name) : null, fixed_monthly: numberValue(row.fixed_monthly),
-    used_units: numberValue(row.used_units), next_charge_on: row.starts_on && row.billing_interval_months ? currentCycle(String(row.starts_on).slice(0, 10), Number(row.billing_interval_months)).end : null,
+    used_units: numberValue(row.used_units), next_charge_on: row.starts_on && row.billing_interval_months ? currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months)).end : null,
   }));
   return {
     restaurants, plans,
@@ -72,16 +72,16 @@ export async function getPlanDetail(planId: string): Promise<PlanDetail | null> 
       COUNT(DISTINCT s.id)::int AS subscription_count, COUNT(DISTINCT bsr.restaurant_id)::int AS restaurant_count,
       COALESCE((SELECT SUM(c2.fixed_fee) FROM billing_plan_components c2 WHERE c2.plan_id = p.id AND c2.enabled), 0) AS monthly_fixed
     FROM billing_plans p LEFT JOIN billing_subscriptions s ON s.plan_id = p.id AND s.active = true
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id LEFT JOIN billing_plan_components c ON c.plan_id = p.id
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL LEFT JOIN billing_plan_components c ON c.plan_id = p.id
     WHERE p.id = $1 GROUP BY p.id
   `, [planId]);
   if (!plans[0]) return null;
   const [components, subscriptions] = await Promise.all([
     query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 ORDER BY sort_order, id', [planId]),
     query<Record<string, unknown>>(`
-      SELECT s.id, s.plan_id, s.display_name, s.starts_on, s.billing_interval_months, s.active,
+      SELECT s.id, s.plan_id, s.display_name, s.starts_on, s.billing_interval_months, s.active, s.updated_at,
         COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name, 'timezone', r.timezone) ORDER BY r.name) FILTER (WHERE r.id IS NOT NULL), '[]') AS members
-      FROM billing_subscriptions s LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
+      FROM billing_subscriptions s LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
       WHERE s.plan_id = $1 GROUP BY s.id ORDER BY s.active DESC, s.id DESC
     `, [planId]),
   ]);
@@ -90,7 +90,7 @@ export async function getPlanDetail(planId: string): Promise<PlanDetail | null> 
     components: components.map(mapComponent),
     subscriptions: subscriptions.map((row) => ({
       id: Number(row.id), plan_id: String(row.plan_id), display_name: row.display_name ? String(row.display_name) : null,
-      starts_on: String(row.starts_on).slice(0, 10), billing_interval_months: Number(row.billing_interval_months), active: Boolean(row.active), members: (row.members as Restaurant[] | null) ?? [],
+      starts_on: dateOnly(row.starts_on as string | Date), billing_interval_months: Number(row.billing_interval_months), active: Boolean(row.active), updated_at: new Date(String(row.updated_at)).toISOString(), members: (row.members as Restaurant[] | null) ?? [],
     })),
   };
 }
@@ -103,11 +103,11 @@ export async function getRestaurants(): Promise<Restaurant[]> {
 export async function getUsageEvents(): Promise<UsageEvent[]> {
   const rows = await query<Record<string, unknown>>(`
     SELECT u.id, u.subscription_id, u.restaurant_id, r.name AS restaurant_name, u.meter_code, u.quantity,
-      u.occurred_at, u.source, u.reference, u.details
+      u.occurred_at, u.source, u.reference, u.details, u.updated_at
     FROM billing_usage_events u JOIN restaurantes r ON r.id = u.restaurant_id
     ORDER BY u.occurred_at DESC, u.id DESC LIMIT 500
   `);
-  return rows.map((row) => ({ id: Number(row.id), subscription_id: Number(row.subscription_id), restaurant_id: String(row.restaurant_id), restaurant_name: String(row.restaurant_name), meter_code: String(row.meter_code), quantity: numberValue(row.quantity), occurred_at: new Date(String(row.occurred_at)).toISOString(), source: String(row.source), reference: row.reference ? String(row.reference) : null, details: (row.details as Record<string, never>) ?? {} }));
+  return rows.map((row) => ({ id: Number(row.id), subscription_id: Number(row.subscription_id), restaurant_id: String(row.restaurant_id), restaurant_name: String(row.restaurant_name), meter_code: String(row.meter_code), quantity: numberValue(row.quantity), occurred_at: new Date(String(row.occurred_at)).toISOString(), source: String(row.source), reference: row.reference ? String(row.reference) : null, details: (row.details as Record<string, never>) ?? {}, updated_at: new Date(String(row.updated_at)).toISOString() }));
 }
 
 export async function getSubscriptionOptions() {
@@ -115,10 +115,45 @@ export async function getSubscriptionOptions() {
     SELECT s.id, s.plan_id, p.name AS plan_name, s.display_name, s.active,
       COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name) ORDER BY r.name) FILTER (WHERE r.id IS NOT NULL), '[]') AS members
     FROM billing_subscriptions s JOIN billing_plans p ON p.id = s.plan_id
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
     GROUP BY s.id, p.name ORDER BY s.active DESC, s.id DESC
   `);
   return rows.map((row) => ({ id: Number(row.id), plan_id: String(row.plan_id), plan_name: String(row.plan_name), display_name: row.display_name ? String(row.display_name) : null, active: Boolean(row.active), members: (row.members as Array<{ id: string; name: string }>) ?? [] }));
+}
+
+export async function getConsumptionPreviews(): Promise<ConsumptionPreview[]> {
+  const subscriptions = await query<Record<string, unknown>>(`
+    SELECT s.id, s.plan_id, s.display_name, s.starts_on, s.billing_interval_months, s.active, s.updated_at,
+      p.name AS plan_name, p.currency,
+      COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name, 'timezone', r.timezone) ORDER BY r.name)
+        FILTER (WHERE r.id IS NOT NULL), '[]') AS members
+    FROM billing_subscriptions s
+    JOIN billing_plans p ON p.id = s.plan_id AND p.active = true
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL
+    LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
+    WHERE s.active = true
+    GROUP BY s.id, p.name, p.currency
+    ORDER BY p.name, s.id
+  `);
+  const previews: ConsumptionPreview[] = [];
+  for (const row of subscriptions) {
+    const cycle = currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months));
+    const [componentRows, eventRows] = await Promise.all([
+      query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 ORDER BY sort_order, id', [row.plan_id]),
+      query<Record<string, unknown>>(`SELECT meter_code, quantity FROM billing_usage_events
+        WHERE subscription_id = $1 AND occurred_at >= $2::date AND occurred_at < $3::date`, [row.id, cycle.start, cycle.end]),
+    ]);
+    previews.push({
+      subscription: {
+        id: Number(row.id), plan_id: String(row.plan_id), display_name: row.display_name ? String(row.display_name) : null,
+        starts_on: dateOnly(row.starts_on as string | Date), billing_interval_months: Number(row.billing_interval_months), active: true,
+        updated_at: new Date(String(row.updated_at)).toISOString(), members: (row.members as Restaurant[]) ?? [],
+      },
+      plan_name: String(row.plan_name), currency: String(row.currency), cycle_start: cycle.start, cycle_end: cycle.end,
+      estimate: calculateEstimate(componentRows.map(mapComponent), eventRows.map((event) => ({ meter_code: String(event.meter_code), quantity: numberValue(event.quantity) })), Number(row.billing_interval_months)),
+    });
+  }
+  return previews;
 }
 
 export async function getAuditLog(): Promise<AuditEntry[]> {

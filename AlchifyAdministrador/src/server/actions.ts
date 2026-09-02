@@ -14,8 +14,8 @@ const componentSchema = z.object({
   overage_unit_price: z.number().finite().min(0), is_addon: z.boolean(), enabled: z.boolean(), sort_order: z.number().int().min(0).max(999),
 });
 const planSchema = z.object({ id: z.string().trim().max(64).optional(), name: z.string().trim().min(1).max(160), description: z.string().max(4000), currency: z.string().length(3).default('EUR'), active: z.boolean(), components: z.array(componentSchema).max(100), expectedVersion: z.string().optional() });
-const subscriptionSchema = z.object({ id: z.number().int().positive().optional(), plan_id: z.string().trim().min(1).max(64), display_name: z.string().max(160), starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), billing_interval_months: z.number().int().min(1).max(120), active: z.boolean(), restaurant_ids: z.array(z.string().trim().min(1).max(64)).max(500) });
-const usageSchema = z.object({ id: z.number().int().positive().optional(), subscription_id: z.number().int().positive(), restaurant_id: z.string().trim().min(1).max(64), meter_code: z.string().trim().min(1).max(64), quantity: z.number().finite().min(0), occurred_at: z.string().datetime({ offset: true }), source: z.string().trim().min(1).max(64), reference: z.string().trim().max(160).nullable(), details: z.record(z.string(), z.unknown()) });
+const subscriptionSchema = z.object({ id: z.number().int().positive().optional(), plan_id: z.string().trim().min(1).max(64), display_name: z.string().trim().max(160), starts_on: z.string().date(), billing_interval_months: z.number().int().min(1).max(120), active: z.boolean(), restaurant_ids: z.array(z.string().trim().min(1).max(64)).max(500), expectedVersion: z.string().datetime({ offset: true }).optional() }).refine((value) => !value.active || value.restaurant_ids.length > 0, { message: 'Una suscripción activa necesita al menos un restaurante.' });
+const usageSchema = z.object({ id: z.number().int().positive().optional(), subscription_id: z.number().int().positive(), restaurant_id: z.string().trim().min(1).max(64), meter_code: z.string().trim().min(1).max(64), quantity: z.number().finite().min(0), occurred_at: z.string().datetime({ offset: true }), source: z.string().trim().min(1).max(64), reference: z.string().trim().max(160).nullable(), details: z.record(z.string(), z.unknown()), expectedVersion: z.string().datetime({ offset: true }).optional() });
 
 function jsonValue(value: unknown) { return value == null ? null : JSON.stringify(value); }
 function parseJson<T>(formData: FormData, key: string) { return JSON.parse(String(formData.get(key) ?? '{}')) as T; }
@@ -149,19 +149,34 @@ export async function saveSubscriptionAction(formData: FormData) {
     const result = await transaction(async (client) => {
       const existing = payload.id ? await client.query<Record<string, unknown>>('SELECT * FROM billing_subscriptions WHERE id = $1 FOR UPDATE', [payload.id]) : { rows: [] };
       let id = payload.id;
-      if (existing.rows[0]) await client.query('UPDATE billing_subscriptions SET display_name=$1, starts_on=$2, billing_interval_months=$3, active=$4, updated_at=now() WHERE id=$5', [payload.display_name || null, payload.starts_on, payload.billing_interval_months, payload.active, id]);
-      else id = Number((await client.query<{ id: number }>('INSERT INTO billing_subscriptions (plan_id, display_name, starts_on, billing_interval_months, active) VALUES ($1,$2,$3,$4,$5) RETURNING id', [payload.plan_id, payload.display_name || null, payload.starts_on, payload.billing_interval_months, payload.active])).rows[0].id);
+      if (existing.rows[0] && String(existing.rows[0].plan_id) !== payload.plan_id) throw new Error('La suscripción no pertenece a este plan.');
+      if (existing.rows[0] && payload.expectedVersion && new Date(String(existing.rows[0].updated_at)).toISOString() !== payload.expectedVersion) throw new Error('La suscripción ha cambiado en otra ventana. Recarga antes de guardar.');
+      let updatedAt: string;
+      if (existing.rows[0]) {
+        const updated = await client.query<{ updated_at: Date }>('UPDATE billing_subscriptions SET display_name=$1, starts_on=$2, billing_interval_months=$3, active=$4, updated_at=now() WHERE id=$5 RETURNING updated_at', [payload.display_name || null, payload.starts_on, payload.billing_interval_months, payload.active, id]);
+        updatedAt = updated.rows[0].updated_at.toISOString();
+      } else {
+        const inserted = await client.query<{ id: number; updated_at: Date }>('INSERT INTO billing_subscriptions (plan_id, display_name, starts_on, billing_interval_months, active) VALUES ($1,$2,$3,$4,$5) RETURNING id, updated_at', [payload.plan_id, payload.display_name || null, payload.starts_on, payload.billing_interval_months, payload.active]);
+        id = Number(inserted.rows[0].id);
+        updatedAt = inserted.rows[0].updated_at.toISOString();
+      }
       const beforeMembers = await client.query<Record<string, unknown>>('SELECT * FROM billing_subscription_restaurants WHERE subscription_id = $1', [id]);
-      await client.query('DELETE FROM billing_subscription_restaurants WHERE subscription_id = $1', [id]);
-      for (const restaurantId of payload.restaurant_ids) {
-        await client.query('DELETE FROM billing_subscription_restaurants WHERE restaurant_id = $1', [restaurantId]);
-        await client.query('INSERT INTO billing_subscription_restaurants (subscription_id, restaurant_id) VALUES ($1,$2)', [id, restaurantId]);
+      await client.query(`UPDATE billing_subscription_restaurants SET left_at = now()
+        WHERE subscription_id = $1 AND left_at IS NULL
+          AND ($2::boolean = false OR NOT (restaurant_id = ANY($3::text[])))`, [id, payload.active, payload.restaurant_ids]);
+      if (payload.active) for (const restaurantId of payload.restaurant_ids) {
+        await client.query('UPDATE billing_subscription_restaurants SET left_at = now() WHERE restaurant_id = $1 AND left_at IS NULL AND subscription_id <> $2', [restaurantId, id]);
+        await client.query(`INSERT INTO billing_subscription_restaurants (subscription_id, restaurant_id, joined_at, left_at)
+          SELECT $1,$2,now(),NULL WHERE NOT EXISTS (
+            SELECT 1 FROM billing_subscription_restaurants
+            WHERE subscription_id = $1 AND restaurant_id = $2 AND left_at IS NULL
+          )`, [id, restaurantId]);
       }
       await audit(client, session, existing.rows[0] ? 'subscription.updated' : 'subscription.created', 'billing_subscription', String(id), existing.rows[0] ?? null, payload, { members_before: beforeMembers.rows, members_after: payload.restaurant_ids });
-      return id;
+      return { id, updatedAt };
     });
     revalidatePath('/dashboard'); revalidatePath('/planes');
-    return { ok: true, id: result };
+    return { ok: true, id: result.id, updatedAt: result.updatedAt };
   } catch (error) { return { error: errorMessage(error) }; }
 }
 
@@ -171,12 +186,15 @@ export async function saveUsageEventAction(formData: FormData) {
   try { payload = usageSchema.parse(parseJson<unknown>(formData, 'payload')); } catch { return { error: 'Revisa el restaurante, contador, fecha y cantidad.' }; }
   try {
     const result = await transaction(async (client) => {
-      const member = await client.query('SELECT 1 FROM billing_subscription_restaurants WHERE subscription_id = $1 AND restaurant_id = $2', [payload.subscription_id, payload.restaurant_id]);
-      if (!member.rows[0]) throw new Error('El restaurante no pertenece a esa suscripción.');
+      const member = await client.query(`SELECT 1 FROM billing_subscription_restaurants
+        WHERE subscription_id = $1 AND restaurant_id = $2 AND joined_at <= $3::timestamptz
+          AND (left_at IS NULL OR left_at > $3::timestamptz)`, [payload.subscription_id, payload.restaurant_id, payload.occurred_at]);
+      if (!member.rows[0]) throw new Error('El restaurante no pertenece a esa suscripción en la fecha indicada.');
       const old = payload.id ? await client.query<Record<string, unknown>>('SELECT * FROM billing_usage_events WHERE id = $1 FOR UPDATE', [payload.id]) : { rows: [] };
+      if (old.rows[0] && payload.expectedVersion && new Date(String(old.rows[0].updated_at)).toISOString() !== payload.expectedVersion) throw new Error('El evento ha cambiado en otra ventana. Recarga antes de guardar.');
       let id = payload.id;
       const values = [payload.subscription_id, payload.restaurant_id, payload.meter_code, payload.quantity, payload.occurred_at, payload.source, payload.reference, JSON.stringify(payload.details)];
-      if (old.rows[0]) { await client.query('UPDATE billing_usage_events SET subscription_id=$1, restaurant_id=$2, meter_code=$3, quantity=$4, occurred_at=$5, source=$6, reference=$7, details=$8::jsonb WHERE id=$9', [...values, id]); }
+      if (old.rows[0]) { await client.query('UPDATE billing_usage_events SET subscription_id=$1, restaurant_id=$2, meter_code=$3, quantity=$4, occurred_at=$5, source=$6, reference=$7, details=$8::jsonb, updated_at=now() WHERE id=$9', [...values, id]); }
       else id = Number((await client.query<{ id: number }>('INSERT INTO billing_usage_events (subscription_id, restaurant_id, meter_code, quantity, occurred_at, source, reference, details) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING id', values)).rows[0].id);
       await audit(client, session, old.rows[0] ? 'usage.updated' : 'usage.created', 'billing_usage_event', String(id), old.rows[0] ?? null, payload);
       return id;
@@ -189,11 +207,13 @@ export async function saveUsageEventAction(formData: FormData) {
 export async function deleteUsageEventAction(formData: FormData) {
   const { session } = await auditContext();
   const id = Number(formData.get('id'));
+  const expectedVersion = String(formData.get('expectedVersion') ?? '');
   if (!Number.isInteger(id) || id <= 0) return { error: 'Evento no válido.' };
   try {
     await transaction(async (client) => {
       const old = await client.query<Record<string, unknown>>('SELECT * FROM billing_usage_events WHERE id = $1 FOR UPDATE', [id]);
       if (!old.rows[0]) throw new Error('El evento ya no existe.');
+      if (expectedVersion && new Date(String(old.rows[0].updated_at)).toISOString() !== expectedVersion) throw new Error('El evento ha cambiado en otra ventana. Recarga antes de borrarlo.');
       await audit(client, session, 'usage.deleted', 'billing_usage_event', String(id), old.rows[0], null);
       await client.query('DELETE FROM billing_usage_events WHERE id = $1', [id]);
     });

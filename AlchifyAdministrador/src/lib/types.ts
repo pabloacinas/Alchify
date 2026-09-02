@@ -45,6 +45,7 @@ export type Subscription = {
   starts_on: string;
   billing_interval_months: number;
   active: boolean;
+  updated_at: string;
   members: Restaurant[];
 };
 
@@ -59,6 +60,22 @@ export type UsageEvent = {
   source: string;
   reference: string | null;
   details: Record<string, Json>;
+  updated_at: string;
+};
+
+export type ConsumptionPreview = {
+  subscription: Subscription;
+  plan_name: string;
+  currency: string;
+  cycle_start: string;
+  cycle_end: string;
+  estimate: {
+    fixedMonthly: number;
+    fixedAmount: number;
+    variableAmount: number;
+    currentTotal: number;
+    meters: Array<{ code: string; name: string; unitLabel: string; included: number; used: number; remaining: number; overage: number; overageUnitPrice: number; variable: number }>;
+  };
 };
 
 export type AuditEntry = {

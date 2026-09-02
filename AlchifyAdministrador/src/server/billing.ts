@@ -1,5 +1,14 @@
 import type { Component, UsageEvent } from '@/lib/types';
 
+export function dateOnly(value: string | Date) {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const isoPrefix = /^\d{4}-\d{2}-\d{2}/.exec(value)?.[0];
+  if (isoPrefix) return isoPrefix;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.valueOf())) throw new RangeError('Invalid billing date');
+  return parsed.toISOString().slice(0, 10);
+}
+
 export function addMonths(dateValue: string, months: number) {
   const source = new Date(`${dateValue}T00:00:00Z`);
   const target = new Date(Date.UTC(source.getUTCFullYear(), source.getUTCMonth() + months, 1));
@@ -9,15 +18,18 @@ export function addMonths(dateValue: string, months: number) {
 }
 
 export function currentCycle(startsOn: string, intervalMonths: number, today = new Date().toISOString().slice(0, 10)) {
-  let start = startsOn;
-  let end = addMonths(start, intervalMonths);
-  let guard = 0;
-  while (today >= end && guard < 240) {
-    start = end;
-    end = addMonths(start, intervalMonths);
-    guard += 1;
+  const startDate = new Date(`${startsOn}T00:00:00Z`);
+  const todayDate = new Date(`${today}T00:00:00Z`);
+  if (todayDate < startDate) return { start: startsOn, end: addMonths(startsOn, intervalMonths) };
+  const elapsedMonths = (todayDate.getUTCFullYear() - startDate.getUTCFullYear()) * 12
+    + todayDate.getUTCMonth() - startDate.getUTCMonth();
+  let elapsedIntervals = Math.max(0, Math.floor(elapsedMonths / intervalMonths));
+  let start = addMonths(startsOn, elapsedIntervals * intervalMonths);
+  if (start > today) {
+    elapsedIntervals = Math.max(0, elapsedIntervals - 1);
+    start = addMonths(startsOn, elapsedIntervals * intervalMonths);
   }
-  return { start, end };
+  return { start, end: addMonths(startsOn, (elapsedIntervals + 1) * intervalMonths) };
 }
 
 export function calculateEstimate(components: Component[], events: Array<Pick<UsageEvent, 'meter_code' | 'quantity'>>, intervalMonths: number) {

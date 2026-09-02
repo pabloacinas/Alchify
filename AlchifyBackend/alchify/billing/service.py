@@ -74,6 +74,7 @@ class BillingOverviewService:
                 .join(Restaurant, Restaurant.id == BillingSubscriptionRestaurant.restaurant_id)
                 .where(
                     BillingSubscriptionRestaurant.restaurant_id == restaurant_id,
+                    BillingSubscriptionRestaurant.left_at.is_(None),
                     BillingSubscription.active.is_(True),
                     BillingPlan.active.is_(True),
                 )
@@ -112,7 +113,10 @@ class BillingOverviewService:
                     BillingSubscriptionRestaurant,
                     BillingSubscriptionRestaurant.restaurant_id == Restaurant.id,
                 )
-                .where(BillingSubscriptionRestaurant.subscription_id == subscription.id)
+                .where(
+                    BillingSubscriptionRestaurant.subscription_id == subscription.id,
+                    BillingSubscriptionRestaurant.left_at.is_(None),
+                )
                 .order_by(Restaurant.name, Restaurant.id)
                 .execution_options(skip_tenant_scope=True)
             ).all()

@@ -179,6 +179,7 @@ class BillingSubscriptionRestaurant(Base):
 
     __tablename__ = "billing_subscription_restaurants"
 
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
     subscription_id = Column(
         BigInteger,
         ForeignKey("billing_subscriptions.id", ondelete="CASCADE"),
@@ -190,10 +191,16 @@ class BillingSubscriptionRestaurant(Base):
         nullable=False,
     )
     joined_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    left_at = Column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
-        PrimaryKeyConstraint("subscription_id", "restaurant_id"),
-        UniqueConstraint("restaurant_id", name="uq_billing_active_subscription_restaurant"),
+        CheckConstraint("left_at IS NULL OR left_at >= joined_at", name="billing_membership_dates_check"),
+        Index(
+            "uq_billing_current_membership_restaurant",
+            "restaurant_id",
+            unique=True,
+            postgresql_where=text("left_at IS NULL"),
+        ),
         Index("ix_billing_membership_restaurant", "restaurant_id", "subscription_id"),
     )
 
@@ -220,6 +227,7 @@ class BillingUsageEvent(Base):
     source = Column(String(64), nullable=False, server_default=text("'manual'"))
     reference = Column(String(160), nullable=True)
     details = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
         CheckConstraint("quantity >= 0", name="billing_usage_quantity_check"),

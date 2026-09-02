@@ -1,6 +1,6 @@
 """Planes visuales, ciclos de cobro y pools compartidos."""
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from alchify.billing.sample_data import ensure_example_billing
 from alchify.billing.service import BillingOverviewService, add_months, current_cycle
-from alchify.database.models import Restaurant
+from alchify.database.models import BillingSubscriptionRestaurant, Restaurant
 from alchify.telephony.server import app
 
 
@@ -52,7 +52,7 @@ def test_plan_medio_y_consumo_estimado_del_ejemplo(client):
     assert meters["whatsapp_messages"]["included"] == 3000
 
 
-def test_caprichos_comparte_pool_trimestral(db_session):
+def test_caprichos_tiene_planes_individuales_mensuales_sin_consumo(db_session):
     template = db_session.get(Restaurant, "alchi-burger")
     for restaurant_id, location in (
         ("caprichos-salinas", "Salinas"),
@@ -86,19 +86,19 @@ def test_caprichos_comparte_pool_trimestral(db_session):
     ensure_example_billing(db_session)
     db_session.commit()
 
-    plan = BillingOverviewService().plan("caprichos-salinas")
-    consumption = BillingOverviewService().consumption("caprichos-oviedo")
+    salinas = BillingOverviewService().plan("caprichos-salinas")
+    oviedo = BillingOverviewService().consumption("caprichos-oviedo")
 
-    assert plan["subscription"]["display_name"] == "Caprichos Pool"
-    assert plan["subscription"]["billing_interval_months"] == 3
-    assert plan["subscription"]["shared_pool"] is True
-    assert {item["restaurant_id"] for item in plan["subscription"]["members"]} == {
-        "caprichos-salinas", "caprichos-oviedo",
-    }
-    assert consumption["fixed_amount"] == 1134.0
-    assert consumption["variable_amount"] == 0.0
-    assert len(consumption["members"]) == 2
-    assert sum(item["usage"]["voice_minutes"] for item in consumption["members"]) == 9900
+    assert salinas["subscription"]["display_name"] == "Caprichos Salinas · coste"
+    assert salinas["subscription"]["billing_interval_months"] == 1
+    assert salinas["subscription"]["shared_pool"] is False
+    assert salinas["subscription"]["members"] == [
+        {"restaurant_id": "caprichos-salinas", "name": "Caprichos Salinas"},
+    ]
+    assert oviedo["fixed_amount"] == 88.0
+    assert oviedo["variable_amount"] == 0.0
+    assert len(oviedo["members"]) == 1
+    assert oviedo["meters"][0]["used"] == 0
 
 
 def test_ciclo_mensual_conserva_anclaje_y_ajusta_fin_de_mes():
@@ -107,3 +107,31 @@ def test_ciclo_mensual_conserva_anclaje_y_ajusta_fin_de_mes():
         date(2026, 2, 28),
         date(2026, 3, 31),
     )
+
+
+def test_membresia_conserva_periodos_historicos_al_reincorporar_sede(db_session):
+    current = db_session.execute(
+        select(BillingSubscriptionRestaurant)
+        .where(
+            BillingSubscriptionRestaurant.restaurant_id == "alchi-burger",
+            BillingSubscriptionRestaurant.left_at.is_(None),
+        )
+        .execution_options(skip_tenant_scope=True)
+    ).scalar_one()
+    current.left_at = datetime.now(timezone.utc)
+    db_session.flush()
+
+    db_session.add(BillingSubscriptionRestaurant(
+        subscription_id=current.subscription_id,
+        restaurant_id=current.restaurant_id,
+    ))
+    db_session.commit()
+
+    periods = db_session.execute(
+        select(BillingSubscriptionRestaurant)
+        .where(BillingSubscriptionRestaurant.restaurant_id == "alchi-burger")
+        .order_by(BillingSubscriptionRestaurant.joined_at)
+        .execution_options(skip_tenant_scope=True)
+    ).scalars().all()
+    assert len(periods) == 2
+    assert sum(period.left_at is None for period in periods) == 1

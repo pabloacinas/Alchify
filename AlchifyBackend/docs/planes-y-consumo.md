@@ -17,11 +17,12 @@ la interfaz indica que los impuestos no están incluidos.
 | `billing_plans` | Catálogo de planes. `name`, `description` y `currency` son editables. |
 | `billing_plan_components` | Cuotas, inclusiones, precios de exceso y add-ons de un plan. |
 | `billing_subscriptions` | Plan contratado, nombre visible opcional, fecha de alta y periodicidad. |
-| `billing_subscription_restaurants` | Restaurantes que comparten una suscripción y sus límites. |
+| `billing_subscription_restaurants` | Periodos de pertenencia de cada restaurante a una suscripción o pool. |
 | `billing_usage_events` | Mediciones idempotentes por restaurante, contador y fecha. |
 
-Un restaurante solo puede pertenecer a una suscripción a la vez. Una
-suscripción puede incluir cualquier número de restaurantes.
+Un restaurante solo puede tener una pertenencia vigente a la vez. Una
+suscripción puede incluir cualquier número de restaurantes y las pertenencias
+cerradas conservan `joined_at` y `left_at` para validar el consumo histórico.
 
 ### Contadores disponibles en el ejemplo
 
@@ -30,6 +31,7 @@ suscripción puede incluir cualquier número de restaurantes.
 | `voice_minutes` | minutos | Atención telefónica IA |
 | `sms_messages` | SMS | Mensajes SMS |
 | `whatsapp_messages` | mensajes | WhatsApp normal y asistente IA |
+| `whatsapp_chatbot_messages` | mensajes | Interacciones del asistente WhatsApp IA |
 
 Varios componentes pueden aportar unidades al mismo contador. En el plan medio,
 el add-on WhatsApp aporta 1.000 mensajes y el asistente IA otros 2.000; por eso
@@ -64,14 +66,16 @@ membresías y eventos de demostración ausentes.
 - Consumo de demostración: 2.740 minutos, 560 SMS y 3.210 mensajes WhatsApp.
 - Variable de demostración: 38,70 €; estimación total: 364,70 €.
 
-### Caprichos Salinas + Caprichos Oviedo
+### Caprichos Salinas y Caprichos Oviedo
 
-- Nombre visible: `Caprichos Pool`.
-- Periodicidad: trimestral.
-- Pool mensual: 4.200 minutos, 800 SMS y 5.000 mensajes WhatsApp.
-- Fijo mensual: 378 €; fijo del ciclo trimestral: 1.134 €.
-- Ambos restaurantes son miembros de la misma suscripción y cada evento conserva
-  su `restaurant_id`, por lo que se puede mostrar el total y el desglose por sede.
+- Cada sede tiene una suscripción mensual individual configurada al coste del
+  servicio y comienza sin eventos de consumo de demostración.
+- Salinas incluye 900 minutos, 315 SMS, 315 mensajes WhatsApp y 315 mensajes de
+  chatbot. Cuota fija orientativa: 67 €/mes.
+- Oviedo incluye 1.300 minutos, 455 SMS, 455 mensajes WhatsApp y 455 mensajes de
+  chatbot. Cuota fija orientativa: 88 €/mes.
+- Estos planes pueden convertirse en un pool desde el administrador asignando
+  ambas sedes a una misma suscripción.
 
 Los importes y consumos de esta sección son datos de demostración, no una oferta
 comercial definitiva.
@@ -159,14 +163,16 @@ configuración inconsistente.
 ```sql
 BEGIN;
 
--- Retirar la membresía anterior si existe.
-DELETE FROM billing_subscription_restaurants
-WHERE restaurant_id IN ('caprichos-salinas', 'caprichos-oviedo');
+-- Cerrar la membresía anterior sin borrar su historial.
+UPDATE billing_subscription_restaurants
+SET left_at = now()
+WHERE restaurant_id IN ('caprichos-salinas', 'caprichos-oviedo')
+  AND left_at IS NULL;
 
-INSERT INTO billing_subscription_restaurants (subscription_id, restaurant_id)
+INSERT INTO billing_subscription_restaurants (subscription_id, restaurant_id, joined_at)
 VALUES
-  (2, 'caprichos-salinas'),
-  (2, 'caprichos-oviedo');
+  (2, 'caprichos-salinas', now()),
+  (2, 'caprichos-oviedo', now());
 
 COMMIT;
 ```

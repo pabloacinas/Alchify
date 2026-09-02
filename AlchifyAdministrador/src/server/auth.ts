@@ -61,8 +61,8 @@ export async function logout() {
       await client.query('UPDATE admin_users SET session_version = session_version + 1, updated_at = now() WHERE id = $1', [session.id]);
       await client.query(
         `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, metadata)
-         VALUES ($1, $2, 'auth.logout', 'admin_user', $1::text, '{}'::jsonb)`,
-        [session.id, session.username],
+         VALUES ($1, $2, 'auth.logout', 'admin_user', $3, '{}'::jsonb)`,
+        [session.id, session.username, String(session.id)],
       );
     });
   }
@@ -92,16 +92,16 @@ export async function login(username: string, password: string) {
       );
       await client.query(
         `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, metadata)
-         VALUES ($1, $2, 'auth.login_failed', 'admin_user', $1::text, $3::jsonb)`,
-        [found.id, normalized, JSON.stringify({ failed_attempt: found.failed_login_attempts + 1 })],
+         VALUES ($1, $2, 'auth.login_failed', 'admin_user', $3, $4::jsonb)`,
+        [found.id, normalized, String(found.id), JSON.stringify({ failed_attempt: found.failed_login_attempts + 1 })],
       );
       return null;
     }
     await client.query('UPDATE admin_users SET failed_login_attempts = 0, locked_until = NULL, last_login_at = now(), updated_at = now() WHERE id = $1', [found.id]);
     await client.query(
       `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, metadata)
-       VALUES ($1, $2, 'auth.login_success', 'admin_user', $1::text, '{}'::jsonb)`,
-      [found.id, normalized],
+       VALUES ($1, $2, 'auth.login_success', 'admin_user', $3, '{}'::jsonb)`,
+      [found.id, normalized, String(found.id)],
     );
     return found;
   });
@@ -131,8 +131,8 @@ export async function updatePassword(currentPassword: string, newPassword: strin
     await client.query('UPDATE admin_users SET password_hash = $1, session_version = session_version + 1, updated_at = now() WHERE id = $2', [passwordHash, session.id]);
     await client.query(
       `INSERT INTO admin_audit_log (admin_user_id, username_snapshot, action, entity_type, entity_id, before_snapshot, after_snapshot, metadata)
-       VALUES ($1, $2, 'admin.password_changed', 'admin_user', $1::text, '{}'::jsonb, '{}'::jsonb, $3::jsonb)`,
-      [session.id, session.username, JSON.stringify(metadata)],
+       VALUES ($1, $2, 'admin.password_changed', 'admin_user', $3, '{}'::jsonb, '{}'::jsonb, $4::jsonb)`,
+      [session.id, session.username, String(session.id), JSON.stringify(metadata)],
     );
   });
   await logout();

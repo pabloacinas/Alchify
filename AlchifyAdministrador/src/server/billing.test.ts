@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, calculateEstimate, currentCycle } from './billing';
+import { addMonths, calculateEstimate, currentCycle, dateOnly } from './billing';
 
 describe('billing calculations', () => {
+  it('normalizes PostgreSQL date values', () => {
+    expect(dateOnly('2026-09-02')).toBe('2026-09-02');
+    expect(dateOnly(new Date('2026-09-02T00:00:00Z'))).toBe('2026-09-02');
+  });
+
   it('keeps month ends valid when adding months', () => {
     expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
     expect(addMonths('2026-07-17', 3)).toBe('2026-10-17');
@@ -9,6 +14,7 @@ describe('billing calculations', () => {
 
   it('finds the current cycle from the subscription start', () => {
     expect(currentCycle('2026-01-17', 3, '2026-09-02')).toEqual({ start: '2026-07-17', end: '2026-10-17' });
+    expect(currentCycle('2026-01-31', 1, '2026-02-28')).toEqual({ start: '2026-02-28', end: '2026-03-31' });
   });
 
   it('charges fixed fee for the interval and only overage variable cost', () => {
