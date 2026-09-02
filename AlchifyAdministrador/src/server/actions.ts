@@ -167,9 +167,9 @@ export async function saveSubscriptionAction(formData: FormData) {
       if (payload.active) for (const restaurantId of payload.restaurant_ids) {
         await client.query('UPDATE billing_subscription_restaurants SET left_at = now() WHERE restaurant_id = $1 AND left_at IS NULL AND subscription_id <> $2', [restaurantId, id]);
         await client.query(`INSERT INTO billing_subscription_restaurants (subscription_id, restaurant_id, joined_at, left_at)
-          SELECT $1,$2,now(),NULL WHERE NOT EXISTS (
+          SELECT $1::bigint,$2::varchar(64),now(),NULL::timestamptz WHERE NOT EXISTS (
             SELECT 1 FROM billing_subscription_restaurants
-            WHERE subscription_id = $1 AND restaurant_id = $2 AND left_at IS NULL
+            WHERE subscription_id = $1::bigint AND restaurant_id = $2::varchar(64) AND left_at IS NULL
           )`, [id, restaurantId]);
       }
       await audit(client, session, existing.rows[0] ? 'subscription.updated' : 'subscription.created', 'billing_subscription', String(id), existing.rows[0] ?? null, payload, { members_before: beforeMembers.rows, members_after: payload.restaurant_ids });
