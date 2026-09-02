@@ -1,6 +1,6 @@
 ---
 name: build
-description: Publica este repositorio Alchify en producción mediante commit y push, Vercel, Cloud Run o el Job de migraciones. Úsala cuando el usuario invoque /build o $build, con los modos backend, backend por restaurante y migrate.
+description: Publica este repositorio Alchify en producción mediante commit y push, Cloud Run o el Job de migraciones. Los frontends se despliegan automáticamente en Vercel tras el push. Úsala cuando el usuario invoque /build o $build, con los modos backend, backend por restaurante y migrate.
 ---
 
 # Build de producción de Alchify
@@ -62,38 +62,40 @@ disponibles de cada frontend afectado. Luego:
    `AlchifyBackend/requirements-migration.txt`, sigue
    [migrations.md](references/migrations.md) y exige éxito;
 3. sigue [backend.md](references/backend.md) para todos los servicios elegibles;
-4. despliega `AlchifyWeb` solo si cambió `AlchifyWeb/**`, desde `AlchifyWeb`,
-   verificando que `.vercel/project.json` sea `alchify-web` y ejecutando
-   `npx vercel --prod --yes`;
-5. despliega la aplicación solo si cambió `AlchifyAplicacion/**`, desde
-   `AlchifyAplicacion/Web`, verificando que `.vercel/project.json` sea
-   `alchify-aplicacion` y ejecutando `npx vercel --prod --yes`;
-6. despliega el administrador solo si cambió `AlchifyAdministrador/**`, desde
-   `AlchifyAdministrador`, verificando que `.vercel/project.json` sea
-   `alchify-administrador` y ejecutando `npx vercel --prod --yes`.
+4. no ejecutes `npx vercel`, `vercel deploy` ni ningún despliegue CLI de
+   Vercel. Los tres proyectos Vercel están integrados con Git y el `git push
+   origin main` inicia sus despliegues de producción automáticamente;
+5. si cambió `AlchifyWeb/**`, espera y verifica el deployment automático del
+   proyecto `alchify-web` correspondiente al commit publicado;
+6. si cambió `AlchifyAplicacion/**`, espera y verifica el deployment automático
+   del proyecto `alchify-aplicacion` correspondiente al commit publicado;
+7. si cambió `AlchifyAdministrador/**`, espera y verifica el deployment
+   automático del proyecto `alchify-administrador` correspondiente al commit
+   publicado.
 
 Para `AlchifyWeb`, usa sus scripts `lint` y `build` como preflight. Para
 `AlchifyAplicacion/Web`, usa `lint`, `typecheck`, `test` y `export:web`. Para
 `AlchifyAdministrador`, usa `lint`, `typecheck`, `test` y `build`. No despliegues
 nada si una comprobación falla. Si el usuario pide explícitamente republicar todo
-aunque no haya cambios, despliega los tres frontends además del backend.
+sin cambios, no crees un commit vacío ni uses la CLI de Vercel: indícale que debe
+usar **Redeploy** desde el dashboard de los proyectos que quiera reconstruir.
 
 ### Vercel en este monorepo
 
-Cada frontend está enlazado con su propio proyecto Vercel y tiene configurado
-`Root Directory = .`. Ejecuta siempre el CLI desde la carpeta de la aplicación,
-nunca desde la raíz del repositorio, y verifica el nombre en `.vercel/project.json`
-antes de desplegar:
+Vercel despliega los frontends mediante la integración Git, nunca mediante la
+CLI en esta skill. Sus Root Directory de proyecto son:
 
-```powershell
-# AlchifyWeb, AlchifyAplicacion/Web o AlchifyAdministrador
-Set-Location <carpeta-del-frontend>
-npx vercel --prod --yes
-```
+| Proyecto | Root Directory |
+|---|---|
+| `alchify-web` | `AlchifyWeb` |
+| `alchify-aplicacion` | `AlchifyAplicacion/Web` |
+| `alchify-administrador` | `AlchifyAdministrador` |
 
-Después de cada despliegue Vercel, espera a que el estado sea `Ready` mediante
-`npx vercel inspect <url> --wait` y comprueba la URL de producción con una petición
-HTTP antes de continuar con el siguiente frontend.
+Tras `git push origin main`, espera a que Vercel cree el deployment automático
+del commit publicado para cada frontend afectado. Consulta su estado mediante
+la integración/API de Vercel o herramientas de inspección de solo lectura; no
+ejecutes `npx vercel --prod`. Considera terminado cada frontend solo cuando su
+deployment esté `Ready` y su URL de producción responda correctamente.
 
 ### `/build backend [restaurante]`
 

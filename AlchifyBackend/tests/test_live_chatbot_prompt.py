@@ -42,3 +42,12 @@ def test_despedida_no_anuncia_chatbot_cuando_esta_desactivado(monkeypatch):
     instruction = _crear_controlador(monkeypatch)
 
     assert "modificar o cancelar su reserva directamente desde WhatsApp" not in instruction
+
+
+def test_prompt_prohibe_formato_24_horas_tambien_fuera_de_herramientas(monkeypatch):
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "TODAS las horas deben expresarse en formato coloquial español de 12 horas" in instruction
+    assert "horas que calcules a partir de una petición relativa" in instruction
+    assert "Nunca pronuncies ni muestres `HH:MM`" in instruction
+    assert "Cuando exista `hora_para_voz`, usa exactamente ese texto" in instruction

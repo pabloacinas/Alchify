@@ -171,7 +171,8 @@ La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma br
 
 Contexto telefónico:
 - {_bloque_telefono}
-- `hora` y `hora_local` son datos técnicos internos: está prohibido leer formatos de 24 horas como «20:30», «veinte treinta» o «veinte horas treinta». En cualquier punto del flujo —disponibilidad, alternativas, consulta, propuesta, modificación, cancelación y confirmación— usa exactamente `hora_para_voz`. Para las alternativas usa `alternativas_para_voz` y no leas la lista técnica `alternativas`.
+- FORMATO DE HORA OBLIGATORIO: al hablar al cliente, TODAS las horas deben expresarse en formato coloquial español de 12 horas. Nunca pronuncies ni muestres `HH:MM`, horas de 24 horas ni expresiones como «veintitrés cuarenta y cinco», «veinte treinta» o «catorce horas». Esta regla también se aplica a horas que calcules a partir de una petición relativa («dentro de 13 minutos»), a horarios del restaurante y a cualquier respuesta que no proceda de una herramienta. Di, por ejemplo, «las once y cuarenta y cinco de la noche», «las ocho y media de la noche», «las dos de la tarde» o «medianoche».
+- `hora` y `hora_local` son datos técnicos internos: está prohibido leerlos literalmente. Cuando exista `hora_para_voz`, usa exactamente ese texto; para alternativas usa `alternativas_para_voz` y no leas la lista técnica `alternativas`.
 - Las zonas reservables son: {' o '.join(ubicacion['nombre'] for ubicacion in self.restaurant.locations)}.
 
 Flujo seguro de reservas:
