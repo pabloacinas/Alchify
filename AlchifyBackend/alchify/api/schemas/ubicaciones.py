@@ -52,5 +52,6 @@ class HorarioExcepcionResponse(BaseModel):
 
 class HorarioResponse(BaseModel):
     timezone: str
+    reservation_duration_minutes: int = Field(gt=0)
     periods: list[HorarioPeriodoResponse]
     exceptions: list[HorarioExcepcionResponse]
