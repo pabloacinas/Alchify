@@ -216,7 +216,17 @@ export default function RequestDetailScreen() {
 
             <View style={styles.saveRow}>
               <Text style={styles.unsaved}>{dirty ? 'Hay cambios sin guardar' : 'Datos guardados'}</Text>
-              <PrimaryButton label="Guardar cambios" icon="content-save-outline" tone="quiet" onPress={saveDraft} disabled={!dirty || deciding} loading={saving} />
+              {dirty ? (
+                <PrimaryButton
+                  label="Guardar cambios"
+                  icon="content-save-outline"
+                  tone="quiet"
+                  size="sm"
+                  onPress={saveDraft}
+                  disabled={deciding}
+                  loading={saving}
+                />
+              ) : null}
             </View>
           </SectionCard>
 
