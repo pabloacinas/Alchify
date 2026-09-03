@@ -21,12 +21,15 @@ import {
   dateRelativeLabel,
   formatPhone,
   friendlyDate,
-  getServiceShift,
   getWeekDays,
   isPastDay,
   localIsoDate,
 } from '@/lib/dates';
-import { isScheduleClosedDay } from '@/lib/restaurant-schedule';
+import {
+  isScheduleClosedDay,
+  isScheduleShiftTime,
+  scheduleSlotsForShift,
+} from '@/lib/restaurant-schedule';
 import { useRestaurantSchedule } from '@/lib/use-restaurant-schedule';
 import { colors, radius, shadows, spacing, touchTarget, typography } from '@/theme/tokens';
 import type { Location, Reservation, ReservationStatus } from '@/types/api';
@@ -40,11 +43,11 @@ export default function AgendaScreen() {
   const isCompact = width < 840;
   const [date, setDate] = useState(localIsoDate());
   const [query, setQuery] = useState('');
-  // Mostrar todos los estados por defecto: una reserva que acaba de terminar
-  // pasa a "finalizada" y debe seguir siendo visible en la agenda.
   const [status, setStatus] = useState<StatusFilter>('confirmada');
   const [location, setLocation] = useState('todas');
   const [shift, setShift] = useState<ShiftFilter>('todos');
+  const [timeFilter, setTimeFilter] = useState<string | null>(null);
+  const [timeFilterOpen, setTimeFilterOpen] = useState(false);
   const [locations, setLocations] = useState<Location[]>([]);
   const [items, setItems] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -106,22 +109,39 @@ export default function AgendaScreen() {
     };
   }, [load]);
 
-  // Frontend filter for Service Shift (Comida / Cena)
+  const availableTimeSlots = useMemo(
+    () => scheduleSlotsForShift(schedule, date, shift),
+    [schedule, date, shift]
+  );
+
+  useEffect(() => {
+    if (timeFilter && !availableTimeSlots.includes(timeFilter)) {
+      setTimeFilter(null);
+    }
+  }, [availableTimeSlots, timeFilter]);
+
+  useEffect(() => {
+    setTimeFilterOpen(false);
+  }, [date, shift]);
+
   const filteredItems = useMemo(() => {
-    if (shift === 'todos') return items;
-    return items.filter((item) => getServiceShift(item.hora_local) === shift);
-  }, [items, shift]);
+    return items.filter((item) => {
+      if (!isScheduleShiftTime(schedule, date, item.hora_local, shift)) return false;
+      if (timeFilter && item.hora_local.slice(0, 5) !== timeFilter) return false;
+      return true;
+    });
+  }, [items, schedule, date, shift, timeFilter]);
 
   const activeReservationsCount = useMemo(
-    () => items.filter((item) => item.estado === 'confirmada').length,
-    [items]
+    () => filteredItems.filter((item) => item.estado === 'confirmada').length,
+    [filteredItems]
   );
   const totalGuestsCount = useMemo(
     () =>
-      items
+      filteredItems
         .filter((item) => item.estado === 'confirmada')
         .reduce((sum, item) => sum + item.personas, 0),
-    [items]
+    [filteredItems]
   );
 
   const newReservationBlocked = isPastDay(date) || isScheduleClosedDay(schedule, date);
@@ -131,7 +151,8 @@ export default function AgendaScreen() {
       ? 'El local está cerrado este día, no se pueden crear reservas.'
       : '';
 
-  const weekDays = useMemo(() => getWeekDays(date), [date]);  const compactDays = useMemo(() => {
+  const weekDays = useMemo(() => getWeekDays(date), [date]);
+  const compactDays = useMemo(() => {
     const SHORT_NAMES = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
     const [y, m] = date.split('-').map(Number);
     const numDays = new Date(y, m, 0).getDate();
@@ -187,7 +208,6 @@ export default function AgendaScreen() {
       title="Agenda"
       subtitle={relativeLabel ? `${relativeLabel} · ${formattedFriendlyDate}` : formattedFriendlyDate}
     >
-      {/* 1. Calendar control and day strip */}
       <View style={styles.weekSection}>
         <View style={[styles.calendarRow, isCompact && { top: -68 }]}>
           <View style={styles.calendarTriggerWrapper}>
@@ -223,7 +243,6 @@ export default function AgendaScreen() {
           </View>
         </View>
         <View style={styles.weekBar}>
-          {/* Previous Day/Week */}
           <Pressable
             onPress={() => setDate(addDays(date, -1))}
             style={({ pressed }) => [
@@ -323,7 +342,6 @@ export default function AgendaScreen() {
             </View>
           )}
 
-          {/* Next Day/Week */}
           <Pressable
             onPress={() => setDate(addDays(date, 1))}
             style={({ pressed }) => [
@@ -339,39 +357,123 @@ export default function AgendaScreen() {
         </View>
       </View>
 
-      {/* 2. Service Shifts (Comida | Cena | Todo el día) */}
-      <View style={styles.shiftsContainer}>
-        {(
-          [
-            { id: 'todos', label: 'Todo el día', icon: 'clock-outline' },
-            { id: 'comida', label: 'Comida', icon: 'weather-sunny' },
-            { id: 'cena', label: 'Cena', icon: 'weather-night' },
-          ] as const
-        ).map((s) => {
-          const isSelected = shift === s.id;
-          return (
-            <Pressable
-              key={s.id}
-              onPress={() => setShift(s.id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isSelected }}
-              style={[styles.shiftTab, isSelected && styles.shiftTabActive]}
-            >
-              <MaterialCommunityIcons
-                name={s.icon as any}
-                size={16}
-                color={isSelected ? colors.white : colors.inkSecondary}
-                style={{ marginRight: 6 }}
-              />
-              <Text style={[styles.shiftTabText, isSelected && styles.shiftTabTextActive]}>
-                {s.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View style={[styles.serviceFiltersRow, isCompact && styles.serviceFiltersRowCompact]}>
+        <View style={[styles.shiftsContainer, isCompact && styles.shiftsContainerCompact]}>
+          {(
+            [
+              { id: 'todos', label: 'Todo el día', icon: 'clock-outline' },
+              { id: 'comida', label: 'Comida', icon: 'weather-sunny' },
+              { id: 'cena', label: 'Cena', icon: 'weather-night' },
+            ] as const
+          ).map((s) => {
+            const isSelected = shift === s.id;
+            return (
+              <Pressable
+                key={s.id}
+                onPress={() => setShift(s.id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSelected }}
+                style={[styles.shiftTab, isSelected && styles.shiftTabActive]}
+              >
+                <MaterialCommunityIcons
+                  name={s.icon as any}
+                  size={16}
+                  color={isSelected ? colors.white : colors.inkSecondary}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[styles.shiftTabText, isSelected && styles.shiftTabTextActive]}>
+                  {s.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={[styles.timeFilterWrapper, isCompact && styles.timeFilterWrapperCompact]}>
+          <Pressable
+            onPress={() => availableTimeSlots.length > 0 && setTimeFilterOpen((open) => !open)}
+            disabled={availableTimeSlots.length === 0}
+            style={({ pressed }) => [
+              styles.timeFilterButton,
+              timeFilter && styles.timeFilterButtonActive,
+              availableTimeSlots.length === 0 && styles.timeFilterButtonDisabled,
+              pressed && styles.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: timeFilterOpen, disabled: availableTimeSlots.length === 0 }}
+            accessibilityLabel={timeFilter ? `Filtrar por hora ${timeFilter}` : 'Filtrar por hora'}
+          >
+            <MaterialCommunityIcons
+              name="clock-time-four-outline"
+              size={17}
+              color={timeFilter ? colors.primary : colors.inkSecondary}
+            />
+            <Text style={[styles.timeFilterButtonText, timeFilter && styles.timeFilterButtonTextActive]}>
+              {timeFilter ?? 'Todas las horas'}
+            </Text>
+            <MaterialCommunityIcons
+              name={timeFilterOpen ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color={colors.muted}
+            />
+          </Pressable>
+
+          {timeFilterOpen ? (
+            <View style={[styles.timeFilterMenu, isCompact && styles.timeFilterMenuCompact]}>
+              <ScrollView
+                style={styles.timeFilterMenuScroll}
+                contentContainerStyle={styles.timeFilterMenuContent}
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
+              >
+                <Pressable
+                  onPress={() => {
+                    setTimeFilter(null);
+                    setTimeFilterOpen(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.timeFilterOption,
+                    !timeFilter && styles.timeFilterOptionSelected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.timeFilterOptionText, !timeFilter && styles.timeFilterOptionTextSelected]}>
+                    Todas las horas
+                  </Text>
+                  {!timeFilter ? (
+                    <MaterialCommunityIcons name="check" size={17} color={colors.primary} />
+                  ) : null}
+                </Pressable>
+                {availableTimeSlots.map((slot) => {
+                  const selected = timeFilter === slot;
+                  return (
+                    <Pressable
+                      key={slot}
+                      onPress={() => {
+                        setTimeFilter(slot);
+                        setTimeFilterOpen(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.timeFilterOption,
+                        selected && styles.timeFilterOptionSelected,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.timeFilterOptionText, selected && styles.timeFilterOptionTextSelected]}>
+                        {slot}
+                      </Text>
+                      {selected ? (
+                        <MaterialCommunityIcons name="check" size={17} color={colors.primary} />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
+        </View>
       </View>
 
-      {/* 3. Search Bar */}
       <View style={styles.searchContainer}>
         <MaterialCommunityIcons name="magnify" size={20} color={colors.muted} style={styles.searchIcon} />
         <TextInput
@@ -395,7 +497,6 @@ export default function AgendaScreen() {
         ) : null}
       </View>
 
-      {/* 4. Filters Bar: desktop chips stay intact; mobile uses aligned segmented rows. */}
       {isCompact ? (
         <View style={[styles.filtersRowContainer, styles.filtersRowContainerCompact]}>
           <MobileFilterRow label="Estado">
@@ -484,7 +585,6 @@ export default function AgendaScreen() {
         </View>
       )}
 
-      {/* 5. Metrics Summary */}
       <View style={styles.statsBar}>
         <View style={styles.statsMetrics}>
           <Text style={styles.statsNumber}>{totalGuestsCount}</Text>
@@ -520,7 +620,6 @@ export default function AgendaScreen() {
         <Text style={styles.newReservationBlockedText}>{newReservationBlockedReason}</Text>
       ) : null}
 
-      {/* 6. Main Content List */}
       {loading ? (
         <ScreenState
           loading
@@ -553,10 +652,8 @@ export default function AgendaScreen() {
         </View>
       )}
 
-      {/* Desktop keeps room for its floating action; mobile places the action in flow. */}
       {!isCompact ? <View style={styles.bottomListSpacer} /> : null}
 
-      {/* 7. Floating Action Button (FAB) */}
       {!isCompact ? (
         <Pressable
           onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
@@ -578,10 +675,6 @@ export default function AgendaScreen() {
     </AppShell>
   );
 }
-
-// ==========================================
-// SUBCOMPONENTS
-// ==========================================
 
 function MobileFilterRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -643,13 +736,10 @@ function ReservationRow({
   reservation: Reservation;
   isLast: boolean;
 }) {
-  // Real tables display: e.g. "M1 (4p) + M2 (4p)" or "Sin mesa asignada"
   const tableDisplay =
     reservation.mesas && reservation.mesas.length > 0
       ? reservation.mesas.map((m) => `M${m.id} (${m.capacidad}p)`).join(' + ')
-      : reservation.estado === 'cancelada'
-        ? 'Sin mesa asignada'
-        : 'Sin mesa asignada';
+      : 'Sin mesa asignada';
 
   const isCancelled = reservation.estado === 'cancelada';
   const isFinished = reservation.estado === 'finalizada';
@@ -667,7 +757,6 @@ function ReservationRow({
       accessibilityRole="button"
       accessibilityLabel={`Reserva de ${reservation.nombre}, ${reservation.personas} personas a las ${reservation.hora_local}`}
     >
-      {/* Time Column */}
       <View style={styles.rowTimeCol}>
         <Text style={[styles.rowTimeText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
           {reservation.hora_local}
@@ -682,7 +771,6 @@ function ReservationRow({
         />
       </View>
 
-      {/* Center Details */}
       <View style={styles.rowDetailsCol}>
         <View style={styles.rowTopRow}>
           <Text
@@ -703,7 +791,6 @@ function ReservationRow({
           </View>
         ) : null}
 
-        {/* Info badges line */}
         <View style={styles.rowMetaRow}>
           <View style={styles.metaItem}>
             <MaterialCommunityIcons name="account-group-outline" size={14} color={colors.inkSecondary} />
@@ -720,20 +807,15 @@ function ReservationRow({
               {reservation.ubicacion?.nombre || 'Sala'}
             </Text>
           </View>
-
         </View>
 
-        {/* Tables row: separada para que no se corte con varias mesas */}
         <View style={styles.metaItemFull}>
           <MaterialCommunityIcons name="silverware-fork-knife" size={14} color={colors.primary} />
-          <Text
-            style={[styles.metaTableText, (isCancelled || isFinished) && styles.rowTextCancelled]}
-          >
+          <Text style={[styles.metaTableText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
             {tableDisplay}
           </Text>
         </View>
 
-        {/* Secondary Info: Phone */}
         <View style={styles.rowPhoneRow}>
           <MaterialCommunityIcons name="phone-outline" size={13} color={colors.muted} />
           <Text style={[styles.rowPhoneText, (isCancelled || isFinished) && styles.rowTextCancelled]}>
@@ -742,7 +824,6 @@ function ReservationRow({
         </View>
       </View>
 
-      {/* Right chevron indicator */}
       <View style={styles.rowChevron}>
         <MaterialCommunityIcons name="chevron-right" size={22} color={colors.mutedLight} />
       </View>
@@ -750,16 +831,10 @@ function ReservationRow({
   );
 }
 
-// ==========================================
-// STYLES
-// ==========================================
-
 const styles = StyleSheet.create({
   pressed: {
     opacity: 0.75,
   },
-
-  // 1. Week Section
   weekSection: {
     marginBottom: spacing.sm,
     position: 'relative',
@@ -911,17 +986,30 @@ const styles = StyleSheet.create({
     padding: 0,
     margin: 0,
   },
-
-  // 2. Shifts
+  serviceFiltersRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+    position: 'relative',
+    zIndex: 40,
+  },
+  serviceFiltersRowCompact: {
+    flexDirection: 'column',
+    gap: spacing.xs + 2,
+  },
   shiftsContainer: {
+    flex: 1,
     flexDirection: 'row',
     backgroundColor: colors.surfaceSubtle,
     borderRadius: radius.md,
     padding: 4,
     borderWidth: 1,
     borderColor: colors.line,
-    marginBottom: spacing.md,
     minHeight: 44,
+  },
+  shiftsContainerCompact: {
+    width: '100%',
   },
   shiftTab: {
     flex: 1,
@@ -946,8 +1034,92 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontWeight: '700',
   },
-
-  // 3. Search Bar
+  timeFilterWrapper: {
+    width: 178,
+    position: 'relative',
+    zIndex: 60,
+  },
+  timeFilterWrapperCompact: {
+    width: '100%',
+  },
+  timeFilterButton: {
+    minHeight: 44,
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    ...shadows.sm,
+  },
+  timeFilterButtonActive: {
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primarySubtle,
+  },
+  timeFilterButtonDisabled: {
+    opacity: 0.55,
+  },
+  timeFilterButtonText: {
+    flex: 1,
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+  },
+  timeFilterButtonTextActive: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  timeFilterMenu: {
+    position: 'absolute',
+    top: 50,
+    right: 0,
+    width: 178,
+    maxHeight: 292,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    ...shadows.fab,
+  },
+  timeFilterMenuCompact: {
+    left: 0,
+    right: 0,
+    width: '100%',
+  },
+  timeFilterMenuScroll: {
+    maxHeight: 292,
+  },
+  timeFilterMenuContent: {
+    paddingVertical: 4,
+  },
+  timeFilterOption: {
+    minHeight: 42,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  timeFilterOptionSelected: {
+    backgroundColor: colors.primarySubtle,
+  },
+  timeFilterOptionText: {
+    fontFamily: typography.fontFamily,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  timeFilterOptionTextSelected: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
   searchContainer: {
     minHeight: 44,
     flexDirection: 'row',
@@ -973,8 +1145,6 @@ const styles = StyleSheet.create({
   searchClearBtn: {
     padding: spacing.xs,
   },
-
-  // 4. Filters Row (Status Left, Location Right)
   filtersRowContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1070,8 +1240,6 @@ const styles = StyleSheet.create({
   filterSegmentText: {
     fontSize: 11.5,
   },
-
-  // 5. Stats Metrics Bar
   statsBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1104,8 +1272,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     marginHorizontal: 4,
   },
-
-  // 6. Reservation List & Rows
   reservationList: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -1250,8 +1416,6 @@ const styles = StyleSheet.create({
   rowChevron: {
     paddingLeft: spacing.xs,
   },
-
-  // 7. FAB
   fab: {
     position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any,
     right: spacing.lg,
