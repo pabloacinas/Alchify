@@ -52,15 +52,15 @@ export default function ConsumptionScreen() {
 
   if (loading) {
     return (
-      <AppShell title="Consumo" subtitle="Uso y coste estimado del ciclo actual" backAction={() => router.back()}>
-        <ScreenState loading title="Calculando el consumo" message="Sumamos el uso de todos los restaurantes incluidos." />
+      <AppShell title="Consumo" backAction={() => router.back()}>
+        <ScreenState loading title="Calculando el consumo" message="Cargando el uso del ciclo actual." />
       </AppShell>
     );
   }
 
   if (!consumption || error) {
     return (
-      <AppShell title="Consumo" subtitle="Uso y coste estimado del ciclo actual" backAction={() => router.back()}>
+      <AppShell title="Consumo" backAction={() => router.back()}>
         <ScreenState
           icon="chart-donut"
           title="No pudimos calcular tu consumo"
@@ -73,7 +73,7 @@ export default function ConsumptionScreen() {
   }
 
   return (
-    <AppShell title="Consumo" subtitle="Uso y coste estimado del ciclo actual" backAction={() => router.back()}>
+    <AppShell title="Consumo" backAction={() => router.back()}>
       <View style={styles.page}>
         <View style={styles.estimate}>
           <View style={styles.estimateHeader}>
@@ -103,7 +103,7 @@ export default function ConsumptionScreen() {
 
         <CalloutBanner
           title="Estimación, no factura"
-          message="El importe cambia con el uso registrado. Esta vista es informativa y no limita los servicios al alcanzar un tope."
+          message="El importe puede variar hasta el cierre del ciclo."
           icon="receipt-text-outline"
         />
 
@@ -111,14 +111,12 @@ export default function ConsumptionScreen() {
           <View style={styles.sectionHeading}>
             <View>
               <Text style={styles.sectionTitle}>Uso del ciclo</Text>
-              <Text style={styles.sectionSubtitle}>
-                {consumption.shared_pool ? 'Consumo acumulado de todo el pool' : 'Consumo acumulado del restaurante'}
-              </Text>
+              {consumption.shared_pool ? <Text style={styles.sectionSubtitle}>Consumo compartido entre restaurantes</Text> : null}
             </View>
             {consumption.shared_pool ? (
               <View style={styles.poolBadge}>
                 <MaterialCommunityIcons name="account-group-outline" size={16} color={colors.primary} />
-                <Text style={styles.poolBadgeText}>Pool compartido</Text>
+                <Text style={styles.poolBadgeText}>Compartido</Text>
               </View>
             ) : null}
           </View>
@@ -139,7 +137,6 @@ export default function ConsumptionScreen() {
             <View style={styles.sectionHeading}>
               <View>
                 <Text style={styles.sectionTitle}>Detalle por restaurante</Text>
-                <Text style={styles.sectionSubtitle}>La suma de estas sedes forma el consumo anterior.</Text>
               </View>
             </View>
             <View style={styles.memberUsageList}>
