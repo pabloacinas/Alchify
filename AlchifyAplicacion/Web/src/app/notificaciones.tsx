@@ -56,7 +56,7 @@ export default function NotificationsScreen() {
 
   async function markAll() {
     await api.markAllRead();
-    setItems((current) => current.map((item) => ({ ...item, leida: true })));
+    setItems((current) => current.map((item) => ({ ...item, leida: true }))
   }
 
   async function activatePush() {
@@ -78,7 +78,7 @@ export default function NotificationsScreen() {
     try {
       await api.updatePushConfiguration(false);
       setPushEnabled(false);
-      setPushMessage('Avisos push pausados para este dispositivo.');
+      setPushMessage('Notificaciones pausadas en este dispositivo.');
     } catch (reason) {
       setPushMessage(reason instanceof Error ? reason.message : 'No se pudieron pausar las notificaciones.');
     } finally {
@@ -91,7 +91,6 @@ export default function NotificationsScreen() {
   return (
     <AppShell
       title="Avisos"
-      subtitle="Historial de cambios en las reservas"
       unread={unreadCount}
       headerRight={
         unreadCount > 0 ? (
@@ -107,7 +106,6 @@ export default function NotificationsScreen() {
         ) : null
       }
     >
-      {/* Push Notification Banner */}
       <SectionCard style={styles.pushCard}>
         <View style={styles.pushCardInner}>
           <View style={styles.pushIconWrap}>
@@ -123,8 +121,8 @@ export default function NotificationsScreen() {
             </Text>
             <Text style={styles.pushSubtitle}>
               {pushEnabled
-                ? 'Recibirás avisos inmediatos en este dispositivo con cada cambio gestionado por Alchify.'
-                : 'Recibe avisos aunque la app esté cerrada cuando haya nuevas reservas o cancelaciones.'}
+                ? 'Recibiendo avisos en este dispositivo.'
+                : 'Recibe avisos de nuevas reservas, cambios y cancelaciones.'}
             </Text>
           </View>
           <PrimaryButton
@@ -145,7 +143,6 @@ export default function NotificationsScreen() {
         />
       ) : null}
 
-      {/* Unread Counter Bar */}
       <View style={styles.listHeaderRow}>
         <View style={styles.unreadTag}>
           <Text style={styles.unreadTagText}>
@@ -154,12 +151,11 @@ export default function NotificationsScreen() {
         </View>
       </View>
 
-      {/* Main Notification Content */}
       {loading ? (
         <ScreenState
           loading
           title="Consultando avisos"
-          message="Buscando la actividad más reciente del asistente..."
+          message="Cargando los avisos más recientes."
         />
       ) : error ? (
         <ScreenState
@@ -172,7 +168,7 @@ export default function NotificationsScreen() {
       ) : items.length === 0 ? (
         <ScreenState
           title="Todo al día"
-          message="Las altas, modificaciones y cancelaciones de reservas aparecerán aquí."
+          message="Los cambios en las reservas aparecerán aquí."
           icon="check-circle-outline"
         />
       ) : (
@@ -191,10 +187,6 @@ export default function NotificationsScreen() {
   );
 }
 
-// ==========================================
-// NOTIFICATION ITEM ROW
-// ==========================================
-
 function NotificationItemRow({
   item,
   isLast,
@@ -207,42 +199,12 @@ function NotificationItemRow({
   const data = (item.datos || {}) as Record<string, any>;
 
   const config = {
-    alta: {
-      title: 'Nueva reserva',
-      icon: 'calendar-plus' as const,
-      color: colors.success,
-      bg: colors.successBg,
-    },
-    modificacion: {
-      title: 'Reserva modificada',
-      icon: 'calendar-edit' as const,
-      color: colors.primary,
-      bg: colors.primarySubtle,
-    },
-    cancelacion: {
-      title: 'Reserva cancelada',
-      icon: 'calendar-remove' as const,
-      color: colors.danger,
-      bg: colors.dangerBg,
-    },
-    solicitud: {
-      title: 'Nueva solicitud',
-      icon: 'clipboard-clock-outline' as const,
-      color: colors.warning,
-      bg: colors.warningBg,
-    },
-    aceptacion: {
-      title: 'Solicitud aceptada',
-      icon: 'check-circle-outline' as const,
-      color: colors.success,
-      bg: colors.successBg,
-    },
-    rechazo: {
-      title: 'Solicitud rechazada',
-      icon: 'close-circle-outline' as const,
-      color: colors.danger,
-      bg: colors.dangerBg,
-    },
+    alta: { title: 'Nueva reserva', icon: 'calendar-plus' as const, color: colors.success, bg: colors.successBg },
+    modificacion: { title: 'Reserva modificada', icon: 'calendar-edit' as const, color: colors.primary, bg: colors.primarySubtle },
+    cancelacion: { title: 'Reserva cancelada', icon: 'calendar-remove' as const, color: colors.danger, bg: colors.dangerBg },
+    solicitud: { title: 'Nueva solicitud', icon: 'clipboard-clock-outline' as const, color: colors.warning, bg: colors.warningBg },
+    aceptacion: { title: 'Solicitud aceptada', icon: 'check-circle-outline' as const, color: colors.success, bg: colors.successBg },
+    rechazo: { title: 'Solicitud rechazada', icon: 'close-circle-outline' as const, color: colors.danger, bg: colors.dangerBg },
   }[item.tipo] || {
     title: 'Actualización',
     icon: 'bell-outline' as const,
@@ -253,7 +215,6 @@ function NotificationItemRow({
   const tablesDisplay = Array.isArray(data.mesa_ids) && data.mesa_ids.length > 0
     ? data.mesa_ids.map((id: number) => `M${id}`).join(' + ')
     : 'Asignación automática';
-  const originLabel = item.origen === 'aplicacion' ? 'Aplicación' : 'Alchify';
 
   return (
     <Pressable
@@ -267,12 +228,10 @@ function NotificationItemRow({
       accessibilityRole="button"
       accessibilityLabel={`${config.title} para ${data.nombre || 'cliente'}, ${timeAgo(item.creada_en)}`}
     >
-      {/* Icon Badge */}
       <View style={[styles.notifIconCircle, { backgroundColor: config.bg }]}>
         <MaterialCommunityIcons name={config.icon} size={20} color={config.color} />
       </View>
 
-      {/* Main Body */}
       <View style={styles.notifBody}>
         <View style={styles.notifHead}>
           <Text style={[styles.notifTitle, !item.leida && styles.notifTitleUnread]}>
@@ -285,11 +244,9 @@ function NotificationItemRow({
           {String(data.nombre || 'Reserva')}
         </Text>
 
-        <Text style={styles.notifOrigin}>{originLabel}</Text>
-
         <View style={styles.notifMetaRow}>
           <Text style={styles.notifMetaText}>
-            {String(data.personas || '2')} pax · {String(data.fecha || '')} {String(data.hora || '')}
+            {String(data.personas || '2')} comensales · {String(data.fecha || '')} {String(data.hora || '')}
           </Text>
           <Text style={styles.notifMetaDot}>·</Text>
           <Text style={styles.notifMetaTables}>{tablesDisplay}</Text>
@@ -300,7 +257,6 @@ function NotificationItemRow({
         ) : null}
       </View>
 
-      {/* Unread indicator dot */}
       {!item.leida ? (
         <View style={styles.unreadDot} accessibilityLabel="No leído" />
       ) : (
@@ -310,189 +266,36 @@ function NotificationItemRow({
   );
 }
 
-// ==========================================
-// STYLES
-// ==========================================
-
 const styles = StyleSheet.create({
-  pressed: {
-    opacity: 0.75,
-  },
-
-  // Mark all button
-  markAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  markAllBtnText: {
-    fontFamily: typography.fontFamily,
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-
-  // Push Card
-  pushCard: {
-    marginBottom: spacing.md,
-  },
-  pushCardInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    flexWrap: 'wrap',
-  },
-  pushIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.sm,
-    backgroundColor: colors.primarySubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pushTextWrap: {
-    flex: 1,
-    minWidth: 200,
-    gap: 2,
-  },
-  pushTitle: {
-    fontFamily: typography.fontFamily,
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  pushSubtitle: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    color: colors.muted,
-    lineHeight: 18,
-  },
-
-  // Unread Header Tag
-  listHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-    marginBottom: spacing.xs,
-  },
-  unreadTag: {
-    paddingHorizontal: spacing.xs,
-  },
-  unreadTagText: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.inkSecondary,
-  },
-
-  // Notifications List & Rows
-  notificationsList: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    overflow: 'hidden',
-    ...shadows.sm,
-  },
-  notifRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.lineSubtle,
-    backgroundColor: colors.surface,
-    gap: spacing.md,
-  },
-  notifRowUnread: {
-    backgroundColor: '#FCFAF5',
-  },
-  notifRowLast: {
-    borderBottomWidth: 0,
-  },
-  notifRowPressed: {
-    backgroundColor: colors.surfaceHighlight,
-  },
-  notifIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notifBody: {
-    flex: 1,
-    gap: 2,
-  },
-  notifHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  notifTitle: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  notifTitleUnread: {
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  notifTime: {
-    fontFamily: typography.fontFamily,
-    fontSize: 12,
-    color: colors.muted,
-  },
-  notifGuestName: {
-    fontFamily: typography.fontFamily,
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  notifOrigin: {
-    fontFamily: typography.fontFamily,
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.muted,
-  },
-  notifMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexWrap: 'wrap',
-  },
-  notifMetaText: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    color: colors.inkSecondary,
-  },
-  notifMetaTables: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.primary,
-  },
-  notifMetaDot: {
-    color: colors.mutedLight,
-    fontSize: 11,
-  },
-  notifPhone: {
-    fontFamily: typography.fontFamily,
-    fontSize: 12,
-    color: colors.muted,
-    fontVariant: ['tabular-nums'],
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.primary,
-  },
+  pressed: { opacity: 0.75 },
+  markAllBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line },
+  markAllBtnText: { fontFamily: typography.fontFamily, fontSize: 12, fontWeight: '700', color: colors.primary },
+  pushCard: { marginBottom: spacing.md },
+  pushCardInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
+  pushIconWrap: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.primarySubtle, alignItems: 'center', justifyContent: 'center' },
+  pushTextWrap: { flex: 1, minWidth: 200, gap: 2 },
+  pushTitle: { fontFamily: typography.fontFamily, fontSize: 15, fontWeight: '700', color: colors.ink },
+  pushSubtitle: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.muted, lineHeight: 18 },
+  listHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs, marginBottom: spacing.xs },
+  unreadTag: { paddingHorizontal: spacing.xs },
+  unreadTagText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '700', color: colors.inkSecondary },
+  notificationsList: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', ...shadows.sm },
+  notifRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle, backgroundColor: colors.surface, gap: spacing.md },
+  notifRowUnread: { backgroundColor: '#FCFAF5' },
+  notifRowLast: { borderBottomWidth: 0 },
+  notifRowPressed: { backgroundColor: colors.surfaceHighlight },
+  notifIconCircle: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  notifBody: { flex: 1, gap: 2 },
+  notifHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  notifTitle: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary },
+  notifTitleUnread: { fontWeight: '800', color: colors.ink },
+  notifTime: { fontFamily: typography.fontFamily, fontSize: 12, color: colors.muted },
+  notifGuestName: { fontFamily: typography.fontFamily, fontSize: 15, fontWeight: '700', color: colors.ink },
+  notifOrigin: { fontFamily: typography.fontFamily, fontSize: 11, fontWeight: '700', color: colors.muted },
+  notifMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
+  notifMetaText: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.inkSecondary },
+  notifMetaTables: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.primary },
+  notifMetaDot: { color: colors.mutedLight, fontSize: 11 },
+  notifPhone: { fontFamily: typography.fontFamily, fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
 });
