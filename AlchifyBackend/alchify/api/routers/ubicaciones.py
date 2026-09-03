@@ -25,6 +25,7 @@ def obtener_horario(_context: UserContext = Depends(get_user_context)) -> dict:
     config = get_restaurant_config()
     return {
         "timezone": config.timezone,
+        "reservation_duration_minutes": config.reservation_duration_minutes,
         "periods": [
             {"weekday": item.weekday, "period_type": item.period_type, "start_time": item.start_time.strftime("%H:%M"), "end_time": item.end_time.strftime("%H:%M")}
             for item in config.schedule_periods
