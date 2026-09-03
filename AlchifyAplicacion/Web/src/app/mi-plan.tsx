@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
-import { CalloutBanner, ScreenState } from '@/components/ui';
+import { ScreenState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { billingCadence, formatBillingDate, formatCurrency, formatQuantity } from '@/lib/billing-format';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
@@ -47,15 +47,15 @@ export default function MyPlanScreen() {
 
   if (loading) {
     return (
-      <AppShell title="Mi Plan" subtitle="Tu suscripción, de un vistazo" backAction={() => router.back()}>
-        <ScreenState loading title="Consultando tu plan" message="Estamos recuperando la configuración actual." />
+      <AppShell title="Mi Plan" backAction={() => router.back()}>
+        <ScreenState loading title="Consultando tu plan" message="Cargando la información del plan." />
       </AppShell>
     );
   }
 
   if (!plan || error) {
     return (
-      <AppShell title="Mi Plan" subtitle="Tu suscripción, de un vistazo" backAction={() => router.back()}>
+      <AppShell title="Mi Plan" backAction={() => router.back()}>
         <ScreenState
           icon="wallet-membership"
           title="No pudimos mostrar tu plan"
@@ -70,7 +70,7 @@ export default function MyPlanScreen() {
   const { subscription, plan: detail } = plan;
 
   return (
-    <AppShell title="Mi Plan" subtitle="Tu suscripción, de un vistazo" backAction={() => router.back()}>
+    <AppShell title="Mi Plan" backAction={() => router.back()}>
       <View style={styles.page}>
         <View style={styles.planHeader}>
           <View style={styles.planHeaderMain}>
@@ -93,16 +93,9 @@ export default function MyPlanScreen() {
           <BillingFact icon="calendar-check-outline" label="Próximo ciclo" value={formatBillingDate(subscription.next_charge_on)} />
         </View>
 
-        <CalloutBanner
-          title="Información de referencia"
-          message="El plan y sus extras muestran tu acuerdo actual, pero no activan ni bloquean funciones de la aplicación."
-          icon="information-outline"
-        />
-
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>Lo que incluye</Text>
-            <Text style={styles.sectionSubtitle}>{detail.components.length} servicios y extras configurados</Text>
+            <Text style={styles.sectionTitle}>Incluido en el plan</Text>
           </View>
           <View>
             {detail.components.map((component, index) => (
@@ -118,12 +111,7 @@ export default function MyPlanScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>{subscription.shared_pool ? 'Pool compartido' : 'Restaurante incluido'}</Text>
-            <Text style={styles.sectionSubtitle}>
-              {subscription.shared_pool
-                ? 'Todos los restaurantes consumen de los mismos límites.'
-                : 'El consumo de este plan pertenece a un único restaurante.'}
-            </Text>
+            <Text style={styles.sectionTitle}>{subscription.shared_pool ? 'Restaurantes incluidos' : 'Restaurante incluido'}</Text>
           </View>
           <View style={styles.memberList}>
             {subscription.members.map((member) => (
@@ -181,7 +169,7 @@ function PlanComponentRow({
       <View style={styles.componentMain}>
         <View style={styles.componentTitleRow}>
           <Text style={styles.componentName}>{component.name}</Text>
-          {component.is_addon ? <Text style={styles.addonBadge}>ADD-ON</Text> : null}
+          {component.is_addon ? <Text style={styles.addonBadge}>EXTRA</Text> : null}
         </View>
         <Text style={styles.componentAllowance}>{allowance}</Text>
         {component.description ? <Text style={styles.componentDescription}>{component.description}</Text> : null}
