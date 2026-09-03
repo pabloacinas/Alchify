@@ -56,7 +56,7 @@ export default function NotificationsScreen() {
 
   async function markAll() {
     await api.markAllRead();
-    setItems((current) => current.map((item) => ({ ...item, leida: true }))
+    setItems((current) => current.map((item) => ({ ...item, leida: true })));
   }
 
   async function activatePush() {
