@@ -56,7 +56,7 @@ export default function AccountScreen() {
   async function pickImage() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: false, // We use our custom cropper
+      allowsEditing: false,
       quality: 1,
     });
 
@@ -89,13 +89,12 @@ export default function AccountScreen() {
   }
 
   return (
-    <AppShell title="Cuenta" subtitle="Restaurante y seguridad de acceso">
+    <AppShell title="Cuenta">
       <View style={styles.layout}>
-        {/* 1. Restaurant Profile Card */}
         <SectionCard>
           <View style={styles.profileRow}>
-            <Pressable 
-              onPress={pickImage} 
+            <Pressable
+              onPress={pickImage}
               style={({ pressed }) => [styles.avatarWrap, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel="Cambiar foto de perfil"
@@ -119,14 +118,14 @@ export default function AccountScreen() {
         </SectionCard>
 
         {user?.service_mode === 'basic' ? (
-          <SectionCard title="Avisos de solicitudes" subtitle="Recibe nuevas peticiones aunque la aplicación esté cerrada">
+          <SectionCard title="Avisos de solicitudes">
             <View style={styles.pushRow}>
               <View style={styles.pushIcon}>
                 <MaterialCommunityIcons name={pushEnabled ? 'bell-check' : 'bell-outline'} size={24} color={colors.primary} />
               </View>
               <View style={styles.pushCopy}>
                 <Text style={styles.sessionTitle}>{pushEnabled ? 'Notificaciones activas' : 'Notificaciones pausadas'}</Text>
-                <Text style={styles.sessionSubtitle}>La bandeja de Solicitudes seguirá guardando todas las peticiones aunque falle un aviso.</Text>
+                <Text style={styles.sessionSubtitle}>Las solicitudes seguirán disponibles en la bandeja.</Text>
               </View>
               <PrimaryButton
                 label={pushEnabled ? 'Pausar' : 'Activar'}
@@ -140,28 +139,26 @@ export default function AccountScreen() {
           </SectionCard>
         ) : null}
 
-        <SectionCard title="Plan y consumo" subtitle="Información orientativa de tu suscripción">
+        <SectionCard title="Plan y consumo">
           <View style={styles.accountLinks}>
             <AccountLink
               icon="wallet-membership"
               title="Mi Plan"
-              subtitle="Qué incluye, periodicidad y restaurantes asociados"
+              subtitle="Plan, servicios y restaurantes incluidos"
               onPress={() => router.push('/mi-plan' as any)}
             />
             <View style={styles.accountLinkDivider} />
             <AccountLink
               icon="chart-donut"
               title="Consumo"
-              subtitle="Uso del ciclo y estimación de fijo más variable"
+              subtitle="Uso y estimación del ciclo actual"
               onPress={() => router.push('/consumo' as any)}
             />
           </View>
         </SectionCard>
 
-        {/* 2. Security / Change Password (Collapsible) */}
         <SectionCard
           title="Seguridad"
-          subtitle="Contraseña de acceso compartido"
           action={
             <Pressable
               onPress={() => setShowPasswordForm(!showPasswordForm)}
@@ -185,7 +182,7 @@ export default function AccountScreen() {
               <CalloutBanner
                 tone="warning"
                 title="Aviso de seguridad"
-                message="Al actualizar la contraseña se cerrarán las sesiones de todos los dispositivos del equipo."
+                message="Al cambiar la contraseña se cerrarán las sesiones del equipo."
                 icon="shield-alert-outline"
               />
 
@@ -228,20 +225,14 @@ export default function AccountScreen() {
               />
             </View>
           ) : (
-            <Text style={styles.securitySummaryText}>
-              Gestiona la clave de acceso de sala. Recuerda cambiarla si hay rotación de personal.
-            </Text>
+            <Text style={styles.securitySummaryText}>Contraseña de acceso a la aplicación.</Text>
           )}
         </SectionCard>
 
-        {/* 3. Session / Logout Card */}
         <SectionCard title="Sesión">
           <View style={styles.sessionRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.sessionTitle}>Cerrar sesión</Text>
-              <Text style={styles.sessionSubtitle}>
-                Cierra la sesión al terminar el turno de sala.
-              </Text>
             </View>
             <PrimaryButton
               label="Cerrar sesión"
@@ -254,7 +245,6 @@ export default function AccountScreen() {
         </SectionCard>
       </View>
 
-      {/* Avatar Cropper Modal */}
       {cropImageUri ? (
         <AvatarCropperModal
           visible={!!cropImageUri}
@@ -302,187 +292,33 @@ function AccountLink({
   );
 }
 
-// ==========================================
-// STYLES
-// ==========================================
-
 const styles = StyleSheet.create({
-  pressed: {
-    opacity: 0.75,
-  },
-  layout: {
-    gap: spacing.md,
-    maxWidth: 880,
-  },
-  pushRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  pushIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pushCopy: {
-    flex: 1,
-    minWidth: 220,
-    gap: spacing.xs,
-  },
-  accountLinks: {
-    marginHorizontal: -spacing.lg,
-    marginVertical: -spacing.sm,
-  },
-  accountLink: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  accountLinkPressed: {
-    backgroundColor: colors.surfaceSubtle,
-  },
-  accountLinkIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accountLinkCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  accountLinkTitle: {
-    fontFamily: typography.fontFamily,
-    fontSize: 15,
-    lineHeight: 21,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  accountLinkSubtitle: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.muted,
-  },
-  accountLinkDivider: {
-    height: 1,
-    backgroundColor: colors.lineSubtle,
-    marginLeft: spacing.lg + 44 + spacing.md,
-  },
-
-  // 1. Profile Row
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    paddingVertical: spacing.xs,
-  },
-  avatarWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.sm,
-  },
-  avatarInitial: {
-    fontFamily: typography.brandFontFamily,
-    fontSize: 26,
-    fontWeight: '900',
-    color: colors.white,
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 28,
-  },
-  avatarEditOverlay: {
-    position: 'absolute',
-    bottom: -4,
-    right: -4,
-    backgroundColor: colors.ink,
-    borderRadius: 12,
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  profileInfo: {
-    flex: 1,
-    gap: 3,
-  },
-  restaurantName: {
-    fontFamily: typography.fontFamily,
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  profileUsername: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    color: colors.muted,
-  },
-
-  // 2. Security Section
-  toggleFormBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.surfaceSubtle,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  toggleFormText: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  passwordForm: {
-    gap: spacing.md,
-    paddingTop: spacing.xs,
-  },
-  securitySummaryText: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.muted,
-  },
-
-  // 3. Session Section
-  sessionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.lg,
-    flexWrap: 'wrap',
-  },
-  sessionTitle: {
-    fontFamily: typography.fontFamily,
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  sessionSubtitle: {
-    fontFamily: typography.fontFamily,
-    fontSize: 13,
-    color: colors.muted,
-    marginTop: 2,
-    lineHeight: 18,
-  },
+  pressed: { opacity: 0.75 },
+  layout: { gap: spacing.md, maxWidth: 880 },
+  pushRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
+  pushIcon: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.primarySubtle, alignItems: 'center', justifyContent: 'center' },
+  pushCopy: { flex: 1, minWidth: 220, gap: spacing.xs },
+  accountLinks: { marginHorizontal: -spacing.lg, marginVertical: -spacing.sm },
+  accountLink: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  accountLinkPressed: { backgroundColor: colors.surfaceSubtle },
+  accountLinkIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.primarySubtle, alignItems: 'center', justifyContent: 'center' },
+  accountLinkCopy: { flex: 1, gap: 2 },
+  accountLinkTitle: { fontFamily: typography.fontFamily, fontSize: 15, lineHeight: 21, fontWeight: '800', color: colors.ink },
+  accountLinkSubtitle: { fontFamily: typography.fontFamily, fontSize: 13, lineHeight: 18, color: colors.muted },
+  accountLinkDivider: { height: 1, backgroundColor: colors.lineSubtle, marginLeft: spacing.lg + 44 + spacing.md },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xs },
+  avatarWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadows.sm },
+  avatarInitial: { fontFamily: typography.brandFontFamily, fontSize: 26, fontWeight: '900', color: colors.white },
+  avatarImage: { width: '100%', height: '100%', borderRadius: 28 },
+  avatarEditOverlay: { position: 'absolute', bottom: -4, right: -4, backgroundColor: colors.ink, borderRadius: 12, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surface },
+  profileInfo: { flex: 1, gap: 3 },
+  restaurantName: { fontFamily: typography.fontFamily, fontSize: 18, fontWeight: '800', color: colors.ink },
+  profileUsername: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.muted },
+  toggleFormBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: colors.surfaceSubtle, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line },
+  toggleFormText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '700', color: colors.primary },
+  passwordForm: { gap: spacing.md, paddingTop: spacing.xs },
+  securitySummaryText: { fontFamily: typography.fontFamily, fontSize: 13, lineHeight: 19, color: colors.muted },
+  sessionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.lg, flexWrap: 'wrap' },
+  sessionTitle: { fontFamily: typography.fontFamily, fontSize: 14, fontWeight: '700', color: colors.ink },
+  sessionSubtitle: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
 });
