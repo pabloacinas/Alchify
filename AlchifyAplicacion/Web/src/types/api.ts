@@ -99,6 +99,7 @@ export type ApiErrorBody = { code: string; message: string; details?: unknown };
 
 export type RestaurantSchedule = {
   timezone: string;
+  reservation_duration_minutes: number;
   periods: { weekday: number; period_type: 'opening' | 'kitchen'; start_time: string; end_time: string }[];
   exceptions: { service_date: string; period_type: 'opening' | 'kitchen'; closed: boolean; start_time: string | null; end_time: string | null }[];
 };
