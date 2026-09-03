@@ -785,9 +785,6 @@ export default function ReservationScreen() {
                     color={input.modo_asignacion === 'automatica' ? colors.primary : colors.inkSecondary}
                   />
                   <Text style={styles.assignmentTitle}>Asignación automática</Text>
-                  <View style={styles.recommendedBadge}>
-                    <Text style={styles.recommendedBadgeText}>Recomendado</Text>
-                  </View>
                 </View>
                 <Text style={styles.assignmentDesc}>
                   Alchify asignará las mesas disponibles.
@@ -1239,18 +1236,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.ink,
     flex: 1,
-  },
-  recommendedBadge: {
-    backgroundColor: colors.primarySubtle,
-    paddingHorizontal: spacing.xs + 4,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-  },
-  recommendedBadgeText: {
-    fontFamily: typography.fontFamily,
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.primary,
   },
   assignmentDesc: {
     fontFamily: typography.fontFamily,
