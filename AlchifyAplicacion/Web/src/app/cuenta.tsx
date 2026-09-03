@@ -157,9 +157,12 @@ export default function AccountScreen() {
           </View>
         </SectionCard>
 
-        <SectionCard
-          title="Seguridad"
-          action={
+        <View style={styles.accessGroup}>
+          <View style={styles.accessRow}>
+            <View style={styles.accessLabel}>
+              <MaterialCommunityIcons name="shield-lock-outline" size={20} color={colors.primary} />
+              <Text style={styles.accessTitle}>Seguridad</Text>
+            </View>
             <Pressable
               onPress={() => setShowPasswordForm(!showPasswordForm)}
               style={({ pressed }) => [styles.toggleFormBtn, pressed && styles.pressed]}
@@ -175,8 +178,7 @@ export default function AccountScreen() {
                 color={colors.primary}
               />
             </Pressable>
-          }
-        >
+          </View>
           {showPasswordForm ? (
             <View style={styles.passwordForm}>
               <CalloutBanner
@@ -224,15 +226,13 @@ export default function AccountScreen() {
                 style={{ marginTop: spacing.xs }}
               />
             </View>
-          ) : (
-            <Text style={styles.securitySummaryText}>Contraseña de acceso a la aplicación.</Text>
-          )}
-        </SectionCard>
+          ) : null}
 
-        <SectionCard title="Sesión">
-          <View style={styles.sessionRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.sessionTitle}>Cerrar sesión</Text>
+          <View style={styles.accessDivider} />
+          <View style={styles.accessRow}>
+            <View style={styles.accessLabel}>
+              <MaterialCommunityIcons name="logout" size={20} color={colors.inkSecondary} />
+              <Text style={styles.accessTitle}>Sesión</Text>
             </View>
             <PrimaryButton
               label="Cerrar sesión"
@@ -242,7 +242,7 @@ export default function AccountScreen() {
               size="md"
             />
           </View>
-        </SectionCard>
+        </View>
       </View>
 
       {cropImageUri ? (
@@ -316,9 +316,12 @@ const styles = StyleSheet.create({
   profileUsername: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.muted },
   toggleFormBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: colors.surfaceSubtle, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line },
   toggleFormText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '700', color: colors.primary },
-  passwordForm: { gap: spacing.md, paddingTop: spacing.xs },
-  securitySummaryText: { fontFamily: typography.fontFamily, fontSize: 13, lineHeight: 19, color: colors.muted },
-  sessionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.lg, flexWrap: 'wrap' },
+  passwordForm: { gap: spacing.md, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.lineSubtle },
+  accessGroup: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, overflow: 'hidden' },
+  accessRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  accessLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  accessTitle: { fontFamily: typography.fontFamily, fontSize: 16, fontWeight: '800', color: colors.ink },
+  accessDivider: { height: 1, backgroundColor: colors.lineSubtle, marginLeft: spacing.lg },
   sessionTitle: { fontFamily: typography.fontFamily, fontSize: 14, fontWeight: '700', color: colors.ink },
   sessionSubtitle: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
 });

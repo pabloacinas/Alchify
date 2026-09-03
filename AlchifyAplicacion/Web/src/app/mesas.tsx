@@ -36,7 +36,9 @@ export default function TablesScreen() {
   const [{ date, time }, setMoment] = useState({ date: localIsoDate(), time: '' });
   const timeSlots = useMemo(() => scheduleSlots(schedule, date), [date, schedule]);
   const [locations, setLocations] = useState<Location[]>([]);
-  const [locationId, setLocationId] = useState('1');
+  // Esperamos la lista real de ubicaciones. Usar un id provisional provocaba
+  // una consulta inválida al abrir la pantalla en restaurantes sin la zona "1".
+  const [locationId, setLocationId] = useState('');
   const [tables, setTables] = useState<TableAvailability[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +67,7 @@ export default function TablesScreen() {
         if (!active) return;
         setLocations(result);
         setLocationId((current) => (
-          result.length && !result.some((location) => location.id === current) ? result[0].id : current
+          result.some((location) => location.id === current) ? current : (result[0]?.id || '')
         ));
       })
       .catch((reason) => {
@@ -75,7 +77,7 @@ export default function TablesScreen() {
   }, []);
 
   const loadAvailability = useCallback(async () => {
-    if (!locationId || !date || !time) return;
+    if (!locationId || !date || !time || !locations.some((location) => location.id === locationId)) return;
     setLoading(true);
     setError('');
     try {
@@ -89,7 +91,7 @@ export default function TablesScreen() {
     } finally {
       setLoading(false);
     }
-  }, [date, locationId, time]);
+  }, [date, locationId, locations, time]);
 
   useEffect(() => {
     const timer = setTimeout(() => loadAvailability(), 100);
