@@ -394,7 +394,7 @@ export default function ReservationScreen() {
     return (
       <AppShell
         title={reservation.nombre}
-        subtitle={`${friendlyDate(reservation.fecha_local)} · Horario: ${timeRangeDisplay}`}
+        subtitle={`${friendlyDate(reservation.fecha_local)} · ${timeRangeDisplay}`}
         backAction={() => router.navigate('/agenda')}
         headerRight={<StatusBadge status={reservation.estado} />}
       >
@@ -421,6 +421,16 @@ export default function ReservationScreen() {
         {/* Ficha Card */}
         <SectionCard title="Datos de la reserva">
           <View style={styles.fichaGrid}>
+            <View style={styles.fichaItem}>
+              <View style={styles.fichaIconWrap}>
+                <MaterialCommunityIcons name="calendar-month-outline" size={19} color={colors.primary} />
+              </View>
+              <View style={styles.fichaTextWrap}>
+                <Text style={styles.fichaLabel}>Fecha</Text>
+                <Text style={styles.fichaValue}>{friendlyDate(reservation.fecha_local)}</Text>
+              </View>
+            </View>
+
             {/* Horario inicio y fin desde la API */}
             <View style={styles.fichaItem}>
               <View style={styles.fichaIconWrap}>
@@ -481,13 +491,25 @@ export default function ReservationScreen() {
             {/* Teléfono de contacto */}
             <View style={styles.fichaItem}>
               <View style={styles.fichaIconWrap}>
-                <MaterialCommunityIcons name="phone-outline" size={20} color={colors.primary} />
+                <MaterialCommunityIcons name="phone-outline" size={19} color={colors.primary} />
               </View>
               <View style={styles.fichaTextWrap}>
-                <Text style={styles.fichaLabel}>Teléfono de contacto</Text>
+                <Text style={styles.fichaLabel}>Teléfono</Text>
                 <Text style={styles.fichaPhone}>{formatPhone(reservation.telefono)}</Text>
               </View>
             </View>
+
+            {reservation.observaciones ? (
+              <View style={[styles.fichaItem, styles.fichaItemWide]}>
+                <View style={styles.fichaIconWrap}>
+                  <MaterialCommunityIcons name="text-box-outline" size={19} color={colors.primary} />
+                </View>
+                <View style={styles.fichaTextWrap}>
+                  <Text style={styles.fichaLabel}>Observaciones</Text>
+                  <Text style={styles.fichaValue}>{reservation.observaciones}</Text>
+                </View>
+              </View>
+            ) : null}
           </View>
         </SectionCard>
 
@@ -495,10 +517,10 @@ export default function ReservationScreen() {
         {reservation.estado === 'confirmada' ? (
           <View style={styles.actionsBar}>
             <PrimaryButton
-              label={isCompact ? 'Editar' : 'Editar reserva'}
+              label="Editar"
               icon="pencil-outline"
+              tone="quiet"
               onPress={() => setIsEditing(true)}
-              style={{ flex: 1 }}
             />
             <PrimaryButton
               label="Finalizar ahora"
@@ -526,7 +548,7 @@ export default function ReservationScreen() {
   return (
     <AppShell
       title={id ? 'Editar reserva' : 'Nueva reserva'}
-      subtitle={id ? `Modificando reserva de ${input.nombre || 'cliente'}` : 'Alta rápida de mesa en sala'}
+      subtitle={id ? input.nombre || 'Actualiza los datos de la reserva' : 'Completa los datos de la reserva'}
       backAction={() => {
         if (id) {
           setIsEditing(false);
@@ -584,7 +606,7 @@ export default function ReservationScreen() {
 
         {/* Columna 2: Fecha, Hora y Mesas */}
         <View style={styles.formCol}>
-          <SectionCard title="Fecha y Hora">
+          <SectionCard title="Fecha y hora">
             {/* Labels */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={styles.fieldLabel}>Fecha de la reserva</Text>
@@ -741,7 +763,7 @@ export default function ReservationScreen() {
             ))}
           </SectionCard>
 
-          <SectionCard title="Asignación de Mesa">
+          <SectionCard title="Asignación de mesas">
             <View style={styles.assignmentModes}>
               {/* Option 1: Automática (Recomendada) */}
               <Pressable
@@ -768,7 +790,7 @@ export default function ReservationScreen() {
                   </View>
                 </View>
                 <Text style={styles.assignmentDesc}>
-                  Alchify elegirá la combinación óptima de mesas según disponibilidad y comensales.
+                  Alchify asignará las mesas disponibles.
                 </Text>
               </Pressable>
 
@@ -791,7 +813,7 @@ export default function ReservationScreen() {
                   <Text style={styles.assignmentTitle}>Elegir manualmente</Text>
                 </View>
                 <Text style={styles.assignmentDesc}>
-                  Selecciona mesas específicas para la reserva en sala.
+                  Selecciona las mesas de esta reserva.
                 </Text>
               </Pressable>
 
@@ -861,7 +883,7 @@ export default function ReservationScreen() {
               <View style={{ flex: 1, paddingRight: spacing.md }}>
                 <Text style={styles.switchTitle}>Enviar confirmación al cliente</Text>
                 <Text style={styles.switchSubtitle}>
-                  El cliente recibirá los datos de su reserva por el canal configurado.
+                  Envía al cliente los datos de la reserva.
                 </Text>
               </View>
               <Switch
@@ -875,26 +897,26 @@ export default function ReservationScreen() {
         </View>
       </View>
 
-      {/* Sticky Bottom Actions Bar */}
       <View style={styles.footerActionWrap}>
+        {id ? (
+          <PrimaryButton
+            label="Descartar"
+            tone="quiet"
+            size="md"
+            onPress={() => setIsEditing(false)}
+            disabled={saving}
+            style={styles.discardBtn}
+          />
+        ) : null}
         <PrimaryButton
-          label={saving ? 'Guardando reserva…' : id ? 'Guardar cambios' : 'Guardar reserva'}
+          label={saving ? 'Guardando…' : id ? 'Guardar cambios' : 'Guardar reserva'}
           icon="check"
-          size="lg"
+          size="md"
           onPress={() => persist()}
           disabled={saving || !input.nombre.trim() || !input.telefono.trim()}
           loading={saving}
           style={styles.saveMainBtn}
         />
-        {id ? (
-          <PrimaryButton
-            label="Descartar cambios"
-            tone="quiet"
-            size="lg"
-            onPress={() => setIsEditing(false)}
-            disabled={saving}
-          />
-        ) : null}
       </View>
     </AppShell>
   );
@@ -918,17 +940,31 @@ const styles = StyleSheet.create({
 
   // 1. Ficha Read-Only View
   fichaGrid: {
-    gap: spacing.md,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   fichaItem: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 260,
+    minWidth: 240,
+    minHeight: 74,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    paddingVertical: spacing.xs,
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm + 2,
+    borderWidth: 1,
+    borderColor: colors.lineSubtle,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSubtle,
+  },
+  fichaItemWide: {
+    flexBasis: '100%',
   },
   fichaIconWrap: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: radius.sm,
     backgroundColor: colors.primarySubtle,
     alignItems: 'center',
@@ -947,44 +983,45 @@ const styles = StyleSheet.create({
   },
   fichaValue: {
     fontFamily: typography.fontFamily,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.ink,
     flexWrap: 'wrap',
   },
   fichaCode: {
     fontFamily: typography.fontFamily,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     color: colors.primary,
   },
   fichaPhone: {
     fontFamily: typography.fontFamily,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
   actionsBar: {
     flexDirection: 'row',
+    justifyContent: 'flex-end',
     gap: spacing.sm,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     flexWrap: 'wrap',
   },
 
   // 2. Fast Editing Form
   formLayout: {
     flexDirection: 'row',
-    gap: spacing.lg,
+    gap: spacing.md,
     flexWrap: 'wrap',
-    marginBottom: spacing.xxl,
+    marginBottom: spacing.md,
   },
   formCol: {
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 380,
     minWidth: 300,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
 
   // Quick Date Presets
@@ -1171,15 +1208,21 @@ const styles = StyleSheet.create({
 
   // Assignment Modes
   assignmentModes: {
-    gap: spacing.sm,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   assignmentCard: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 240,
+    minWidth: 220,
     backgroundColor: colors.surfaceSubtle,
     borderWidth: 1.5,
     borderColor: colors.line,
     borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.xs,
+    padding: spacing.sm + 2,
+    gap: 3,
   },
   assignmentCardActive: {
     borderColor: colors.primary,
@@ -1211,15 +1254,15 @@ const styles = StyleSheet.create({
   },
   assignmentDesc: {
     fontFamily: typography.fontFamily,
-    fontSize: 13,
+    fontSize: 12,
     color: colors.muted,
-    lineHeight: 18,
+    lineHeight: 16,
   },
 
   // Manual Tables
   manualTableGrid: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.line,
     gap: spacing.sm,
@@ -1336,10 +1379,17 @@ const styles = StyleSheet.create({
 
   // Footer Action
   footerActionWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: spacing.sm,
-    marginTop: spacing.lg,
+    flexWrap: 'wrap',
+    marginTop: spacing.sm,
+  },
+  discardBtn: {
+    minWidth: 132,
   },
   saveMainBtn: {
-    width: '100%',
+    minWidth: 190,
   },
 });
