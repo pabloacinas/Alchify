@@ -10,12 +10,32 @@ function periodsForDate(schedule: RestaurantSchedule | null, date: string) {
   const exceptions = schedule.exceptions.filter((item) => item.service_date === date && item.period_type === 'kitchen');
   if (exceptions.length) {
     if (exceptions.some((item) => item.closed)) return [];
-    return exceptions.flatMap((item) => item.start_time && item.end_time ? [[item.start_time, item.end_time] as const] : []);
+    return exceptions.flatMap((item) => item.start_time && item.end_time ? [[item.start_time.slice(0, 5), item.end_time.slice(0, 5)] as const] : []);
   }
   return schedule.periods
     .filter((item) => item.period_type === 'kitchen' && item.weekday === weekday(date))
     .map((item) => [item.start_time.slice(0, 5), item.end_time.slice(0, 5)] as const);
 }
+
+function sortedPeriodsForDate(schedule: RestaurantSchedule | null, date: string) {
+  return [...periodsForDate(schedule, date)].sort(([startA], [startB]) => startA.localeCompare(startB));
+}
+
+function slotsForPeriods(periods: ReadonlyArray<readonly [string, string]>) {
+  const slots = new Set<string>();
+  for (const [start, end] of periods) {
+    let value = start;
+    for (let count = 0; count < 48; count += 1) {
+      slots.add(value);
+      if (value === end) break;
+      const [hour, minute] = value.split(':').map(Number);
+      value = `${String((hour + (minute + 30 >= 60 ? 1 : 0)) % 24).padStart(2, '0')}:${String((minute + 30) % 60).padStart(2, '0')}`;
+    }
+  }
+  return [...slots].sort();
+}
+
+export type ScheduleShift = 'todos' | 'comida' | 'cena';
 
 export function isScheduleClosedDay(schedule: RestaurantSchedule | null, date: string) {
   return Boolean(schedule) && periodsForDate(schedule, date).length === 0;
@@ -27,15 +47,27 @@ export function isScheduleServiceTime(schedule: RestaurantSchedule | null, date:
 }
 
 export function scheduleSlots(schedule: RestaurantSchedule | null, date: string) {
-  const slots = new Set<string>();
-  for (const [start, end] of periodsForDate(schedule, date)) {
-    let value = start;
-    for (let count = 0; count < 48; count += 1) {
-      slots.add(value);
-      if (value === end) break;
-      const [hour, minute] = value.split(':').map(Number);
-      value = `${String((hour + (minute + 30 >= 60 ? 1 : 0)) % 24).padStart(2, '0')}:${String((minute + 30) % 60).padStart(2, '0')}`;
-    }
-  }
-  return [...slots].sort();
+  return slotsForPeriods(periodsForDate(schedule, date));
+}
+
+export function scheduleSlotsForShift(
+  schedule: RestaurantSchedule | null,
+  date: string,
+  shift: ScheduleShift,
+) {
+  const periods = sortedPeriodsForDate(schedule, date);
+  if (shift === 'todos') return slotsForPeriods(periods);
+  if (shift === 'comida') return slotsForPeriods(periods.slice(0, 1));
+  return slotsForPeriods(periods.slice(1));
+}
+
+export function isScheduleShiftTime(
+  schedule: RestaurantSchedule | null,
+  date: string,
+  time: string,
+  shift: ScheduleShift,
+) {
+  if (!schedule || shift === 'todos') return true;
+  const normalizedTime = time.slice(0, 5);
+  return scheduleSlotsForShift(schedule, date, shift).includes(normalizedTime);
 }
