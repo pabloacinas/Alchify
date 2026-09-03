@@ -201,7 +201,8 @@ export default function AgendaScreen() {
       title="Agenda"
       subtitle={relativeLabel ? `${relativeLabel} · ${formattedFriendlyDate}` : formattedFriendlyDate}
     >
-      <View style={styles.weekSection}>
+      <View style={styles.agendaPrimary}>
+        <View style={styles.weekSection}>
         <View style={[styles.calendarRow, isCompact && { top: -68 }]}>
           <View style={styles.calendarTriggerWrapper}>
             <View style={styles.calendarBtn} pointerEvents="none">
@@ -276,9 +277,9 @@ export default function AgendaScreen() {
             <MaterialCommunityIcons name="chevron-right" size={24} color={colors.ink} />
           </Pressable>
         </View>
-      </View>
+        </View>
 
-      <View style={[styles.serviceFiltersRow, isCompact && styles.serviceFiltersRowCompact]}>
+        <View style={[styles.serviceFiltersRow, isCompact && styles.serviceFiltersRowCompact]}>
         <View style={[styles.shiftsContainer, isCompact && styles.shiftsContainerCompact]}>
           {([
             { id: 'todos', label: 'Todo el día', icon: 'clock-outline' },
@@ -326,7 +327,7 @@ export default function AgendaScreen() {
               color={timeFilter ? colors.primary : colors.inkSecondary}
             />
             <Text style={[styles.timeFilterButtonText, timeFilter && styles.timeFilterButtonTextActive]} numberOfLines={1}>
-              {timeFilter ? scheduleTimeRangeLabel(schedule, timeFilter) : 'Todas las horas'}
+              {timeFilter ? scheduleTimeRangeLabel(schedule, timeFilter) : 'Rango horario'}
             </Text>
             <MaterialCommunityIcons name={timeFilterOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
           </Pressable>
@@ -343,7 +344,7 @@ export default function AgendaScreen() {
                   onPress={() => { setTimeFilter(null); setTimeFilterOpen(false); }}
                   style={({ pressed }) => [styles.timeFilterOption, !timeFilter && styles.timeFilterOptionSelected, pressed && styles.pressed]}
                 >
-                  <Text style={[styles.timeFilterOptionText, !timeFilter && styles.timeFilterOptionTextSelected]}>Todas las horas</Text>
+                  <Text style={[styles.timeFilterOptionText, !timeFilter && styles.timeFilterOptionTextSelected]}>Sin rango específico</Text>
                   {!timeFilter ? <MaterialCommunityIcons name="check" size={17} color={colors.primary} /> : null}
                 </Pressable>
 
@@ -365,10 +366,12 @@ export default function AgendaScreen() {
               </ScrollView>
             </View>
           ) : null}
+          </View>
         </View>
       </View>
 
-      <View style={styles.searchContainer}>
+      <View style={styles.secondaryFiltersPanel}>
+        <View style={styles.searchContainer}>
         <MaterialCommunityIcons name="magnify" size={20} color={colors.muted} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
@@ -384,9 +387,9 @@ export default function AgendaScreen() {
             <MaterialCommunityIcons name="close-circle" size={18} color={colors.muted} />
           </Pressable>
         ) : null}
-      </View>
+        </View>
 
-      {isCompact ? (
+        {isCompact ? (
         <View style={[styles.filtersRowContainer, styles.filtersRowContainerCompact]}>
           <MobileFilterRow label="Estado">
             <FilterChip label="Confirmadas" active={status === 'confirmada'} onPress={() => setStatus(status === 'confirmada' ? 'todas' : 'confirmada')} compact />
@@ -418,7 +421,8 @@ export default function AgendaScreen() {
             ))}
           </View>
         </View>
-      )}
+        )}
+      </View>
 
       <View style={styles.statsBar}>
         <View style={styles.statsMetrics}>
@@ -588,17 +592,18 @@ function ReservationRow({ reservation, isLast }: { reservation: Reservation; isL
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
-  weekSection: { marginBottom: spacing.sm, position: 'relative' },
+  agendaPrimary: { padding: spacing.xs, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginBottom: spacing.sm, position: 'relative', zIndex: 30, ...shadows.sm },
+  weekSection: { marginBottom: spacing.xs, position: 'relative' },
   calendarRow: { position: 'absolute', top: -72.5, right: 0, zIndex: 10, alignItems: 'center', justifyContent: 'center' },
-  weekBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.xs + 2, borderWidth: 1, borderColor: colors.line, minHeight: 62, overflow: 'hidden', ...shadows.sm },
-  weekNavArrow: { width: 40, height: 50, borderRadius: radius.sm, backgroundColor: colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' } as any,
+  weekBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, padding: 2, minHeight: 56, overflow: 'hidden' },
+  weekNavArrow: { width: 40, height: 46, borderRadius: radius.sm, backgroundColor: colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' } as any,
   weekNavArrowCompact: { display: 'none' },
   daysRow: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xs, gap: 4 },
   daysScrollWrapper: { flex: 1, overflow: 'hidden' },
   daysScroll: { flex: 1 },
   daysRowCompact: { flexDirection: 'row', flexGrow: 0, justifyContent: 'flex-start', alignItems: 'stretch', paddingHorizontal: spacing.xs, gap: 4 },
-  dayTab: { flex: 1, minHeight: 50, borderRadius: radius.sm, backgroundColor: colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center', paddingVertical: 5, cursor: 'pointer' } as any,
-  dayTabCompact: { flexGrow: 0, flexShrink: 0, flexBasis: 56, width: 56, minHeight: 54 },
+  dayTab: { flex: 1, minHeight: 46, borderRadius: radius.sm, backgroundColor: colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, cursor: 'pointer' } as any,
+  dayTabCompact: { flexGrow: 0, flexShrink: 0, flexBasis: 54, width: 54, minHeight: 48 },
   dayTabToday: { borderWidth: 1.5, borderColor: colors.primaryBorder },
   dayTabSelected: { backgroundColor: colors.charcoal },
   dayShortText: { fontFamily: typography.fontFamily, fontSize: 10.5, fontWeight: '700', color: colors.muted, letterSpacing: 0.2 },
@@ -611,17 +616,17 @@ const styles = StyleSheet.create({
   calendarBtn: { width: 58, height: 58, borderRadius: radius.sm, backgroundColor: colors.primarySubtle, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primaryBorder },
   calendarOverlayPressable: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   hiddenNativeDateInput: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 10, borderWidth: 0, padding: 0, margin: 0 },
-  serviceFiltersRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm, marginBottom: spacing.md, position: 'relative', zIndex: 40 },
-  serviceFiltersRowCompact: { flexDirection: 'column', gap: spacing.xs + 2 },
-  shiftsContainer: { flex: 1, flexDirection: 'row', backgroundColor: colors.surfaceSubtle, borderRadius: radius.md, padding: 4, borderWidth: 1, borderColor: colors.line, minHeight: 44 },
+  serviceFiltersRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.lineSubtle, position: 'relative', zIndex: 40 },
+  serviceFiltersRowCompact: { flexDirection: 'column', gap: spacing.xs },
+  shiftsContainer: { flex: 1, flexDirection: 'row', backgroundColor: colors.surfaceSubtle, borderRadius: radius.md, padding: 3, minHeight: 42 },
   shiftsContainerCompact: { width: '100%' },
-  shiftTab: { flex: 1, minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, paddingHorizontal: spacing.sm },
+  shiftTab: { flex: 1, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, paddingHorizontal: spacing.sm },
   shiftTabActive: { backgroundColor: colors.primary, ...shadows.sm },
   shiftTabText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary },
   shiftTabTextActive: { color: colors.white, fontWeight: '700' },
   timeFilterWrapper: { width: 218, position: 'relative', zIndex: 60 },
   timeFilterWrapperCompact: { width: '100%' },
-  timeFilterButton: { minHeight: 44, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingHorizontal: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, ...shadows.sm },
+  timeFilterButton: { minHeight: 42, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingHorizontal: spacing.md, backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.lineSubtle, borderRadius: radius.md },
   timeFilterButtonActive: { borderColor: colors.primaryBorder, backgroundColor: colors.primarySubtle },
   timeFilterButtonDisabled: { opacity: 0.55 },
   timeFilterButtonText: { flex: 1, fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary, fontVariant: ['tabular-nums'] },
@@ -634,12 +639,13 @@ const styles = StyleSheet.create({
   timeFilterOptionSelected: { backgroundColor: colors.primarySubtle },
   timeFilterOptionText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary, fontVariant: ['tabular-nums'] },
   timeFilterOptionTextSelected: { color: colors.primary, fontWeight: '700' },
-  searchContainer: { minHeight: 44, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
+  secondaryFiltersPanel: { padding: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginBottom: spacing.sm },
+  searchContainer: { minHeight: 40, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.lineSubtle, borderRadius: radius.md, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
   searchIcon: { marginRight: spacing.sm },
   searchInput: { flex: 1, fontFamily: typography.fontFamily, fontSize: 14, color: colors.ink, minHeight: 40, outlineStyle: 'none' } as any,
   searchClearBtn: { padding: spacing.xs },
-  filtersRowContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap', marginBottom: spacing.md },
-  filtersRowContainerCompact: { alignItems: 'stretch', gap: spacing.sm },
+  filtersRowContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' },
+  filtersRowContainerCompact: { alignItems: 'stretch', gap: spacing.xs },
   statusFiltersGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' },
   locationFiltersGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap', marginLeft: 'auto' },
   locationGroupLabel: { fontFamily: typography.fontFamily, fontSize: 12, fontWeight: '600', color: colors.muted, marginRight: 2 },
@@ -654,13 +660,13 @@ const styles = StyleSheet.create({
   filterSegment: { minHeight: 44, paddingHorizontal: spacing.sm + 2, borderRadius: 0, borderWidth: 0, borderRightWidth: 1, borderRightColor: colors.line, backgroundColor: colors.surface },
   filterSegmentActive: { backgroundColor: colors.charcoal, borderRightColor: colors.charcoal },
   filterSegmentText: { fontSize: 11.5 },
-  statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm, paddingHorizontal: spacing.xs, marginBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line },
+  statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.xs, marginBottom: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.line },
   statsMetrics: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statsNumber: { fontFamily: typography.fontFamily, fontSize: 14, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   statsLabel: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.muted },
   statsDot: { color: colors.primary, fontWeight: '900', marginHorizontal: 4 },
   reservationList: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', ...shadows.sm },
-  rowItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md + 4, paddingHorizontal: spacing.lg + 2, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle, backgroundColor: colors.surface, minHeight: 86, gap: spacing.sm, cursor: 'pointer' } as any,
+  rowItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle, backgroundColor: colors.surface, minHeight: 78, gap: spacing.sm, cursor: 'pointer' } as any,
   rowItemLast: { borderBottomWidth: 0 },
   rowItemCancelled: { backgroundColor: '#FAFAFA', opacity: 0.78 },
   rowItemFinished: { backgroundColor: colors.neutralBg },
