@@ -35,6 +35,17 @@ function slotsForPeriods(periods: ReadonlyArray<readonly [string, string]>) {
   return [...slots].sort();
 }
 
+function minutesFromMidnight(time: string) {
+  const [hour, minute] = time.slice(0, 5).split(':').map(Number);
+  return hour * 60 + minute;
+}
+
+function addMinutesToTime(time: string, minutes: number) {
+  const total = (minutesFromMidnight(time) + minutes) % (24 * 60);
+  const normalized = total < 0 ? total + 24 * 60 : total;
+  return `${String(Math.floor(normalized / 60)).padStart(2, '0')}:${String(normalized % 60).padStart(2, '0')}`;
+}
+
 export type ScheduleShift = 'todos' | 'comida' | 'cena';
 
 export function isScheduleClosedDay(schedule: RestaurantSchedule | null, date: string) {
@@ -70,4 +81,25 @@ export function isScheduleShiftTime(
   if (!schedule || shift === 'todos') return true;
   const normalizedTime = time.slice(0, 5);
   return scheduleSlotsForShift(schedule, date, shift).includes(normalizedTime);
+}
+
+export function scheduleTimeRangeLabel(schedule: RestaurantSchedule | null, startTime: string) {
+  const duration = schedule?.reservation_duration_minutes;
+  if (!duration || duration <= 0) return startTime;
+  return `${startTime} - ${addMinutesToTime(startTime, duration)}`;
+}
+
+export function isScheduleTimeInRange(
+  schedule: RestaurantSchedule | null,
+  time: string,
+  rangeStart: string,
+) {
+  const duration = schedule?.reservation_duration_minutes;
+  if (!duration || duration <= 0) return time.slice(0, 5) === rangeStart;
+
+  const start = minutesFromMidnight(rangeStart);
+  const candidate = minutesFromMidnight(time);
+  const end = start + duration;
+  const adjustedCandidate = candidate < start && end >= 24 * 60 ? candidate + 24 * 60 : candidate;
+  return adjustedCandidate >= start && adjustedCandidate < end;
 }
