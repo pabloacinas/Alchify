@@ -177,7 +177,8 @@ export default function TablesScreen() {
         </Pressable>
       }
     >
-      <View style={[styles.controls, compact && styles.controlsCompact]}>
+      <View style={styles.filtersPanel}>
+        <View style={[styles.controls, compact && styles.controlsCompact]}>
         <View style={styles.dateControl}>
           <Pressable
             onPress={() => moveDate(-1)}
@@ -190,7 +191,7 @@ export default function TablesScreen() {
           </Pressable>
           <View style={styles.dateTextWrap}>
             <Text style={styles.dateText}>{friendlyDate(date)}</Text>
-            <Text style={styles.dateIso}>{date}</Text>
+            <Text style={styles.dateIso}>{date === localIsoDate() ? 'Hoy' : date}</Text>
           </View>
           <Pressable
             onPress={() => moveDate(1)}
@@ -215,9 +216,18 @@ export default function TablesScreen() {
             />
           </View>
         ) : null}
-      </View>
+        </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.timeScroll} contentContainerStyle={styles.timeRow}>
+        <View style={styles.timeHeader}>
+          <Text style={styles.timeLabel}>Hora de consulta</Text>
+          <Text style={styles.timeCurrent}>{time ? `Estado a las ${time}` : 'Sin horarios disponibles'}</Text>
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.timeScroll}
+          contentContainerStyle={styles.timeRow}
+        >
         {timeSlots.map((slot) => {
           const selected = slot === time;
           const disabled = isReservationTimeInPast(date, slot);
@@ -239,7 +249,8 @@ export default function TablesScreen() {
             </Pressable>
           );
         })}
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       {error ? (
         <CalloutBanner tone="danger" title="No se pudo mostrar la sala" message={error} />
@@ -372,6 +383,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.ink,
   },
+  filtersPanel: {
+    padding: spacing.md,
+    paddingBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.md,
+  },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -418,12 +438,35 @@ const styles = StyleSheet.create({
   locationControl: {
     minWidth: 280,
   },
+  timeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  timeLabel: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.inkSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.45,
+  },
+  timeCurrent: {
+    fontFamily: typography.fontFamily,
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primaryActive,
+    fontVariant: ['tabular-nums'],
+  },
   timeScroll: {
-    marginBottom: spacing.md,
+    marginHorizontal: -spacing.md,
   },
   timeRow: {
     gap: spacing.xs,
-    paddingRight: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
   },
   timeChip: {
     minWidth: 66,
@@ -449,23 +492,26 @@ const styles = StyleSheet.create({
   },
   timeTextSelected: { color: colors.white },
   metricsBar: {
-    minHeight: 58,
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    borderWidth: 1,
     borderColor: colors.line,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
     marginBottom: spacing.md,
-    flexWrap: 'wrap',
+    overflow: 'hidden',
   },
   metric: {
+    flex: 1,
+    minWidth: 96,
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: spacing.lg,
-    minHeight: 48,
+    paddingHorizontal: spacing.sm,
   },
   metricValue: {
     fontFamily: typography.fontFamily,
@@ -481,7 +527,7 @@ const styles = StyleSheet.create({
   },
   metricDivider: {
     width: 1,
-    height: 22,
+    height: 30,
     backgroundColor: colors.line,
   },
   selectionBar: {
@@ -518,7 +564,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     marginBottom: spacing.md,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.primaryBorder,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySubtle,
   },
   hintText: {
     flex: 1,
@@ -528,10 +578,14 @@ const styles = StyleSheet.create({
     color: colors.inkSecondary,
   },
   room: {
-    borderTopWidth: 2,
-    borderTopColor: colors.charcoal,
-    paddingTop: spacing.lg,
+    padding: spacing.lg,
     paddingBottom: spacing.xxl,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderTopWidth: 3,
+    borderTopColor: colors.charcoal,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
   },
   roomHeader: {
     flexDirection: 'row',
