@@ -5,11 +5,13 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from alchify.database.repository import PostgresRepository
+from alchify.database.models import WhatsAppChatSession
 from alchify.whatsapp_chatbot import WhatsAppChatbotService
 from alchify.whatsapp_chatbot import contracts as chatbot_contracts
 from alchify.whatsapp_chatbot import interpreter as chatbot_interpreter
 from alchify.whatsapp_chatbot import reservation_flows as chatbot_flows
 from alchify.whatsapp_chatbot import selection as chatbot_selection
+from alchify.whatsapp_chatbot.session_store import WhatsAppSessionStore
 
 chatbot_module = chatbot_interpreter
 
@@ -88,6 +90,26 @@ def test_interpretacion_malformada_degrada_sin_ejecutar_reservas():
     assert intent == "unknown"
     assert "Puedo informarte" in response
     assert reservations.create_calls == []
+
+
+def test_slots_malformados_de_gemini_se_descartan_o_normalizan():
+    normalized = chatbot_contracts.normalizar_interpretacion({
+        "intent": "modify",
+        "intent_explicit": "sí",
+        "date": "2026-02-31",
+        "time": "23:00:00",
+        "people": "cuatro",
+        "reservation_reference": {"ordinal": "primera", "time": "99:00"},
+        "slot_evidence": {"time": "23:00"},
+    })
+
+    assert normalized["intent"] == "modify"
+    assert normalized["intent_explicit"] is False
+    assert normalized["date"] is None
+    assert normalized["time"] == "23:00"
+    assert normalized["people"] is None
+    assert normalized["reservation_reference"]["ordinal"] is None
+    assert normalized["reservation_reference"]["time"] is None
 
 
 def test_rate_limit_corta_antes_de_invocar_el_interprete():
@@ -468,6 +490,81 @@ def test_referencia_natural_nueva_prevalece_sobre_la_seleccion_anterior(monkeypa
     selected = service._resolve_reservation(reservations.reservations, None, state, "la de hoy a las 23")
 
     assert selected["id"] == 2
+
+
+def test_datos_nuevos_no_cambian_la_reserva_seleccionada_durante_modificacion(monkeypatch):
+    original = _reservation(1, "570471")
+    original.update({"fecha": "2026-09-03", "hora": "23:00", "personas": 4, "ubicacion_id": "1"})
+    other = _reservation(2, "222222")
+    other.update({"fecha": "2026-09-04", "hora": "14:30", "personas": 9, "ubicacion_id": "1"})
+    interpretations = iter([
+        _interpretation("modify"),
+        _interpretation(
+            "unknown",
+            date="2026-09-04",
+            location="Comedor Interior",
+            reservation_reference={
+                "code": None,
+                "date": "2026-09-04",
+                "time": None,
+                "ordinal": None,
+                "selected": False,
+            },
+        ),
+    ])
+    service = WhatsAppChatbotService(
+        FakeReservations([original, other]), interpreter=lambda *_: next(interpretations)
+    )
+    state = {}
+    service._remember_selected(state, original)
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.normalizar_ubicacion",
+        lambda value: {"id": "2", "nombre": "Comedor Interior"} if "interior" in str(value).casefold() else {"id": "1", "nombre": "Terraza"},
+    )
+
+    service._process("Quiero modificar la reserva", "600111222", state, [])
+    response, _ = service._process(
+        "La fecha, cámbiala para mañana, y la ubicación al comedor interior",
+        "600111222",
+        state,
+        [],
+    )
+
+    assert state["proposal"]["reservation_id"] == 1
+    assert state["proposal"]["hora"] == "23:00"
+    assert state["proposal"]["personas"] == 4
+    assert "14:30" not in response
+    assert "9 personas" not in response
+
+
+def test_hora_canonica_recupera_un_slot_antiguo_corrupto(monkeypatch):
+    reservation = _reservation(1, "570471")
+    reservation.update({"fecha": "2026-09-04", "hora": "14:30", "personas": 4})
+    service = WhatsAppChatbotService(
+        FakeReservations([reservation]),
+        interpreter=lambda *_: _interpretation("unknown"),
+    )
+    state = {
+        "mode": "collect_modify",
+        "reservation_id": 1,
+        "reservation_version": reservation["actualizado_en"].isoformat(),
+        "changes": {"hora": "23:00:valor-corrupto"},
+    }
+    service._remember_selected(state, reservation)
+    state.update({"mode": "collect_modify", "changes": {"hora": "23:00:valor-corrupto"}})
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+
+    response, _ = service._process("23:00", "600111222", state, [])
+
+    assert "formato de hora" not in response.casefold()
+    assert state["proposal"]["hora"] == "23:00"
 
 
 def test_numero_ambiguo_no_se_convierte_en_hora_y_personas(monkeypatch):
@@ -851,6 +948,51 @@ def test_version_de_reserva_compara_el_instante_y_no_el_offset():
 
     assert PostgresRepository._version_coincide(actual, "2026-08-30T12:00:00+02:00")
     assert not PostgresRepository._version_coincide(actual, "2026-08-30T12:00:01+02:00")
+
+
+def test_reserva_sigue_vigente_durante_su_duracion():
+    repository = object.__new__(PostgresRepository)
+    repository._timezone = timezone.utc
+    ongoing = SimpleNamespace(fin=datetime.now(timezone.utc) + timedelta(minutes=30))
+    expired = SimpleNamespace(fin=datetime.now(timezone.utc) - timedelta(seconds=1))
+
+    assert repository._es_reserva_vigente(ongoing)
+    assert not repository._es_reserva_vigente(expired)
+
+
+def test_comprobante_whatsapp_vincula_la_reserva_y_descarta_propuestas(db_session):
+    store = WhatsAppSessionStore()
+    now = datetime.now(timezone.utc)
+    store.ensure("600111222", now)
+    chat = db_session.query(WhatsAppChatSession).filter_by(
+        restaurant_id=chatbot_module.Config.RESTAURANT_ID,
+        phone_normalized="600111222",
+    ).one()
+    chat.state = {
+        "mode": "confirm_cancel",
+        "proposal": {"operation": "cancel", "reservation_id": 99},
+        "_turn_index": 3,
+    }
+    db_session.commit()
+
+    assert store.remember_notified_reservation(
+        phone="whatsapp:+34600111222",
+        reservation_id=7,
+        code="570471",
+        version=now,
+        now=now,
+    )
+
+    db_session.expire_all()
+    chat = db_session.query(WhatsAppChatSession).filter_by(
+        restaurant_id=chatbot_module.Config.RESTAURANT_ID,
+        phone_normalized="600111222",
+    ).one()
+    assert chat.state["selected_reservation"]["id"] == 7
+    assert chat.state["selected_reservation"]["code"] == "570471"
+    assert chat.state["_turn_index"] == 3
+    assert "proposal" not in chat.state
+    assert "mode" not in chat.state
 
 
 def test_messagesid_se_deduplica_en_postgresql(db_session):

@@ -313,7 +313,7 @@ def test_edicion_recalcula_fin_con_la_duracion_configurada(client):
     assert fin - inicio == timedelta(hours=3)
 
 
-def test_consultar_agenda_finaliza_reservas_cuya_hora_ha_pasado(client, db_session):
+def test_consultar_agenda_finaliza_reservas_cuya_duracion_ha_terminado(client, db_session):
     fecha, hora = _fecha_hora_abierta()
     creada = client.post(
         "/api/v1/reservas",
@@ -323,6 +323,49 @@ def test_consultar_agenda_finaliza_reservas_cuya_hora_ha_pasado(client, db_sessi
             "personas": 2,
             "nombre": "Finalización automática",
             "telefono": "+34 600 100 222",
+            "ubicacion_id": "1",
+            "modo_asignacion": "manual",
+            "mesa_ids": [2],
+        },
+    )
+    assert creada.status_code == 201, creada.text
+    reserva_id = creada.json()["id"]
+
+    ahora = datetime.now(ZoneInfo("Europe/Madrid"))
+    inicio = ahora - timedelta(hours=2)
+    fin = ahora - timedelta(minutes=5)
+    db_session.execute(update(Reserva).where(Reserva.id == reserva_id).values(inicio=inicio, fin=fin))
+    db_session.execute(
+        update(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id).values(inicio=inicio, fin=fin)
+    )
+    db_session.commit()
+
+    agenda = client.get(
+        "/api/v1/reservas",
+        params={"desde": ahora.date().isoformat(), "hasta": ahora.date().isoformat()},
+    )
+    assert agenda.status_code == 200, agenda.text
+    reserva = next(item for item in agenda.json()["items"] if item["id"] == reserva_id)
+    assert reserva["estado"] == "finalizada"
+    assert reserva["finalizada_en"] is not None
+
+    db_session.expire_all()
+    ocupacion = db_session.execute(
+        select(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id)
+    ).scalar_one()
+    assert ocupacion.fin == fin
+
+
+def test_consultar_agenda_conserva_reserva_que_ya_empezo_pero_sigue_en_curso(client, db_session):
+    fecha, hora = _fecha_hora_abierta()
+    creada = client.post(
+        "/api/v1/reservas",
+        json={
+            "fecha": fecha,
+            "hora": hora,
+            "personas": 2,
+            "nombre": "Reserva en curso",
+            "telefono": "+34 600 100 224",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
             "mesa_ids": [2],
@@ -344,16 +387,16 @@ def test_consultar_agenda_finaliza_reservas_cuya_hora_ha_pasado(client, db_sessi
         "/api/v1/reservas",
         params={"desde": ahora.date().isoformat(), "hasta": ahora.date().isoformat()},
     )
+
     assert agenda.status_code == 200, agenda.text
     reserva = next(item for item in agenda.json()["items"] if item["id"] == reserva_id)
-    assert reserva["estado"] == "finalizada"
-    assert reserva["finalizada_en"] is not None
-
+    assert reserva["estado"] == "confirmada"
+    assert reserva["finalizada_en"] is None
     db_session.expire_all()
     ocupacion = db_session.execute(
         select(ReservaMesa).where(ReservaMesa.reserva_id == reserva_id)
     ).scalar_one()
-    assert ocupacion.fin < fin
+    assert ocupacion.fin == fin
 
 
 def test_listado_usa_cursor_estable(client, db_session):

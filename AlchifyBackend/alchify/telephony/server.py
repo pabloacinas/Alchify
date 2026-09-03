@@ -199,7 +199,8 @@ def _twiml_stream(host, telefono):
     )
 
 
-@app.api_route("/voice", methods=["GET", "POST"])
+@app.get("/voice", operation_id="voice_get")
+@app.post("/voice", operation_id="voice_post")
 async def voice(request: Request):
     """Webhook que Twilio invoca cuando entra una llamada."""
     if request.method == "POST":

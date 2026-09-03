@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import logging
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
@@ -34,12 +35,39 @@ from alchify.reservations.validators import (
 from alchify.restaurant.runtime import get_restaurant_config
 
 
+logger = logging.getLogger(__name__)
+
+
 class ManagementService:
     """Adaptador sin estado entre la API HTTP y la fachada de reservas."""
 
     def __init__(self, service: ServicioReservasReal | None = None) -> None:
         self.servicio = service or ServicioReservasReal()
         self._timezone = ZoneInfo(get_restaurant_config().timezone)
+
+    @staticmethod
+    def _remember_whatsapp_notification(reserva: dict) -> None:
+        notice = dict(reserva.get("aviso_cliente") or {})
+        if (
+            not Config.WHATSAPP_CHATBOT_ENABLED
+            or not notice.get("aceptado")
+            or notice.get("canal") != "whatsapp"
+        ):
+            return
+        try:
+            from alchify.whatsapp_chatbot.session_store import WhatsAppSessionStore
+
+            WhatsAppSessionStore().remember_notified_reservation(
+                phone=reserva.get("telefono"),
+                reservation_id=reserva.get("id"),
+                code=reserva.get("codigo_confirmacion"),
+                version=reserva.get("actualizado_en"),
+            )
+        except Exception as error:
+            # El envío y la reserva ya terminaron correctamente. Si este dato
+            # auxiliar falla, el chatbot aún puede pedir el código sin romper
+            # la operación administrativa.
+            logger.warning("whatsapp_context_binding_failed kind=%s", type(error).__name__)
 
     def _raise(self, code: str, message: str, details: Any = None) -> None:
         raise ReservationDomainError(code, message, details)
@@ -392,6 +420,7 @@ class ManagementService:
                 reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
                 reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"], reserva["ubicacion"]["nombre"],
             )
+            self._remember_whatsapp_notification(reserva)
         return reserva
 
     def modificar_reserva(self, reserva_id: int, command: UpdateReservationCommand) -> dict:
@@ -442,6 +471,7 @@ class ManagementService:
                 reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
                 reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"], reserva["ubicacion"]["nombre"],
             )
+            self._remember_whatsapp_notification(reserva)
         return reserva
 
     def cancelar_reserva(self, reserva_id: int, command: CancelReservationCommand) -> dict:

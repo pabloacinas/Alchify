@@ -30,7 +30,8 @@ def create_whatsapp_chatbot_router(validate_form: Callable[[Request], Awaitable[
             logger.warning("whatsapp_chatbot_twilio_send_failed kind=%s", type(error).__name__)
             return False
 
-    @router.api_route("/whatsapp/reply", methods=["GET", "POST"])
+    @router.get("/whatsapp/reply", operation_id="whatsapp_reply_get")
+    @router.post("/whatsapp/reply", operation_id="whatsapp_reply_post")
     async def whatsapp_reply(request: Request):
         form = await validate_form(request)
         phone = str(form.get("From", ""))

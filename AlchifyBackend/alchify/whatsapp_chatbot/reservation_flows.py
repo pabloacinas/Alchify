@@ -6,7 +6,7 @@ from alchify.config import Config
 from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.validators import normalizar_ubicacion, validar_fecha_hora_live, validar_fecha_live, validar_nombre_titular, validar_personas
 from alchify.restaurant.runtime import get_restaurant_config
-from .contracts import MAX_RESPONSE_LENGTH, PROPOSAL_TTL, _iso, _normalizar_telefono
+from .contracts import MAX_RESPONSE_LENGTH, PROPOSAL_TTL, _iso, _normalizar_telefono, normalizar_hora
 
 class ReservationFlowsMixin:
     def _prepare_cancel(self, reservation: dict, state: dict) -> str:
@@ -27,6 +27,12 @@ class ReservationFlowsMixin:
 
     def _prepare_modify(self, reservation: dict, interpretation: dict, state: dict) -> str:
         changes = dict(state.get("changes") or {})
+        if "hora" in changes:
+            canonical_stored_time = normalizar_hora(changes["hora"])
+            if canonical_stored_time:
+                changes["hora"] = canonical_stored_time
+            else:
+                changes.pop("hora", None)
         slot_meta = dict(state.get("slot_meta") or {})
         evidence = dict(interpretation.get("slot_evidence") or {})
         field_map = {"date": "fecha", "time": "hora", "people": "personas", "location": "ubicacion"}

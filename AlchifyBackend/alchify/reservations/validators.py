@@ -114,10 +114,13 @@ def validar_fecha_hora_live(fecha_iso, hora, ahora=None, *, explicit_meridiem=No
 
     ahora = _ahora_restaurante(ahora)
     meridiem = str(explicit_meridiem or "").casefold()
-    if meridiem == "am" and not 0 <= horas <= 11:
-        return False, "La hora indicada con AM no es válida."
-    if meridiem == "pm" and 1 <= horas <= 11:
-        horas += 12
+    if meridiem in {"am", "pm"}:
+        if not 1 <= horas <= 12:
+            return False, f"La hora indicada con {meridiem.upper()} no es válida."
+        if meridiem == "am" and horas == 12:
+            horas = 0
+        elif meridiem == "pm" and horas < 12:
+            horas += 12
     # Sólo una hora sin AM/PM puede conservar la compatibilidad de inferir PM
     # desde el horario del restaurante.
     if not meridiem and not hora_en_horario_cocina(f"{horas:02d}:{minutos:02d}", fecha.date()) and 1 <= horas <= 11:

@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from alchify.config import Config
-from .contracts import _affirmative, _codigo_cancelacion_rapida, _codigo_en, _greeting, _negative, normalizar_interpretacion
+from .contracts import _affirmative, _codigo_cancelacion_rapida, _codigo_en, _greeting, _negative, normalizar_hora, normalizar_interpretacion
 
 class ConversationMixin:
     def _process(self, body: str, phone: str, state: dict, history: list, interpretation: dict | None = None) -> tuple[str, str]:
@@ -75,6 +75,22 @@ class ConversationMixin:
             interpretation.get("time_meridiem") or self._meridiem_from_body(body)
         )
 
+        # Los formatos inequívocos no dependen del modelo. Esto evita que una
+        # extracción defectuosa deje una hora inválida persistida durante todo
+        # un flujo de creación o modificación.
+        if mode in {"collect_create", "collect_modify"}:
+            explicit_times = re.findall(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)", body)
+            if len(explicit_times) == 1:
+                interpretation["time"] = normalizar_hora(":".join(explicit_times[0]))
+            people_match = re.search(r"(?<!\d)(\d{1,3})\s*(?:personas?|comensales?)\b", body, re.IGNORECASE)
+            if people_match:
+                interpretation["people"] = int(people_match.group(1))
+            local_date = datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).date()
+            if re.search(r"\bmañana\b", body, re.IGNORECASE):
+                interpretation["date"] = (local_date + timedelta(days=1)).isoformat()
+            elif re.search(r"\bhoy\b", body, re.IGNORECASE):
+                interpretation["date"] = local_date.isoformat()
+
         if mode == "collect_create" and intent == "reject":
             self._clear_flow(state)
             return "De acuerdo, no crearé ninguna reserva.", "reject"
@@ -140,9 +156,14 @@ class ConversationMixin:
                     "¿Qué necesitas?"
                 ), "unknown"
 
-        reservation = self._resolve_reservation(
-            reservations, code, state, body, reference
-        )
+        if mode == "collect_modify" and not code:
+            # Fecha y hora en este modo son nuevos valores, no criterios para
+            # cambiar silenciosamente a otra reserva del mismo teléfono.
+            reservation = self._select_owned(reservations, None, state.get("reservation_id"))
+        else:
+            reservation = self._resolve_reservation(
+                reservations, code, state, body, reference
+            )
         if code and reservation is None:
             return "Ese código no corresponde a una reserva activa de este número.", intent
         if reservation is None and len(reservations) > 1:

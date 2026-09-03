@@ -13,11 +13,11 @@ class ServicioReservasReal:
         self.db = repository or PostgresRepository()
 
     def _finalizar_reservas_vencidas(self) -> None:
-        """Cierra las reservas cuya hora de llegada ya ha pasado.
+        """Cierra las reservas cuya duración completa ya ha pasado.
 
         Se ejecuta antes de cualquier operación que consulte o asigne mesas.
         Así la agenda, el detalle y la disponibilidad ven el mismo estado y
-        ninguna mesa queda bloqueada por una reserva vencida.
+        ninguna mesa queda bloqueada después de su hora real de finalización.
         """
         finalizar = getattr(self.db, "finalizar_reservas_vencidas", None)
         if callable(finalizar):

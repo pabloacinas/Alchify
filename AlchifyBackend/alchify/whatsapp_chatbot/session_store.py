@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from alchify.config import Config
 from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
-from .contracts import MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, RATE_LIMIT, RATE_WINDOW, SESSION_TTL
+from .contracts import MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, RATE_LIMIT, RATE_WINDOW, REFERENCE_TTL, SESSION_TTL, _iso, _normalizar_telefono
 
 
 class WhatsAppSessionStore:
@@ -26,6 +26,52 @@ class WhatsAppSessionStore:
                 phone_normalized=phone_normalized,
                 expires_at=now + SESSION_TTL,
             ).on_conflict_do_nothing(index_elements=["restaurant_id", "phone_normalized"]))
+
+    def remember_notified_reservation(
+        self,
+        *,
+        phone: str,
+        reservation_id: int,
+        code: str,
+        version,
+        now: datetime | None = None,
+    ) -> bool:
+        """Vincula un comprobante enviado con la siguiente conversación.
+
+        Un comprobante es contexto conversacional, no sólo transporte. Al
+        registrarlo se invalida cualquier propuesta anterior para impedir que
+        un «sí» tardío opere sobre otra reserva.
+        """
+        phone_normalized = _normalizar_telefono(phone)
+        if len(phone_normalized) != 9 or not reservation_id or not code:
+            return False
+        now = now or datetime.now(timezone.utc)
+        with get_db_session() as session:
+            session.execute(insert(WhatsAppChatSession).values(
+                restaurant_id=Config.RESTAURANT_ID,
+                phone_normalized=phone_normalized,
+                expires_at=now + SESSION_TTL,
+            ).on_conflict_do_nothing(index_elements=["restaurant_id", "phone_normalized"]))
+            chat = self.lock(phone_normalized, session)
+            previous = dict(chat.state or {})
+            state = {
+                "selected_reservation": {
+                    "id": reservation_id,
+                    "code": str(code),
+                    "version": _iso(version),
+                    "expires_at": (now + REFERENCE_TTL).isoformat(),
+                },
+                "reservation_id": reservation_id,
+                "reservation_version": _iso(version),
+                "notified_at": now.isoformat(),
+            }
+            if "_turn_index" in previous:
+                state["_turn_index"] = previous["_turn_index"]
+            chat.state = state
+            chat.expires_at = now + SESSION_TTL
+            chat.turn_revision += 1
+            chat.updated_at = now
+        return True
 
     def preflight(self, phone_normalized: str, message_sid: str, now: datetime) -> dict:
         """Deduplica y reserva el cupo antes de que se invoque al modelo."""

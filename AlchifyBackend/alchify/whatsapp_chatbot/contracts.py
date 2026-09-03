@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 from datetime import timedelta
 from typing import TypedDict
 
@@ -150,6 +151,33 @@ def _greeting(texto: str) -> bool:
     normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
     return normalized in {"hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"}
 
+
+def normalizar_hora(value: object) -> str | None:
+    """Convierte variantes inequívocas del modelo a HH:MM.
+
+    La salida de Gemini es una frontera externa. Aceptamos segundos a cero y
+    horas sin minutos, pero nunca corregimos valores ambiguos o imposibles.
+    """
+    if not isinstance(value, str):
+        return None
+    text = str(value).strip().casefold()
+    match = re.fullmatch(
+        r"([01]?\d|2[0-3])(?:\s*(?::|\.|h)\s*([0-5]\d))?(?::00)?",
+        text,
+    )
+    if not match:
+        return None
+    hour = int(match.group(1))
+    minute = int(match.group(2) or 0)
+    return f"{hour:02d}:{minute:02d}"
+
+
+def _clean_text(value: object, *, limit: int) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = " ".join(value.split()).strip()
+    return cleaned[:limit] or None
+
 class ChatbotResult(TypedDict, total=False):
     response: str
     duplicate: bool
@@ -159,15 +187,72 @@ def normalizar_interpretacion(value: object) -> dict:
     base = _interpretation_empty()
     if not isinstance(value, dict):
         return base
-    for key in base:
-        if key in value:
-            base[key] = value[key]
-    if base["intent"] not in {"faq", "consult", "create", "modify", "cancel", "confirm", "reject", "reset", "unknown"}:
-        base["intent"] = "unknown"
+
+    intents = {"faq", "consult", "create", "modify", "cancel", "confirm", "reject", "reset", "unknown"}
+    intent = value.get("intent")
+    base["intent"] = intent if isinstance(intent, str) and intent in intents else "unknown"
     if "intent_explicit" not in value:
         base["intent_explicit"] = base["intent"] in {"create", "consult", "modify", "cancel"}
-    if "slot_evidence" not in value or not isinstance(base["slot_evidence"], dict):
+    else:
+        explicit = value.get("intent_explicit")
+        base["intent_explicit"] = explicit if isinstance(explicit, bool) else False
+
+    base["reservation_code"] = _clean_text(value.get("reservation_code"), limit=32)
+    for field, limit in (("name", 160), ("location", 160), ("notes", 1000), ("answer", 700)):
+        base[field] = _clean_text(value.get(field), limit=limit)
+
+    raw_date = _clean_text(value.get("date"), limit=10)
+    if raw_date and re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_date):
+        try:
+            date.fromisoformat(raw_date)
+            base["date"] = raw_date
+        except ValueError:
+            pass
+    base["time"] = normalizar_hora(value.get("time"))
+    meridiem = str(value.get("time_meridiem") or "").strip().casefold().replace(".", "")
+    base["time_meridiem"] = meridiem if meridiem in {"am", "pm"} else None
+
+    people = value.get("people")
+    if not isinstance(people, bool):
+        try:
+            base["people"] = int(people) if people is not None else None
+        except (TypeError, ValueError):
+            pass
+
+    allowed_ambiguous = {"reservation_code", "name", "date", "time", "people", "location", "notes"}
+    ambiguous = value.get("ambiguous_fields")
+    base["ambiguous_fields"] = (
+        [item for item in ambiguous if isinstance(item, str) and item in allowed_ambiguous]
+        if isinstance(ambiguous, list) else []
+    )
+
+    raw_reference = value.get("reservation_reference")
+    if isinstance(raw_reference, dict):
+        ordinal = raw_reference.get("ordinal")
+        if isinstance(ordinal, bool) or not isinstance(ordinal, int) or ordinal < 1:
+            ordinal = None
+        reference_date = _clean_text(raw_reference.get("date"), limit=10)
+        if reference_date:
+            try:
+                date.fromisoformat(reference_date)
+            except ValueError:
+                reference_date = None
+        base["reservation_reference"] = {
+            "code": _clean_text(raw_reference.get("code"), limit=32),
+            "date": reference_date,
+            "time": normalizar_hora(raw_reference.get("time")),
+            "ordinal": ordinal,
+            "selected": raw_reference.get("selected") is True,
+        }
+
+    raw_evidence = value.get("slot_evidence")
+    if isinstance(raw_evidence, dict):
+        base["slot_evidence"] = {
+            field: _clean_text(raw_evidence.get(field), limit=200)
+            for field in ("name", "date", "time", "people", "location", "notes")
+        }
+    else:
+        # Conserva el contrato de adaptadores antiguos: sin evidencia explícita
+        # la máquina de estados no debe confiar en slots suministrados.
         base["slot_evidence"] = None
-    if not isinstance(base["ambiguous_fields"], list):
-        base["ambiguous_fields"] = []
     return base

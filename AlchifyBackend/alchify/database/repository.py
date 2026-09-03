@@ -203,13 +203,13 @@ class PostgresRepository:
         return inicio + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
 
     def _es_reserva_vigente(self, reserva: Reserva) -> bool:
-        inicio = reserva.inicio
-        if inicio.tzinfo is None:
-            inicio = inicio.replace(tzinfo=self._timezone)
-        return inicio >= datetime.now(self._timezone)
+        fin = reserva.fin
+        if fin.tzinfo is None:
+            fin = fin.replace(tzinfo=self._timezone)
+        return fin > datetime.now(self._timezone)
 
     def finalizar_reservas_vencidas(self, ahora: datetime | None = None) -> int:
-        """Finaliza reservas confirmadas cuya hora de llegada ya ha pasado.
+        """Finaliza reservas confirmadas cuya duración completa ya ha pasado.
 
         La comparación se hace con instantes con zona horaria, por lo que se
         mantiene correcta tanto en horario de verano como para registros
@@ -227,22 +227,14 @@ class PostgresRepository:
                     Reserva.restaurant_id == self.restaurant_id,
                     Reserva.estado == "confirmada",
                     Reserva.modo_servicio == "complete",
-                    Reserva.inicio <= instante,
+                    Reserva.fin <= instante,
                 )
                 .with_for_update()
             ).scalars().all()
 
             for reserva in vencidas:
-                corte = min(instante, reserva.fin)
-                if corte <= reserva.inicio:
-                    corte = reserva.inicio + timedelta(microseconds=1)
                 reserva.estado = "finalizada"
                 reserva.finalizada_en = instante
-                session.execute(
-                    update(ReservaMesa)
-                    .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva.id)
-                    .values(fin=corte)
-                )
             return len(vencidas)
 
     def _seleccionar_mesas(
@@ -649,40 +641,6 @@ class PostgresRepository:
             resultado["saldo_capacidad"] = capacidad - reserva.personas
             resultado["aviso_capacidad"] = capacidad < reserva.personas
         return resultado
-
-    @staticmethod
-    def _mesa_to_dict(mesa: Mesa) -> Dict[str, Any]:
-        return {
-            "id": mesa.id,
-            "ubicacion_id": mesa.ubicacion_id,
-            "capacidad": mesa.capacidad,
-            "activa": mesa.activa,
-        }
-
-    def _mesas_de_reserva(self, session: Session, reserva_id: int) -> List[Mesa]:
-        return session.execute(
-            select(Mesa)
-            .join(ReservaMesa, and_(ReservaMesa.restaurant_id == Mesa.restaurant_id, ReservaMesa.mesa_id == Mesa.id))
-            .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id)
-            .order_by(Mesa.id.asc())
-        ).scalars().all()
-
-    def obtener_reserva_por_id(self, reserva_id: int) -> Optional[Dict[str, Any]]:
-        """Obtiene una reserva administrativa, incluida si está cancelada."""
-        with self._session_scope() as session:
-            row = session.execute(
-                select(Reserva, Ubicacion)
-                .join(Ubicacion, and_(Ubicacion.restaurant_id == Reserva.restaurant_id, Ubicacion.id == Reserva.ubicacion_id))
-                .where(Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id)
-            ).one_or_none()
-            if row is None:
-                return None
-            reserva, ubicacion = row
-            return self._reserva_to_dict(
-                reserva,
-                ubicacion=ubicacion,
-                mesas=self._mesas_de_reserva(session, reserva.id),
-            )
 
     @staticmethod
     def _mesa_to_dict(mesa: Mesa) -> Dict[str, Any]:
