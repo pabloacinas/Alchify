@@ -23,7 +23,9 @@ function compactTimeInterval(value: string) {
 // Manual assignment uses the same sizing as the main Mesas view so table
 // names remain readable in both screens.
 function compactWidthForCapacity(capacity: number) {
-  return widthForCapacity(capacity);
+  if (capacity <= 4) return 112;
+  if (capacity <= 6) return 136;
+  return 160;
 }
 
 export function TableTile({
@@ -70,7 +72,8 @@ export function TableTile({
         styles.tile,
         {
           width: compact ? compactWidthForCapacity(capacity) : widthForCapacity(capacity),
-          height: 92,
+          height: compact ? 78 : 92,
+          padding: compact ? spacing.sm : spacing.sm + 2,
         },
         selected && styles.tileSelected,
         occupied && styles.tileOccupied,
