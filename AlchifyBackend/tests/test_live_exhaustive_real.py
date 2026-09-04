@@ -110,22 +110,19 @@ class TestLiveExhaustivoReal:
         assert res.get("exito") is not True, "Fallo: crear_reserva no debe permitir horas fuera de cocina."
         assert res.get("ok") is not True, "Fallo: crear_reserva no debe permitir horas fuera de cocina."
 
-    def test_04_herramientas_faltantes_cancelar_y_modificar(self):
-        """Fallo esperado: Tras la migración al modo live, se olvidó incluir herramientas de cancelación y modificación de reservas."""
-        print("\n--- [TEST 04] Comprobando existencia de herramientas de cancelacion y modificacion en Live ---")
+    def test_04_herramientas_de_gestion_exigen_preparacion_y_confirmacion(self):
+        """Live expone un flujo de dos pasos para no mutar sin confirmación."""
+        print("\n--- [TEST 04] Comprobando herramientas de gestión segura en Live ---")
         herramientas = obtener_herramientas_live()[0].function_declarations
         nombres = [h.name for h in herramientas]
         print(f"Herramientas disponibles en modo live: {nombres}")
-        if "cancelar_reserva" not in nombres:
-            print("[FALLO DETECTADO]: Falta la herramienta 'cancelar_reserva' en modo live. (El usuario no puede cancelar por voz).")
-        if "modificar_reserva" not in nombres:
-            print("[FALLO DETECTADO]: Falta la herramienta 'modificar_reserva' en modo live. (El usuario no puede modificar por voz).")
-        if "consultar_reserva" not in nombres:
-            print("[FALLO DETECTADO]: Falta la herramienta 'consultar_reserva' en modo live.")
-        
-        assert "cancelar_reserva" in nombres, "Falta herramienta cancelar_reserva en Live"
-        assert "modificar_reserva" in nombres, "Falta herramienta modificar_reserva en Live"
-        assert "consultar_reserva" in nombres, "Falta herramienta consultar_reserva en Live"
+        assert "consultar_reserva" in nombres
+        assert "preparar_modificacion" in nombres
+        assert "confirmar_modificacion" in nombres
+        assert "preparar_cancelacion" in nombres
+        assert "confirmar_cancelacion" in nombres
+        assert "modificar_reserva" not in nombres
+        assert "cancelar_reserva" not in nombres
 
     def test_05_comprobar_disponibilidad_cero_o_negativo_personas(self):
         """Fallo esperado: No valida si personas <= 0."""

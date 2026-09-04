@@ -57,12 +57,14 @@ class ManagementService:
         try:
             from alchify.whatsapp_chatbot.session_store import WhatsAppSessionStore
 
-            WhatsAppSessionStore().remember_notified_reservation(
+            remembered = WhatsAppSessionStore().remember_notified_reservation(
                 phone=reserva.get("telefono"),
                 reservation_id=reserva.get("id"),
                 code=reserva.get("codigo_confirmacion"),
                 version=reserva.get("actualizado_en"),
             )
+            if not remembered:
+                logger.warning("whatsapp_context_binding_rejected reservation_id=%s", reserva.get("id"))
         except Exception as error:
             # El envío y la reserva ya terminaron correctamente. Si este dato
             # auxiliar falla, el chatbot aún puede pedir el código sin romper

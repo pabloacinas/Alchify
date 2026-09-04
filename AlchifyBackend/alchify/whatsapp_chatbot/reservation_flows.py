@@ -121,6 +121,9 @@ class ReservationFlowsMixin:
             "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
         })
         return (
+            f"Voy a modificar la reserva {reservation['codigo_confirmacion']} "
+            f"({reservation['fecha']} a las {reservation['hora']}, {reservation['personas']} personas "
+            f"en {self._location_name(reservation['ubicacion_id'])}).\n\n"
             f"El cambio quedaría para el {fecha} a las {validated_time}, {people} personas "
             f"en {location['nombre']}. ¿Confirmas?"
         )

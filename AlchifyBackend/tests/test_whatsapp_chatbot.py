@@ -993,6 +993,79 @@ def test_comprobante_whatsapp_vincula_la_reserva_y_descarta_propuestas(db_sessio
     assert chat.state["_turn_index"] == 3
     assert "proposal" not in chat.state
     assert "mode" not in chat.state
+    assert chat.history == []
+
+
+def test_comprobante_fija_el_objetivo_ante_referencias_alucinadas(monkeypatch):
+    notified = _reservation(1, "574436")
+    notified.update({"fecha": "2026-09-04", "hora": "13:00", "personas": 6, "ubicacion_id": "2"})
+    other = _reservation(2, "999999")
+    other.update({"fecha": "2026-09-05", "hora": "14:30", "personas": 7, "ubicacion_id": "1"})
+    service = WhatsAppChatbotService(FakeReservations([notified, other]))
+    state = {}
+    service._remember_selected(state, notified, source="last_notification")
+    state["notified_at"] = datetime.now(timezone.utc).isoformat()
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+
+    response, _ = service._process(
+        "Quiero modificar la reserva para las 14:30", "600111222", state, [],
+        _interpretation("modify", time="14:30", reservation_reference={"ordinal": 2, "time": "14:30"}),
+    )
+
+    assert state["proposal"]["reservation_id"] == 1
+    assert "574436" in response
+    assert "6 personas" in response
+    assert "7 personas" not in response
+
+
+def test_ultima_reserva_usa_el_orden_reciente_y_no_el_modelo():
+    latest = _reservation(2, "999999")
+    service = WhatsAppChatbotService(FakeReservations([latest, _reservation(1, "574436")]))
+
+    selected = service._resolve_reservation(service.reservations.reservations, None, {}, "Quiero modificar la última reserva")
+
+    assert selected["id"] == 2
+
+
+def test_elegir_campo_pide_el_valor_y_no_repite_la_pregunta(monkeypatch):
+    reservation = _reservation(1, "574436")
+    service = WhatsAppChatbotService(FakeReservations([reservation]))
+    state = {"mode": "collect_modify", "reservation_id": 1, "reservation_version": reservation["actualizado_en"].isoformat()}
+    service._remember_selected(state, reservation, source="single_active")
+    state["mode"] = "collect_modify"
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+
+    prompt, _ = service._process("La fecha", "600111222", state, [], _interpretation("unknown"))
+    proposal, _ = service._process("2026-09-05", "600111222", state, [], _interpretation("unknown", date="2026-09-05"))
+
+    assert "nueva fecha" in prompt.casefold()
+    assert state["proposal"]["reservation_id"] == 1
+    assert state["proposal"]["fecha"] == "2026-09-05"
+    assert "¿confirmas?" in proposal.casefold()
+
+
+def test_preguntas_durante_propuesta_responden_sin_perder_el_objetivo(monkeypatch):
+    reservation = _reservation(1, "574436")
+    service = WhatsAppChatbotService(FakeReservations([reservation]))
+    state = {}
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+    service._process("Cámbiala a las 22:00", "600111222", state, [], _interpretation("modify", time="22:00"))
+
+    about, _ = service._process("¿De qué reserva me estás hablando?", "600111222", state, [], _interpretation("unknown"))
+    count, _ = service._process("¿Cuántas reservas tengo activas?", "600111222", state, [], _interpretation("unknown"))
+
+    assert "574436" in about
+    assert "una reserva activa" in count.casefold()
+    assert state["proposal"]["reservation_id"] == 1
 
 
 def test_messagesid_se_deduplica_en_postgresql(db_session):

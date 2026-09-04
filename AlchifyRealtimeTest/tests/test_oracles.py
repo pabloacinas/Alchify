@@ -41,3 +41,13 @@ def test_whatsapp_empty_response_is_reported():
     result.whatsapp_events = [WhatsAppEvent("SM1", "faq", False, "")]
 
     assert any(issue.category == "whatsapp_malformed_response" for issue in deterministic_issues(result))
+
+
+def test_whatsapp_target_change_is_reported():
+    result = SessionResult(number=1, intent={}, channel="whatsapp")
+    result.whatsapp_events = [
+        WhatsAppEvent("SM-1", "modify", False, "Propuesta", reservation_id=1, selection_source="last_notification"),
+        WhatsAppEvent("SM-2", "modify", False, "Propuesta", reservation_id=2, selection_source="pinned_flow"),
+    ]
+
+    assert any(issue.category == "whatsapp_target_changed" for issue in deterministic_issues(result))

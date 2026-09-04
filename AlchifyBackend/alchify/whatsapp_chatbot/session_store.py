@@ -68,6 +68,10 @@ class WhatsAppSessionStore:
             if "_turn_index" in previous:
                 state["_turn_index"] = previous["_turn_index"]
             chat.state = state
+            # El comprobante abre una conversación sobre una reserva nueva.
+            # No mezclar el historial de una gestión anterior con ese contexto.
+            chat.history = []
+            chat.last_response = ""
             chat.expires_at = now + SESSION_TTL
             chat.turn_revision += 1
             chat.updated_at = now

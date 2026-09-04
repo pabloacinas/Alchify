@@ -126,7 +126,13 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 chat.updated_at = datetime.now(timezone.utc)
                 logger.info("whatsapp_chatbot_message restaurant_id=%s phone_suffix=%s intent=%s attempt=%d",
                             Config.RESTAURANT_ID, normalized_phone[-3:], intent, attempt + 1)
-                return {"response": chat.last_response, "duplicate": False, "intent": intent}
+                result = {"response": chat.last_response, "duplicate": False, "intent": intent}
+                # Diagnóstico estructurado para el simulador y logs internos.
+                # El webhook únicamente usa ``response`` y no expone estos datos.
+                if state.get("reservation_id") is not None:
+                    result["reservation_id"] = state["reservation_id"]
+                    result["selection_source"] = state.get("selection_source")
+                return result
 
         # Contención continua: no se llegó a _process, por tanto no hubo
         # ninguna mutación de reserva.

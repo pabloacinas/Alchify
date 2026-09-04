@@ -76,3 +76,26 @@ minutos. Caducar una propuesta no borra la conversación ni la referencia.
 Se limita la frecuencia por teléfono y se deduplican reintentos de Twilio con
 `MessageSid`. Los cambios se vuelven a validar y comprueban la versión de la
 reserva antes de ejecutarse.
+
+## Selección de la reserva
+
+La reserva objetivo nunca la decide Gemini: el modelo interpreta la intención
+y los valores nuevos, mientras el backend selecciona de forma determinista. La
+prioridad es código escrito literalmente por el cliente, reserva del último
+comprobante, reserva fijada por el flujo, única reserva activa y, cuando el
+cliente dice «la última», la creada más recientemente. Si quedan varias sin una
+referencia fiable, el chatbot muestra fecha, hora, ubicación y código y pide
+que se elija una. Una hora o fecha solicitada para el cambio nunca sirve para
+saltar a otra reserva.
+
+Al enviar un comprobante nuevo se eliminan el flujo y el historial anteriores.
+Las propuestas de modificación muestran los datos actuales y el código de la
+reserva objetivo. Durante una propuesta se pueden consultar esos datos o el
+número de reservas activas sin confirmar ni perder la propuesta.
+
+## Regresiones y diagnóstico
+
+El simulador `AlchifyRealtimeTest` registra por turno el `MessageSid`, la
+intención, el identificador de reserva y la fuente de selección. Declara fallo
+crítico si el objetivo cambia en un flujo, si continúa una selección ambigua,
+si escribe sin confirmación o si toca una reserva de otro teléfono.

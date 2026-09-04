@@ -1,7 +1,7 @@
 """Selección determinista y segura de reservas del cliente."""
 from __future__ import annotations
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from alchify.config import Config
 from alchify.restaurant.runtime import get_restaurant_config
@@ -76,7 +76,7 @@ class SelectionMixin:
             result["date"] = None
         return result
 
-    def _remember_selected(self, state: dict, reservation: dict) -> None:
+    def _remember_selected(self, state: dict, reservation: dict, *, source: str = "single_active") -> None:
         state["selected_reservation"] = {
             "id": reservation["id"],
             "code": reservation["codigo_confirmacion"],
@@ -86,12 +86,13 @@ class SelectionMixin:
         # Claves de compatibilidad de propuestas ya persistidas.
         state["reservation_id"] = reservation["id"]
         state["reservation_version"] = _iso(reservation.get("actualizado_en"))
+        state["selection_source"] = source
 
     @staticmethod
     def _clear_flow(state: dict, *, preserve_selection: bool = True) -> None:
         kept = {"_turn_index": state["_turn_index"]} if "_turn_index" in state else {}
         if preserve_selection:
-            for key in ("selected_reservation", "reservation_id", "reservation_version"):
+            for key in ("selected_reservation", "reservation_id", "reservation_version", "selection_source"):
                 if key in state:
                     kept[key] = state[key]
         state.clear()
@@ -114,13 +115,13 @@ class SelectionMixin:
         body: str = "",
         reference: dict | None = None,
     ) -> dict | None:
-        """Único resolvedor para consultar, modificar y cancelar.
+        """Resuelve la reserva sin permitir que Gemini cambie el objetivo.
 
-        Un código es autoritativo; sin código sólo se reutiliza una referencia
-        viva e inequívoca. Nunca se elige una de varias reservas por orden.
+        Los datos extraídos por el modelo son cambios solicitados, no una
+        identidad de reserva. Sólo un código u ordinal literalmente escrito
+        por el cliente puede reemplazar una selección ya fijada.
         """
-        reference = dict(reference or {})
-        code = str(reference.get("code") or code or "").upper() or None
+        code = str(code or _codigo_en(body) or "").upper() or None
         if code:
             return self._select_owned(reservations, code)
         text = str(body or "").casefold()
@@ -129,48 +130,53 @@ class SelectionMixin:
             "tercera": 2, "tercero": 2, "cuarta": 3, "cuarto": 3,
         }
         ordinal = next((position for word, position in ordinals.items() if re.search(rf"\b{word}\b", text)), None)
-        if reference.get("ordinal") is not None:
-            ordinal = int(reference["ordinal"]) - 1
         numeric = re.search(r"\b([1-9])(?:ª|º|a|o)\b", text)
         if numeric:
             ordinal = int(numeric.group(1)) - 1
         if ordinal is not None:
             return reservations[ordinal] if 0 <= ordinal < len(reservations) else None
 
-        candidates = list(reservations)
-        has_explicit_reference = False
-        reference_date = str(reference.get("date") or "")
-        mentions_today = bool(re.search(r"\bhoy\b", text))
-        if reference_date or mentions_today:
-            today = (
-                datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).date().isoformat()
-                if mentions_today else reference_date
-            )
-            candidates = [item for item in candidates if str(item.get("fecha")) == today]
-            has_explicit_reference = True
-        time_match = re.search(r"\b(?:a\s+)?las\s+([01]?\d|2[0-3])(?::([0-5]\d))?\b", text)
-        reference_time = str(reference.get("time") or "")
-        if reference_time and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", reference_time):
-            time_match = None
-            candidates = [item for item in candidates if str(item.get("hora")) == reference_time]
-            has_explicit_reference = True
-        if time_match:
-            hour, minute = int(time_match.group(1)), time_match.group(2) or "00"
-            possible_hours = {hour}
-            if hour <= 11 and not self._meridiem_from_body(body):
-                possible_hours.add(hour + 12)
-            candidates = [
-                item for item in candidates
-                if str(item.get("hora")) in {f"{candidate:02d}:{minute}" for candidate in possible_hours}
-            ]
-            has_explicit_reference = True
-        if has_explicit_reference:
+        # Referencia natural únicamente con una cláusula inequívoca de
+        # objetivo ("la reserva de hoy..."). Una hora tras "cámbiala para"
+        # es siempre un cambio, nunca un selector.
+        target_day = re.search(r"\bla\s+(?:reserva\s+)?de\s+(hoy|mañana)\b", text)
+        if target_day:
+            local_today = datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE)).date()
+            wanted_date = local_today if target_day.group(1) == "hoy" else local_today + timedelta(days=1)
+            candidates = [item for item in reservations if str(item.get("fecha")) == wanted_date.isoformat()]
+            time_match = re.search(r"\ba\s+las\s+([01]?\d|2[0-3])(?::([0-5]\d))?\b", text)
+            if time_match:
+                hour, minute = int(time_match.group(1)), time_match.group(2) or "00"
+                candidates = [item for item in candidates if str(item.get("hora")) == f"{hour:02d}:{minute}"]
             return candidates[0] if len(candidates) == 1 else None
 
         selected = self._selected_owned(reservations, state)
         if selected:
             return selected
+        if re.search(r"\b(?:última|ultima|más reciente|mas reciente)\b", text):
+            return reservations[0] if reservations else None
         return reservations[0] if len(reservations) == 1 else None
+
+    @staticmethod
+    def _selection_source(reservations: list[dict], code: str | None, body: str, state: dict) -> str:
+        if code:
+            return "explicit_code"
+        text = str(body or "").casefold()
+        if re.search(r"\b(?:primera|primero|segunda|segundo|tercera|tercero|cuarta|cuarto)\b|\b[1-9](?:ª|º|a|o)\b", text):
+            return "user_choice"
+        if state.get("selected_reservation"):
+            return "last_notification" if state.get("notified_at") else "pinned_flow"
+        if re.search(r"\b(?:última|ultima|más reciente|mas reciente)\b", text):
+            return "most_recent"
+        return "single_active" if len(reservations) == 1 else "ambiguous"
+
+    def _active_reservations_summary(self, reservations: list[dict]) -> str:
+        if not reservations:
+            return "No tienes reservas activas asociadas a este número."
+        if len(reservations) == 1:
+            return "Tienes una reserva activa: " + self._reservation_summary(reservations[0])
+        options = "\n".join(f"- {self._reservation_summary(item)}" for item in reservations)
+        return f"Tienes {len(reservations)} reservas activas:\n{options}"
 
     @staticmethod
     def _select_owned(reservations: list[dict], code: str | None, reservation_id=None) -> dict | None:

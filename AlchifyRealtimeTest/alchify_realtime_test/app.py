@@ -134,7 +134,10 @@ async def _run_session(number, settings, profile, snapshot, database, agent, rep
                     else:
                         result.whatsapp_events.extend(events)
                         for event in events:
-                            print(f"  [whatsapp] sid={event.message_sid} intent={event.intent} duplicate={event.duplicate}")
+                            print(
+                                f"  [whatsapp] sid={event.message_sid} intent={event.intent} "
+                                f"duplicate={event.duplicate} target={event.reservation_id} source={event.selection_source}"
+                            )
                     answer_was_empty = not answer
                     answer = answer or "[Sin transcripción de salida]"
                     print(f"Alchi: {answer}")

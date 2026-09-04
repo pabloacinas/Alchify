@@ -162,7 +162,9 @@ def test_basic_api_decision_is_atomic_and_uses_configured_channel(
     accepted = client.post(f"/api/v1/solicitudes/{request_id}/aceptacion")
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["estado"] == "confirmada"
-    assert accepted.json()["mesa_ids"] == []
+    # La API pública expone las mesas como objetos; en modo basic no hay
+    # asignación automática al aceptar una solicitud.
+    assert accepted.json()["mesas"] == []
     assert accepted.json()["aviso_cliente"]["canal"] == (channel if expected_deliveries else None)
     assert client.post(f"/api/v1/solicitudes/{request_id}/rechazo").status_code == 409
     assert db_session.scalar(select(func.count()).select_from(ReservaMesa)) == 0

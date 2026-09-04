@@ -9,7 +9,10 @@ class FakeChatbot:
 
     def process_message(self, **kwargs):
         self.calls.append(kwargs)
-        return {"response": "¿Confirmas?", "duplicate": False, "intent": "create"}
+        return {
+            "response": "¿Confirmas?", "duplicate": False, "intent": "create",
+            "reservation_id": 12, "selection_source": "last_notification",
+        }
 
 
 def test_whatsapp_runner_uses_a_stable_phone_and_unique_message_sids():
@@ -22,6 +25,8 @@ def test_whatsapp_runner_uses_a_stable_phone_and_unique_message_sids():
     assert (first, second) == ("¿Confirmas?", "¿Confirmas?")
     assert [call["phone"] for call in chatbot.calls] == ["600123123", "600123123"]
     assert [event.message_sid for event in first_events + second_events] == ["RT-WA-0007-001", "RT-WA-0007-002"]
+    assert first_events[0].reservation_id == 12
+    assert first_events[0].selection_source == "last_notification"
 
 
 def test_whatsapp_runner_records_a_malformed_service_result():

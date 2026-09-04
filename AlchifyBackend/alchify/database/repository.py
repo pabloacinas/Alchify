@@ -1057,7 +1057,7 @@ class PostgresRepository:
                         Reserva.estado == "confirmada",
                     )
                 )
-                .order_by(Reserva.inicio.asc())
+                .order_by(Reserva.creado_en.desc(), Reserva.id.desc())
             ).scalars().all()
             return [self._reserva_to_dict(reserva) for reserva in reservas if self._es_reserva_vigente(reserva)]
 

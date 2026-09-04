@@ -99,6 +99,8 @@ class WhatsAppEvent:
     intent: str | None
     duplicate: bool
     response: Any
+    reservation_id: int | None = None
+    selection_source: str | None = None
 
 
 @dataclass

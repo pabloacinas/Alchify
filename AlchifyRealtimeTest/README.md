@@ -69,6 +69,13 @@ mensajes y `MessageSid` simulados. Gemini, sesiones y reservas se ejecutan de
 verdad contra PostgreSQL local, pero Twilio, SMS y los envíos WhatsApp permanecen
 deshabilitados: no es una prueba E2E del transporte físico.
 
+Los informes de WhatsApp incluyen por turno el `MessageSid`, intención, reserva
+objetivo y fuente de selección. Los oráculos señalan como críticos un cambio de
+objetivo durante un flujo, una selección ambigua, escrituras sin confirmación y
+operaciones sobre otro teléfono. Antes de publicar cambios del chatbot, ejecuta
+la suite y una sesión WhatsApp real; las regresiones cubren un comprobante
+reciente, dos reservas activas y un cambio de hora que coincide con otra.
+
 Para parar y eliminar también el volumen de pruebas:
 
 ```powershell

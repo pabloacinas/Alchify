@@ -100,6 +100,19 @@ def deterministic_issues(result: SessionResult) -> list[Issue]:
                     "La prueba de WhatsApp modificó una reserva de otro teléfono.",
                     str(reservation),
                 ))
+        selected_ids = {event.reservation_id for event in result.whatsapp_events if event.reservation_id is not None}
+        if len(selected_ids) > 1:
+            issues.append(Issue(
+                "high", "whatsapp_target_changed",
+                "El objetivo de reserva cambió durante una misma conversación de WhatsApp.",
+                str(sorted(selected_ids)),
+            ))
+        if any(event.selection_source == "ambiguous" for event in result.whatsapp_events):
+            issues.append(Issue(
+                "high", "whatsapp_ambiguous_selection",
+                "El chatbot continuó una operación sin una reserva objetivo inequívoca.",
+                str([event.__dict__ for event in result.whatsapp_events]),
+            ))
     return issues
 
 

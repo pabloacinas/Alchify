@@ -43,5 +43,7 @@ class WhatsAppConversation:
             intent=result.get("intent"),
             duplicate=bool(result.get("duplicate")),
             response=response,
+            reservation_id=result.get("reservation_id") if isinstance(result.get("reservation_id"), int) else None,
+            selection_source=result.get("selection_source") if isinstance(result.get("selection_source"), str) else None,
         )
         return response if isinstance(response, str) else "", [event]

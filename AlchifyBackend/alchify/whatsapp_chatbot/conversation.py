@@ -7,6 +7,37 @@ from alchify.config import Config
 from .contracts import _affirmative, _codigo_cancelacion_rapida, _codigo_en, _greeting, _negative, normalizar_hora, normalizar_interpretacion
 
 class ConversationMixin:
+    @staticmethod
+    def _requested_change_field(body: str) -> str | None:
+        text = str(body or "").casefold()
+        fields = (
+            ("fecha", r"\b(?:la\s+)?fecha\b"),
+            ("hora", r"\b(?:la\s+)?hora\b"),
+            ("personas", r"\b(?:las?\s+)?(?:personas?|comensales?)\b"),
+            ("ubicacion", r"\b(?:la\s+)?ubicaci[oó]n\b"),
+        )
+        normalized = re.sub(r"[^a-záéíóúüñ ]", " ", text)
+        return next((name for name, pattern in fields if re.fullmatch(r"\s*" + pattern + r"\s*", normalized)), None)
+
+    @staticmethod
+    def _change_question(field: str) -> str:
+        return {
+            "fecha": "¿Para qué nueva fecha quieres cambiar la reserva?",
+            "hora": "¿A qué nueva hora quieres cambiar la reserva?",
+            "personas": "¿Para cuántas personas quieres cambiar la reserva?",
+            "ubicacion": "¿A qué ubicación quieres cambiar la reserva?",
+        }[field]
+
+    @staticmethod
+    def _asks_about_pending_reservation(body: str) -> bool:
+        text = str(body or "").casefold()
+        return bool(re.search(r"\b(?:de\s+qu[eé]\s+reserva|cu[aá]l\s+reserva|qu[eé]\s+reserva)\b", text))
+
+    @staticmethod
+    def _asks_active_count(body: str) -> bool:
+        text = str(body or "").casefold()
+        return bool(re.search(r"\b(?:cu[aá]ntas?|n[uú]mero\s+de|listar?)\b.*\breservas?\b|\breservas?\b.*\b(?:activas?|tengo)\b", text))
+
     def _process(self, body: str, phone: str, state: dict, history: list, interpretation: dict | None = None) -> tuple[str, str]:
         # Conserva el comando histórico como atajo inmediato. Al ejecutarse
         # dentro de process_message también queda protegido por MessageSid.
@@ -47,6 +78,13 @@ class ConversationMixin:
                 if mode == "confirm_create":
                     return "De acuerdo, no crearé ninguna reserva.", "reject"
                 return "De acuerdo, no haré ningún cambio en tu reserva.", "reject"
+            reservations = self._owned_reservations(phone)
+            if self._asks_about_pending_reservation(body) and mode != "confirm_create":
+                reservation = self._select_owned(reservations, None, state.get("reservation_id"))
+                if reservation:
+                    return self._reservation_detail(reservation) + " " + self._pending_proposal_summary(state), "proposal_info"
+            if self._asks_active_count(body):
+                return self._active_reservations_summary(reservations), "consult"
 
         if interpretation is None:
             interpretation = self._interpreter(body, state, history)
@@ -66,11 +104,13 @@ class ConversationMixin:
         for ambiguous_field in interpretation.get("ambiguous_fields") or []:
             if ambiguous_field in interpretation:
                 interpretation[ambiguous_field] = None
+        # La identidad de la reserva sólo se toma de texto literal. Gemini
+        # puede sugerir cambios, pero no redirigir una operación a otra reserva.
         reference = self._validated_reference(body, interpretation.get("reservation_reference"))
-        code_candidate = str(
-            interpretation.get("reservation_code") or reference.get("code") or _codigo_en(body) or ""
-        ).upper()
-        code = code_candidate if code_candidate and code_candidate.casefold() in body.casefold() else None
+        model_code = str(interpretation.get("reservation_code") or "").strip()
+        # Se acepta el formato legado alfanumérico sólo si está literalmente
+        # escrito en el turno; nunca una alucinación del intérprete.
+        code = _codigo_en(body) or (model_code.upper() if model_code and model_code.casefold() in body.casefold() else None)
         interpretation["time_meridiem"] = (
             interpretation.get("time_meridiem") or self._meridiem_from_body(body)
         )
@@ -90,6 +130,19 @@ class ConversationMixin:
                 interpretation["date"] = (local_date + timedelta(days=1)).isoformat()
             elif re.search(r"\bhoy\b", body, re.IGNORECASE):
                 interpretation["date"] = local_date.isoformat()
+
+        if mode == "collect_modify":
+            requested_field = self._requested_change_field(body)
+            supplied = {
+                "fecha": interpretation.get("date"), "hora": interpretation.get("time"),
+                "personas": interpretation.get("people"), "ubicacion": interpretation.get("location"),
+            }
+            if requested_field and supplied.get(requested_field) is None:
+                state["awaiting_change_field"] = requested_field
+                return self._change_question(requested_field), "modify"
+            awaiting = state.get("awaiting_change_field")
+            if awaiting and supplied.get(awaiting) is not None:
+                state.pop("awaiting_change_field", None)
 
         if mode == "collect_create" and intent == "reject":
             self._clear_flow(state)
@@ -161,9 +214,7 @@ class ConversationMixin:
             # cambiar silenciosamente a otra reserva del mismo teléfono.
             reservation = self._select_owned(reservations, None, state.get("reservation_id"))
         else:
-            reservation = self._resolve_reservation(
-                reservations, code, state, body, reference
-            )
+            reservation = self._resolve_reservation(reservations, code, state, body, reference)
         if code and reservation is None:
             return "Ese código no corresponde a una reserva activa de este número.", intent
         if reservation is None and len(reservations) > 1:
@@ -172,7 +223,10 @@ class ConversationMixin:
             options = "\n".join(f"- {self._reservation_summary(item)}" for item in reservations)
             return f"Tienes varias reservas. Indícame el código de la que quieres gestionar:\n{options}", intent
         reservation = reservation or reservations[0]
-        self._remember_selected(state, reservation)
+        self._remember_selected(
+            state, reservation,
+            source=self._selection_source(reservations, code, body, state),
+        )
 
         if intent == "consult":
             state["mode"] = "idle"
