@@ -21,6 +21,9 @@ $Deployments = @(
   @{ Service = "alchify-caprichos-salinas"; RestaurantId = "caprichos-salinas"; Bucket = "alchify-caprichos-salinas-assets" }
 )
 
+# Servicios canónicos de producción. `alchify-backend` fue el backend genérico
+# legado de Alchi Burger y no debe volver a crearse ni desplegarse.
+
 foreach ($Target in $Deployments) {
   gcloud run deploy $Target.Service `
     --project=$ProjectId `

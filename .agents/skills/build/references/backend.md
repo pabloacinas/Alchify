@@ -10,12 +10,15 @@ vigentes. Actualmente se espera el proyecto `alchify`, la región
    registro indicado por la guía.
 2. Consulta los servicios con `gcloud run services list --format=json` para el
    proyecto y región configurados.
-3. Considera backend elegible únicamente un servicio cuyo contenedor principal
-   use una imagen del repositorio
+3. Considera backend elegible únicamente un servicio incluido en la lista
+   `$Deployments` de `docs/actualizar-backend`, cuyo contenedor principal use
+   una imagen del repositorio
    `<region>-docker.pkg.dev/<project>/<repository>/alchify-backend`.
-   Esto evita sobrescribir por accidente otros servicios de Cloud Run.
-4. En modo global, despliega todos los elegibles. Si no hay ninguno, detente y
-   muestra la lista observada.
+   El servicio genérico legado `alchify-backend` está retirado y debe ignorarse
+   aunque use esa imagen. Esto evita sobrescribir por accidente otros servicios
+   de Cloud Run o recrear el backend legado.
+4. En modo global, despliega todos los elegibles de esa lista. Si no hay
+   ninguno, detente y muestra la lista observada.
 5. Con `<restaurante>`, normaliza el texto a minúsculas, sin tildes y con grupos
    no alfanuméricos convertidos a guiones. Resuelve primero `alchify-<slug>` y,
    si no coincide, busca una coincidencia única por sufijo entre los elegibles.
