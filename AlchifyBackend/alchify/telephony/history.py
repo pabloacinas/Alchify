@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
 from alchify.database.engine import get_db_session
 from alchify.database.models import Llamada
 from alchify.config import Config
+from alchify.billing.runtime import BillingUsageService
 
 
 @dataclass(frozen=True)
@@ -134,3 +136,15 @@ class ConversationAuditService:
             llamada.latencia_min_turno_s = metrics.minima_turno_s
             llamada.latencia_max_turno_s = metrics.maxima_turno_s
             llamada.numero_turnos = len(metrics.turnos_s)
+            session.flush()
+            ended_at = llamada.finalizada_en
+            started_at = llamada.iniciada_en
+            if ended_at and started_at:
+                seconds = max(Decimal("0"), Decimal(str((ended_at - started_at).total_seconds())))
+                minutes = (seconds / Decimal("60")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                if minutes > 0:
+                    reference = f"twilio:call:{llamada.call_sid or call_sid or llamada.id}"
+                    BillingUsageService().record_capability(
+                        "voice", reference=reference, source="twilio-voice", quantity=minutes,
+                        occurred_at=started_at, details={"provider": "twilio", "call_state": estado}, session=session,
+                    )

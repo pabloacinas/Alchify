@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
@@ -14,21 +14,25 @@ const meterIcons: Record<string, keyof typeof MaterialCommunityIcons.glyphMap> =
   voice_minutes: 'phone-in-talk-outline',
   sms_messages: 'message-text-outline',
   whatsapp_messages: 'whatsapp',
+  whatsapp_chatbot_messages: 'robot-outline',
 };
 
 const meterShortLabels: Record<string, string> = {
   voice_minutes: 'Voz',
   sms_messages: 'SMS',
   whatsapp_messages: 'WhatsApp',
+  whatsapp_chatbot_messages: 'Asistente IA',
 };
 
 export default function ConsumptionScreen() {
   const [consumption, setConsumption] = useState<BillingConsumption | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    if (quiet) setRefreshing(true);
     setError('');
     try {
       setConsumption(await api.billingConsumption());
@@ -36,19 +40,11 @@ export default function ConsumptionScreen() {
       setError(reason instanceof Error ? reason.message : 'No se pudo cargar el consumo del ciclo.');
     } finally {
       setLoading(false);
+      if (quiet) setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    api.billingConsumption()
-      .then((data) => { if (active) setConsumption(data); })
-      .catch((reason) => {
-        if (active) setError(reason instanceof Error ? reason.message : 'No se pudo cargar el consumo del ciclo.');
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+  useFocusEffect(useCallback(() => { load(true); }, [load]));
 
   if (loading) {
     return (
@@ -73,7 +69,7 @@ export default function ConsumptionScreen() {
   }
 
   return (
-    <AppShell title="Consumo" backAction={() => router.back()}>
+    <AppShell title="Consumo" backAction={() => router.back()} refreshing={refreshing} onRefresh={() => load(true)}>
       <View style={styles.page}>
         <View style={styles.estimate}>
           <View style={styles.estimateHeader}>

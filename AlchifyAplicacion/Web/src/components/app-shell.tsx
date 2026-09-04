@@ -5,6 +5,7 @@ import {
   AppState,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -54,6 +55,8 @@ export function AppShell({
   unread = 0,
   scroll = true,
   backAction,
+  refreshing = false,
+  onRefresh,
 }: {
   children: React.ReactNode;
   title: string;
@@ -62,6 +65,8 @@ export function AppShell({
   unread?: number;
   scroll?: boolean;
   backAction?: () => void;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 }) {
   const { width } = useWindowDimensions();
   const compact = width < 840;
@@ -165,6 +170,7 @@ export function AppShell({
               compact && { paddingBottom: Math.max(insets.bottom, 16) + 84 },
             ]}
             showsVerticalScrollIndicator={false}
+            refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined}
           >
             {content}
           </ScrollView>

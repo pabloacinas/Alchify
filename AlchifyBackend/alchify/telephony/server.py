@@ -21,7 +21,7 @@ from xml.sax.saxutils import escape
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from contextlib import asynccontextmanager
 from twilio.request_validator import RequestValidator
 from sqlalchemy.exc import SQLAlchemyError
@@ -35,6 +35,7 @@ from alchify.api.routers.internal import router as internal_router
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
 from alchify.messaging.service import enviar_comprobante_reserva_async
+from alchify.billing.runtime import BillingEntitlementService, BillingUsageService
 from alchify.whatsapp_chatbot import WhatsAppChatbotService, create_whatsapp_chatbot_router
 from alchify.telephony.history import ConversationAuditService
 from alchify.telephony.transfer import construir_twiml_transferencia
@@ -177,6 +178,25 @@ def _telefono_enmascarado(telefono) -> str:
 app.include_router(create_whatsapp_chatbot_router(_formulario_twilio_validado))
 
 
+@app.post("/twilio/message-status", status_code=204)
+async def twilio_message_status(request: Request):
+    """Callback firmado de Twilio; complementa el registro inmediato del envío."""
+    form = await _formulario_twilio_validado(request)
+    sid = str(form.get("MessageSid") or form.get("SmsSid") or "").strip()
+    if sid:
+        destination = str(form.get("To") or "").lower()
+        capability = "whatsapp" if destination.startswith("whatsapp:") else "sms"
+        status = str(form.get("MessageStatus") or "unknown").lower()
+        await asyncio.to_thread(
+            BillingUsageService().record_capability,
+            capability,
+            reference=f"twilio:message:{sid}",
+            source=f"twilio-{capability}",
+            details={"provider": "twilio", "status": status},
+        )
+    return Response(status_code=204)
+
+
 
 def _twiml_stream(host, telefono):
     """Devuelve el TwiML que abre el stream de audio y, al desconectarse, pide a
@@ -213,6 +233,13 @@ async def voice(request: Request):
     if not telefono:
         telefono = "desconocido"
     
+    entitlement = await asyncio.to_thread(BillingEntitlementService().check, "voice")
+    if not entitlement.allowed:
+        aviso = "Este servicio no está incluido en el plan activo del restaurante."
+        return PlainTextResponse(
+            '<?xml version="1.0" encoding="UTF-8"?><Response><Say language="es-ES">'
+            f"{escape(aviso)}</Say><Hangup/></Response>", media_type="application/xml",
+        )
     host = _host_publico(request)
     _log(f"Llamada entrante de {_telefono_enmascarado(telefono)}; preparando Media Stream.")
     return PlainTextResponse(_twiml_stream(host, telefono), media_type="application/xml")

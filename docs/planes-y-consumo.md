@@ -2,9 +2,10 @@
 
 ## Alcance
 
-`Mi Plan` y `Consumo` son vistas informativas. La configuración comercial no
-participa en la autorización de voz, SMS, WhatsApp ni del asistente IA. Alcanzar
-un límite o no tener un add-on configurado **no bloquea** ninguna función.
+`Mi Plan` y `Consumo` reflejan un acuerdo operativo. Una suscripción activa y
+los componentes `voice`, `sms`, `whatsapp` y `whatsapp-ai` autorizan las
+capacidades correspondientes. Alcanzar un límite incluido **no bloquea**: el
+uso posterior se registra como exceso.
 
 Esta primera versión tampoco cobra, genera facturas ni conecta una pasarela de
 pagos. Solo calcula el importe estimado del ciclo como cuota fija más excesos;
@@ -181,6 +182,11 @@ No se deben borrar los eventos históricos al mover un restaurante. Cada evento
 mantiene la suscripción y el restaurante con los que se registró.
 
 ## Registrar consumo
+
+El backend registra automáticamente las llamadas atendidas por IA, los envíos
+aceptados por Twilio y las interacciones válidas del chatbot. Los eventos
+manuales se conservan para ajustes auditados. `BILLING_ENFORCEMENT_MODE=observe`
+permite comprobar denegaciones en logs sin bloquear; `enforce` es el modo normal.
 
 La API pública solo lee. Un importador interno, tarea programada o proceso ETL
 debe insertar las mediciones provenientes de Google Cloud/Twilio u otro

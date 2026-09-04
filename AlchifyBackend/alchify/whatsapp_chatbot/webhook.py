@@ -10,6 +10,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from alchify.config import Config
+from alchify.billing.runtime import BillingEntitlementService, BillingUsageService
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo
 from .service import WhatsAppChatbotService
 
@@ -40,6 +41,11 @@ def create_whatsapp_chatbot_router(validate_form: Callable[[Request], Awaitable[
         if not Config.WHATSAPP_CHATBOT_ENABLED:
             logger.info("whatsapp_chatbot_disabled")
             return PlainTextResponse("")
+        transport = await asyncio.to_thread(BillingEntitlementService().check, "whatsapp")
+        assistant = await asyncio.to_thread(BillingEntitlementService().check, "whatsapp-ai")
+        if not transport.allowed or not assistant.allowed:
+            logger.info("whatsapp_chatbot_entitlement_denied transport=%s assistant=%s", transport.reason, assistant.reason)
+            return PlainTextResponse("")
         chatbot = getattr(request.app.state, "whatsapp_chatbot_service", None) or WhatsAppChatbotService()
         try:
             result = await asyncio.wait_for(asyncio.to_thread(chatbot.process_message, phone=phone, body=body, message_sid=sid), timeout=10)
@@ -52,6 +58,14 @@ def create_whatsapp_chatbot_router(validate_form: Callable[[Request], Awaitable[
             logger.exception("whatsapp_chatbot_internal_error kind=%s", type(error).__name__)
             await send(phone, "Ahora mismo no puedo responder. Inténtalo de nuevo en unos minutos o llámanos.")
         else:
+            if not result.get("duplicate") and result.get("intent") and result.get("intent") != "rate_limited" and sid:
+                await asyncio.to_thread(
+                    BillingUsageService().record_capability,
+                    "whatsapp-ai",
+                    reference=f"twilio:chatbot:{sid}",
+                    source="twilio-whatsapp-chatbot",
+                    details={"provider": "twilio", "kind": "inbound_interaction"},
+                )
             if not result.get("duplicate") and result.get("response"):
                 await send(phone, result["response"])
         return PlainTextResponse("")

@@ -1,4 +1,4 @@
-"""Cálculo de ciclos y consumo visual, separado de la autorización funcional."""
+"""Cálculo de ciclos y consumo visual del acuerdo operativo."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _number(value: Decimal) -> int | float:
 
 
 class BillingOverviewService:
-    """Expone el contrato visual; no activa, desactiva ni limita servicios."""
+    """Expone el contrato visual del mismo acuerdo que autoriza servicios."""
 
     def _load(self, restaurant_id: str, now: datetime | None = None) -> dict:
         instant = now or datetime.now(timezone.utc)
@@ -225,7 +225,7 @@ class BillingOverviewService:
         subscription = data["subscription"]
         plan = data["plan"]
         return {
-            "informational_only": True,
+            "informational_only": False,
             "subscription": {
                 "id": int(subscription.id),
                 "display_name": subscription.display_name or plan.name,
@@ -267,7 +267,7 @@ class BillingOverviewService:
         plan = data["plan"]
         current_total = data["fixed_cycle"] + data["variable_total"]
         return {
-            "informational_only": True,
+            "informational_only": False,
             "display_name": subscription.display_name or plan.name,
             "currency": plan.currency,
             "cycle_start": data["cycle_start"],

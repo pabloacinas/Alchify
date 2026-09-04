@@ -3,6 +3,7 @@ import re
 import unicodedata
 
 from alchify.config import Config
+from alchify.billing.runtime import BillingEntitlementService, BillingUsageService, twilio_status_callback_url
 from alchify.restaurant.runtime import get_restaurant_config
 
 
@@ -59,6 +60,9 @@ def _construir_mensaje_cancelada(nombre=None):
 
 
 def _enviar(numero_destino, mensaje):
+    entitlement = BillingEntitlementService().check("sms")
+    if not entitlement.allowed:
+        return {"ok": False, "error": entitlement.reason or "servicio_no_incluido", "permanent": True}
     sid = Config.TWILIO_ACCOUNT_SID
     token = Config.TWILIO_AUTH_TOKEN
     remitente = Config.TWILIO_SMS_FROM_NUMBER
@@ -75,7 +79,14 @@ def _enviar(numero_destino, mensaje):
 
     try:
         client = Client(sid, token)
-        msg = client.messages.create(body=mensaje, from_=remitente, to=numero_destino)
+        kwargs = {"body": mensaje, "from_": remitente, "to": numero_destino}
+        if callback_url := twilio_status_callback_url():
+            kwargs["status_callback"] = callback_url
+        msg = client.messages.create(**kwargs)
+        BillingUsageService().record_capability(
+            "sms", reference=f"twilio:message:{msg.sid}", source="twilio-sms",
+            details={"provider": "twilio", "status": str(getattr(msg, "status", "accepted") or "accepted")},
+        )
         print(f"[SMS] Enviado correctamente (sid={msg.sid})")
         return {"ok": True, "provider_sid": msg.sid}
     except Exception as e:
