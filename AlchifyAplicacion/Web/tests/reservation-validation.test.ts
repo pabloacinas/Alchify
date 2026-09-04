@@ -5,6 +5,7 @@ import type { ReservationInput, RestaurantSchedule } from '../src/types/api';
 
 const schedule: RestaurantSchedule = {
   timezone: 'Europe/Madrid',
+  reservation_duration_minutes: 90,
   periods: Array.from({ length: 7 }, (_, weekday) => [
     { weekday, period_type: 'kitchen' as const, start_time: '13:00', end_time: '15:30' },
     { weekday, period_type: 'kitchen' as const, start_time: '20:30', end_time: '23:00' },

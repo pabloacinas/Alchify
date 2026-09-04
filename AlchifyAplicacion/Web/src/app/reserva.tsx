@@ -38,6 +38,7 @@ import {
   localIsoDate,
 } from '@/lib/dates';
 import { isScheduleServiceTime, scheduleSlots } from '@/lib/restaurant-schedule';
+import { reservationInputFromDetail } from '@/lib/reservation-input';
 import { useRestaurantSchedule } from '@/lib/use-restaurant-schedule';
 import { validateReservation } from '@/lib/reservation-validation';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
@@ -107,19 +108,7 @@ export default function ReservationScreen() {
       setLocations(configured);
       if (detail) {
         setReservation(detail);
-        setInput({
-          fecha: detail.fecha_local,
-          hora: detail.hora_local,
-          personas: detail.personas,
-          nombre: detail.nombre,
-          telefono: detail.telefono,
-          ubicacion_id: detail.ubicacion.id,
-          modo_asignacion: detail.modo_asignacion,
-          mesa_ids: detail.mesas.map((table) => table.id),
-          // Al guardar una modificación, se reenvía el comprobante actualizado
-          // mediante la misma plantilla de WhatsApp que la reserva inicial.
-          notificar: true,
-        });
+        setInput(reservationInputFromDetail(detail));
         setCustomTime(detail.hora_local);
         setTimeError('');
         if (!params.mode && detail.estado !== 'confirmada') {
