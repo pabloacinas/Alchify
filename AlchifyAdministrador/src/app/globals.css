@@ -86,8 +86,8 @@ h3 { font-size: 16px; margin: 0; }
 .helper { color: var(--muted); font-size: 12px; }
 .form-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 22px; padding-top: 18px; }
 .component-grid { min-width: 0; max-width: 100%; display: grid; gap: 10px; overflow-x: auto; }
-.component-row { display: grid; grid-template-columns: 110px minmax(145px, 1.4fr) 105px 110px 110px 95px 70px; gap: 9px; align-items: center; min-width: 850px; }
-.component-row input { width: 100%; min-height: 40px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.component-row { display: grid; grid-template-columns: 140px minmax(145px, 1.4fr) 105px 110px 110px minmax(170px, 1fr) 70px 70px; gap: 9px; align-items: center; min-width: 1020px; }
+.component-row input, .component-row select { width: 100%; min-height: 40px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
 .component-row.header { color: var(--muted); text-transform: uppercase; font-size: 10px; font-weight: 800; letter-spacing: .06em; }
 .check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .check input { width: 17px; height: 17px; accent-color: var(--copper); }

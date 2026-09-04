@@ -29,7 +29,7 @@ def test_plan_medio_y_consumo_estimado_del_ejemplo(client):
     assert plan_response.status_code == 200, plan_response.text
     body = plan_response.json()
 
-    assert body["informational_only"] is False
+    assert body["informational_only"] is True
     assert body["subscription"]["display_name"] == "Plan Base medio"
     assert body["subscription"]["billing_interval_months"] == 1
     assert body["subscription"]["shared_pool"] is False

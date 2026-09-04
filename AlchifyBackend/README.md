@@ -79,5 +79,5 @@ Consulta [build.md](docs/build.md) para publicar producción mediante la skill
 `build` de Codex.
 
 Consulta [planes-y-consumo.md](docs/planes-y-consumo.md) para configurar planes,
-ciclos, add-ons, mediciones y pools compartidos. Los componentes activos
-autorizan voz y mensajería; la capa no procesa pagos.
+ciclos, add-ons, mediciones y pools compartidos. Los planes son informativos y
+no bloquean voz ni mensajería; la capa no procesa pagos.

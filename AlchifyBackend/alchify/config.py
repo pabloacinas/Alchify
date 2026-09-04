@@ -214,7 +214,6 @@ class Config:
     WHATSAPP_ENABLED = _boolean("WHATSAPP_ENABLED", True)
     WHATSAPP_CHATBOT_ENABLED = _boolean("WHATSAPP_CHATBOT_ENABLED", False)
     WHATSAPP_DEFAULT_COUNTRY_CODE = _setting("WHATSAPP_DEFAULT_COUNTRY_CODE", "+34")
-    BILLING_ENFORCEMENT_MODE = _setting("BILLING_ENFORCEMENT_MODE", "enforce").strip().lower()
     DEBUG_RESERVAS = _boolean("DEBUG_RESERVAS", APP_ENV != "production")
     LOG_CALL_CONTENT = _boolean("LOG_CALL_CONTENT", APP_ENV != "production")
     # Flujo seguro de propuestas/confirmaciones para Gemini Live. Se activa
@@ -239,8 +238,6 @@ class Config:
         """Impide publicar una revisión productiva con valores locales o incompletos."""
         if cls.ALCHIFY_MODE not in {"basic", "complete", "integrated"}:
             raise RuntimeError("ALCHIFY_MODE debe ser 'basic', 'complete' o 'integrated'.")
-        if cls.BILLING_ENFORCEMENT_MODE not in {"enforce", "observe"}:
-            raise RuntimeError("BILLING_ENFORCEMENT_MODE debe ser 'enforce' u 'observe'.")
         if cls.ALCHIFY_MODE == "integrated":
             raise RuntimeError("ALCHIFY_MODE=integrated todavía no está implementado.")
         if cls.APP_ENV != "production":

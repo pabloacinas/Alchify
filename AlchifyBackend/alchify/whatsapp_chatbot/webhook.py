@@ -10,7 +10,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from alchify.config import Config
-from alchify.billing.runtime import BillingEntitlementService, BillingUsageService
+from alchify.billing.runtime import BillingUsageService
 from alchify.messaging.whatsapp import _enviar as whatsapp_enviar_directo
 from .service import WhatsAppChatbotService
 
@@ -40,11 +40,6 @@ def create_whatsapp_chatbot_router(validate_form: Callable[[Request], Awaitable[
         sid = str(form.get("MessageSid") or form.get("SmsMessageSid") or "").strip()
         if not Config.WHATSAPP_CHATBOT_ENABLED:
             logger.info("whatsapp_chatbot_disabled")
-            return PlainTextResponse("")
-        transport = await asyncio.to_thread(BillingEntitlementService().check, "whatsapp")
-        assistant = await asyncio.to_thread(BillingEntitlementService().check, "whatsapp-ai")
-        if not transport.allowed or not assistant.allowed:
-            logger.info("whatsapp_chatbot_entitlement_denied transport=%s assistant=%s", transport.reason, assistant.reason)
             return PlainTextResponse("")
         chatbot = getattr(request.app.state, "whatsapp_chatbot_service", None) or WhatsAppChatbotService()
         try:

@@ -1,4 +1,4 @@
-"""Permisos operativos y medición idempotente del consumo real."""
+"""Resolución de contadores y medición idempotente del consumo real."""
 
 from __future__ import annotations
 
@@ -27,17 +27,20 @@ CAPABILITIES = frozenset(("voice", "sms", "whatsapp", "whatsapp-ai"))
 
 
 @dataclass(frozen=True)
-class Entitlement:
-    allowed: bool
+class MeterResolution:
     meter_code: str | None = None
     reason: str | None = None
-    observed: bool = False
 
 
-class BillingEntitlementService:
-    """Consulta el acuerdo activo sin cachear: los cambios del panel son inmediatos."""
+class BillingMeterService:
+    """Resuelve el contador comercial activo, sin autorizar servicios.
 
-    def check(self, capability: str, restaurant_id: str | None = None) -> Entitlement:
+    La configuración técnica de cada restaurante es la única que habilita voz,
+    SMS, WhatsApp y chatbot. Si no hay plan, componente o contador, el hecho
+    operativo continúa y simplemente no genera una medición comercial.
+    """
+
+    def resolve(self, capability: str, restaurant_id: str | None = None) -> MeterResolution:
         if capability not in CAPABILITIES:
             raise ValueError(f"Capacidad desconocida: {capability}")
         restaurant_id = restaurant_id or Config.RESTAURANT_ID
@@ -62,24 +65,20 @@ class BillingEntitlementService:
                     .execution_options(skip_tenant_scope=True)
                 ).one_or_none()
         except (SQLAlchemyError, RuntimeError) as error:
-            logger.exception("billing_entitlement_fail_open restaurant_id=%s capability=%s error=%s", restaurant_id, capability, type(error).__name__)
-            return Entitlement(True, reason="billing_unavailable")
+            logger.exception("billing_usage_meter_lookup_failed restaurant_id=%s capability=%s error=%s", restaurant_id, capability, type(error).__name__)
+            return MeterResolution(reason="billing_unavailable")
 
         if row is None:
-            decision = Entitlement(False, reason="plan_no_configurado")
-        elif row[2] is None:
-            decision = Entitlement(False, reason="servicio_no_incluido")
-        elif not str(row[2].meter_code or "").strip():
-            decision = Entitlement(False, reason="contador_no_configurado")
-        else:
-            decision = Entitlement(True, meter_code=str(row[2].meter_code))
-
-        if Config.BILLING_ENFORCEMENT_MODE == "observe" and not decision.allowed:
-            logger.warning("billing_entitlement_observed restaurant_id=%s capability=%s reason=%s", restaurant_id, capability, decision.reason)
-            return Entitlement(True, meter_code=decision.meter_code, reason=decision.reason, observed=True)
-        if not decision.allowed:
-            logger.info("billing_entitlement_denied restaurant_id=%s capability=%s reason=%s", restaurant_id, capability, decision.reason)
-        return decision
+            logger.info("billing_usage_meter_unconfigured restaurant_id=%s capability=%s reason=plan_no_configurado", restaurant_id, capability)
+            return MeterResolution(reason="plan_no_configurado")
+        if row[2] is None:
+            logger.info("billing_usage_meter_unconfigured restaurant_id=%s capability=%s reason=servicio_no_incluido", restaurant_id, capability)
+            return MeterResolution(reason="servicio_no_incluido")
+        meter_code = str(row[2].meter_code or "").strip()
+        if not meter_code:
+            logger.info("billing_usage_meter_unconfigured restaurant_id=%s capability=%s reason=contador_no_configurado", restaurant_id, capability)
+            return MeterResolution(reason="contador_no_configurado")
+        return MeterResolution(meter_code=meter_code)
 
 
 class BillingUsageService:
@@ -99,14 +98,14 @@ class BillingUsageService:
     ) -> bool:
         restaurant_id = restaurant_id or Config.RESTAURANT_ID
         occurred_at = occurred_at or datetime.now(timezone.utc)
-        entitlement = BillingEntitlementService().check(capability, restaurant_id)
-        if not entitlement.meter_code:
+        meter = BillingMeterService().resolve(capability, restaurant_id)
+        if not meter.meter_code:
             return False
         try:
             if session is not None:
-                return self._record(session, restaurant_id, entitlement.meter_code, reference, source, quantity, occurred_at, details)
+                return self._record(session, restaurant_id, meter.meter_code, reference, source, quantity, occurred_at, details)
             with get_db_session() as db:
-                return self._record(db, restaurant_id, entitlement.meter_code, reference, source, quantity, occurred_at, details)
+                return self._record(db, restaurant_id, meter.meter_code, reference, source, quantity, occurred_at, details)
         except (SQLAlchemyError, RuntimeError) as error:
             logger.exception("billing_usage_record_failed restaurant_id=%s source=%s error=%s", restaurant_id, source, type(error).__name__)
             return False

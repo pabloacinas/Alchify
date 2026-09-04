@@ -4,15 +4,14 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from alchify.billing.runtime import BillingEntitlementService, BillingUsageService
+from alchify.billing.runtime import BillingMeterService, BillingUsageService
 from alchify.database.models import BillingPlanComponent, BillingUsageEvent, Llamada
 from alchify.telephony.history import CallHistoryMetrics, ConversationAuditService
 
 
 def test_capacidad_activa_registra_una_sola_vez(db_session):
-    entitlement = BillingEntitlementService().check("sms")
-    assert entitlement.allowed is True
-    assert entitlement.meter_code == "sms_messages"
+    meter = BillingMeterService().resolve("sms")
+    assert meter.meter_code == "sms_messages"
 
     usage = BillingUsageService()
     assert usage.record_capability("sms", reference="twilio:message:SM-runtime", source="twilio-sms") is True
@@ -25,14 +24,17 @@ def test_capacidad_activa_registra_una_sola_vez(db_session):
     assert float(rows[0].quantity) == 1.0
 
 
-def test_componente_desactivado_bloquea_capacidad(db_session):
+def test_componente_desactivado_no_bloquea_y_no_asigna_contador(db_session):
     component = db_session.execute(select(BillingPlanComponent).where(BillingPlanComponent.code == "sms")).scalar_one()
     component.enabled = False
     db_session.commit()
 
-    decision = BillingEntitlementService().check("sms")
-    assert decision.allowed is False
-    assert decision.reason == "servicio_no_incluido"
+    meter = BillingMeterService().resolve("sms")
+    assert meter.meter_code is None
+    assert meter.reason == "servicio_no_incluido"
+    assert BillingUsageService().record_capability(
+        "sms", reference="twilio:message:SM-sin-contador", source="twilio-sms"
+    ) is False
 
 
 def test_finalizar_llamada_mide_minutos_ia_e_idempotente(db_session):

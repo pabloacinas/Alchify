@@ -225,7 +225,7 @@ class BillingOverviewService:
         subscription = data["subscription"]
         plan = data["plan"]
         return {
-            "informational_only": False,
+            "informational_only": True,
             "subscription": {
                 "id": int(subscription.id),
                 "display_name": subscription.display_name or plan.name,
@@ -267,7 +267,7 @@ class BillingOverviewService:
         plan = data["plan"]
         current_total = data["fixed_cycle"] + data["variable_total"]
         return {
-            "informational_only": False,
+            "informational_only": True,
             "display_name": subscription.display_name or plan.name,
             "currency": plan.currency,
             "cycle_start": data["cycle_start"],

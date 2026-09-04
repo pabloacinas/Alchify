@@ -5,17 +5,28 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 
+import {
+  BILLING_COMPONENT_CODES,
+  BILLING_CURRENCIES,
+  BILLING_METER_CODES,
+  BILLING_USAGE_SOURCES,
+  meterIsValidForComponent,
+} from '@/lib/billing-options';
 import { login as authenticate, logout as clearSession, auditContext, updatePassword } from './auth';
 import { transaction } from './db';
 
 const componentSchema = z.object({
-  code: z.string().trim().min(1).max(64), name: z.string().trim().min(1).max(160), description: z.string().max(2000),
-  fixed_fee: z.number().finite().min(0), meter_code: z.string().trim().max(64), included_units: z.number().finite().min(0), unit_label: z.string().trim().max(40),
+  code: z.enum(BILLING_COMPONENT_CODES), name: z.string().trim().min(1).max(160), description: z.string().max(2000),
+  fixed_fee: z.number().finite().min(0), meter_code: z.enum(BILLING_METER_CODES), included_units: z.number().finite().min(0), unit_label: z.string().trim().max(40),
   overage_unit_price: z.number().finite().min(0), is_addon: z.boolean(), enabled: z.boolean(), sort_order: z.number().int().min(0).max(999),
+}).superRefine((component, context) => {
+  if (!meterIsValidForComponent(component.code, component.meter_code)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['meter_code'], message: 'El contador no corresponde al componente seleccionado.' });
+  }
 });
-const planSchema = z.object({ id: z.string().trim().max(64).optional(), name: z.string().trim().min(1).max(160), description: z.string().max(4000), currency: z.string().length(3).default('EUR'), active: z.boolean(), components: z.array(componentSchema).max(100), expectedVersion: z.string().optional() });
+const planSchema = z.object({ id: z.string().trim().max(64).optional(), name: z.string().trim().min(1).max(160), description: z.string().max(4000), currency: z.enum(BILLING_CURRENCIES).default('EUR'), active: z.boolean(), components: z.array(componentSchema).max(BILLING_COMPONENT_CODES.length), expectedVersion: z.string().optional() });
 const subscriptionSchema = z.object({ id: z.number().int().positive().optional(), plan_id: z.string().trim().min(1).max(64), display_name: z.string().trim().max(160), starts_on: z.string().date(), billing_interval_months: z.number().int().min(1).max(120), active: z.boolean(), restaurant_ids: z.array(z.string().trim().min(1).max(64)).max(500), expectedVersion: z.string().datetime({ offset: true }).optional() }).refine((value) => !value.active || value.restaurant_ids.length > 0, { message: 'Una suscripción activa necesita al menos un restaurante.' });
-const usageSchema = z.object({ id: z.number().int().positive().optional(), subscription_id: z.number().int().positive(), restaurant_id: z.string().trim().min(1).max(64), meter_code: z.string().trim().min(1).max(64), quantity: z.number().finite().min(0), occurred_at: z.string().datetime({ offset: true }), source: z.string().trim().min(1).max(64), reference: z.string().trim().max(160).nullable(), details: z.record(z.string(), z.unknown()), expectedVersion: z.string().datetime({ offset: true }).optional() });
+const usageSchema = z.object({ id: z.number().int().positive().optional(), subscription_id: z.number().int().positive(), restaurant_id: z.string().trim().min(1).max(64), meter_code: z.enum(BILLING_METER_CODES), quantity: z.number().finite().min(0), occurred_at: z.string().datetime({ offset: true }), source: z.enum(BILLING_USAGE_SOURCES.map((source) => source.code) as [string, ...string[]]), reference: z.string().trim().max(160).nullable(), details: z.record(z.string(), z.unknown()), expectedVersion: z.string().datetime({ offset: true }).optional() });
 
 function jsonValue(value: unknown) { return value == null ? null : JSON.stringify(value); }
 function parseJson<T>(formData: FormData, key: string) { return JSON.parse(String(formData.get(key) ?? '{}')) as T; }
@@ -48,10 +59,6 @@ export async function savePlanAction(formData: FormData) {
   let payload;
   try { payload = planSchema.parse(parseJson<unknown>(formData, 'payload')); } catch { return { error: 'Revisa el nombre, moneda, precios y límites del plan.' }; }
   if (new Set(payload.components.map((component) => component.code)).size !== payload.components.length) return { error: 'Cada código de componente debe ser único dentro del plan.' };
-  const requiredMeters = new Set(['voice', 'sms', 'whatsapp', 'whatsapp-ai']);
-  if (payload.components.some((component) => component.enabled && requiredMeters.has(component.code) && !component.meter_code)) {
-    return { error: 'Los componentes activos de voz, SMS y WhatsApp necesitan un contador de consumo.' };
-  }
   const planId = payload.id || `${payload.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || 'plan'}-${randomUUID().slice(0, 8)}`;
   try {
     await transaction(async (client) => {
@@ -68,7 +75,7 @@ export async function savePlanAction(formData: FormData) {
       }
       await audit(client, session, beforePlan ? 'plan.updated' : 'plan.created', 'billing_plan', planId, beforePlan, payload, { component_count: payload.components.length });
       const oldComponents = await client.query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 FOR UPDATE', [planId]);
-      const incomingCodes = new Set(payload.components.map((component) => component.code));
+      const incomingCodes = new Set<string>(payload.components.map((component) => component.code));
       for (const old of oldComponents.rows) {
         if (!incomingCodes.has(String(old.code))) {
           await audit(client, session, 'component.deleted', 'billing_plan_component', `${planId}:${old.code}`, old, null);

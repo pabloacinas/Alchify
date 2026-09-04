@@ -35,7 +35,7 @@ from alchify.api.routers.internal import router as internal_router
 from alchify.core.context import cargar_contexto_restaurante
 from alchify.llm.client import obtener_cliente
 from alchify.messaging.service import enviar_comprobante_reserva_async
-from alchify.billing.runtime import BillingEntitlementService, BillingUsageService
+from alchify.billing.runtime import BillingUsageService
 from alchify.whatsapp_chatbot import WhatsAppChatbotService, create_whatsapp_chatbot_router
 from alchify.telephony.history import ConversationAuditService
 from alchify.telephony.transfer import construir_twiml_transferencia
@@ -233,13 +233,6 @@ async def voice(request: Request):
     if not telefono:
         telefono = "desconocido"
     
-    entitlement = await asyncio.to_thread(BillingEntitlementService().check, "voice")
-    if not entitlement.allowed:
-        aviso = "Este servicio no está incluido en el plan activo del restaurante."
-        return PlainTextResponse(
-            '<?xml version="1.0" encoding="UTF-8"?><Response><Say language="es-ES">'
-            f"{escape(aviso)}</Say><Hangup/></Response>", media_type="application/xml",
-        )
     host = _host_publico(request)
     _log(f"Llamada entrante de {_telefono_enmascarado(telefono)}; preparando Media Stream.")
     return PlainTextResponse(_twiml_stream(host, telefono), media_type="application/xml")

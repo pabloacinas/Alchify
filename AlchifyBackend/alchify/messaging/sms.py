@@ -3,7 +3,7 @@ import re
 import unicodedata
 
 from alchify.config import Config
-from alchify.billing.runtime import BillingEntitlementService, BillingUsageService, twilio_status_callback_url
+from alchify.billing.runtime import BillingUsageService, twilio_status_callback_url
 from alchify.restaurant.runtime import get_restaurant_config
 
 
@@ -60,9 +60,6 @@ def _construir_mensaje_cancelada(nombre=None):
 
 
 def _enviar(numero_destino, mensaje):
-    entitlement = BillingEntitlementService().check("sms")
-    if not entitlement.allowed:
-        return {"ok": False, "error": entitlement.reason or "servicio_no_incluido", "permanent": True}
     sid = Config.TWILIO_ACCOUNT_SID
     token = Config.TWILIO_AUTH_TOKEN
     remitente = Config.TWILIO_SMS_FROM_NUMBER
