@@ -5,55 +5,48 @@ import { ArrowRight, Volume2, CheckCircle2 } from "lucide-react";
 
 export default function Hero() {
   return (
-    <section className="relative w-full bg-[#0c0c0e] text-stone-100 overflow-hidden pt-20 pb-28 sm:pt-28 sm:pb-36 border-b border-stone-800/80">
-      
-      {/* Dynamic breathing background hospitality glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-amber-600/10 rounded-full blur-[160px] pointer-events-none animate-glow-breathe" />
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="max-w-4xl mx-auto text-center space-y-8">
-          
-          {/* Headline */}
-          <h1 className="hero-fade-in-1 font-['Outfit'] text-4xl sm:text-6xl lg:text-[72px] font-bold text-stone-100 tracking-tight leading-[1.08] max-w-3xl mx-auto">
-            Tu restaurante <span className="text-amber-500 inline-block drop-shadow-[0_0_15px_rgba(245,158,11,0.25)]">nunca vuelve a perder</span> una reserva al teléfono.
-          </h1>
-
-          {/* Description */}
-          <p className="hero-fade-in-2 text-stone-300 text-lg sm:text-xl sm:leading-relaxed max-w-2xl mx-auto font-normal">
-            Atención telefónica 24/7 con conversación natural, gestión al momento en tu libro de reservas digital y confirmación instantánea por WhatsApp.
-          </p>
-
-          {/* Call to Actions */}
-          <div className="hero-fade-in-3 flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-            <a
-              href="#contacto"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-3 bg-amber-500 hover:bg-amber-400 text-amber-950 font-extrabold px-9 py-4.5 rounded-full shadow-xl shadow-amber-950/40 text-base transition-all duration-200 hover:scale-[1.02] active:scale-95 group"
-            >
-              <span>Solicitar propuesta</span>
-              <ArrowRight className="w-5 h-5 text-amber-950 transition-transform duration-200 group-hover:translate-x-1" />
-            </a>
-
-            <a
-              href="#demostracion"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-stone-900/90 hover:bg-stone-800 text-stone-200 hover:text-white font-bold px-7 py-4.5 rounded-full border border-stone-700/80 transition-all text-base shadow-md hover:scale-[1.01]"
-            >
-              <Volume2 className="w-5 h-5 text-amber-400 animate-pulse" />
-              <span>Escuchar llamada real</span>
-            </a>
-          </div>
-
-          {/* Operational sub-badges */}
-          <div className="hero-fade-in-3 pt-6 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-8 text-xs font-semibold text-stone-400">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span>27 voces masculinas y femeninas</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span>Integración sin cortar cocina</span>
+    <section className="relative w-full bg-[#ff5a1f] text-[#11100f] overflow-hidden border-b-2 border-[#11100f]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid lg:grid-cols-[1fr_340px] min-h-[calc(100svh-72px)]">
+          <div className="py-16 sm:py-24 lg:py-28 lg:pr-16 flex flex-col justify-between border-black/25 lg:border-r-2">
+            <span className="alchify-rule-label w-fit mb-14">Asistencia telefónica inteligente</span>
+            <div>
+              <h1 className="hero-fade-in-1 font-['Outfit'] text-[clamp(3.4rem,8vw,7.8rem)] font-extrabold tracking-[-0.07em] leading-[0.82] max-w-5xl">
+                Tu restaurante <span className="block text-white">nunca vuelve a perder</span> una reserva al teléfono.
+              </h1>
+              <p className="hero-fade-in-2 text-base sm:text-xl leading-relaxed max-w-2xl font-semibold mt-9 border-l-2 border-[#11100f] pl-5">
+                Atención telefónica 24/7 con conversación natural, gestión al momento en tu libro de reservas digital y confirmación instantánea por WhatsApp.
+              </p>
+              <div className="hero-fade-in-3 flex flex-col sm:flex-row gap-3 mt-9">
+                <a href="#contacto" className="inline-flex items-center justify-center gap-3 bg-[#11100f] text-white font-extrabold px-8 py-4 border-2 border-[#11100f] hover:bg-white hover:text-[#11100f] transition-colors group">
+                  <span>Solicitar propuesta</span>
+                  <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
+                </a>
+                <a href="#demostracion" className="inline-flex items-center justify-center gap-2.5 bg-transparent font-bold px-7 py-4 border-2 border-[#11100f] hover:bg-white transition-colors">
+                  <Volume2 className="w-5 h-5" />
+                  <span>Escuchar llamada real</span>
+                </a>
+              </div>
             </div>
           </div>
 
+          <aside className="bg-[#11100f] text-white p-7 sm:p-9 flex lg:flex-col justify-between gap-8 border-t-2 lg:border-t-0 border-[#11100f]">
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-white/60">Operativa continua</div>
+            <div className="space-y-7">
+              <div className="border-t border-white/30 pt-4">
+                <div className="font-['Outfit'] text-5xl font-extrabold text-[#ff5a1f]">24/7</div>
+                <div className="text-sm text-white/70 mt-1">Atención sin pausas</div>
+              </div>
+              <div className="border-t border-white/30 pt-4">
+                <div className="font-['Outfit'] text-5xl font-extrabold">27</div>
+                <div className="flex items-center gap-2 text-sm text-white/70 mt-1"><CheckCircle2 className="w-4 h-4 text-[#ff5a1f]" /> voces masculinas y femeninas</div>
+              </div>
+              <div className="border-t border-white/30 pt-4">
+                <div className="font-['Outfit'] text-2xl font-bold">Sin cortar cocina</div>
+                <div className="flex items-center gap-2 text-sm text-white/70 mt-1"><CheckCircle2 className="w-4 h-4 text-[#ff5a1f]" /> Integración operativa</div>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
