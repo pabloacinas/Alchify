@@ -6,6 +6,7 @@ import RoiCalculator from "@/components/RoiCalculator";
 import HowItWorks from "@/components/HowItWorks";
 import FeaturesGrid from "@/components/FeaturesGrid";
 import ReservationEngine from "@/components/ReservationEngine";
+import TableAvailability from "@/components/TableAvailability";
 import InteractiveDemo from "@/components/InteractiveDemo";
 import VoiceAudition from "@/components/VoiceAudition";
 import ContactForm from "@/components/ContactForm";
@@ -26,6 +27,7 @@ export default function Home() {
       <HowItWorks />
       <FeaturesGrid />
       <ReservationEngine />
+      <TableAvailability />
       <VoiceAudition />
       <InteractiveDemo />
 
