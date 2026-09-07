@@ -261,12 +261,13 @@ export default function ContactForm() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                  <label htmlFor="proposal-interest" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                     Plan o servicios de interés *
                   </label>
                   <div className="relative">
                     <Layers className="absolute left-3.5 top-3 w-4 h-4 text-stone-400 pointer-events-none" />
                     <select
+                      id="proposal-interest"
                       name="interest"
                       value={formData.interest}
                       onChange={handleChange}
