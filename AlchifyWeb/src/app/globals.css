@@ -86,3 +86,93 @@
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(217, 119, 6, 0.6);
 }
+
+
+/* Alchify 2026 — editorial block system
+   Direction: orange / white / black, square geometry, no gradients or glass effects. */
+:root {
+  --alchify-orange: #ff5a1f;
+  --alchify-orange-dark: #d83c08;
+  --alchify-black: #11100f;
+  --alchify-paper: #fffaf3;
+  --alchify-line: rgba(17, 16, 15, 0.18);
+}
+
+html { background: var(--alchify-paper); }
+
+body {
+  background: var(--alchify-paper);
+  color: var(--alchify-black);
+}
+
+section {
+  position: relative;
+  border-color: var(--alchify-line) !important;
+}
+
+section [class*="rounded-3xl"],
+section [class*="rounded-2xl"],
+section [class*="rounded-xl"] {
+  border-radius: 0 !important;
+}
+
+section [class*="shadow"],
+header [class*="shadow"] {
+  box-shadow: none !important;
+}
+
+section [class*="bg-gradient"],
+section [class*="blur-"] {
+  background-image: none !important;
+  filter: none !important;
+}
+
+section h2 {
+  letter-spacing: -0.045em !important;
+}
+
+section h2 span {
+  color: var(--alchify-orange) !important;
+}
+
+.alchify-rule-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.alchify-reservation-shell {
+  border: 2px solid var(--alchify-black) !important;
+  background: white !important;
+}
+
+.alchify-reservation-shell button,
+.alchify-reservation-shell input {
+  border-radius: 0 !important;
+}
+
+@media (max-width: 639px) {
+  section {
+    padding-top: 72px !important;
+    padding-bottom: 72px !important;
+  }
+
+  section h2 {
+    font-size: 2.25rem !important;
+    line-height: .98 !important;
+  }
+
+  .alchify-reservation-shell {
+    height: 560px !important;
+    margin-left: -16px !important;
+    margin-right: -16px !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+  }
+}
