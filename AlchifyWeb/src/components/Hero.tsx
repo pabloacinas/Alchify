@@ -4,9 +4,9 @@ import React from "react";
 import { ArrowRight, Play, PhoneCall, MessageCircle, PanelsTopLeft } from "lucide-react";
 
 const channels = [
-  { icon: PhoneCall, number: "01", title: "Llamadas", detail: "Asistente de voz · servicio base" },
-  { icon: PanelsTopLeft, number: "02", title: "Alchify App", detail: "Agenda y mesas · según plan" },
-  { icon: MessageCircle, number: "03", title: "WhatsApp IA", detail: "Canal conversacional · complemento" },
+  { icon: PhoneCall, number: "01", title: "Llamadas", detail: "Conversaciones naturales y reservas" },
+  { icon: PanelsTopLeft, number: "02", title: "Alchify App", detail: "Agenda, mesas y control de sala" },
+  { icon: MessageCircle, number: "03", title: "WhatsApp IA", detail: "Consultas y gestión por chat" },
 ];
 
 export default function Hero() {
@@ -21,10 +21,10 @@ export default function Hero() {
             </div>
 
             <h1 className="hero-fade-in-1 max-w-5xl font-['Outfit'] text-[clamp(3.3rem,13vw,6rem)] font-extrabold leading-[0.84] tracking-[-0.065em] sm:text-[clamp(5rem,9vw,8rem)]">
-              <span className="block">Todas tus</span>
-              <span className="block text-white">reservas.</span>
-              <span className="block">Una sola</span>
-              <span className="block">operación.</span>
+              <span className="block">Tu restaurante</span>
+              <span className="block text-white">nunca vuelve a perder</span>
+              <span className="block">una reserva</span>
+              <span className="block">al teléfono.</span>
             </h1>
 
             <p className="hero-fade-in-2 mt-8 max-w-2xl border-l-2 border-[#11100f] pl-4 text-[15px] font-semibold leading-[1.5] sm:mt-9 sm:pl-5 sm:text-xl">

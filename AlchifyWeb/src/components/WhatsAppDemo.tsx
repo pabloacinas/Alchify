@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckCheck, MessageCircle, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, CheckCheck, Mic, MoreVertical, Paperclip, Phone, Smile, UtensilsCrossed, Video } from "lucide-react";
 
 type Scenario = "crear" | "cambiar" | "consultar";
 
@@ -68,21 +68,30 @@ export default function WhatsAppDemo() {
             <div className="mt-6 hidden border-t border-white/25 pt-5 text-xs leading-relaxed text-white/55 lg:block">Chatbot de WhatsApp ≠ mensajes automáticos de confirmación incluidos en los planes.</div>
           </div>
 
-          <div className="grid bg-[#ece5db] p-3 sm:p-7 lg:grid-cols-[minmax(0,540px)_1fr] lg:gap-7">
-            <div className="mx-auto w-full max-w-[540px] border-2 border-[#11100f] bg-[#e7ded1]">
-              <header className="flex items-center gap-3 border-b-2 border-[#11100f] bg-[#ff5a1f] px-4 py-3">
-                <div className="grid h-10 w-10 place-items-center border-2 border-[#11100f] bg-[#11100f] text-white"><MessageCircle className="h-5 w-5" /></div>
-                <div><div className="font-['Outfit'] font-extrabold">Alchi · Restaurante</div><div className="text-[11px] font-semibold">Asistente por WhatsApp</div></div>
+          <div className="grid bg-[#ece5db] p-3 sm:p-7 lg:grid-cols-[minmax(0,500px)_1fr] lg:gap-7">
+            <div className="mx-auto w-full max-w-[430px] overflow-hidden border-2 border-[#11100f] bg-[#efeae2]" style={{ borderRadius: 18 }}>
+              <div className="flex items-center justify-between bg-[#075e54] px-4 py-1 text-[10px] font-semibold text-white">
+                <span>17:43</span><span>5G&nbsp;&nbsp;▮▮▮</span>
+              </div>
+              <header className="flex items-center gap-2 bg-[#075e54] px-2 pb-3 pt-2 text-white">
+                <ArrowLeft className="h-5 w-5 shrink-0" />
+                <div className="grid h-10 w-10 shrink-0 place-items-center bg-[#ff5a1f] font-['Outfit'] text-lg font-extrabold text-[#11100f]" style={{ borderRadius: "50%" }}>A</div>
+                <div className="min-w-0 flex-1"><div className="truncate font-semibold">Alchi Burger</div><div className="text-[11px] text-white/75">en línea</div></div>
+                <Video className="h-5 w-5" /><Phone className="h-5 w-5" /><MoreVertical className="h-5 w-5" />
               </header>
-              <div className="min-h-[410px] space-y-3 p-3 sm:p-5">
+              <div className="min-h-[430px] space-y-2.5 p-3 sm:p-4">
                 {scenario.messages.map((message, index) => (
                   <div key={`${active}-${index}`} className={`flex ${message.from === "guest" ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-[88%] border-2 border-[#11100f] px-3 py-2.5 text-sm leading-relaxed sm:max-w-[78%] ${message.from === "guest" ? "bg-white" : "bg-[#fffaf3]"}`}>
+                    <div className={`max-w-[88%] px-3 py-2 text-[13px] leading-relaxed shadow-sm sm:max-w-[82%] ${message.from === "guest" ? "bg-[#d9fdd3]" : "bg-white"}`} style={{ borderRadius: 8 }}>
                       <p>{message.text}</p>
-                      <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-stone-500">{message.time}{message.from === "guest" ? <CheckCheck className="h-3 w-3 text-[#d83c08]" /> : <Check className="h-3 w-3" />}</div>
+                      <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-stone-500">{message.time}{message.from === "guest" ? <CheckCheck className="h-3 w-3 text-[#53bdeb]" /> : null}</div>
                     </div>
                   </div>
                 ))}
+              </div>
+              <div className="flex items-center gap-2 bg-[#efeae2] p-2">
+                <div className="flex h-11 flex-1 items-center gap-3 bg-white px-3 text-stone-500" style={{ borderRadius: 22 }}><Smile className="h-5 w-5" /><span className="flex-1 text-sm">Mensaje</span><Paperclip className="h-5 w-5" /></div>
+                <div className="grid h-11 w-11 place-items-center bg-[#00a884] text-white" style={{ borderRadius: "50%" }}><Mic className="h-5 w-5" /></div>
               </div>
             </div>
 

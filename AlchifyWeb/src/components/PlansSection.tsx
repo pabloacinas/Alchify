@@ -67,7 +67,7 @@ export default function PlansSection() {
           </div>
         </div>
 
-        <p className="mt-5 max-w-4xl text-xs leading-relaxed text-white/50"><strong className="text-white">Importante:</strong> todos los planes incluyen una cantidad limitada de minutos, SMS y mensajes automáticos de WhatsApp. El chatbot IA de WhatsApp es un complemento independiente.</p>
+        <p className="mt-5 max-w-4xl text-xs leading-relaxed text-white/50"><strong className="text-white">Importante:</strong> todos los planes incluyen una cantidad limitada de minutos, SMS y mensajes automáticos de WhatsApp. El chatbot IA de WhatsApp se contrata por separado.</p>
       </div>
     </section>
   );

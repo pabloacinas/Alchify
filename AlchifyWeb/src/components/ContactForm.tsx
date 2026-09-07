@@ -90,16 +90,6 @@ export default function ContactForm() {
               <p className="text-stone-600 text-xs leading-relaxed">
                 Tratamos tus datos de manera confidencial y los utilizaremos exclusivamente para preparar la propuesta de Alchify.
               </p>
-              <div className="pt-2 border-t border-stone-100 flex items-center gap-2 text-xs">
-                <Mail className="w-4 h-4 text-amber-600 shrink-0" />
-                <span className="text-stone-500 font-medium">Email directo:</span>
-                <a
-                  href="mailto:alchify.ai@gmail.com"
-                  className="font-bold text-amber-700 hover:text-amber-600 underline"
-                >
-                  alchify.ai@gmail.com
-                </a>
-              </div>
             </div>
           </div>
 

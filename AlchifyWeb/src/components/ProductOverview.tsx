@@ -1,9 +1,16 @@
 import { CalendarCheck, MessageCircle, PhoneCall, PanelsTopLeft, ArrowDown } from "lucide-react";
 
 const entries = [
-  { icon: PhoneCall, label: "El cliente llama", detail: "Alchi atiende y entiende la petición." },
-  { icon: MessageCircle, label: "El cliente escribe", detail: "El chatbot conversa y gestiona la reserva." },
-  { icon: PanelsTopLeft, label: "El equipo actúa", detail: "La sala consulta, crea o modifica desde la app." },
+  { icon: PhoneCall, label: "Asistente por voz en llamada", detail: "El cliente llama y el asistente atiende. En una conversación fluida y natural, gestiona la reserva automáticamente." },
+  { icon: MessageCircle, label: "Asistente de WhatsApp", detail: "El cliente escribe por WhatsApp y el asistente gestiona la reserva automáticamente." },
+  { icon: PanelsTopLeft, label: "Alchify App", detail: "El personal del local consulta y gestiona la reserva directamente desde la aplicación." },
+];
+
+const engineSteps = [
+  { title: "Comprueba la disponibilidad horaria", detail: "Valida fecha, turno y capacidad real." },
+  { title: "Asigna mesa o mesas dinámicamente", detail: "Puede unir varias mesas según los comensales." },
+  { title: "Confirma y registra la reserva", detail: "La agenda queda actualizada al momento." },
+  { title: "Envía el resguardo al cliente", detail: "Reserva, cancelación o aviso según el flujo." },
 ];
 
 export default function ProductOverview() {
@@ -41,10 +48,10 @@ export default function ProductOverview() {
           </div>
 
           <div className="grid content-center bg-[#11100f] p-6 text-white sm:p-8">
-            {["Comprueba disponibilidad", "Aplica las reglas de sala", "Registra y actualiza", "Informa al equipo"].map((item, index) => (
-              <div key={item} className="grid grid-cols-[34px_1fr] items-center border-t border-white/25 py-4 last:border-b">
+            {engineSteps.map((step, index) => (
+              <div key={step.title} className="grid grid-cols-[34px_1fr] border-t border-white/25 py-4 last:border-b">
                 <span className="font-mono text-xs text-[#ff5a1f]">0{index + 1}</span>
-                <span className="font-['Outfit'] text-lg font-bold">{item}</span>
+                <div><div className="font-['Outfit'] text-base font-bold leading-tight sm:text-lg">{step.title}</div><p className="mt-1 text-xs leading-relaxed text-white/55">{step.detail}</p></div>
               </div>
             ))}
           </div>
