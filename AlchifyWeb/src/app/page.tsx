@@ -13,7 +13,7 @@ import FinalCta from "@/components/FinalCta";
 
 export default function Home() {
   return (
-    <main className="w-full min-h-screen flex flex-col selection:bg-amber-500/20 selection:text-amber-900">
+    <main className="w-full min-h-screen flex flex-col selection:bg-[#ff5a1f] selection:text-[#11100f]">
       {/* Top sticky navigation */}
       <Navbar />
 
