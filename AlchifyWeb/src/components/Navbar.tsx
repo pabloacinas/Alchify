@@ -19,10 +19,10 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white text-[#11100f] border-b-2 border-[#11100f]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 lg:h-[72px] flex items-center justify-between">
         <a href="#" className="flex items-center gap-3" aria-label="Alchify, inicio">
-          <Image src="/LogoCircular.png" alt="" width={38} height={38} className="object-contain" priority />
-          <span className="font-['Outfit'] font-extrabold text-2xl tracking-[-0.04em]">
+          <Image src="/LogoCircular.png" alt="" width={36} height={36} className="object-contain lg:w-[38px] lg:h-[38px]" priority />
+          <span className="font-['Outfit'] font-extrabold text-[1.55rem] lg:text-2xl tracking-[-0.04em]">
             Alchi<span className="text-[#ff5a1f]">fy</span>
           </span>
         </a>
@@ -35,7 +35,7 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden sm:flex items-center gap-2">
+        <div className="hidden lg:flex items-center gap-2">
           <a href={APP_LOGIN_URL} className="inline-flex items-center gap-2 border-2 border-[#11100f] px-4 py-2.5 text-sm font-bold hover:bg-[#11100f] hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f]">
             <LogIn className="h-4 w-4" aria-hidden="true" />
             <span>Acceso de sala</span>
@@ -46,9 +46,19 @@ export default function Navbar() {
           </a>
         </div>
 
-        <button onClick={() => setMobileMenuOpen((open) => !open)} className="lg:hidden border-2 border-[#11100f] p-2 hover:bg-[#ff5a1f]" aria-label={mobileMenuOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={mobileMenuOpen}>
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="lg:hidden flex items-center gap-3">
+          <a href={APP_LOGIN_URL} className="text-sm font-extrabold border-b-2 border-[#11100f] pb-1">
+            Acceder
+          </a>
+          <button
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            className="w-12 h-12 inline-flex items-center justify-center border-2 border-[#11100f] hover:bg-[#ff5a1f]"
+            aria-label={mobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileMenuOpen && (
