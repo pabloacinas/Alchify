@@ -57,7 +57,7 @@ export default function Hero() {
                   </div>
                 ))}
               </div>
-              <p className="border-t border-white/25 pt-5 text-xs leading-relaxed text-white/50">La configuración final depende del plan y de las integraciones necesarias.</p>
+              <p className="border-t border-white/25 pt-5 text-xs leading-relaxed text-white/50">Los tres canales trabajan sobre el mismo motor de reservas.</p>
             </div>
           </aside>
         </div>
