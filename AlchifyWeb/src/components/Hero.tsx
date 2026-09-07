@@ -9,9 +9,12 @@ export default function Hero() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-[1fr_340px] lg:min-h-[calc(100svh-72px)]">
           <div className="py-14 sm:py-20 lg:py-28 lg:pr-16 border-black/25 lg:border-r-2">
-            <span className="alchify-rule-label w-fit mb-10 sm:mb-12 lg:mb-14">
-              Asistencia telefónica inteligente
-            </span>
+            <div className="flex items-center gap-4 mb-9 sm:mb-11 lg:mb-12" aria-label="Asistencia telefónica inteligente">
+              <span className="shrink-0 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.14em] leading-none">
+                Asistencia telefónica inteligente
+              </span>
+              <span className="h-px flex-1 bg-[#11100f]/70" aria-hidden="true" />
+            </div>
 
             <div>
               <h1 className="hero-fade-in-1 font-['Outfit'] text-[clamp(3rem,13vw,5.5rem)] sm:text-[clamp(4rem,9vw,7.8rem)] font-extrabold tracking-[-0.065em] leading-[0.86] max-w-5xl">
