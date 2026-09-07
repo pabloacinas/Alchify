@@ -13,14 +13,14 @@ export default function Hero() {
   return (
     <section className="alchify-hero w-full overflow-hidden border-b-2 border-[#11100f] bg-[#ff5a1f] text-[#11100f]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid lg:min-h-[calc(100svh-72px)] lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid lg:min-h-[calc(100svh-72px)] lg:grid-cols-[1fr_340px]">
           <div className="border-black/25 py-14 sm:py-20 lg:border-r-2 lg:py-24 lg:pr-16">
             <div className="mb-9 flex items-center gap-4 sm:mb-11">
               <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-[0.16em] sm:text-xs">Sistema de reservas para restaurantes</span>
               <span className="h-px flex-1 bg-[#11100f]/70" aria-hidden="true" />
             </div>
 
-            <h1 className="hero-fade-in-1 max-w-5xl font-['Outfit'] text-[clamp(3.3rem,13vw,6rem)] font-extrabold leading-[0.84] tracking-[-0.065em] sm:text-[clamp(5rem,9vw,8rem)]">
+            <h1 className="hero-fade-in-1 max-w-5xl font-['Outfit'] text-[clamp(3rem,13vw,5.5rem)] font-extrabold leading-[0.84] tracking-[-0.065em] sm:text-[clamp(4rem,9vw,7.8rem)]">
               <span className="block">Tu restaurante</span>
               <span className="block text-white">nunca vuelve a perder</span>
               <span className="block">una reserva</span>

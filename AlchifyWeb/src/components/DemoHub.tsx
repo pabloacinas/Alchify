@@ -34,7 +34,7 @@ export default function DemoHub() {
           <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
             <div>
               <span className="alchify-rule-label mb-5">Demostración</span>
-              <h2 className="font-['Outfit'] text-4xl font-extrabold leading-[0.92] tracking-[-0.055em] sm:text-6xl">No te lo contamos. <span className="text-white">Pruébalo.</span></h2>
+              <h2 className="font-['Outfit'] text-4xl font-extrabold leading-[0.92] tracking-[-0.055em] sm:text-6xl">No te lo contamos. <em className="not-italic text-white">Pruébalo.</em></h2>
             </div>
             <p className="max-w-lg text-base font-semibold leading-relaxed lg:justify-self-end">Cambia de vista para ver cómo se atiende al cliente y cómo trabaja el equipo dentro del mismo sistema.</p>
           </div>
