@@ -19,12 +19,12 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Alchify - Asistencia Telefónica Inteligente",
+  title: "Alchify - Gestión y automatización de reservas",
   description:
-    "Atención telefónica 24/7 con conversación natural humana, gestión de reservas en tiempo real en base de datos propia y confirmaciones automáticas por WhatsApp y SMS para restaurantes.",
+    "Sistema de gestión de reservas para restaurantes con asistente de llamadas con IA, Alchify App y chatbot de WhatsApp.",
   openGraph: {
-    title: "Alchify - Asistencia Telefónica Inteligente",
-    description: "Nunca vuelvas a perder una llamada en hora punta. Automatización de reservas y atención al cliente por voz para hostelería.",
+    title: "Alchify - Todas tus reservas, una sola operación",
+    description: "Automatiza llamadas, reservas y mesas desde un único sistema conectado con Alchify App y WhatsApp.",
     type: "website",
   },
 };

@@ -11,10 +11,10 @@ export default function Navbar() {
 
   const navLinks = [
     { name: "Producto", href: "#producto" },
+    { name: "Servicios", href: "#servicios" },
+    { name: "Demo", href: "#demostracion" },
     { name: "Calculadora", href: "#calculadora-roi" },
-    { name: "Cómo funciona", href: "#como-funciona" },
-    { name: "Voz", href: "#voces" },
-    { name: "Demostración", href: "#demostracion" },
+    { name: "Planes", href: "#planes" },
   ];
 
   return (
@@ -29,7 +29,7 @@ export default function Navbar() {
 
         <nav className="hidden lg:flex items-center border-x border-black/15 h-full">
           {navLinks.map((link) => (
-            <a key={link.name} href={link.href} className="h-full flex items-center px-5 text-xs font-bold uppercase tracking-[0.09em] border-r border-black/15 first:border-l hover:bg-[#ff5a1f] transition-colors">
+            <a key={link.name} href={link.href} className="h-full flex items-center px-3 xl:px-5 text-[11px] xl:text-xs font-bold uppercase tracking-[0.08em] border-r border-black/15 first:border-l hover:bg-[#ff5a1f] transition-colors">
               {link.name}
             </a>
           ))}
@@ -75,7 +75,7 @@ export default function Navbar() {
               <LogIn className="h-4 w-4" aria-hidden="true" /> Acceso de sala
             </a>
             <a href="#contacto" onClick={() => setMobileMenuOpen(false)} className="border-2 border-[#11100f] bg-[#ff5a1f] px-5 py-3 text-center font-extrabold">
-              Solicitar propuesta y demostración
+              Solicitar propuesta
             </a>
           </div>
         </div>

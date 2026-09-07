@@ -6,7 +6,6 @@ import { Send, CheckCircle2, Building2, User, Mail, Phone, MapPin, Layers, Clock
 export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -15,6 +14,7 @@ export default function ContactForm() {
     email: "",
     phone: "",
     currentSystem: "Agenda de papel",
+    interest: "Quiero que me recomendéis una configuración",
     needs: "",
   });
 
@@ -25,7 +25,6 @@ export default function ContactForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setErrorMessage(null);
 
     try {
       const response = await fetch("https://formsubmit.co/ajax/alchify.ai@gmail.com", {
@@ -41,6 +40,7 @@ export default function ContactForm() {
           Ciudad: formData.city,
           Telefono: formData.phone || "No especificado",
           "Sistema de Reservas": formData.currentSystem,
+          "Plan o servicios de interés": formData.interest,
           "Necesidades o Comentarios": formData.needs || "Sin comentarios adicionales",
           _subject: `🔔 Nueva Solicitud de Demostración - ${formData.restaurantName}`,
           _template: "table",
@@ -73,11 +73,11 @@ export default function ContactForm() {
             <div className="space-y-6">
               {/* Headline */}
               <h2 className="font-['Outfit'] text-3xl sm:text-4xl font-extrabold text-stone-900 leading-tight">
-                Solicita una demostración para tu restaurante
+                Solicita una propuesta para tu restaurante
               </h2>
 
               <p className="text-stone-700 text-sm sm:text-base leading-relaxed">
-                Déjanos los datos principales de tu negocio para preparar una propuesta adaptada a vuestro menú, horarios de sala y sistema de reservas actual.
+                Cuéntanos cómo trabajáis ahora. Prepararemos una configuración adaptada a vuestro volumen, canales y sistema de reservas.
               </p>
             </div>
 
@@ -88,7 +88,7 @@ export default function ContactForm() {
                 <span>Recibirás una respuesta personalizada en menos de 24 horas.</span>
               </div>
               <p className="text-stone-600 text-xs leading-relaxed">
-                Tratamos tus datos de manera confidencial y contactaremos exclusivamente con el propósito de evaluar la implantación del asistente telefónico en tu establecimiento.
+                Tratamos tus datos de manera confidencial y los utilizaremos exclusivamente para preparar la propuesta de Alchify.
               </p>
               <div className="pt-2 border-t border-stone-100 flex items-center gap-2 text-xs">
                 <Mail className="w-4 h-4 text-amber-600 shrink-0" />
@@ -132,6 +132,7 @@ export default function ContactForm() {
                       email: "",
                       phone: "",
                       currentSystem: "Agenda de papel",
+                      interest: "Quiero que me recomendéis una configuración",
                       needs: "",
                     });
                   }}
@@ -256,6 +257,27 @@ export default function ContactForm() {
                         <option value="Sin sistema propio">Otro / Sin sistema definido</option>
                       </select>
                     </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    Plan o servicios de interés *
+                  </label>
+                  <div className="relative">
+                    <Layers className="absolute left-3.5 top-3 w-4 h-4 text-stone-400 pointer-events-none" />
+                    <select
+                      name="interest"
+                      value={formData.interest}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm font-semibold text-stone-800 outline-none transition-all appearance-none cursor-pointer"
+                    >
+                      <option>Quiero que me recomendéis una configuración</option>
+                      <option>Basic</option>
+                      <option>Complete</option>
+                      <option>Integrated</option>
+                      <option>Chatbot IA de WhatsApp</option>
+                    </select>
                   </div>
                 </div>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Play, Pause, Volume2, Check, User, Users, ChevronDown, Sparkles } from "lucide-react";
+import { Play, Pause, Volume2, User, Users, ChevronDown } from "lucide-react";
 
 interface VoiceItem {
   id: string;
@@ -53,16 +53,6 @@ export default function VoiceAudition() {
 
   const vocesFiltradas = CATALOGO_VOCES.filter(v => v.gender === activeTab);
 
-  // Cuando se cambia de pestaña, seleccionamos la primera voz de esa categoría si la actual no coincide
-  useEffect(() => {
-    if (selectedVoice.gender !== activeTab) {
-      const primeraDeCategoria = CATALOGO_VOCES.find(v => v.gender === activeTab);
-      if (primeraDeCategoria) {
-        setSelectedVoice(primeraDeCategoria);
-      }
-    }
-  }, [activeTab]);
-
   // Gestión limpia y robusta de reproductor HTML5 Audio
   useEffect(() => {
     if (audioRef.current) {
@@ -71,8 +61,6 @@ export default function VoiceAudition() {
     }
     const audio = new Audio(selectedVoice.fileUrl);
     audioRef.current = audio;
-    setIsPlaying(false);
-
     audio.onplay = () => setIsPlaying(true);
     audio.onpause = () => setIsPlaying(false);
     audio.onended = () => setIsPlaying(false);
@@ -103,12 +91,22 @@ export default function VoiceAudition() {
       togglePlay();
       return;
     }
+    setIsPlaying(false);
     setSelectedVoice(found);
     setTimeout(() => {
       if (audioRef.current) {
         audioRef.current.play().catch(err => console.error("Autoplay bloqueado:", err));
       }
     }, 50);
+  };
+
+  const handleTabChange = (gender: "Masculina" | "Femenina") => {
+    setActiveTab(gender);
+    const firstVoice = CATALOGO_VOCES.find((voice) => voice.gender === gender);
+    if (firstVoice && firstVoice.id !== selectedVoice.id) {
+      setIsPlaying(false);
+      setSelectedVoice(firstVoice);
+    }
   };
 
   return (
@@ -134,7 +132,7 @@ export default function VoiceAudition() {
             <div className="inline-flex p-1.5 bg-stone-900/90 border border-stone-800 rounded-2xl w-full sm:w-auto">
               <button
                 type="button"
-                onClick={() => setActiveTab("Masculina")}
+                onClick={() => handleTabChange("Masculina")}
                 className={`flex-1 sm:flex-initial px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${
                   activeTab === "Masculina"
                     ? "bg-amber-500 text-amber-950 shadow-md"
@@ -146,7 +144,7 @@ export default function VoiceAudition() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab("Femenina")}
+                onClick={() => handleTabChange("Femenina")}
                 className={`flex-1 sm:flex-initial px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 ${
                   activeTab === "Femenina"
                     ? "bg-amber-500 text-amber-950 shadow-md"

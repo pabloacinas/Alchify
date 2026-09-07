@@ -1,7 +1,7 @@
 "use client";
 
+import Image from "next/image";
 import React from "react";
-import { Mail } from "lucide-react";
 
 export default function FinalCta() {
   return (
@@ -11,12 +11,12 @@ export default function FinalCta() {
           
           {/* Brand Info */}
           <div className="flex items-center gap-3">
-            <img src="/LogoCircular.png" alt="Alchify Logo" className="w-7 h-7 object-contain" />
+            <Image src="/LogoCircular.png" alt="Alchify Logo" width={28} height={28} className="object-contain" />
             <span className="font-['Outfit'] font-bold text-stone-200 text-base tracking-tight">
               Alchi<span className="text-amber-500">fy</span>
             </span>
             <span className="text-stone-600">|</span>
-            <span>Asistencia Telefónica Inteligente</span>
+            <span>Gestión y automatización de reservas</span>
           </div>
 
           {/* Copyright */}

@@ -417,7 +417,7 @@ export default function InteractiveDemo() {
   );
 
   return (
-    <section id="demostracion" className="py-24 sm:py-32 bg-[#121216] text-stone-100 border-b border-amber-500/10 relative overflow-hidden">
+    <section id="demo-llamada" className="py-24 sm:py-32 bg-[#121216] text-stone-100 border-b border-amber-500/10 relative overflow-hidden">
       
       {/* Ambient background glow */}
       <div className="absolute top-1/2 left-1/4 w-[600px] h-[600px] bg-amber-600/10 rounded-full blur-[150px] pointer-events-none -translate-y-1/2" />
