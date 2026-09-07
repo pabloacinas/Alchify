@@ -14,10 +14,10 @@ export default function ReservationEngine() {
   const reservations = [
     {
       id: 9402,
-      fecha: "2026-08-15",
+      fecha: "2026-09-12",
       hora: "21:30",
       personas: 4,
-      nombre: "Carlos Mendoza",
+      nombre: "Daniel Álvarez",
       telefono: "+34 620 11 41 45",
       estado: "confirmada",
       mesa_id: "4",
@@ -27,23 +27,23 @@ export default function ReservationEngine() {
     },
     {
       id: 9405,
-      fecha: "2026-08-15",
+      fecha: "2026-09-12",
       hora: "22:00",
       personas: 8,
-      nombre: "Elena Rostova",
+      nombre: "Laura Fernández",
       telefono: "+34 689 33 28 82",
       estado: "confirmada",
       mesa_id: "2 y 3 unidas",
-      ubicacion: "Comedor",
+      ubicacion: "Comedor Interior",
       hora_inicio: "22:00",
       hora_fin: "23:30",
     },
     {
       id: 9408,
-      fecha: "2026-08-16",
+      fecha: "2026-09-13",
       hora: "14:00",
       personas: 2,
-      nombre: "Javier Gómez",
+      nombre: "Marcos García",
       telefono: "+34 611 99 53 09",
       estado: "pendiente",
       mesa_id: "12",
@@ -53,27 +53,27 @@ export default function ReservationEngine() {
     },
     {
       id: 9410,
-      fecha: "2026-08-16",
+      fecha: "2026-09-13",
       hora: "21:15",
       personas: 12,
-      nombre: "Marta Albéniz",
+      nombre: "Ana Suárez",
       telefono: "+34 644 22 87 21",
       estado: "confirmada",
       mesa_id: "6, 7 y 8 unidas",
-      ubicacion: "Comedor",
+      ubicacion: "Comedor Interior",
       hora_inicio: "21:15",
       hora_fin: "23:15",
     },
     {
       id: 9398,
-      fecha: "2026-08-15",
+      fecha: "2026-09-12",
       hora: "20:45",
       personas: 3,
-      nombre: "Rodrigo Villar",
+      nombre: "Lucía Menéndez",
       telefono: "+34 670 88 15 51",
       estado: "cancelada",
       mesa_id: "9",
-      ubicacion: "Comedor",
+      ubicacion: "Comedor Interior",
       hora_inicio: "20:45",
       hora_fin: "22:15",
     },
@@ -115,15 +115,15 @@ export default function ReservationEngine() {
         </div>
 
         {/* Database UI Shell */}
-        <div className="bg-white rounded-xl border border-stone-300 shadow-xl overflow-hidden max-w-[1100px] mx-auto font-sans flex flex-col h-[600px]">
+        <div className="alchify-reservation-shell bg-white border-2 border-[#11100f] overflow-hidden max-w-[1100px] mx-auto font-sans flex flex-col h-[600px]">
           
           {/* App Header */}
-          <div className="h-14 border-b border-stone-200 bg-stone-50/80 px-4 flex items-center justify-between shrink-0">
+          <div className="min-h-16 border-b-2 border-[#11100f] bg-[#11100f] text-white px-4 sm:px-5 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-4">
-              <div className="w-8 h-8 rounded bg-amber-500 text-white flex items-center justify-center font-bold font-['Outfit']">
+              <div className="w-9 h-9 bg-[#ff5a1f] text-[#11100f] flex items-center justify-center font-bold font-['Outfit']">
                 A
               </div>
-              <div className="text-sm font-semibold text-stone-800">
+              <div className="text-sm font-bold text-white">
                 Libro de Reservas
               </div>
             </div>
@@ -134,7 +134,7 @@ export default function ReservationEngine() {
                 <input 
                   type="text" 
                   placeholder="Buscar teléfono o nombre..." 
-                  className="pl-9 pr-4 py-1.5 text-xs bg-white border border-stone-200 rounded-md focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 w-64"
+                  className="pl-9 pr-4 py-2 text-xs bg-white text-[#11100f] border-0 focus:outline-2 focus:outline-[#ff5a1f] w-64"
                 />
               </div>
               <button className="p-1.5 text-stone-500 hover:text-stone-800 hover:bg-stone-100 rounded-md border border-transparent transition-colors">
@@ -144,7 +144,7 @@ export default function ReservationEngine() {
           </div>
 
           {/* Sub-header Tabs */}
-          <div className="px-6 py-4 border-b border-stone-200 bg-white flex items-center gap-6 shrink-0">
+          <div className="px-4 sm:px-6 py-4 border-b-2 border-[#11100f] bg-[#ff5a1f] flex items-center gap-5 overflow-x-auto shrink-0">
             <button 
               onClick={() => setActiveFilter("ALL")}
               className={`text-sm font-semibold pb-4 -mb-4 border-b-2 transition-colors ${activeFilter === "ALL" ? "border-amber-500 text-amber-700" : "border-transparent text-stone-500 hover:text-stone-800"}`}
@@ -172,10 +172,10 @@ export default function ReservationEngine() {
           </div>
 
           {/* Table Container */}
-          <div className="flex-1 overflow-auto bg-white">
+          <div className="flex-1 overflow-auto bg-[#fffaf3]">
             <table className="w-full text-left border-collapse min-w-[900px]">
-              <thead className="sticky top-0 bg-stone-50/95 backdrop-blur z-10 shadow-[0_1px_0_rgba(229,231,235,1)]">
-                <tr className="text-[11px] font-semibold text-stone-500 tracking-wider uppercase">
+              <thead className="sticky top-0 bg-[#11100f] text-white z-10">
+                <tr className="text-[11px] font-bold text-white/65 tracking-[0.12em] uppercase">
                   <th className="px-6 py-3 font-medium">Estado</th>
                   <th className="px-6 py-3 font-medium">Fecha y Turno</th>
                   <th className="px-6 py-3 font-medium">Cliente</th>
@@ -186,7 +186,7 @@ export default function ReservationEngine() {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {filteredData.map((row) => (
-                  <tr key={row.id} className="hover:bg-stone-50/60 transition-colors group">
+                  <tr key={row.id} className="hover:bg-orange-50 transition-colors group">
                     
                     {/* Status */}
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -262,16 +262,16 @@ export default function ReservationEngine() {
           </div>
           
           {/* Footer bar */}
-          <div className="h-10 border-t border-stone-200 bg-stone-50/80 px-4 flex items-center justify-between shrink-0 text-[11px] text-stone-500">
+          <div className="min-h-11 border-t-2 border-[#11100f] bg-[#ff5a1f] px-4 flex items-center justify-between shrink-0 text-[11px] font-semibold text-[#11100f]">
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Sincronización en tiempo real activa
+                Agenda sincronizada en tiempo real
               </span>
-              <span>17 filas cargadas</span>
+              <span>5 reservas visibles</span>
             </div>
             <a href="#" className="flex items-center gap-1 hover:text-amber-600 transition-colors font-medium">
-              Ver esquema SQL <ArrowUpRight className="w-3 h-3" />
+              Abrir libro de reservas <ArrowUpRight className="w-3 h-3" />
             </a>
           </div>
 
