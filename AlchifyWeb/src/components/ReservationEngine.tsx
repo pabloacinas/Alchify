@@ -201,8 +201,6 @@ export default function ReservationEngine() {
                   <p className="mt-1 text-xs text-stone-500 md:hidden">{reservation.phone}</p>
                 </div>
 
-                <ChevronRight className="row-span-3 h-5 w-5 self-center text-stone-400 md:row-auto" aria-hidden="true" />
-
                 <div className="col-start-2 mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-stone-700 md:col-start-auto md:mt-0 md:block">
                   <span className="inline-flex items-center gap-1.5">
                     <Users className="h-4 w-4 text-[#b34b25]" aria-hidden="true" />
@@ -234,6 +232,8 @@ export default function ReservationEngine() {
                     {statusLabels[reservation.status]}
                   </span>
                 </div>
+
+                <ChevronRight className="row-span-3 h-5 w-5 self-center text-stone-400 md:row-auto" aria-hidden="true" />
               </article>
             ))}
           </div>
