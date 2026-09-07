@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-07T13:25:00Z",
+  "title": "Design System: Alchify 2026",
+  "extensions": {
+    "colorMeta": {
+      "alchify-orange": {
+        "role": "primary",
+        "displayName": "Alchify Orange",
+        "canonical": "#ff5a1f",
+        "tonalRamp": ["#fff0ea", "#ffc9b5", "#ff8d62", "#ff5a1f", "#d83c08"]
+      },
+      "alchify-black": {
+        "role": "neutral",
+        "displayName": "Alchify Black",
+        "canonical": "#11100f",
+        "tonalRamp": ["#f0efee", "#a6a3a0", "#5a5754", "#2c2a28", "#11100f"]
+      },
+      "alchify-paper": {
+        "role": "neutral",
+        "displayName": "Alchify Paper",
+        "canonical": "#fffaf3",
+        "tonalRamp": ["#ffffff", "#fffaf3", "#f3ece3", "#ded5ca"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display / Outfit",
+        "purpose": "Hero and major editorial headlines with deliberately composed line breaks."
+      },
+      "body": {
+        "displayName": "Body / Geist",
+        "purpose": "Operational copy, forms, data and interactive controls."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "hero-entrance",
+        "value": "0.7s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Subtle entrance only; never used as glow or floating-card motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "<640px",
+        "purpose": "Design explicitly for compact vertical rhythm and avoid desktop sidebars simply stacking."
+      },
+      {
+        "name": "desktop",
+        "value": ">=1024px",
+        "purpose": "Use editorial split layouts and strong grid alignment."
+      }
+    ],
+    "rules": [
+      "Use only Alchify orange, black, paper and white as the principal palette.",
+      "Square geometry is the default: no pill cards or large decorative radii.",
+      "No gradients, glow, ambient blur, glassmorphism or decorative shadows.",
+      "Use borders, rules and block contrast to create hierarchy.",
+      "Do not restore the legacy Hospitality Acoustics amber/copper/obsidian direction.",
+      "Preserve voice, demo, reservation and application-access functionality during visual changes."
+    ],
+    "dos": [
+      "Compose large mobile headlines deliberately.",
+      "Keep interactive surfaces dense and legible.",
+      "Prefer orange for active signals and black for structural emphasis."
+    ],
+    "donts": [
+      "Do not add giant blurred circles behind content.",
+      "Do not introduce generic SaaS card grids unless the content genuinely needs them.",
+      "Do not use amber-500, copper or brown as substitute brand accents."
+    ]
+  }
+}
