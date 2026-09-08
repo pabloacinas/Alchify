@@ -1,109 +1,88 @@
-# Publicación de Alchify con `build`
+# Publicacion remota de Alchify
 
-La skill `build` automatiza el flujo habitual de producción del repositorio:
-commit, push, publicación de Vercel, construcción de imágenes Docker,
-despliegue de Cloud Run y ejecución de migraciones.
+La publicacion habitual usa las integraciones Git del repositorio:
 
-La invocación nativa de skills de Codex es `$build`. También se admiten estas
-formas cuando se envían como prompt:
+- `.github/workflows/deploy-backend.yml` construye y despliega el backend en
+  Google Cloud desde GitHub Actions;
+- Vercel publica automaticamente los frontends conectados al repositorio.
 
-| Comando | Acción |
-| --- | --- |
-| `/build` | Publica el backend completo, aplica migraciones detectadas y despliega los frontends que hayan cambiado. |
-| `/build backend` | Construye una imagen backend y actualiza todos los servicios backend existentes en Cloud Run. |
-| `/build backend` `<restaurante>` | Actualiza únicamente el servicio Cloud Run del restaurante indicado. |
-| `/build migrate` | Construye y ejecuta el Job global de migraciones de PostgreSQL. |
+No hace falta Docker Desktop, `gcloud` ni una sesion local de Vercel para una
+publicacion normal.
 
-## Antes de usarla
+## Despliegue automatico
 
-La terminal debe estar situada en este repositorio y la rama activa debe ser
-`main`. También deben estar disponibles y autenticados:
+Un push a `main` que cambie `AlchifyBackend/**` inicia el workflow backend. La
+ejecucion:
 
-- Git con permisos de push al remoto `origin`.
-- `gcloud` con acceso al proyecto de producción.
-- Docker Desktop o un daemon Docker accesible.
-- `npx` y la sesión de Vercel cuando se publique un frontend.
+1. instala Python 3.11 y ejecuta `python -m pytest -q`;
+2. se autentica en Google Cloud mediante Workload Identity Federation;
+3. construye una imagen `alchify-backend` etiquetada con el SHA del commit y la
+   publica en Artifact Registry;
+4. si cambiaron Alembic, `alembic.ini`, `Dockerfile.migrate` o
+   `requirements-migration.txt`, construye la imagen de migracion y ejecuta una
+   vez el Job global `alchify-migrate`;
+5. despliega secuencialmente la misma imagen en:
+   - `alchify-alchi-burger`;
+   - `alchify-caprichos-oviedo`;
+   - `alchify-caprichos-salinas`;
+6. exige revision lista y respuestas correctas de `/health/live` y
+   `/health/ready`.
 
-La skill lee siempre
-[`actualizar-backend`](actualizar-backend) antes de operar Cloud Run. Ese
-archivo contiene los valores operativos de proyecto, región, Artifact Registry,
-Job, Cloud SQL, cuentas de servicio y secretos.
+La migracion siempre termina antes de actualizar los servicios. Un fallo
+detiene las fases posteriores. El grupo de concurrencia impide que dos
+publicaciones backend se ejecuten simultaneamente.
 
-## Qué ocurre en cada ejecución
+## Ejecucion manual
 
-1. Comprueba rama, remoto, herramientas, autenticación y estado de Docker.
-2. Calcula los archivos de la release, incluyendo archivos nuevos no ignorados.
-3. Ejecuta las comprobaciones locales del frontend afectado.
-4. Añade los cambios, revisa el diff y crea un único commit si es necesario.
-   Nunca incorpora archivos `.env`, `.vercel`, tokens, credenciales ni claves
-   privadas.
-5. Hace `git push origin main`.
-6. Ejecuta únicamente las fases del modo elegido y verifica sus resultados.
+En GitHub abre **Actions**, selecciona **Deploy backend to Cloud Run** y pulsa
+**Run workflow**. Los destinos disponibles son:
 
-No se hace `force-push`, rebase, merge automático ni commit vacío. Si el remoto
-está por delante o ha divergido, la ejecución se detiene para resolverlo
-manualmente.
+| Destino | Resultado |
+|---|---|
+| `all` | Redespliega los tres servicios. |
+| `alchi-burger` | Redespliega solo Alchi Burger. |
+| `caprichos-oviedo` | Redespliega solo Caprichos Oviedo. |
+| `caprichos-salinas` | Redespliega solo Caprichos Salinas. |
+| `migrate-only` | Ejecuta solo el Job global; exige `run_migrations=true`. |
 
-## Frontends en Vercel
+La misma operacion puede iniciarse con GitHub CLI:
 
-En `/build`, la publicación es condicional:
-
-- Los cambios bajo `AlchifyWeb/` se publican desde `AlchifyWeb` en el proyecto
-  `alchify-web`.
-- Los cambios bajo `AlchifyAplicacion/` se publican desde
-  `AlchifyAplicacion/Web` en el proyecto `alchify-aplicacion`.
-
-Se ejecuta `npx vercel --prod --yes`. Si no cambió ninguno de esos directorios,
-no se publica Vercel. Para republicar explícitamente ambos frontends hay que
-indicarlo en la petición.
-
-## Backend en Cloud Run
-
-La skill lista dinámicamente los servicios de la región configurada y considera
-backend elegible solo aquel cuya imagen actual pertenezca al repositorio
-`.../alchify-backend`. Así no sobrescribe Jobs u otros servicios Cloud Run.
-
-En modo global actualiza todos los elegibles. En modo restaurante normaliza el
-nombre (minúsculas, sin tildes y con guiones) y lo resuelve contra el nombre del
-servicio, por ejemplo:
-
-```text
-/build backend Alchi Burger  ->  alchify-alchi-burger
-/build backend caprichos-oviedo -> alchify-caprichos-oviedo
+```bash
+gh workflow run deploy-backend.yml --ref main -f target=all -f run_migrations=false
+gh workflow run deploy-backend.yml --ref main -f target=caprichos-salinas -f run_migrations=false
+gh workflow run deploy-backend.yml --ref main -f target=migrate-only -f run_migrations=true
 ```
 
-Si no hay coincidencia única, muestra los servicios disponibles y no construye
-ni despliega. La imagen se etiqueta con `vyyyyMMdd-HHmmss`, se publica una vez
-en Artifact Registry y se reutiliza para todos los servicios seleccionados.
-Cada servicio se comprueba mediante revisión lista y los endpoints
-`/health/live` y `/health/ready`.
+## Variables de GitHub
 
-## Migraciones
+El workflow usa estas variables del repositorio:
 
-`/build migrate` ejecuta una única migración contra la base PostgreSQL
-compartida. Construye `Dockerfile.migrate`, publica `alchify-migrate`, actualiza
-el Job indicado en [`actualizar-backend`](actualizar-backend) y espera a que
-termine correctamente.
+| Variable | Proposito |
+|---|---|
+| `GCP_PROJECT_ID` | Proyecto de Google Cloud. |
+| `GCP_REGION` | Region de Cloud Run y Artifact Registry. |
+| `GCP_SERVICE_ACCOUNT` | Cuenta de despliegue impersonada por GitHub. |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Proveedor OIDC autorizado. |
 
-En `/build`, esta fase se activa si la release contiene cambios en:
+No se guarda una clave JSON de Google Cloud en GitHub. El proveedor solo admite
+el repositorio configurado y la rama `main`.
 
-- `AlchifyBackend/alembic/`
-- `AlchifyBackend/alembic.ini`
-- `AlchifyBackend/Dockerfile.migrate`
-- `AlchifyBackend/requirements-migration.txt`
+## Frontends
 
-La migración se ejecuta antes de desplegar revisiones backend o web. Un fallo
-del Job detiene el resto de la publicación. Las migraciones no se ejecutan una
-vez por restaurante y no se ejecuta Alembic localmente contra producción.
+Los proyectos Vercel siguen la rama `main` mediante su integracion Git:
 
-## Fallos y reanudación
+| Proyecto | Root Directory |
+|---|---|
+| `alchify-web` | `AlchifyWeb` |
+| `alchify-aplicacion` | `AlchifyAplicacion/Web` |
+| `alchify-administrador` | `AlchifyAdministrador` |
 
-La skill se detiene ante el primer fallo y conserva lo que ya haya terminado.
-El resumen distingue entre commit/push completado, imagen publicada, Job
-ejecutado, servicios actualizados y frontends publicados. Antes de reintentar,
-consulta el estado del recurso que falló; no se repite automáticamente una
-operación cuyo resultado haya quedado desconocido.
+## Skill `build`
 
-Para el procedimiento manual completo de infraestructura consulta
-[`cloud-run.md`](cloud-run.md). Para operaciones de esquema y la política de
-Alembic consulta [`database-operations.md`](database-operations.md).
+La invocacion `$build` o `/build` prepara el commit, hace push y espera las
+ejecuciones remotas correspondientes. No construye imagenes ni ejecuta
+despliegues Cloud Run localmente mientras exista el workflow.
+
+`docs/actualizar-backend` queda como referencia de recuperacion manual. No debe
+usarse junto con una ejecucion activa de GitHub Actions porque produciria dos
+despliegues concurrentes fuera del control de concurrencia del workflow.
