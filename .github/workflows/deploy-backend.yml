@@ -15,6 +15,7 @@ on:
         type: choice
         options:
           - all
+          - migrate-only
           - alchi-burger
           - caprichos-oviedo
           - caprichos-salinas
@@ -96,6 +97,12 @@ jobs:
             echo "migrations=false" >> "${GITHUB_OUTPUT}"
           fi
 
+      - name: Validate migration-only request
+        if: inputs.target == 'migrate-only' && steps.changes.outputs.migrations != 'true'
+        run: |
+          echo "migrate-only requiere activar run_migrations" >&2
+          exit 1
+
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
         with:
@@ -110,6 +117,7 @@ jobs:
         run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push backend image
+        if: inputs.target != 'migrate-only'
         working-directory: AlchifyBackend
         run: |
           set -euo pipefail
@@ -143,6 +151,7 @@ jobs:
             --wait
 
       - name: Select Cloud Run services
+        if: inputs.target != 'migrate-only'
         env:
           REQUESTED_TARGET: ${{ inputs.target || 'all' }}
         run: |
@@ -162,6 +171,7 @@ jobs:
           echo "SERVICES=${SERVICES}" >> "${GITHUB_ENV}"
 
       - name: Deploy and verify Cloud Run services
+        if: inputs.target != 'migrate-only'
         run: |
           set -euo pipefail
 
