@@ -29,7 +29,11 @@ def _truncate_response(response: str) -> str:
     for separator in ("\n", ". ", " "):
         boundary = candidate.rfind(separator)
         if boundary >= len(candidate) - 300:
-            candidate = candidate[:boundary].rstrip(" .,:;-")
+            if separator == "\n":
+                return candidate[:boundary].rstrip() + "\n…"
+            if separator == ". ":
+                return candidate[: boundary + 1].rstrip() + " …"
+            candidate = candidate[:boundary].rstrip(" ,:;-")
             break
     return candidate + "…"
 

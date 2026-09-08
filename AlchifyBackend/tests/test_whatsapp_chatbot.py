@@ -1487,4 +1487,4 @@ def test_truncado_de_respuesta_no_corta_el_ultimo_elemento():
 
     assert len(truncated) <= chatbot_contracts.MAX_RESPONSE_LENGTH
     assert truncated.endswith("…")
-    assert not truncated.endswith("Ana…")
+    assert truncated.splitlines()[-2].endswith("Ana.")
