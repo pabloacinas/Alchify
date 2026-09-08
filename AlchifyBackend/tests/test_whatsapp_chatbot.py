@@ -1342,4 +1342,4 @@ def test_agente_confirma_en_turno_posterior_y_conserva_operacion_determinista(mo
 
     assert result["ok"] is True
     assert len(reservations.create_calls) == 1
-    assert state == {"_turn_index": 2}
+    assert state == {}
