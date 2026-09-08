@@ -295,7 +295,11 @@ def test_intencion_explicita_reemplaza_creacion_en_curso():
     assert "Qué quieres cambiar" in response
 
 
-def test_faq_suspende_y_conserva_referencia_para_modificar():
+def test_faq_suspende_y_conserva_referencia_para_modificar(monkeypatch):
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
     reservations = FakeReservations([_reservation(1, "ABC123")])
     interpretations = iter([
         _interpretation("modify", reservation_code="ABC123"),
