@@ -159,7 +159,6 @@ class ReservationFlowsMixin:
             "name": "nombre",
             "date": "fecha",
             "time": "hora",
-            "time_meridiem": "time_meridiem",
             "people": "personas",
             "location": "ubicacion",
             "notes": "observaciones",
@@ -174,6 +173,14 @@ class ReservationFlowsMixin:
                         "turn": state.get("_turn_index"),
                         "explicit": bool(evidence.get(source)),
                     }
+
+        # El meridiem sólo acompaña a una hora aportada en este turno. Cuando
+        # esa hora se valide quedará canonizada como HH:MM y no debe persistir.
+        current_meridiem = (
+            interpretation.get("time_meridiem")
+            if interpretation.get("time") is not None
+            else None
+        )
 
         locations = list(get_restaurant_config().locations)
         if "ubicacion" not in data and len(locations) == 1:
@@ -196,12 +203,13 @@ class ReservationFlowsMixin:
         if not hora:
             return "¿A qué hora quieres reservar?"
         ok_datetime, time_or_error = self._validate_datetime(
-            fecha, hora, data.get("time_meridiem") or interpretation.get("time_meridiem")
+            fecha, hora, current_meridiem
         )
         if not ok_datetime:
             return self._validation_message(time_or_error)
         validated_time = str(time_or_error)
         data["hora"] = validated_time
+        data.pop("time_meridiem", None)
 
         if data.get("personas") is None:
             return "¿Para cuántas personas será la reserva?"

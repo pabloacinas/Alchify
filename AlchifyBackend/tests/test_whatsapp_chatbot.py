@@ -81,6 +81,150 @@ class FakeReservations:
         }
 
 
+def _allow_whatsapp_datetime(monkeypatch):
+    """Validador determinista que conserva la semántica AM/PM de producción."""
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_live",
+        lambda value: (True, value),
+    )
+
+    def validate(_date, value, *, explicit_meridiem=None):
+        hour, minute = map(int, str(value).split(":"))
+        if explicit_meridiem in {"am", "pm"} and not 1 <= hour <= 12:
+            return False, f"La hora indicada con {explicit_meridiem.upper()} no es válida."
+        if explicit_meridiem == "pm" and hour < 12:
+            hour += 12
+        elif explicit_meridiem == "am" and hour == 12:
+            hour = 0
+        return True, f"{hour:02d}:{minute:02d}"
+
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        validate,
+    )
+
+
+def test_creacion_pm_multiturno_canoniza_y_descarta_meridiem(monkeypatch):
+    _allow_whatsapp_datetime(monkeypatch)
+    service = WhatsAppChatbotService(FakeReservations([]))
+    state = {}
+
+    first, _ = service._process(
+        "Mañana a las 10:15 PM", "600111222", state, [],
+        _interpretation("create", date="2099-01-01", time="10:15", time_meridiem="pm"),
+    )
+    second, _ = service._process(
+        "4", "600111222", state, [],
+        _interpretation("unknown", people=4, time_meridiem="pm"),
+    )
+    third, _ = service._process("Luis", "600111222", state, [], _interpretation("unknown", name="Luis"))
+    proposal, _ = service._process(
+        "Terraza", "600111222", state, [], _interpretation("unknown", location="Terraza")
+    )
+
+    assert "personas" in first.casefold()
+    assert "nombre" in second.casefold()
+    assert "ubicación" in third.casefold()
+    assert "22:15" in proposal
+    assert state["proposal"]["hora"] == "22:15"
+    assert "time_meridiem" not in state.get("data", {})
+
+
+def test_creacion_pm_en_un_mensaje_genera_22_15(monkeypatch):
+    _allow_whatsapp_datetime(monkeypatch)
+    service = WhatsAppChatbotService(FakeReservations([]))
+    state = {}
+
+    proposal, _ = service._process(
+        "Quiero reservar mañana a las 10:15 PM para 4 personas, a nombre de Luis, en Terraza",
+        "600111222", state, [],
+        _interpretation(
+            "create", name="Luis", date="2099-01-01", time="10:15",
+            time_meridiem="pm", people=4, location="Terraza",
+        ),
+    )
+
+    assert "22:15" in proposal
+    assert state["proposal"]["hora"] == "22:15"
+
+
+def test_hora_24h_no_hereda_pm_inferido_por_modelo(monkeypatch):
+    _allow_whatsapp_datetime(monkeypatch)
+    service = WhatsAppChatbotService(FakeReservations([]))
+    state = {}
+
+    response, _ = service._process(
+        "Mañana a las 22:15", "600111222", state, [],
+        _interpretation("create", date="2099-01-01", time="22:15", time_meridiem="pm"),
+    )
+
+    assert "personas" in response.casefold()
+    assert state["data"]["hora"] == "22:15"
+    assert "time_meridiem" not in state["data"]
+
+
+def test_cambiar_hora_pm_por_24h_sustituye_el_meridiem(monkeypatch):
+    _allow_whatsapp_datetime(monkeypatch)
+    service = WhatsAppChatbotService(FakeReservations([]))
+    state = {}
+    service._process(
+        "Mañana a las 10:15 PM", "600111222", state, [],
+        _interpretation("create", date="2099-01-01", time="10:15", time_meridiem="pm"),
+    )
+
+    service._process(
+        "Mejor a las 22:15", "600111222", state, [],
+        _interpretation("unknown", time="22:15", time_meridiem="pm"),
+    )
+
+    assert state["data"]["hora"] == "22:15"
+    assert "time_meridiem" not in state["data"]
+
+
+def test_12_30_pm_sigue_siendo_12_30(monkeypatch):
+    _allow_whatsapp_datetime(monkeypatch)
+    service = WhatsAppChatbotService(FakeReservations([]))
+    state = {}
+    service._process(
+        "Mañana a las 12:30 PM", "600111222", state, [],
+        _interpretation("create", date="2099-01-01", time="12:30", time_meridiem="pm"),
+    )
+
+    assert state["data"]["hora"] == "12:30"
+    assert "time_meridiem" not in state["data"]
+
+
+def test_am_multiturno_no_se_reaplica(monkeypatch):
+    _allow_whatsapp_datetime(monkeypatch)
+    service = WhatsAppChatbotService(FakeReservations([]))
+    state = {}
+    service._process(
+        "Mañana a las 10:15 AM", "600111222", state, [],
+        _interpretation("create", date="2099-01-01", time="10:15", time_meridiem="am"),
+    )
+    response, _ = service._process(
+        "4", "600111222", state, [], _interpretation("unknown", people=4, time_meridiem="am")
+    )
+
+    assert "nombre" in response.casefold()
+    assert state["data"]["hora"] == "10:15"
+    assert "time_meridiem" not in state["data"]
+
+
+def test_reset_elimina_fecha_hora_y_meridiem_temporales(monkeypatch):
+    _allow_whatsapp_datetime(monkeypatch)
+    service = WhatsAppChatbotService(FakeReservations([]))
+    state = {}
+    service._process(
+        "Mañana a las 10:15 PM", "600111222", state, [],
+        _interpretation("create", date="2099-01-01", time="10:15", time_meridiem="pm"),
+    )
+
+    service._process("reset", "600111222", state, [], _interpretation("reset"))
+
+    assert state == {}
+
+
 def test_interpretacion_malformada_degrada_sin_ejecutar_reservas():
     reservations = FakeReservations()
     service = WhatsAppChatbotService(reservations, interpreter=lambda *_: ["respuesta inválida"])

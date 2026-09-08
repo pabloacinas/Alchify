@@ -111,9 +111,9 @@ class ConversationMixin:
         # Se acepta el formato legado alfanumérico sólo si está literalmente
         # escrito en el turno; nunca una alucinación del intérprete.
         code = _codigo_en(body) or (model_code.upper() if model_code and model_code.casefold() in body.casefold() else None)
-        interpretation["time_meridiem"] = (
-            interpretation.get("time_meridiem") or self._meridiem_from_body(body)
-        )
+        # AM/PM sólo es evidencia del mensaje actual. No confiamos en una
+        # inferencia del modelo ni dejamos que se herede entre turnos.
+        interpretation["time_meridiem"] = self._meridiem_from_body(body)
 
         # Los formatos inequívocos no dependen del modelo. Esto evita que una
         # extracción defectuosa deje una hora inválida persistida durante todo
