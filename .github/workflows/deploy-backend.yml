@@ -6,9 +6,7 @@ on:
       - main
     paths:
       - "AlchifyBackend/**"
-      - "!AlchifyBackend/tests/**"
-      - "!AlchifyBackend/docs/**"
-      - "!AlchifyBackend/README.md"
+      - ".github/workflows/deploy-backend.yml"
   workflow_dispatch:
     inputs:
       target:
@@ -75,16 +73,22 @@ jobs:
         working-directory: AlchifyBackend
         run: python -m pytest -q
 
-      - name: Detect migration changes
+      - name: Detect release changes
         id: changes
         env:
           BEFORE_SHA: ${{ github.event.before }}
           REQUESTED_MIGRATIONS: ${{ inputs.run_migrations || false }}
+          REQUESTED_TARGET: ${{ inputs.target || 'all' }}
         run: |
           set -euo pipefail
 
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             echo "migrations=${REQUESTED_MIGRATIONS}" >> "${GITHUB_OUTPUT}"
+            if [[ "${REQUESTED_TARGET}" == "migrate-only" ]]; then
+              echo "deploy=false" >> "${GITHUB_OUTPUT}"
+            else
+              echo "deploy=true" >> "${GITHUB_OUTPUT}"
+            fi
             exit 0
           fi
 
@@ -100,6 +104,13 @@ jobs:
             echo "migrations=false" >> "${GITHUB_OUTPUT}"
           fi
 
+          if grep -E '^AlchifyBackend/' <<< "${CHANGED_FILES}" \
+            | grep -Ev '^AlchifyBackend/(tests/|docs/|README\.md$)' >/dev/null; then
+            echo "deploy=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "deploy=false" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Validate migration-only request
         if: inputs.target == 'migrate-only' && steps.changes.outputs.migrations != 'true'
         run: |
@@ -107,6 +118,7 @@ jobs:
           exit 1
 
       - name: Authenticate to Google Cloud
+        if: steps.changes.outputs.deploy == 'true' || steps.changes.outputs.migrations == 'true'
         uses: google-github-actions/auth@v3
         with:
           project_id: ${{ vars.GCP_PROJECT_ID }}
@@ -114,13 +126,15 @@ jobs:
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
 
       - name: Set up Google Cloud CLI
+        if: steps.changes.outputs.deploy == 'true' || steps.changes.outputs.migrations == 'true'
         uses: google-github-actions/setup-gcloud@v3
 
       - name: Configure Docker authentication
+        if: steps.changes.outputs.deploy == 'true' || steps.changes.outputs.migrations == 'true'
         run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push backend image
-        if: inputs.target != 'migrate-only'
+        if: steps.changes.outputs.deploy == 'true'
         working-directory: AlchifyBackend
         run: |
           set -euo pipefail
@@ -154,7 +168,7 @@ jobs:
             --wait
 
       - name: Select Cloud Run services
-        if: inputs.target != 'migrate-only'
+        if: steps.changes.outputs.deploy == 'true'
         env:
           REQUESTED_TARGET: ${{ inputs.target || 'all' }}
         run: |
@@ -174,7 +188,7 @@ jobs:
           echo "SERVICES=${SERVICES}" >> "${GITHUB_ENV}"
 
       - name: Deploy and verify Cloud Run services
-        if: inputs.target != 'migrate-only'
+        if: steps.changes.outputs.deploy == 'true'
         run: |
           set -euo pipefail
 
