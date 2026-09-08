@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "AlchifyBackend/**"
+      - "!AlchifyBackend/tests/**"
+      - "!AlchifyBackend/docs/**"
+      - "!AlchifyBackend/README.md"
   workflow_dispatch:
     inputs:
       target:
