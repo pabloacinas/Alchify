@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from alchify.config import Config
 from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
-from .contracts import MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, RATE_LIMIT, RATE_WINDOW, REFERENCE_TTL, SESSION_TTL, _iso, _normalizar_telefono
+from .contracts import MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, REFERENCE_TTL, SESSION_TTL, _iso, _normalizar_telefono
 
 
 class WhatsAppSessionStore:
@@ -100,7 +100,8 @@ class WhatsAppSessionStore:
                 WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
                 WhatsAppChatSession.phone_normalized == phone_normalized,
             )).scalar_one()
-            return chat.rate_window_started_at > now - RATE_WINDOW and chat.rate_message_count >= RATE_LIMIT
+            rate_window = timedelta(minutes=Config.WHATSAPP_RATE_WINDOW_MINUTES)
+            return chat.rate_window_started_at > now - rate_window and chat.rate_message_count >= Config.WHATSAPP_RATE_LIMIT
 
     def snapshot(self, phone_normalized: str, message_sid: str, now: datetime) -> dict:
         """Lee el estado tras una colisión sin volver a consumir cupo."""
@@ -129,10 +130,11 @@ class WhatsAppSessionStore:
     @staticmethod
     def consume_rate_limit(chat, now: datetime) -> bool:
         """Consume el cupo bajo bloqueo; nunca deja que el modelo lo evite."""
-        if chat.rate_window_started_at <= now - RATE_WINDOW:
+        rate_window = timedelta(minutes=Config.WHATSAPP_RATE_WINDOW_MINUTES)
+        if chat.rate_window_started_at <= now - rate_window:
             chat.rate_window_started_at, chat.rate_message_count = now, 0
         chat.rate_message_count += 1
-        return chat.rate_message_count <= RATE_LIMIT
+        return chat.rate_message_count <= Config.WHATSAPP_RATE_LIMIT
 
     def persist_limited(self, phone_normalized: str, body: str, message_sid: str, now: datetime) -> dict:
         response = "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde."

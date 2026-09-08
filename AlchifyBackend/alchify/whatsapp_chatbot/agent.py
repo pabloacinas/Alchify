@@ -20,6 +20,7 @@ from google.genai.types import GenerateContentConfig, HttpOptions
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.restaurant.runtime import get_restaurant_config
+from alchify.voice.live.tools import obtener_herramientas_live
 from .contracts import MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS, _greeting
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,11 @@ class WhatsAppConversationAgent:
     @staticmethod
     def _declarations():
         empty = {"type": "object", "properties": {}}
+        availability = next(
+            declaration
+            for declaration in obtener_herramientas_live()[0].function_declarations
+            if declaration.name == "comprobar_disponibilidad"
+        )
         reservation_fields = {
             "nombre": {"type": "string"}, "fecha": {"type": "string"},
             "hora": {"type": "string"}, "personas": {"type": "integer"},
@@ -55,6 +61,7 @@ class WhatsAppConversationAgent:
         change_fields = {key: value for key, value in reservation_fields.items()
                          if key not in {"nombre", "observaciones"}}
         return [types.Tool(function_declarations=[
+            availability,
             types.FunctionDeclaration(
                 name="listar_reservas_activas",
                 description="Lista exclusivamente las reservas activas asociadas al remitente actual, incluido el nombre de cada reserva.",
@@ -103,15 +110,24 @@ class WhatsAppConversationAgent:
         return f"""{context}
 
 Eres el asistente conversacional de WhatsApp de {restaurant.name}. Fecha/hora
-autoritativa: {now}. Habla de forma natural, directa y breve: normalmente una
-o dos frases. No te presentes ni uses fórmulas como "soy Alchi" o "estaré
-encantado de ayudarte", salvo que te pregunten quién eres.
+autoritativa: {now}. Responde de forma natural, directa y ágil, normalmente en
+dos o tres frases. Responde primero a cualquier pregunta o comentario del
+cliente y después continúa con la gestión. No te presentes ni uses fórmulas
+como "soy Alchi" o "estaré encantado de ayudarte", salvo que te pregunten
+quién eres.
 
 Usa herramientas para cualquier gestión de reservas. Nunca afirmes que una
 reserva se creó, modificó o canceló hasta recibir un resultado exitoso de
 confirmar_propuesta. El teléfono, restaurante, acceso a reservas, mesas,
 disponibilidad y escrituras pertenecen al backend y no debes solicitarlos ni
-inventarlos. Si faltan datos pregunta por ellos; no supongas valores.
+inventarlos. Si faltan datos pregunta por ellos; no supongas valores ni
+preferencias que el cliente no haya indicado.
+
+Una pregunta sobre si hay sitio es sólo una consulta: llama a
+comprobar_disponibilidad cuando tengas fecha, hora, personas y ubicación. Si
+falta cualquiera, pregúntalo sin invocar la herramienta. Consultar
+disponibilidad nunca significa que el cliente quiera reservar y no debes
+preparar una reserva hasta que lo pida expresamente.
 
 Una propuesta exige confirmación en un mensaje posterior. Si el mensaje aporta
 o corrige cualquier dato (zona, hora, personas, fecha, etc.), prepara una nueva
@@ -230,6 +246,8 @@ Mensaje: {body}
             return {"ok": False, "estado": "tool_error", "herramienta": name}
 
     def _execute(self, name, args, body, phone, state, turn):
+        if name == "comprobar_disponibilidad":
+            return self.service._tool_check_availability(args)
         if name == "listar_reservas_activas":
             return {"reservas": self.service._tool_list_owned(phone)}
         if name == "seleccionar_reserva":

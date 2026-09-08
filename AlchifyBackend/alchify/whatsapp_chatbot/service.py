@@ -10,7 +10,8 @@ from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
 from alchify.database.repository import PostgresRepository
 from alchify.reservations.service import ServicioReservasReal
-from .contracts import MAX_BODY_LENGTH, MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, RATE_LIMIT, RATE_WINDOW, SESSION_TTL, _normalizar_telefono
+from alchify.voice.live.tools import ejecutar_herramienta_live
+from .contracts import MAX_BODY_LENGTH, MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, SESSION_TTL, _normalizar_telefono
 from .conversation import ConversationMixin
 from .interpreter import InterpreterMixin
 from .reservation_flows import ReservationFlowsMixin
@@ -114,10 +115,11 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                                 normalized_phone[-3:], attempt + 1)
                     continue
 
-                if chat.rate_window_started_at <= now - RATE_WINDOW:
+                rate_window = timedelta(minutes=Config.WHATSAPP_RATE_WINDOW_MINUTES)
+                if chat.rate_window_started_at <= now - rate_window:
                     chat.rate_window_started_at, chat.rate_message_count = now, 0
                 chat.rate_message_count += 1
-                if chat.rate_message_count > RATE_LIMIT:
+                if chat.rate_message_count > Config.WHATSAPP_RATE_LIMIT:
                     response, intent = (
                         "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde.",
                         "rate_limited",
@@ -196,6 +198,11 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 for item in visible
             ],
         }
+
+    def _tool_check_availability(self, args):
+        """Reutiliza íntegramente la consulta determinista del canal Live."""
+        manager = type("AvailabilityManager", (), {"servicio": self.reservations})()
+        return ejecutar_herramienta_live("comprobar_disponibilidad", dict(args or {}), manager)
 
     def _tool_select_owned(self, phone, state, code):
         reservation = self._select_owned(self._owned_reservations(phone), str(code or ""))

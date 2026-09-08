@@ -10,8 +10,6 @@ from typing import TypedDict
 SESSION_TTL = timedelta(hours=24)
 REFERENCE_TTL = timedelta(days=7)
 PROPOSAL_TTL = timedelta(minutes=5)
-RATE_WINDOW = timedelta(hours=1)
-RATE_LIMIT = 30
 MAX_BODY_LENGTH = 1000
 MAX_HISTORY_ITEMS = 16
 MAX_PROCESSED_SIDS = 20
