@@ -16,14 +16,18 @@ from .interpreter import InterpreterMixin
 from .reservation_flows import ReservationFlowsMixin
 from .selection import SelectionMixin
 from .session_store import WhatsAppSessionStore
+from .agent import WhatsAppConversationAgent
 logger = logging.getLogger(__name__)
 
 class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, SelectionMixin, InterpreterMixin):
-    def __init__(self, reservation_service=None, interpreter=None, session_store=None):
+    def __init__(self, reservation_service=None, interpreter=None, session_store=None, conversation_agent=None):
         self._reservations = reservation_service or ServicioReservasReal()
         self._transactional_reservations = ContextVar(f"whatsapp_reservations_{id(self)}", default=None)
         self._interpreter = interpreter or self._interpret_with_vertex
         self._sessions = session_store or WhatsAppSessionStore()
+        # Los intérpretes inyectados se conservan para compatibilidad con los
+        # dobles y pruebas del flujo antiguo; producción usa tool calling.
+        self._agent = conversation_agent or (WhatsAppConversationAgent(self) if interpreter is None else None)
 
     @property
     def reservations(self):
@@ -77,7 +81,7 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 state = {"selected_reservation": selected} if selected else {}
                 history = []
 
-            interpretation = self._interpret_for_turn(body, state, history)
+            interpretation = None if self._agent else self._interpret_for_turn(body, state, history)
 
             with get_db_session() as session:
                 chat = session.execute(select(WhatsAppChatSession).where(
@@ -109,7 +113,12 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                         )
                         token = self._transactional_reservations.set(transactional)
                     try:
-                        response, intent = self._process(body, phone, state, history, interpretation)
+                        if self._agent:
+                            response, intent = self._agent.run(
+                                body=body, phone=phone, state=state, history=history
+                            )
+                        else:
+                            response, intent = self._process(body, phone, state, history, interpretation)
                     finally:
                         if token is not None:
                             self._transactional_reservations.reset(token)
@@ -137,3 +146,94 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         # Contención continua: no se llegó a _process, por tanto no hubo
         # ninguna mutación de reserva.
         return {"response": "Estoy procesando otro mensaje tuyo. Vuelve a intentarlo en unos segundos.", "duplicate": False}
+
+    # Adaptadores deterministas del agente. El estado persistido se reduce a
+    # hechos: selección, borrador y propuesta. Los modos antiguos sólo se
+    # usan internamente mientras se reutilizan los validadores ya probados.
+    def _public_conversation_state(self, state):
+        proposal = dict(state.get("proposal") or {})
+        selected = dict(state.get("selected_reservation") or {})
+        return {
+            "reserva_seleccionada": selected.get("code"),
+            "propuesta": {key: proposal.get(key) for key in ("operation", "fecha", "hora", "personas", "ubicacion") if proposal.get(key) is not None},
+            "hay_propuesta_pendiente": bool(proposal),
+        }
+
+    def _tool_list_owned(self, phone):
+        return [{"codigo": item["codigo_confirmacion"], "fecha": str(item["fecha"]), "hora": str(item["hora"]), "personas": item["personas"], "ubicacion": self._location_name(item["ubicacion_id"])} for item in self._owned_reservations(phone)]
+
+    def _tool_select_owned(self, phone, state, code):
+        reservation = self._select_owned(self._owned_reservations(phone), str(code or ""))
+        if not reservation:
+            return {"ok": False, "estado": "reserva_no_encontrada"}
+        self._remember_selected(state, reservation, source="tool_list")
+        return {"ok": True, "codigo": reservation["codigo_confirmacion"]}
+
+    def _agent_interpretation(self, args, body):
+        # Sólo datos de la tool call; el meridiem se prueba contra el texto
+        # literal dentro de _prepare_create/_prepare_modify.
+        names = {
+            "nombre": "name", "fecha": "date", "hora": "time",
+            "personas": "people", "ubicacion": "location",
+            "observaciones": "notes",
+        }
+        interpreted = {
+            names[key]: value for key, value in dict(args or {}).items()
+            if key in names and value is not None
+        }
+        return {
+            "intent": "create",
+            "slot_evidence": {key: str(value) for key, value in interpreted.items()},
+            "time_meridiem": self._meridiem_from_body(body),
+            **interpreted,
+        }
+
+    def _tool_prepare_create(self, state, args, body):
+        proposal = dict(state.get("proposal") or {})
+        data = dict(state.get("data") or proposal)
+        if data.get("ubicacion_id") and not data.get("ubicacion"):
+            data["ubicacion"] = data["ubicacion_id"]
+        self._clear_flow(state, preserve_selection=False)
+        state.update({"mode": "collect_create", "data": {key: value for key, value in data.items() if key in {"nombre", "fecha", "hora", "personas", "ubicacion", "ubicacion_id", "observaciones"}}})
+        result = self._prepare_create(self._agent_interpretation(args, body), state)
+        state.pop("mode", None)
+        if state.get("proposal"):
+            state["proposal_turn"] = state.get("_turn_index")
+        return {"ok": True, "respuesta": result, "propuesta": self._public_conversation_state(state)["propuesta"]}
+
+    def _tool_prepare_modify(self, phone, state, args, body):
+        reservation = self._selected_owned(self._owned_reservations(phone), state)
+        if not reservation:
+            return {"ok": False, "estado": "seleccion_requerida"}
+        previous = dict(state.get("proposal") or {})
+        changes = {key: previous[key] for key in ("fecha", "hora", "personas", "ubicacion_id") if key in previous}
+        self._clear_flow(state)
+        state.update({"mode": "collect_modify", "changes": changes})
+        result = self._prepare_modify(reservation, self._agent_interpretation(args, body), state)
+        state.pop("mode", None)
+        if state.get("proposal"):
+            state["proposal_turn"] = state.get("_turn_index")
+        return {"ok": True, "respuesta": result, "propuesta": self._public_conversation_state(state)["propuesta"]}
+
+    def _tool_prepare_cancel(self, phone, state):
+        reservation = self._selected_owned(self._owned_reservations(phone), state)
+        if not reservation:
+            return {"ok": False, "estado": "seleccion_requerida"}
+        result = self._prepare_cancel(reservation, state)
+        state.pop("mode", None)
+        if state.get("proposal"):
+            state["proposal_turn"] = state.get("_turn_index")
+        return {"ok": True, "respuesta": result, "propuesta": self._public_conversation_state(state)["propuesta"]}
+
+    def _tool_confirm(self, phone, state):
+        proposal = dict(state.get("proposal") or {})
+        operation = proposal.get("operation")
+        mode = {"create": "confirm_create", "modify": "confirm_modify", "cancel": "confirm_cancel"}.get(operation)
+        if not mode:
+            return {"ok": False, "estado": "propuesta_no_encontrada"}
+        if int(state.get("_turn_index") or 0) <= int(state.get("proposal_turn") or 0):
+            return {"ok": False, "estado": "propuesta_no_presentada"}
+        state["mode"] = mode
+        response = self._confirm_pending(state, phone)
+        state.pop("mode", None)
+        return {"ok": not bool(state.get("proposal")), "respuesta": response}

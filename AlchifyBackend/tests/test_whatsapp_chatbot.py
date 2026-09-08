@@ -12,6 +12,7 @@ from alchify.whatsapp_chatbot import interpreter as chatbot_interpreter
 from alchify.whatsapp_chatbot import reservation_flows as chatbot_flows
 from alchify.whatsapp_chatbot import selection as chatbot_selection
 from alchify.whatsapp_chatbot.session_store import WhatsAppSessionStore
+from alchify.whatsapp_chatbot.agent import WhatsAppConversationAgent
 
 chatbot_module = chatbot_interpreter
 
@@ -1267,3 +1268,78 @@ def test_reintento_del_messagesid_no_duplica_una_creacion(db_session, monkeypatc
     assert len(reservations.create_calls) == 1
     assert first["duplicate"] is False
     assert duplicate == {"response": first["response"], "duplicate": True}
+
+
+def _prepare_agent_create(service, state, monkeypatch):
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_live",
+        lambda date: (True, date),
+    )
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+    state["_turn_index"] = 1
+    return service._tool_prepare_create(state, {
+        "nombre": "Ana", "fecha": "2026-09-05", "hora": "22:00",
+        "personas": 2, "ubicacion": "Terraza",
+    }, "Reserva para Ana mañana a las 22:00 en terraza")
+
+
+def test_agente_prepara_sin_escribir_y_exige_turno_posterior(monkeypatch):
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: _interpretation("unknown"))
+    state = {}
+
+    result = _prepare_agent_create(service, state, monkeypatch)
+
+    assert result["propuesta"]["operation"] == "create"
+    assert reservations.create_calls == []
+    same_turn = service._tool_confirm("600111222", state)
+    assert same_turn["estado"] == "propuesta_no_presentada"
+    assert reservations.create_calls == []
+
+
+def test_agente_correccion_de_ubicacion_bloquea_confirmacion_del_mismo_turno(monkeypatch):
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: _interpretation("unknown"))
+    state = {}
+    _prepare_agent_create(service, state, monkeypatch)
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.normalizar_ubicacion",
+        lambda value: {"id": "3", "nombre": "Comedor Exterior"}
+        if str(value).casefold() == "comedor exterior"
+        else {"id": "2", "nombre": "Terraza"},
+    )
+    agent = WhatsAppConversationAgent(service)
+    turn = {"changed_proposal": False}
+
+    corrected = agent._execute(
+        "preparar_reserva", {"ubicacion": "Comedor Exterior"},
+        "Sí, pero mejor en comedor exterior", "600111222", state, turn,
+    )
+    blocked = agent._execute(
+        "confirmar_propuesta", {}, "Sí, pero mejor en comedor exterior",
+        "600111222", state, turn,
+    )
+
+    assert corrected["propuesta"]["ubicacion"] == "Comedor Exterior"
+    assert blocked["estado"] == "confirmacion_no_autorizada"
+    assert reservations.create_calls == []
+
+
+def test_agente_confirma_en_turno_posterior_y_conserva_operacion_determinista(monkeypatch):
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: _interpretation("unknown"))
+    state = {}
+    _prepare_agent_create(service, state, monkeypatch)
+    state["_turn_index"] = 2
+
+    result = WhatsAppConversationAgent(service)._execute(
+        "confirmar_propuesta", {}, "Vale, adelante", "600111222", state,
+        {"changed_proposal": False},
+    )
+
+    assert result["ok"] is True
+    assert len(reservations.create_calls) == 1
+    assert state == {"_turn_index": 2}
