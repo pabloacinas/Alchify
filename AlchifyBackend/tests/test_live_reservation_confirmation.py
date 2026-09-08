@@ -57,6 +57,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         self.assertEqual(result["datos_faltantes"], ["el número de comensales", "la ubicación en el local (comedor o terraza)"])
         self.db.encontrar_combinacion_mesas_disponibles.assert_not_called()
 
+    @patch.object(Config, "MESSAGE_MODEL", "sms")
     @patch("alchify.messaging.service.enviar_cancelacion_async")
     def test_confirmed_cancel_programs_receipt_without_direct_send(self, send_cancellation):
         self.db.obtener_reserva_por_codigo.return_value = {
@@ -77,6 +78,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         self.assertEqual(result["comprobante"]["estado"], "programado")
         send_cancellation.assert_not_called()
 
+    @patch.object(Config, "MESSAGE_MODEL", "sms")
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")
     def test_create_uses_the_code_returned_by_repository(self, send_receipt):
         self.db.crear_reserva_confirmada.return_value = {
@@ -127,6 +129,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         self.assertNotIn("comprobante", result)
         self.assertNotIn("canal", result)
 
+    @patch.object(Config, "MESSAGE_MODEL", "sms")
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")
     def test_modify_uses_the_code_returned_by_repository(self, send_receipt):
         self.db.obtener_reserva_por_codigo.return_value = {
