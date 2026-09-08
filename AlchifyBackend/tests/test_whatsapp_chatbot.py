@@ -1340,6 +1340,6 @@ def test_agente_confirma_en_turno_posterior_y_conserva_operacion_determinista(mo
         {"changed_proposal": False},
     )
 
-    assert result["ok"] is True
+    assert "confirmada" in result["respuesta"].casefold()
     assert len(reservations.create_calls) == 1
     assert state == {}

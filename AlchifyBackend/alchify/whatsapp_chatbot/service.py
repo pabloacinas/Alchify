@@ -236,4 +236,8 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         state["mode"] = mode
         response = self._confirm_pending(state, phone)
         state.pop("mode", None)
-        return {"ok": not bool(state.get("proposal")), "respuesta": response}
+        # El texto procede de la capa determinista y distingue explícitamente
+        # éxito, conflicto de versión y disponibilidad perdida. No devolvemos
+        # un booleano optimista: una propuesta puede desaparecer también al
+        # invalidarse y Gemini debe atenerse al resultado real.
+        return {"respuesta": response}
