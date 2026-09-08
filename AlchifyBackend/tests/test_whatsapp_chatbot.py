@@ -13,6 +13,7 @@ from alchify.whatsapp_chatbot import reservation_flows as chatbot_flows
 from alchify.whatsapp_chatbot import selection as chatbot_selection
 from alchify.whatsapp_chatbot.session_store import WhatsAppSessionStore
 from alchify.whatsapp_chatbot.agent import WhatsAppConversationAgent
+from alchify.whatsapp_chatbot.service import _truncate_response
 
 chatbot_module = chatbot_interpreter
 
@@ -1343,3 +1344,147 @@ def test_agente_confirma_en_turno_posterior_y_conserva_operacion_determinista(mo
     assert "confirmada" in result["respuesta"].casefold()
     assert len(reservations.create_calls) == 1
     assert state == {}
+
+
+def test_agente_responde_al_saludo_sin_vertex():
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=MagicMock()))
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    agent = WhatsAppConversationAgent(service, client=client)
+
+    response, intent = agent.run(
+        body="Hola", phone="600111222", state={}, history=[]
+    )
+
+    assert response == "¡Hola! ¿En qué puedo ayudarte?"
+    assert intent == "greeting"
+    client.models.generate_content.assert_not_called()
+
+
+def test_listado_del_agente_incluye_nombre_y_acota_listas_largas():
+    items = []
+    for index in range(12):
+        reservation = _reservation(index + 1, f"{index + 1:06d}")
+        reservation["nombre"] = f"Titular {index + 1}"
+        items.append(reservation)
+    service = WhatsAppChatbotService(
+        FakeReservations(items), interpreter=lambda *_: _interpretation("unknown")
+    )
+
+    result = service._tool_list_owned("600111222")
+
+    assert result["total"] == 12
+    assert result["mostradas"] == 10
+    assert result["hay_mas"] is True
+    assert result["items"][0]["nombre"] == "Titular 1"
+    assert result["items"][-1]["codigo"] == "000010"
+
+
+def test_nueva_intencion_reemplaza_propuesta_de_cancelacion(monkeypatch):
+    reservation = _reservation(1, "574436")
+    service = WhatsAppChatbotService(
+        FakeReservations([reservation]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 1}
+    service._remember_selected(state, reservation, source="tool_list")
+    service._tool_prepare_cancel("600111222", state)
+    state["_turn_index"] = 2
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+
+    result = WhatsAppConversationAgent(service)._execute(
+        "preparar_modificacion", {"fecha": "2026-09-05"},
+        "No, la voy a cambiar para el sábado", "600111222", state,
+        {"changed_proposal": False},
+    )
+
+    assert result["propuesta"]["operation"] == "modify"
+    assert result["propuesta"]["fecha"] == "2026-09-05"
+    assert state["selected_reservation"]["code"] == "574436"
+    assert service.reservations.cancel_calls == []
+    assert service.reservations.modify_calls == []
+
+
+def test_fallo_de_tool_revierte_sus_cambios_y_permite_continuar(monkeypatch):
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 3, "dato_seguro": "conservar"}
+    turn = {"changed_proposal": False}
+
+    def broken_tool(current_state, _args, _body):
+        current_state["dato_seguro"] = "corrupto"
+        raise RuntimeError("fallo simulado")
+
+    monkeypatch.setattr(service, "_tool_prepare_create", broken_tool)
+    result = WhatsAppConversationAgent(service)._execute_safely(
+        "preparar_reserva", {"personas": 2}, "Para dos", "600111222", state, turn
+    )
+
+    assert result["estado"] == "tool_error"
+    assert result["herramienta"] == "preparar_reserva"
+    assert state == {"_turn_index": 3, "dato_seguro": "conservar"}
+    assert turn == {"changed_proposal": False}
+
+
+def test_timeout_del_agente_no_deja_el_turno_atascado():
+    generate = MagicMock(side_effect=[
+        TimeoutError("vertex lento"),
+        SimpleNamespace(function_calls=[], text="¿Qué dato quieres cambiar?"),
+    ])
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 4, "dato_seguro": "conservar"}
+
+    response, intent = WhatsAppConversationAgent(service, client=client).run(
+        body="Quiero cambiar mi reserva", phone="600111222", state=state, history=[]
+    )
+
+    assert intent == "agent_timeout"
+    assert "volver a intentarlo" in response.casefold()
+    assert state == {"_turn_index": 4, "dato_seguro": "conservar"}
+
+    recovered, recovered_intent = WhatsAppConversationAgent(service, client=client).run(
+        body="Quiero cambiar la fecha", phone="600111222", state=state, history=[]
+    )
+
+    assert recovered == "¿Qué dato quieres cambiar?"
+    assert recovered_intent == "conversation"
+    assert generate.call_count == 2
+
+
+def test_limite_de_rondas_se_registra_y_restaura_el_estado():
+    call = SimpleNamespace(name="listar_reservas_activas", args={})
+    model_content = SimpleNamespace(role="model", parts=[])
+    repeated = SimpleNamespace(
+        function_calls=[call], candidates=[SimpleNamespace(content=model_content)]
+    )
+    generate = MagicMock(return_value=repeated)
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 5, "dato_seguro": "conservar"}
+
+    _response, intent = WhatsAppConversationAgent(service, client=client).run(
+        body="Consulta mis reservas", phone="600111222", state=state, history=[]
+    )
+
+    assert intent == "tool_limit"
+    assert generate.call_count == WhatsAppConversationAgent.MAX_TOOL_ROUNDS
+    assert state == {"_turn_index": 5, "dato_seguro": "conservar"}
+
+
+def test_truncado_de_respuesta_no_corta_el_ultimo_elemento():
+    response = ("Reserva 123456 a nombre de Ana.\n" * 80).strip()
+
+    truncated = _truncate_response(response)
+
+    assert len(truncated) <= chatbot_contracts.MAX_RESPONSE_LENGTH
+    assert truncated.endswith("…")
+    assert not truncated.endswith("Ana…")

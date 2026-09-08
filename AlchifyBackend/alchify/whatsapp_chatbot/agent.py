@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from copy import deepcopy
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -18,7 +20,7 @@ from google.genai.types import GenerateContentConfig, HttpOptions
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.restaurant.runtime import get_restaurant_config
-from .contracts import MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS
+from .contracts import MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS, _greeting
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +28,7 @@ logger = logging.getLogger(__name__)
 class WhatsAppConversationAgent:
     """Bucle acotado de tool calling para un único turno de WhatsApp."""
 
-    MAX_TOOL_ROUNDS = 4
+    MAX_TOOL_ROUNDS = 6
 
     def __init__(self, service, client=None):
         self.service = service
@@ -55,7 +57,7 @@ class WhatsAppConversationAgent:
         return [types.Tool(function_declarations=[
             types.FunctionDeclaration(
                 name="listar_reservas_activas",
-                description="Lista exclusivamente las reservas activas asociadas al remitente actual.",
+                description="Lista exclusivamente las reservas activas asociadas al remitente actual, incluido el nombre de cada reserva.",
                 parameters_json_schema=empty,
             ),
             types.FunctionDeclaration(
@@ -70,7 +72,7 @@ class WhatsAppConversationAgent:
             ),
             types.FunctionDeclaration(
                 name="preparar_modificacion",
-                description="Con una reserva ya seleccionada, incorpora cambios expresados por el cliente, valida y prepara (sin modificar) una nueva propuesta.",
+                description="Con una reserva ya seleccionada, incorpora cambios expresados por el cliente, reemplaza cualquier propuesta pendiente, valida y prepara (sin modificar) una nueva propuesta.",
                 parameters_json_schema={"type": "object", "properties": change_fields},
             ),
             types.FunctionDeclaration(
@@ -101,7 +103,9 @@ class WhatsAppConversationAgent:
         return f"""{context}
 
 Eres el asistente conversacional de WhatsApp de {restaurant.name}. Fecha/hora
-autoritativa: {now}. Habla en español natural y breve.
+autoritativa: {now}. Habla de forma natural, directa y breve: normalmente una
+o dos frases. No te presentes ni uses fórmulas como "soy Alchi" o "estaré
+encantado de ayudarte", salvo que te pregunten quién eres.
 
 Usa herramientas para cualquier gestión de reservas. Nunca afirmes que una
 reserva se creó, modificó o canceló hasta recibir un resultado exitoso de
@@ -115,6 +119,12 @@ propuesta y jamás confirmes la anterior en ese mismo turno, aunque incluya
 palabras de aceptación. Para gestionar una reserva existente, lista y
 selecciona sólo una reserva que la herramienta haya devuelto.
 
+Una intención nueva sustituye a la propuesta pendiente. Por ejemplo, si el
+cliente rechaza una cancelación y a la vez pide modificar esa reserva, prepara
+directamente la modificación; no te limites a descartar la propuesta. Si una
+herramienta falla, explica brevemente que ha sido un error puntual e invita a
+reintentar sin fingir que la operación se completó.
+
 Estado público: {json.dumps(public_state, ensure_ascii=False)}
 Historial: {json.dumps(history[-MAX_HISTORY_ITEMS:], ensure_ascii=False)}
 Mensaje: {body}
@@ -122,19 +132,33 @@ Mensaje: {body}
 
     def run(self, *, body: str, phone: str, state: dict, history: list) -> tuple[str, str]:
         """Ejecuta un turno. Un error del proveedor no puede causar un write."""
+        if _greeting(body):
+            return "¡Hola! ¿En qué puedo ayudarte?", "greeting"
+
+        started = time.monotonic()
+        state_before_turn = deepcopy(state)
         instruction = self._instruction(body, state, history)
         contents = [types.Content(role="user", parts=[types.Part(text=instruction)])]
         turn = {"changed_proposal": False}
         try:
-            for _ in range(self.MAX_TOOL_ROUNDS):
+            for round_index in range(1, self.MAX_TOOL_ROUNDS + 1):
+                round_started = time.monotonic()
                 response = self._vertex_client().models.generate_content(
                     model=Config.GEMINI_WHATSAPP_MODEL,
                     contents=contents,
                     config=GenerateContentConfig(temperature=0.2, max_output_tokens=700, tools=self._declarations()),
                 )
+                logger.info(
+                    "whatsapp_chatbot_agent_round round=%d latency_ms=%d",
+                    round_index, int((time.monotonic() - round_started) * 1000),
+                )
                 calls = list(getattr(response, "function_calls", None) or [])
                 if not calls:
                     text = str(getattr(response, "text", "") or "").strip()
+                    logger.info(
+                        "whatsapp_chatbot_agent_completed rounds=%d latency_ms=%d",
+                        round_index, int((time.monotonic() - started) * 1000),
+                    )
                     return (text or "¿En qué puedo ayudarte con tu reserva?"), "conversation"
                 candidates = list(getattr(response, "candidates", None) or [])
                 if candidates and getattr(candidates[0], "content", None):
@@ -148,15 +172,62 @@ Mensaje: {body}
                     ))
                 parts = []
                 for call in calls:
-                    result = self._execute(str(call.name), dict(call.args or {}), body, phone, state, turn)
+                    name = str(call.name)
+                    result = self._execute_safely(name, dict(call.args or {}), body, phone, state, turn)
+                    # Tras una escritura, el texto autoritativo del backend es
+                    # la respuesta final. No arriesgamos otro round de red ni
+                    # permitimos que el modelo contradiga el resultado.
+                    if name == "confirmar_propuesta" and result.get("respuesta"):
+                        return str(result["respuesta"]), "confirmed"
                     parts.append(types.Part.from_function_response(
                         name=call.name, response={"result": result},
                     ))
                 contents.append(types.Content(role="tool", parts=parts))
-            return "No he podido terminar esa gestión. Indícame de nuevo qué quieres hacer.", "tool_limit"
+            state.clear()
+            state.update(state_before_turn)
+            logger.warning(
+                "whatsapp_chatbot_agent_round_limit rounds=%d latency_ms=%d",
+                self.MAX_TOOL_ROUNDS, int((time.monotonic() - started) * 1000),
+            )
+            return "No he podido completar todos los pasos. Dime en una frase qué quieres hacer.", "tool_limit"
+        except TimeoutError as error:
+            state.clear()
+            state.update(state_before_turn)
+            logger.warning(
+                "whatsapp_chatbot_agent_timeout kind=%s latency_ms=%d",
+                type(error).__name__, int((time.monotonic() - started) * 1000),
+            )
+            return "La respuesta está tardando demasiado. Puedes volver a intentarlo ahora.", "agent_timeout"
         except Exception as error:
-            logger.warning("whatsapp_chatbot_agent_failed kind=%s", type(error).__name__)
-            return "Ahora mismo no puedo procesar esa gestión. Inténtalo de nuevo en unos minutos.", "agent_error"
+            state.clear()
+            state.update(state_before_turn)
+            kind = type(error).__name__
+            is_timeout = "timeout" in kind.casefold()
+            intent = "agent_timeout" if is_timeout else "agent_error"
+            logger.exception(
+                "whatsapp_chatbot_agent_failed kind=%s timeout=%s latency_ms=%d",
+                kind, is_timeout, int((time.monotonic() - started) * 1000),
+            )
+            if is_timeout:
+                return "La respuesta está tardando demasiado. Puedes volver a intentarlo ahora.", intent
+            return "Ha ocurrido un error puntual. Puedes volver a intentarlo ahora.", intent
+
+    def _execute_safely(self, name, args, body, phone, state, turn):
+        """Aísla un fallo de tool y revierte sólo sus cambios parciales."""
+        tool_state = deepcopy(state)
+        turn_state = dict(turn)
+        try:
+            return self._execute(name, args, body, phone, state, turn)
+        except Exception as error:
+            state.clear()
+            state.update(tool_state)
+            turn.clear()
+            turn.update(turn_state)
+            logger.exception(
+                "whatsapp_chatbot_agent_tool_failed tool=%s kind=%s",
+                name, type(error).__name__,
+            )
+            return {"ok": False, "estado": "tool_error", "herramienta": name}
 
     def _execute(self, name, args, body, phone, state, turn):
         if name == "listar_reservas_activas":

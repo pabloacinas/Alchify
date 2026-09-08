@@ -19,6 +19,20 @@ from .session_store import WhatsAppSessionStore
 from .agent import WhatsAppConversationAgent
 logger = logging.getLogger(__name__)
 
+
+def _truncate_response(response: str) -> str:
+    """Acorta sin dejar una palabra o elemento de lista partido."""
+    response = str(response or "")
+    if len(response) <= MAX_RESPONSE_LENGTH:
+        return response
+    candidate = response[: MAX_RESPONSE_LENGTH - 1].rstrip()
+    for separator in ("\n", ". ", " "):
+        boundary = candidate.rfind(separator)
+        if boundary >= len(candidate) - 300:
+            candidate = candidate[:boundary].rstrip(" .,:;-")
+            break
+    return candidate + "…"
+
 class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, SelectionMixin, InterpreterMixin):
     def __init__(self, reservation_service=None, interpreter=None, session_store=None, conversation_agent=None):
         self._reservations = reservation_service or ServicioReservasReal()
@@ -129,7 +143,7 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 chat.state = state
                 history.extend(({"role": "user", "content": body}, {"role": "assistant", "content": response}))
                 chat.history = history[-MAX_HISTORY_ITEMS:]
-                chat.last_response = response[:MAX_RESPONSE_LENGTH]
+                chat.last_response = _truncate_response(response)
                 chat.expires_at = now + SESSION_TTL
                 chat.turn_revision += 1
                 chat.updated_at = datetime.now(timezone.utc)
@@ -160,7 +174,24 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         }
 
     def _tool_list_owned(self, phone):
-        return [{"codigo": item["codigo_confirmacion"], "fecha": str(item["fecha"]), "hora": str(item["hora"]), "personas": item["personas"], "ubicacion": self._location_name(item["ubicacion_id"])} for item in self._owned_reservations(phone)]
+        reservations = self._owned_reservations(phone)
+        visible = reservations[:10]
+        return {
+            "total": len(reservations),
+            "mostradas": len(visible),
+            "hay_mas": len(reservations) > len(visible),
+            "items": [
+                {
+                    "codigo": item["codigo_confirmacion"],
+                    "nombre": item.get("nombre") or item.get("nombre_cliente"),
+                    "fecha": str(item["fecha"]),
+                    "hora": str(item["hora"]),
+                    "personas": item["personas"],
+                    "ubicacion": self._location_name(item["ubicacion_id"]),
+                }
+                for item in visible
+            ],
+        }
 
     def _tool_select_owned(self, phone, state, code):
         reservation = self._select_owned(self._owned_reservations(phone), str(code or ""))
