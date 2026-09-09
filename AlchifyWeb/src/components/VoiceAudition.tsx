@@ -119,7 +119,7 @@ export default function VoiceAudition() {
             El tono exacto para la <span className="text-amber-500">identidad de tu sala</span>
           </h2>
           <p className="text-stone-300 text-base sm:text-lg max-w-2xl mx-auto font-normal">
-            Escucha en directo nuestro saludo oficial en los diferentes timbres nativos de <strong className="text-stone-100 font-semibold">Google Cloud & Gemini Live</strong>.
+            Escucha el saludo de Alchi Burger en los diferentes timbres nativos de <strong className="text-stone-100 font-semibold">Google Cloud & Gemini Live</strong>.
           </p>
         </div>
 
@@ -200,7 +200,7 @@ export default function VoiceAudition() {
             </div>
 
             <p className="font-serif text-lg sm:text-2xl text-white italic tracking-wide leading-relaxed max-w-xl mx-auto">
-              ¡Hola! Soy Alchi, el asistente virtual de Alchi Burger, ¿en qué puedo ayudarle?
+              ¡Buenos días! Gracias por llamar a Alchi Burger. Soy el asistente virtual. ¿En qué puedo ayudarte?
             </p>
 
             {/* Simulación Visual de Ondas Acústicas */}

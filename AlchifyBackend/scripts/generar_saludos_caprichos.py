@@ -23,10 +23,10 @@ GREETING_PREFIXES = {
 }
 
 
-def greeting_for(sede: str, period: str) -> str:
+def greeting_for(restaurant_name: str, period: str) -> str:
     return (
-        f"{GREETING_PREFIXES[period]} Gracias por llamar a Caprichos "
-        f"{sede.title()}. Soy el asistente virtual. ¿En qué puedo ayudarte?"
+        f"{GREETING_PREFIXES[period]} Gracias por llamar a {restaurant_name}. "
+        "Soy el asistente virtual. ¿En qué puedo ayudarte?"
     )
 
 VOICES = (
@@ -100,20 +100,25 @@ async def main() -> None:
     parser.add_argument("--project", default="alchify")
     parser.add_argument("--location", default="europe-southwest1")
     parser.add_argument("--model", default="gemini-live-2.5-flash-native-audio")
-    parser.add_argument("--oviedo", type=Path)
-    parser.add_argument("--salinas", type=Path)
+    parser.add_argument(
+        "--restaurant",
+        action="append",
+        nargs=2,
+        metavar=("NAME", "ASSETS_DIR"),
+        help="Restaurante y directorio de assets. Se puede indicar varias veces.",
+    )
     parser.add_argument(
         "--test-output",
         type=Path,
         help="Genera un único saludo de prueba sin publicar greeting.wav.",
     )
-    parser.add_argument("--test-sede", choices=("oviedo", "salinas"), default="oviedo")
+    parser.add_argument("--test-restaurant", default="Caprichos Oviedo")
     parser.add_argument("--test-voice", choices=VOICES, default="Umbriel")
     parser.add_argument("--test-period", choices=GREETING_PREFIXES, default="buenos_dias")
     args = parser.parse_args()
 
-    if not args.test_output and (args.oviedo is None or args.salinas is None):
-        parser.error("--oviedo y --salinas son obligatorios salvo al usar --test-output")
+    if not args.test_output and not args.restaurant:
+        parser.error("--restaurant NAME ASSETS_DIR es obligatorio salvo al usar --test-output")
 
     client = genai.Client(
         vertexai=True,
@@ -122,27 +127,28 @@ async def main() -> None:
         http_options=types.HttpOptions(api_version="v1beta1"),
     )
     if args.test_output:
-        print(f"Generando prueba {args.test_period}: {args.test_sede} / {args.test_voice}...")
+        print(f"Generando prueba {args.test_period}: {args.test_restaurant} / {args.test_voice}...")
         await generate_voice(
             client,
             args.test_voice,
             args.test_output,
             args.model,
-            greeting_for(args.test_sede, args.test_period),
+            greeting_for(args.test_restaurant, args.test_period),
             CASTILIAN_SPEECH_INSTRUCTION,
         )
         print(f"Saludo de prueba generado en {args.test_output}")
         return
 
-    for sede, root in (("oviedo", args.oviedo), ("salinas", args.salinas)):
+    for restaurant_name, root_value in args.restaurant:
+        root = Path(root_value)
         for period in GREETING_PREFIXES:
-            greeting = greeting_for(sede, period)
+            greeting = greeting_for(restaurant_name, period)
             for voice in VOICES:
                 output = root / "audio" / period / f"greeting_{voice.lower()}.wav"
-                print(f"Generando {sede} / {period} / {voice}...")
+                print(f"Generando {restaurant_name} / {period} / {voice}...")
                 await generate_voice(client, voice, output, args.model, greeting, CASTILIAN_SPEECH_INSTRUCTION)
 
-    print(f"Generadas {len(VOICES) * len(GREETING_PREFIXES)} voces horarias para cada sede.")
+    print(f"Generadas {len(VOICES) * len(GREETING_PREFIXES)} voces horarias para cada restaurante.")
 
 
 if __name__ == "__main__":
