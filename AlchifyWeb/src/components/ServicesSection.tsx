@@ -15,7 +15,7 @@ export default function ServicesSection() {
         </div>
 
         <div className="grid border-2 border-[#11100f] lg:grid-cols-2">
-          <article className="bg-[#ff5a1f] p-6 sm:p-9 lg:border-r-2 lg:border-[#11100f]">
+          <article id="servicio-llamadas" className="scroll-mt-24 bg-[#ff5a1f] p-6 sm:p-9 lg:border-r-2 lg:border-[#11100f]">
             <div className="flex items-start justify-between gap-4 border-b-2 border-[#11100f] pb-6">
               <div className="grid h-14 w-14 place-items-center border-2 border-[#11100f] bg-[#11100f] text-white"><PhoneCall className="h-7 w-7" /></div>
             </div>
@@ -28,7 +28,7 @@ export default function ServicesSection() {
           </article>
 
           <div className="grid divide-y-2 divide-[#11100f]">
-            <article className="grid gap-6 bg-[#fffaf3] p-6 sm:grid-cols-[64px_1fr] sm:p-9">
+            <article id="servicio-app" className="scroll-mt-24 grid gap-6 bg-[#fffaf3] p-6 sm:grid-cols-[64px_1fr] sm:p-9">
               <div className="grid h-14 w-14 place-items-center border-2 border-[#11100f] bg-white"><CalendarDays className="h-7 w-7" /></div>
               <div>
                 <h3 className="mt-2 font-['Outfit'] text-3xl font-extrabold tracking-[-0.035em]">Alchify App</h3>
@@ -37,7 +37,7 @@ export default function ServicesSection() {
               </div>
             </article>
 
-            <article className="grid gap-6 bg-[#11100f] p-6 text-white sm:grid-cols-[64px_1fr] sm:p-9">
+            <article id="servicio-whatsapp" className="scroll-mt-24 grid gap-6 bg-[#11100f] p-6 text-white sm:grid-cols-[64px_1fr] sm:p-9">
               <div className="grid h-14 w-14 place-items-center border-2 border-white bg-[#ff5a1f] text-[#11100f]"><MessageCircle className="h-7 w-7" /></div>
               <div>
                 <h3 className="mt-2 font-['Outfit'] text-3xl font-extrabold tracking-[-0.035em]">Chatbot IA de WhatsApp</h3>
