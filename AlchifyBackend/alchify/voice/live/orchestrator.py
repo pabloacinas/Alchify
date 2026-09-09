@@ -45,6 +45,69 @@ _NUMEROS_PARA_VOZ = {
     59: "cincuenta y nueve",
 }
 
+_NUMEROS_COMENSALES = {
+    palabra: numero for numero, palabra in _NUMEROS_PARA_VOZ.items() if numero > 0
+}
+_NUMEROS_COMENSALES.update({
+    "un": 1, "uno": 1, "dieciseis": 16, "veintiuno": 21,
+    "treinta y uno": 31, "cuarenta y uno": 41, "cincuenta y uno": 51,
+})
+
+_PATRON_NUMERO_COMENSALES = r"\d{1,3}|" + "|".join(
+    re.escape(palabra)
+    for palabra in sorted(_NUMEROS_COMENSALES, key=len, reverse=True)
+)
+
+
+def _numero_comensales_texto(valor):
+    texto = str(valor or "").strip().casefold()
+    if texto.isdigit():
+        return int(texto)
+    return _NUMEROS_COMENSALES.get(texto)
+
+
+def _extraer_comensales_explicitos(texto, *, respuesta_a_pregunta=False):
+    """Extrae solo cantidades que el cliente vincula a los comensales."""
+    frase = str(texto or "").strip()
+    patrones = (
+        rf"\b({_PATRON_NUMERO_COMENSALES})\s*(?:personas?|comensales?)\b",
+        rf"\b(?:somos|seremos|ser[ií]amos|iremos|vamos(?:\s+a\s+ser)?)\s+({_PATRON_NUMERO_COMENSALES})\b",
+        rf"\b(?:mesa|reserva)\s+para\s+({_PATRON_NUMERO_COMENSALES})\b",
+    )
+    for patron in patrones:
+        coincidencia = re.search(patron, frase, re.IGNORECASE)
+        if coincidencia:
+            return _numero_comensales_texto(coincidencia.group(1))
+    if re.search(r"\b(?:yo\s+solo|solo\s+yo|para\s+m[ií]\s+solo)\b", frase, re.IGNORECASE):
+        return 1
+    if respuesta_a_pregunta:
+        coincidencia = re.fullmatch(
+            rf"\s*(?:para\s+)?({_PATRON_NUMERO_COMENSALES})[.!]?\s*",
+            frase,
+            re.IGNORECASE,
+        )
+        if coincidencia:
+            return _numero_comensales_texto(coincidencia.group(1))
+    return None
+
+
+def _pregunta_por_comensales(texto):
+    return bool(re.search(
+        r"(?:cu[aá]ntas?\s+personas|cu[aá]ntos?\s+comensales|"
+        r"n[uú]mero\s+de\s+(?:personas|comensales)|para\s+cu[aá]ntos?)",
+        str(texto or ""),
+        re.IGNORECASE,
+    ))
+
+
+def _afirmacion_breve(texto):
+    normalizado = re.sub(r"[^a-záéíóúüñ]+", " ", str(texto or "").casefold()).strip()
+    return normalizado in {
+        "si", "sí", "correcto", "correcta", "exacto", "exactamente",
+        "si correcto", "sí correcto", "si es correcto", "sí es correcto",
+        "de acuerdo", "vale",
+    }
+
 
 def _telefono_para_voz(telefono):
     digitos = re.sub(r"\D", "", str(telefono or ""))
@@ -157,6 +220,8 @@ class LiveTurnOrchestrator:
         self._turno_lock = asyncio.Lock()
         self._numero_turno_cliente = 0
         self._ultimo_texto_cliente = ""
+        self._ultimo_texto_asistente = ""
+        self._personas_confirmadas_cliente = None
         self._confirmacion_transferencia_pendiente = False
         self._turno_solicitud_transferencia = None
         self._flujo_reserva_activo = False
@@ -191,12 +256,21 @@ class LiveTurnOrchestrator:
         )
 
     def registrar_turno_cliente(self, texto):
-        """Registra el turno; Gemini es quien interpreta el lenguaje natural."""
+        """Registra el turno y conserva evidencia objetiva de los comensales."""
         self._numero_turno_cliente += 1
         self._ultimo_texto_cliente = str(texto or "")
+        personas = _extraer_comensales_explicitos(
+            self._ultimo_texto_cliente,
+            respuesta_a_pregunta=_pregunta_por_comensales(self._ultimo_texto_asistente),
+        )
+        if personas is None and _afirmacion_breve(self._ultimo_texto_cliente):
+            personas = _extraer_comensales_explicitos(self._ultimo_texto_asistente)
+        if personas is not None:
+            self._personas_confirmadas_cliente = personas
 
     def registrar_turno_asistente(self, texto):
         """Marca que el modelo terminó una locución posterior a la propuesta."""
+        self._ultimo_texto_asistente = str(texto or "")
         if not self._propuesta_pendiente_id:
             return
         propuesta = self._propuestas.get(self._propuesta_pendiente_id)
@@ -287,6 +361,9 @@ class LiveTurnOrchestrator:
 
     def _preparar_reserva(self, args):
         datos = self._normalizar_datos(args)
+        bloqueo_personas = self._validar_origen_comensales(datos.get("personas"))
+        if bloqueo_personas:
+            return bloqueo_personas
         requeridos = ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
         faltantes = [campo for campo in requeridos if not str(datos.get(campo, "")).strip()]
         if faltantes:
@@ -311,6 +388,21 @@ class LiveTurnOrchestrator:
         if not disponibilidad.get("disponible"):
             return disponibilidad
         return self._crear_propuesta("reserva", datos)
+
+    def _validar_origen_comensales(self, personas):
+        """Impide que un valor inventado por el modelo alcance disponibilidad."""
+        ok_personas, personas_normalizadas = validar_personas(personas)
+        if (
+            not ok_personas
+            or self._personas_confirmadas_cliente is None
+            or personas_normalizadas != self._personas_confirmadas_cliente
+        ):
+            return {
+                "estado": "datos_incompletos",
+                "reserva_valida": True,
+                "datos_faltantes": ["personas"],
+            }
+        return None
 
     def _preparar_modificacion(self, args):
         codigo = str(args.get("codigo") or "").strip().upper()
@@ -468,6 +560,10 @@ class LiveTurnOrchestrator:
             return {"exito": True, "estado": "gestion_abandonada"}
         if nombre == "preparar_reserva":
             return self._preparar_reserva(argumentos)
+        if nombre == "comprobar_disponibilidad":
+            bloqueo_personas = self._validar_origen_comensales(argumentos.get("personas"))
+            if bloqueo_personas:
+                return bloqueo_personas
         if nombre == "preparar_modificacion":
             return self._preparar_modificacion(argumentos)
         if nombre == "preparar_cancelacion":
