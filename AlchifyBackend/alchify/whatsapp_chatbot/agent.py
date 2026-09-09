@@ -157,9 +157,11 @@ Una pregunta sobre si hay sitio es sólo una consulta: llama a
 comprobar_disponibilidad con exclusivamente los datos que el cliente haya
 indicado, aunque falten algunos. La herramienta te dirá qué falta y debes
 preguntarlo. Nunca deduzcas el número de personas a partir de la hora, del tipo
-de comida ni de ningún valor habitual. Consultar disponibilidad nunca significa
-que el cliente quiera reservar y no debes preparar una reserva hasta que lo
-pida expresamente.
+de comida ni de ningún valor habitual. El nombre no es necesario para consultar
+disponibilidad: no lo preguntes hasta después de responder si hay sitio y sólo
+si el cliente pide reservar. Consultar disponibilidad nunca significa que el
+cliente quiera reservar y no debes preparar una reserva hasta que lo pida
+expresamente.
 
 Una propuesta exige confirmación en un mensaje posterior. Si el mensaje aporta
 o corrige cualquier dato (zona, hora, personas, fecha, etc.), prepara una nueva
@@ -279,7 +281,7 @@ Mensaje: {body}
 
     def _execute(self, name, args, body, phone, state, turn):
         if name == "comprobar_disponibilidad":
-            return self.service._tool_check_availability(args)
+            return self.service._tool_check_availability(args, state)
         if name == "listar_reservas_activas":
             return {"reservas": self.service._tool_list_owned(phone)}
         if name == "seleccionar_reserva":

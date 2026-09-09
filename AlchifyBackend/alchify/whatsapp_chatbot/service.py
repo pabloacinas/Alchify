@@ -173,10 +173,12 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
     def _public_conversation_state(self, state):
         proposal = dict(state.get("proposal") or {})
         selected = dict(state.get("selected_reservation") or {})
+        availability = dict(state.get("availability_query") or {})
         return {
             "reserva_seleccionada": selected.get("code"),
             "propuesta": {key: proposal.get(key) for key in ("operation", "fecha", "hora", "personas", "ubicacion") if proposal.get(key) is not None},
             "hay_propuesta_pendiente": bool(proposal),
+            "consulta_disponibilidad": availability,
         }
 
     def _tool_list_owned(self, phone):
@@ -199,10 +201,24 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
             ],
         }
 
-    def _tool_check_availability(self, args):
-        """Reutiliza íntegramente la consulta determinista del canal Live."""
+    def _tool_check_availability(self, args, state=None):
+        """Completa una consulta parcial y reutiliza el motor determinista de Live."""
+        fields = {"fecha", "hora", "personas", "ubicacion"}
+        previous = dict((state or {}).get("availability_query") or {}).get("datos") or {}
+        data = {key: value for key, value in dict(previous).items() if key in fields}
+        data.update({
+            key: value for key, value in dict(args or {}).items()
+            if key in fields and value is not None and str(value).strip()
+        })
         manager = type("AvailabilityManager", (), {"servicio": self.reservations})()
-        return ejecutar_herramienta_live("comprobar_disponibilidad", dict(args or {}), manager)
+        result = ejecutar_herramienta_live("comprobar_disponibilidad", data, manager)
+        if state is not None:
+            state["availability_query"] = {
+                "datos": data,
+                "estado": result.get("estado"),
+                "datos_faltantes": list(result.get("datos_faltantes") or []),
+            }
+        return result
 
     def _tool_select_owned(self, phone, state, code):
         reservation = self._select_owned(self._owned_reservations(phone), str(code or ""))
@@ -231,8 +247,22 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         }
 
     def _tool_prepare_create(self, state, args, body):
+        availability = dict(state.get("availability_query") or {})
+        availability_data = dict(availability.get("datos") or {})
+        if availability.get("estado") == "datos_incompletos":
+            # Si la conversación estaba completando una consulta, comprobar
+            # mesas siempre precede a pedir nombre o preparar una reserva.
+            result = self._tool_check_availability(
+                {**availability_data, **dict(args or {})}, state
+            )
+            return {
+                "ok": True,
+                "estado": "consulta_disponibilidad",
+                "resultado": result,
+            }
         proposal = dict(state.get("proposal") or {})
-        data = dict(state.get("data") or proposal)
+        data = dict(availability_data)
+        data.update(dict(state.get("data") or proposal))
         if data.get("ubicacion_id") and not data.get("ubicacion"):
             data["ubicacion"] = data["ubicacion_id"]
         self._clear_flow(state, preserve_selection=False)

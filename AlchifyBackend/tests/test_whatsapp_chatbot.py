@@ -1558,7 +1558,14 @@ def test_consulta_disponibilidad_no_crea_propuesta(monkeypatch):
     )
 
     assert result["disponible"] is True
-    assert state == {"_turn_index": 1}
+    assert state["availability_query"] == {
+        "datos": {
+            "fecha": "2099-01-01", "hora": "14:00",
+            "personas": 4, "ubicacion": "Terraza",
+        },
+        "estado": "disponible",
+        "datos_faltantes": [],
+    }
     assert reservations.create_calls == []
     assert "proposal" not in state
 
@@ -1714,6 +1721,75 @@ def test_preparar_reserva_sin_personas_no_inventa_valor_ni_propuesta(monkeypatch
     assert state["data"].get("personas") is None
     assert "proposal" not in state
     assert reservations.availability_calls == []
+    assert reservations.create_calls == []
+
+
+def test_completar_consulta_comprueba_disponibilidad_antes_de_pedir_nombre(monkeypatch):
+    _allow_live_availability(monkeypatch)
+    reservations = FakeReservations([], available=True)
+    service = WhatsAppChatbotService(
+        reservations, interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 2}
+
+    incomplete = service._tool_check_availability({
+        "fecha": "2099-01-01", "hora": "20:30",
+    }, state)
+    result = service._tool_prepare_create(
+        state,
+        {"personas": 6, "ubicacion": "Terraza"},
+        "6 en terraza",
+    )
+
+    assert incomplete["estado"] == "datos_incompletos"
+    assert result == {
+        "ok": True,
+        "estado": "consulta_disponibilidad",
+        "resultado": {"estado": "disponible", "disponible": True},
+    }
+    assert len(reservations.availability_calls) == 1
+    args, kwargs = reservations.availability_calls[0]
+    assert args[:3] == ("2099-01-01", "20:30", 6)
+    assert kwargs["ubicacion_id"] == "2"
+    assert state["availability_query"]["datos"]["personas"] == 6
+    assert state["availability_query"]["datos"]["ubicacion"] == "Terraza"
+    assert "proposal" not in state
+    assert "data" not in state
+    assert reservations.create_calls == []
+
+
+def test_reserva_posterior_reutiliza_disponibilidad_y_entonces_pide_nombre(monkeypatch):
+    _allow_live_availability(monkeypatch)
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_live",
+        lambda date: (True, date),
+    )
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.normalizar_ubicacion",
+        lambda location: {"id": "2", "nombre": "Terraza"},
+    )
+    reservations = FakeReservations([], available=True)
+    service = WhatsAppChatbotService(
+        reservations, interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 3}
+    service._tool_check_availability({
+        "fecha": "2099-01-01", "hora": "21:30",
+        "personas": 6, "ubicacion": "Terraza",
+    }, state)
+
+    result = service._tool_prepare_create(state, {}, "Vale, quiero reservar")
+
+    assert "nombre" in result["respuesta"].casefold()
+    assert state["data"] == {
+        "fecha": "2099-01-01", "hora": "21:30",
+        "personas": 6, "ubicacion": "Terraza",
+    }
+    assert "proposal" not in state
     assert reservations.create_calls == []
 
 
