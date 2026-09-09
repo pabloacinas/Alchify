@@ -20,7 +20,6 @@ from google.genai.types import GenerateContentConfig, HttpOptions
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.restaurant.runtime import get_restaurant_config
-from alchify.voice.live.tools import obtener_herramientas_live
 from .contracts import MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS, _greeting
 
 logger = logging.getLogger(__name__)
@@ -48,20 +47,51 @@ class WhatsAppConversationAgent:
     @staticmethod
     def _declarations():
         empty = {"type": "object", "properties": {}}
-        availability = next(
-            declaration
-            for declaration in obtener_herramientas_live()[0].function_declarations
-            if declaration.name == "comprobar_disponibilidad"
-        )
         reservation_fields = {
-            "nombre": {"type": "string"}, "fecha": {"type": "string"},
-            "hora": {"type": "string"}, "personas": {"type": "integer"},
-            "ubicacion": {"type": "string"}, "observaciones": {"type": "string"},
+            "nombre": {
+                "type": "string",
+                "description": "Nombre dicho expresamente por el cliente; omitir si aún no lo ha indicado",
+            },
+            "fecha": {
+                "type": "string",
+                "description": "Fecha obtenida de la conversación; omitir si falta",
+            },
+            "hora": {
+                "type": "string",
+                "description": "Hora obtenida de la conversación; omitir si falta",
+            },
+            "personas": {
+                "type": "integer",
+                "description": "Número de comensales dicho expresamente por el cliente; omitir si falta y nunca estimarlo",
+            },
+            "ubicacion": {
+                "type": "string",
+                "description": "Zona elegida expresamente por el cliente; omitir si falta y nunca escoger una por defecto",
+            },
+            "observaciones": {
+                "type": "string",
+                "description": "Petición adicional expresada por el cliente; omitir si no existe",
+            },
+        }
+        availability_fields = {
+            key: reservation_fields[key]
+            for key in ("fecha", "hora", "personas", "ubicacion")
         }
         change_fields = {key: value for key, value in reservation_fields.items()
                          if key not in {"nombre", "observaciones"}}
         return [types.Tool(function_declarations=[
-            availability,
+            types.FunctionDeclaration(
+                name="comprobar_disponibilidad",
+                description=(
+                    "Consulta disponibilidad con los datos que el cliente haya indicado. "
+                    "Incluye únicamente esos datos: no completes personas, zona, fecha u hora. "
+                    "El backend devolverá datos_incompletos cuando falte alguno."
+                ),
+                parameters_json_schema={
+                    "type": "object",
+                    "properties": availability_fields,
+                },
+            ),
             types.FunctionDeclaration(
                 name="listar_reservas_activas",
                 description="Lista exclusivamente las reservas activas asociadas al remitente actual, incluido el nombre de cada reserva.",
@@ -124,10 +154,12 @@ inventarlos. Si faltan datos pregunta por ellos; no supongas valores ni
 preferencias que el cliente no haya indicado.
 
 Una pregunta sobre si hay sitio es sólo una consulta: llama a
-comprobar_disponibilidad cuando tengas fecha, hora, personas y ubicación. Si
-falta cualquiera, pregúntalo sin invocar la herramienta. Consultar
-disponibilidad nunca significa que el cliente quiera reservar y no debes
-preparar una reserva hasta que lo pida expresamente.
+comprobar_disponibilidad con exclusivamente los datos que el cliente haya
+indicado, aunque falten algunos. La herramienta te dirá qué falta y debes
+preguntarlo. Nunca deduzcas el número de personas a partir de la hora, del tipo
+de comida ni de ningún valor habitual. Consultar disponibilidad nunca significa
+que el cliente quiera reservar y no debes preparar una reserva hasta que lo
+pida expresamente.
 
 Una propuesta exige confirmación en un mensaje posterior. Si el mensaje aporta
 o corrige cualquier dato (zona, hora, personas, fecha, etc.), prepara una nueva

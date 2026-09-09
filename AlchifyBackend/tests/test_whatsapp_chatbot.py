@@ -1638,10 +1638,83 @@ def test_disponibilidad_no_asume_ubicacion(monkeypatch):
 
     assert result["estado"] == "datos_incompletos"
     assert any("ubicación" in item for item in result["datos_faltantes"])
-    assert set(declaration.parameters_json_schema["required"]) == {
-        "fecha", "hora", "personas", "ubicacion",
-    }
+    assert "required" not in declaration.parameters_json_schema
     assert reservations.availability_calls == []
+
+
+def test_contrato_disponibilidad_no_fuerza_a_inventar_personas():
+    declaration = next(
+        item for item in WhatsAppConversationAgent._declarations()[0].function_declarations
+        if item.name == "comprobar_disponibilidad"
+    )
+
+    schema = declaration.parameters_json_schema
+    assert set(schema["properties"]) == {"fecha", "hora", "personas", "ubicacion"}
+    assert "required" not in schema
+    assert "nunca estimarlo" in schema["properties"]["personas"]["description"]
+
+
+def test_consulta_a_las_diez_sin_personas_pide_comensales_y_no_consulta(monkeypatch):
+    _allow_live_availability(monkeypatch)
+    call = SimpleNamespace(name="comprobar_disponibilidad", args={
+        "fecha": "2099-01-01", "hora": "22:00",
+    })
+    responses = [
+        SimpleNamespace(
+            function_calls=[call],
+            candidates=[SimpleNamespace(content=SimpleNamespace()),],
+        ),
+        SimpleNamespace(
+            function_calls=[],
+            text="¿Para cuántas personas y en qué zona quieres cenar?",
+        ),
+    ]
+    client = SimpleNamespace(
+        models=SimpleNamespace(generate_content=MagicMock(side_effect=responses))
+    )
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(
+        reservations, interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 1}
+
+    response, intent = WhatsAppConversationAgent(service, client=client).run(
+        body="Hola, quiero saber si hay sitio para cenar hoy a las 10",
+        phone="600111222", state=state, history=[],
+    )
+
+    assert intent == "conversation"
+    assert "personas" in response.casefold()
+    assert reservations.availability_calls == []
+    assert "proposal" not in state
+    assert "data" not in state
+
+
+def test_preparar_reserva_sin_personas_no_inventa_valor_ni_propuesta(monkeypatch):
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_live",
+        lambda date: (True, date),
+    )
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live",
+        lambda date, time, **_kwargs: (True, time),
+    )
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(
+        reservations, interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 4}
+
+    result = service._tool_prepare_create(state, {
+        "nombre": "Harold", "fecha": "2099-01-01", "hora": "22:00",
+        "ubicacion": "Comedor",
+    }, "Harold")
+
+    assert "personas" in result["respuesta"].casefold()
+    assert state["data"].get("personas") is None
+    assert "proposal" not in state
+    assert reservations.availability_calls == []
+    assert reservations.create_calls == []
 
 
 def test_rate_limit_whatsapp_usa_configuracion(monkeypatch):
