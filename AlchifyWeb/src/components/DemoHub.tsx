@@ -9,55 +9,59 @@ import {
   PhoneCall,
 } from "lucide-react";
 import AppDemo from "./AppDemo";
+
 const CallDemo = dynamic(() => import("./CallDemo"), {
-  loading: () => (
-    <p className="demo-loading">Preparando el ejemplo de llamada…</p>
-  ),
+  loading: () => <p className="demo-loading">Cargando el ejemplo de llamada…</p>,
 });
 const ChatDemo = dynamic(() => import("./ChatDemo"), {
-  loading: () => <p className="demo-loading">Preparando la conversación…</p>,
+  loading: () => <p className="demo-loading">Cargando la conversación…</p>,
 });
+
 const tabs = [
   {
     id: "app",
     label: "Alchify App",
-    detail: "Explora la sala",
+    detail: "Explora agenda y mesas",
     icon: CalendarDays,
     href: "/aplicacion",
   },
   {
     id: "llamada",
     label: "Llamadas",
-    detail: "Sigue una reserva",
+    detail: "Escucha cómo actúa Alchi",
     icon: PhoneCall,
     href: "/asistente-llamadas",
   },
   {
     id: "whatsapp",
     label: "WhatsApp",
-    detail: "Abre la conversación",
+    detail: "Prueba una conversación",
     icon: MessageCircle,
     href: "/whatsapp",
   },
 ] as const;
+
 export default function DemoHub() {
   const [active, setActive] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+
   return (
     <section className="demo-section" id="demostracion">
       <div className="site-container">
-        <span className="alchify-rule-label">Alchify, por dentro</span>
+        <span className="alchify-rule-label">Demo</span>
         <div className="section-heading">
           <h2>
-            Tócalo. Ábrelo.
+            Mira cómo funciona
             <br />
-            <em>Hazte una idea.</em>
+            <em>antes de hablar con nosotros.</em>
           </h2>
           <p>
-            Abre una reserva, mira sus mesas o sigue una conversación. Así se
-            siente trabajar con Alchify.
+            Puedes recorrer la aplicación, seguir una llamada atendida por Alchi
+            o ver cómo se gestiona una reserva por WhatsApp. Todo con datos de
+            ejemplo y sin necesidad de registro.
           </p>
         </div>
+
         <div
           className="demo-hub-tabs"
           role="tablist"
@@ -78,8 +82,7 @@ export default function DemoHub() {
               onKeyDown={(e) => {
                 let next = active;
                 if (e.key === "ArrowRight") next = (active + 1) % tabs.length;
-                else if (e.key === "ArrowLeft")
-                  next = (active + tabs.length - 1) % tabs.length;
+                else if (e.key === "ArrowLeft") next = (active + tabs.length - 1) % tabs.length;
                 else if (e.key === "Home") next = 0;
                 else if (e.key === "End") next = tabs.length - 1;
                 else return;
@@ -97,6 +100,7 @@ export default function DemoHub() {
             </button>
           ))}
         </div>
+
         {tabs.map((tab, i) => (
           <div
             key={tab.id}
@@ -109,18 +113,15 @@ export default function DemoHub() {
             {i === 0 ? (
               <AppDemo compact />
             ) : active === i ? (
-              i === 1 ? (
-                <CallDemo />
-              ) : (
-                <ChatDemo />
-              )
+              i === 1 ? <CallDemo /> : <ChatDemo />
             ) : null}
           </div>
         ))}
+
         <div className="demo-section-footer">
-          <span>Datos ficticios. Interacciones reales. Sin registro.</span>
+          <span>Datos ficticios · Demo interactiva · Sin registro</span>
           <Link href={tabs[active].href}>
-            Descubrir {tabs[active].label} <ArrowUpRight size={16} />
+            Ver más sobre {tabs[active].label} <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>
