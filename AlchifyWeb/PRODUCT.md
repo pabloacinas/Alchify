@@ -66,3 +66,23 @@ Available add-ons: more call minutes, more SMS, more automatic WhatsApp messages
 ## Visual system
 
 `DESIGN.md` is normative. Use the Alchify 2026 editorial system: orange `#ff5a1f`, black `#11100f`, paper `#fffaf3` and white; square geometry; flat surfaces; strong Outfit typography; thin rules; no gradients, glow, blur, glassmorphism, large shadows or pill-card language.
+
+
+## Current product exploration routes
+
+- `/`: interactive overview, services, app-first demo hub, calculator, plans and proposal form.
+- `/aplicacion`: shared read-only dataset, agenda filters, Basic request inbox,
+  table occupancy and reservation details. The combined preview compares views
+  from different plans; it is not a claim that Basic includes agenda/table management.
+- `/asistente-llamadas`: illustrated call workflows and optional greeting auditions.
+- `/whatsapp`: guided, illustrative conversation examples; no live chatbot API.
+
+The call and chat scenarios are independent examples. Changes in an example do
+not alter the read-only app dataset. Basic requests never occupy tables. The
+calculator uses editable assumptions; it does not guarantee recovered revenue,
+profit or measured savings. Integrations require case-by-case assessment.
+
+Implementation evidence: app `agenda.tsx`, `mesas.tsx`, `reserva.tsx`,
+`solicitudes.tsx` and `solicitud.tsx`; backend `voice/live/tools.py` and
+`whatsapp_chatbot/agent.py`, `reservation_flows.py`. Availability precedes name
+collection; proposals need explicit confirmation before a write.

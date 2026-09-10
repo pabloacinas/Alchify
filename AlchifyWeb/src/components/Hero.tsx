@@ -1,65 +1,158 @@
 "use client";
-
-import React from "react";
-import { ArrowRight, Play, PhoneCall, MessageCircle, PanelsTopLeft } from "lucide-react";
-
-const channels = [
-  { icon: PhoneCall, number: "01", title: "Llamadas", detail: "Conversaciones naturales y reservas" },
-  { icon: PanelsTopLeft, number: "02", title: "Alchify App", detail: "Agenda, mesas y control de sala" },
-  { icon: MessageCircle, number: "03", title: "WhatsApp IA", detail: "Consultas y gestión por chat" },
-];
-
+import Link from "next/link";
+import { useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  LayoutGrid,
+  MessageCircle,
+  PhoneCall,
+} from "lucide-react";
+import {
+  DEMO_DATE,
+  reservations,
+  demoTables,
+  tableReservation,
+} from "@/lib/demo-data";
 export default function Hero() {
+  const [view, setView] = useState("agenda");
   return (
-    <section className="alchify-hero w-full overflow-hidden border-b-2 border-[#11100f] bg-[#ff5a1f] text-[#11100f]">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid lg:min-h-[calc(100svh-72px)] lg:grid-cols-[1fr_340px]">
-          <div className="border-black/25 py-14 sm:py-20 lg:border-r-2 lg:py-24 lg:pr-16">
-            <div className="mb-9 flex items-center gap-4 sm:mb-11">
-              <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-[0.16em] sm:text-xs">Sistema de reservas para restaurantes</span>
-              <span className="h-px flex-1 bg-[#11100f]/70" aria-hidden="true" />
-            </div>
-
-            <h1 className="hero-fade-in-1 max-w-5xl font-['Outfit'] text-[clamp(3rem,13vw,5.5rem)] font-extrabold leading-[0.84] tracking-[-0.065em] sm:text-[clamp(4rem,9vw,7.8rem)]">
-              <span className="block">Tu restaurante</span>
-              <span className="block text-white">nunca vuelve a perder</span>
-              <span className="block">una reserva</span>
-              <span className="block">al teléfono.</span>
+    <section className="alchify-hero product-hero">
+      <div className="site-container">
+        <div className="hero-overline">
+          <span>Sistema de reservas para restaurantes</span>
+          <span>Menos interrupciones. Más sala.</span>
+        </div>
+        <div className="hero-layout">
+          <div className="hero-copy">
+            <h1>
+              Tu sala,
+              <br />
+              en buenas
+              <br />
+              <em>manos.</em>
             </h1>
-
-            <p className="hero-fade-in-2 mt-8 max-w-2xl border-l-2 border-[#11100f] pl-4 text-[15px] font-semibold leading-[1.5] sm:mt-9 sm:pl-5 sm:text-xl">
-              Alchify atiende llamadas, gestiona disponibilidad y centraliza el trabajo de sala. Añade la aplicación completa y el chatbot de WhatsApp según las necesidades de tu restaurante.
+            <p>
+              Alchi atiende las llamadas. Tu equipo tiene las reservas, las
+              mesas y cada detalle bajo control.
             </p>
-
-            <div className="hero-fade-in-3 mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row">
-              <a href="#contacto" className="group inline-flex items-center justify-between gap-3 border-2 border-[#11100f] bg-[#11100f] px-7 py-4 font-extrabold text-white transition-colors hover:bg-white hover:text-[#11100f] sm:justify-center">
-                <span>Solicitar propuesta</span>
-                <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-              </a>
-              <a href="#demostracion" className="inline-flex items-center justify-center gap-2.5 border-2 border-[#11100f] bg-transparent px-5 py-3 font-bold transition-colors hover:bg-white sm:px-7 sm:py-4">
-                <Play className="h-5 w-5" />
-                <span>Ver Alchify en acción</span>
-              </a>
+            <div className="hero-buttons">
+              <Link href="/#demostracion" className="button button-dark">
+                Explorar la demo <ArrowUpRight size={19} />
+              </Link>
+              <Link href="/#contacto" className="hero-text-link">
+                Hablemos de tu restaurante <ArrowRight size={16} />
+              </Link>
+            </div>
+            <div className="hero-note">
+              <span>Voz</span>
+              <i>+</i>
+              <span>Alchify App</span>
+              <i>+</i>
+              <span>WhatsApp</span>
             </div>
           </div>
-
-          <aside className="-mx-4 border-t-2 border-[#11100f] bg-[#11100f] p-6 text-white sm:-mx-6 sm:p-8 lg:mx-0 lg:border-t-0 lg:p-9">
-            <div className="flex h-full flex-col">
-              <div className="mb-5 text-xs font-bold uppercase tracking-[0.14em] text-white/55">Un sistema · tres canales</div>
-              <div className="grid flex-1 sm:grid-cols-3 lg:grid-cols-1">
-                {channels.map(({ icon: Icon, number, title, detail }) => (
-                  <div key={title} className="grid grid-cols-[42px_1fr] gap-3 border-t border-white/25 py-5 sm:border-l sm:border-t-0 sm:px-5 sm:first:border-l-0 lg:border-l-0 lg:border-t lg:px-0">
-                    <span className="font-['Outfit'] text-2xl font-extrabold text-[#ff5a1f]">{number}</span>
-                    <div>
-                      <div className="flex items-center gap-2 font-['Outfit'] text-xl font-bold"><Icon className="h-4 w-4 text-[#ff5a1f]" /> {title}</div>
-                      <p className="mt-1 text-sm leading-snug text-white/60">{detail}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="border-t border-white/25 pt-5 text-xs leading-relaxed text-white/50">Los tres canales trabajan sobre el mismo motor de reservas.</p>
+          <div className="hero-product">
+            <div className="hero-preview-top">
+              <span className="brand">
+                Alchi<span className="brand-accent">fy</span>
+              </span>
+              <span>Alchi Burger · Demo</span>
             </div>
-          </aside>
+            <div className="hero-preview-body">
+              <div className="hero-preview-heading">
+                <div>
+                  <span className="eyebrow">Sábado, 12 de septiembre</span>
+                  <h2>Todo listo para la cena.</h2>
+                </div>
+                <span className="hero-preview-mark">
+                  <Check size={20} />
+                </span>
+              </div>
+              <div className="hero-preview-tabs">
+                <button
+                  aria-pressed={view === "agenda"}
+                  onClick={() => setView("agenda")}
+                >
+                  <CalendarDays size={15} /> Agenda
+                </button>
+                <button
+                  aria-pressed={view === "mesas"}
+                  onClick={() => setView("mesas")}
+                >
+                  <LayoutGrid size={15} /> Mesas
+                </button>
+              </div>
+              {view === "agenda" ? (
+                <div className="hero-preview-rows">
+                  {reservations
+                    .filter(
+                      (r) => r.date === DEMO_DATE && r.status === "confirmada",
+                    )
+                    .slice(0, 3)
+                    .map((r) => (
+                      <Link href="/aplicacion#explorar" key={r.id}>
+                        <time>{r.time}</time>
+                        <div>
+                          <strong>{r.name}</strong>
+                          <span>
+                            {r.people} personas · {r.zone}
+                          </span>
+                        </div>
+                        <span>{r.tables.map((t) => `M${t}`).join(" + ")}</span>
+                        <ArrowUpRight size={15} />
+                      </Link>
+                    ))}
+                </div>
+              ) : (
+                <div className="hero-mini-tables">
+                  {demoTables.slice(0, 8).map((t) => (
+                    <Link
+                      href="/aplicacion#explorar"
+                      key={t.id}
+                      className={
+                        tableReservation(t.id, DEMO_DATE, "21:30")
+                          ? "occupied"
+                          : ""
+                      }
+                    >
+                      M{t.id}
+                      <small>
+                        {tableReservation(t.id, DEMO_DATE, "21:30")
+                          ? "Ocupada"
+                          : "Libre"}
+                      </small>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <Link className="hero-preview-footer" href="/aplicacion#explorar">
+                Abre una reserva en la demo completa <ArrowRight size={16} />
+              </Link>
+            </div>
+            <div className="hero-channel-strip">
+              <span>
+                <PhoneCall size={15} /> Por llamada
+              </span>
+              <span>
+                <MessageCircle size={15} /> Por WhatsApp
+              </span>
+              <span>
+                <CalendarDays size={15} /> Desde sala
+              </span>
+            </div>
+            <p className="hero-product-caption">
+              Distintos canales. El mismo libro de reservas.
+            </p>
+          </div>
+        </div>
+        <div className="hero-bottom">
+          <span>Diseñado alrededor del servicio.</span>
+          <Link href="/aplicacion">
+            Conoce Alchify App <ArrowUpRight size={16} />
+          </Link>
         </div>
       </div>
     </section>

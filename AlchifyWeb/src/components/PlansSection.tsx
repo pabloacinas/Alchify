@@ -37,12 +37,12 @@ export default function PlansSection() {
             <span className="alchify-rule-label mb-6 text-[#ff5a1f]">Planes</span>
             <h2 className="font-['Outfit'] text-4xl font-extrabold leading-[0.95] tracking-[-0.05em] sm:text-6xl">La configuración que encaja <span>con tu sala.</span></h2>
           </div>
-          <p className="max-w-lg text-base leading-relaxed text-white/60 lg:justify-self-end">Sin cifras cerradas por ahora. Preparamos cada propuesta según el volumen, los canales y el sistema de reservas del restaurante.</p>
+          <p className="max-w-lg text-base leading-relaxed text-white/60 lg:justify-self-end">Preparamos cada propuesta según el volumen, los canales y el sistema de reservas del restaurante.</p>
         </div>
 
         <div className="grid border-2 border-white lg:grid-cols-3">
           {plans.map((plan, index) => (
-            <article key={plan.name} className={`flex flex-col p-6 sm:p-8 lg:border-r-2 lg:border-white lg:last:border-r-0 ${plan.featured ? "bg-[#ff5a1f] text-[#11100f]" : "bg-[#11100f] text-white"} ${index < plans.length - 1 ? "max-lg:border-b-2 max-lg:border-white" : ""}`}>
+            <article id={`plan-${plan.name.toLowerCase()}`} key={plan.name} className={`scroll-mt-24 flex flex-col p-6 sm:p-8 lg:border-r-2 lg:border-white lg:last:border-r-0 ${plan.featured ? "bg-[#ff5a1f] text-[#11100f]" : "bg-[#11100f] text-white"} ${index < plans.length - 1 ? "max-lg:border-b-2 max-lg:border-white" : ""}`}>
               <div className={`flex items-center justify-between border-b pb-5 ${plan.featured ? "border-[#11100f]" : "border-white/25"}`}>
                 <span className="font-mono text-xs">0{index + 1}</span>
                 <span className="text-[10px] font-extrabold uppercase tracking-[0.14em]">{plan.label}</span>
@@ -72,3 +72,4 @@ export default function PlansSection() {
     </section>
   );
 }
+
