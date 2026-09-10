@@ -5,39 +5,38 @@ export default function Hero() {
   return (
     <section
       className="alchify-hero product-hero"
-      style={{ minHeight: "calc(100svh - 88px)", display: "flex" }}
+      style={{ minHeight: "calc(100svh - 76px)", display: "flex" }}
     >
       <div
-        className="site-container"
         style={{
-          width: "calc(100% - 80px)",
-          maxWidth: "none",
+          width: "100%",
+          padding: "0 clamp(32px, 3.2vw, 56px)",
+          boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
-          flex: 1,
         }}
       >
         <div className="hero-overline">
           <span>Sistema de reservas para restaurantes</span>
-          <span>Tu teléfono atendido, incluso en pleno servicio.</span>
+          <span>Reservas atendidas y gestionadas automáticamente.</span>
         </div>
 
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "minmax(0, 1.45fr) minmax(320px, 0.55fr)",
-            gap: "clamp(48px, 7vw, 140px)",
+            gridTemplateColumns: "minmax(0, 1.45fr) minmax(340px, 0.55fr)",
+            gap: "clamp(56px, 7vw, 132px)",
             alignItems: "center",
             flex: 1,
-            padding: "clamp(36px, 4.5vw, 64px) 0",
+            padding: "clamp(44px, 5vh, 68px) 0",
           }}
         >
           <div className="hero-copy" style={{ minWidth: 0 }}>
             <h1
               style={{
-                fontSize: "clamp(54px, 6vw, 96px)",
-                lineHeight: 0.9,
-                maxWidth: "1120px",
+                fontSize: "clamp(58px, 5.7vw, 94px)",
+                lineHeight: 0.91,
+                maxWidth: "1080px",
               }}
             >
               Tu restaurante
@@ -52,28 +51,23 @@ export default function Hero() {
             style={{
               borderTop: "1px solid #11100f",
               paddingTop: "24px",
-              alignSelf: "center",
+              maxWidth: "470px",
+              justifySelf: "end",
+              width: "100%",
             }}
           >
-            <p
-              style={{
-                margin: 0,
-                maxWidth: "470px",
-                fontSize: "16px",
-                lineHeight: 1.65,
-              }}
-            >
-              Alchi atiende las llamadas y gestiona la reserva de principio a
-              fin. Consulta disponibilidad, trabaja con tus mesas y deja cada
-              gestión registrada en Alchify para que el equipo no tenga que
-              interrumpir el servicio.
+            <p style={{ margin: 0, fontSize: "16px", lineHeight: 1.65 }}>
+              Alchify automatiza la gestión de reservas desde que entra una
+              llamada o un mensaje hasta que la mesa queda asignada y la
+              confirmación enviada. Los asistentes con IA se ocupan de la
+              operativa y tu equipo conserva el control desde la aplicación.
             </p>
 
             <div
               className="hero-buttons"
               style={{ marginTop: "28px", alignItems: "flex-start" }}
             >
-              <Link href="/#demostracion" className="button button-dark">
+              <Link href="/#producto" className="button button-dark">
                 Ver cómo funciona <ArrowUpRight size={19} />
               </Link>
               <Link href="/#contacto" className="hero-text-link">
@@ -84,9 +78,9 @@ export default function Hero() {
         </div>
 
         <div className="hero-bottom">
-          <span>La llamada entra. Alchify se ocupa del resto.</span>
-          <Link href="/asistente-llamadas">
-            Conoce el asistente <ArrowUpRight size={16} />
+          <span>Todo queda gestionado. Tu equipo interviene cuando quiere.</span>
+          <Link href="/#producto">
+            Conoce Alchify <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>
