@@ -14,14 +14,15 @@ export default function ServicesSection() {
         <span className="alchify-rule-label">Servicios</span>
         <div className="section-heading">
           <h2>
-            Atiende mejor.
+            La reserva entra.
             <br />
-            Gestiona todo desde el mismo sitio.
+            Alchify se encarga de gestionarla.
           </h2>
           <p>
-            El asistente de llamadas es la puerta de entrada principal. La app y
-            WhatsApp completan el sistema para que cada reserva llegue a la misma
-            agenda y siga las mismas reglas.
+            Los asistentes con IA atienden al cliente por teléfono o WhatsApp y
+            trabajan sobre el mismo sistema de reservas. La aplicación mantiene
+            al equipo al mando: puede revisar, crear o modificar cualquier
+            gestión cuando quiera.
           </p>
         </div>
 
@@ -38,11 +39,11 @@ export default function ServicesSection() {
               Resuelve la reserva.
             </h3>
             <p>
-              Conversa con voz hiperrealista, entiende peticiones abiertas y
-              actúa sobre el sistema mientras habla con el cliente. Puede
-              consultar disponibilidad, asignar mesas, crear, modificar o
-              cancelar reservas y responder dudas del restaurante sin depender
-              de que alguien del equipo esté libre.
+              Utiliza IA generativa y voz hiperrealista para mantener una
+              conversación natural con el cliente y actuar sobre las reservas en
+              tiempo real. Puede consultar disponibilidad, asignar mesas, crear,
+              modificar o cancelar reservas y responder dudas del restaurante
+              sin depender de que alguien del equipo esté libre.
             </p>
             <div className="service-app-features">
               <span>
@@ -70,14 +71,14 @@ export default function ServicesSection() {
                 <span>02 / Alchify App</span>
               </div>
               <h3>
-                La agenda y las mesas,
+                Todo el control,
                 <br />
-                siempre a mano.
+                siempre disponible.
               </h3>
               <p>
-                El equipo ve y gestiona las reservas desde una única aplicación:
-                agenda, disponibilidad, mesas, solicitudes y detalle de cada
-                servicio.
+                Agenda, disponibilidad, mesas y solicitudes viven en una sola
+                aplicación. El equipo puede consultar cualquier reserva o hacer
+                cambios manualmente en cualquier momento.
               </p>
               <Link href="/aplicacion" className="service-link">
                 Conoce Alchify App <ArrowUpRight size={21} />
@@ -96,7 +97,7 @@ export default function ServicesSection() {
               </h3>
               <p>
                 El cliente puede consultar disponibilidad, reservar o hacer
-                cambios por WhatsApp. El chatbot utiliza el mismo motor de
+                cambios por WhatsApp. El asistente utiliza el mismo motor de
                 reservas y las mismas reglas que el resto de Alchify.
               </p>
               <Link href="/whatsapp" className="service-link">
