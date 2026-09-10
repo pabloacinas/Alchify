@@ -18,19 +18,19 @@ const groups = {
     {
       name: "Alchify App",
       detail: "El centro de tu sala",
-      href: "/aplicacion",
+      href: "/aplicacion#inicio",
       icon: CalendarDays,
     },
     {
       name: "Asistente de llamadas",
       detail: "Una conversación. Una reserva.",
-      href: "/asistente-llamadas",
+      href: "/asistente-llamadas#inicio",
       icon: PhoneCall,
     },
     {
       name: "WhatsApp IA",
       detail: "Reservas en la conversación",
-      href: "/whatsapp",
+      href: "/whatsapp#inicio",
       icon: MessageCircle,
     },
   ],

@@ -19,7 +19,7 @@ export default function ServicePage({
     <>
       <Navbar />
       <main>
-        <section className="service-page-hero">
+        <section className="service-page-hero" id="inicio">
           <div className="site-container">
             <Link href="/#servicios" className="back-link">
               <ArrowLeft size={15} /> Todos los servicios

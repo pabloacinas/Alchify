@@ -59,7 +59,7 @@ export default function ServicesSection() {
                 <Check size={16} /> Reglas y contexto del restaurante
               </span>
             </div>
-            <Link href="/asistente-llamadas" className="service-link">
+            <Link href="/asistente-llamadas#inicio" className="service-link">
               Descubre el asistente <ArrowUpRight size={21} />
             </Link>
           </article>
@@ -80,7 +80,7 @@ export default function ServicesSection() {
                 aplicación. El equipo puede consultar cualquier reserva o hacer
                 cambios manualmente en cualquier momento.
               </p>
-              <Link href="/aplicacion" className="service-link">
+              <Link href="/aplicacion#inicio" className="service-link">
                 Conoce Alchify App <ArrowUpRight size={21} />
               </Link>
             </article>
@@ -100,7 +100,7 @@ export default function ServicesSection() {
                 cambios por WhatsApp. El asistente utiliza el mismo motor de
                 reservas y las mismas reglas que el resto de Alchify.
               </p>
-              <Link href="/whatsapp" className="service-link">
+              <Link href="/whatsapp#inicio" className="service-link">
                 Ver WhatsApp IA <ArrowUpRight size={21} />
               </Link>
             </article>

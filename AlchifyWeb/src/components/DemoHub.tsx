@@ -24,21 +24,21 @@ const tabs = [
     label: "Alchify App",
     detail: "Explora agenda y mesas",
     icon: CalendarDays,
-    href: "/aplicacion",
+    href: "/aplicacion#inicio",
   },
   {
     id: "llamada",
     label: "Llamadas",
     detail: "Sigue una gestión por voz",
     icon: PhoneCall,
-    href: "/asistente-llamadas",
+    href: "/asistente-llamadas#inicio",
   },
   {
     id: "whatsapp",
     label: "WhatsApp",
     detail: "Prueba una conversación",
     icon: MessageCircle,
-    href: "/whatsapp",
+    href: "/whatsapp#inicio",
   },
 ] as const;
 
