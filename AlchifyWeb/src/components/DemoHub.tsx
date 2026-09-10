@@ -9,6 +9,7 @@ import {
   PhoneCall,
 } from "lucide-react";
 import AppDemo from "./AppDemo";
+import DemoContact from "./DemoContact";
 
 const CallDemo = dynamic(() => import("./CallDemo"), {
   loading: () => <p className="demo-loading">Cargando el ejemplo de llamada…</p>,
@@ -28,7 +29,7 @@ const tabs = [
   {
     id: "llamada",
     label: "Llamadas",
-    detail: "Escucha cómo actúa Alchi",
+    detail: "Sigue una gestión por voz",
     icon: PhoneCall,
     href: "/asistente-llamadas",
   },
@@ -56,11 +57,13 @@ export default function DemoHub() {
             <em>antes de hablar con nosotros.</em>
           </h2>
           <p>
-            Puedes recorrer la aplicación, seguir una llamada atendida por Alchi
-            o ver cómo se gestiona una reserva por WhatsApp. Todo con datos de
-            ejemplo y sin necesidad de registro.
+            Recorre la aplicación, sigue una gestión atendida por voz o comprueba
+            cómo se tramita una reserva por WhatsApp. También puedes probar el
+            sistema en directo, como lo haría un cliente real.
           </p>
         </div>
+
+        <DemoContact />
 
         <div
           className="demo-hub-tabs"
