@@ -6,92 +6,101 @@ import {
   MessageCircle,
   PhoneCall,
 } from "lucide-react";
+
 export default function ServicesSection() {
   return (
     <section className="services-section" id="servicios">
       <div className="site-container">
-        <span className="alchify-rule-label">Los servicios</span>
+        <span className="alchify-rule-label">Servicios</span>
         <div className="section-heading">
           <h2>
-            Una sala conectada.
+            Atiende mejor.
             <br />
-            Un equipo más libre.
+            Gestiona todo desde el mismo sitio.
           </h2>
           <p>
-            Elige cómo quieres trabajar. Alchify conecta la atención al cliente
-            con la gestión de tus reservas.
+            El asistente de llamadas es la puerta de entrada principal. La app y
+            WhatsApp completan el sistema para que cada reserva llegue a la misma
+            agenda y siga las mismas reglas.
           </p>
         </div>
+
         <div className="services-layout">
-          <article className="service-app" id="servicio-app">
+          <article className="service-app" id="servicio-llamadas">
             <div className="service-title">
-              <CalendarDays />
-              <span>01 / Alchify App</span>
-              <span className="eyebrow">El centro de tu sala</span>
+              <PhoneCall />
+              <span>01 / Asistente de llamadas</span>
+              <span className="eyebrow">Atención autónoma con IA</span>
             </div>
             <h3>
-              Todo el servicio.
+              Atiende la llamada.
               <br />
-              De un vistazo.
+              Resuelve la reserva.
             </h3>
             <p>
-              Agenda, disponibilidad y mesas en un mismo lugar. Consulta una
-              reserva y encuentra los detalles que necesitas, justo cuando los
-              necesitas.
+              Conversa con voz hiperrealista, entiende peticiones abiertas y
+              actúa sobre el sistema mientras habla con el cliente. Puede
+              consultar disponibilidad, asignar mesas, crear, modificar o
+              cancelar reservas y responder dudas del restaurante sin depender
+              de que alguien del equipo esté libre.
             </p>
             <div className="service-app-features">
               <span>
-                <Check size={16} /> Agenda con filtros
+                <Check size={16} /> IA generativa conversacional
               </span>
               <span>
-                <Check size={16} /> Una o varias mesas
+                <Check size={16} /> Disponibilidad en tiempo real
               </span>
               <span>
-                <Check size={16} /> Detalle de cada reserva
+                <Check size={16} /> Gestión completa de reservas
               </span>
               <span>
-                <Check size={16} /> Solicitudes en Basic
+                <Check size={16} /> Reglas y contexto del restaurante
               </span>
             </div>
-            <Link href="/aplicacion" className="service-link">
-              Entra en Alchify App <ArrowUpRight size={21} />
+            <Link href="/asistente-llamadas" className="service-link">
+              Descubre el asistente <ArrowUpRight size={21} />
             </Link>
           </article>
+
           <div className="services-secondary">
-            <article id="servicio-llamadas">
+            <article id="servicio-app">
               <div className="service-title">
-                <PhoneCall size={20} />
-                <span>02 / Asistente de llamadas</span>
+                <CalendarDays size={20} />
+                <span>02 / Alchify App</span>
               </div>
               <h3>
-                Al otro lado,
+                La agenda y las mesas,
                 <br />
-                Alchi.
+                siempre a mano.
               </h3>
               <p>
-                Atiende con voz natural, consulta información del restaurante y
-                gestiona reservas siguiendo tus horarios y reglas.
+                El equipo ve y gestiona las reservas desde una única aplicación:
+                agenda, disponibilidad, mesas, solicitudes y detalle de cada
+                servicio.
               </p>
-              <Link href="/asistente-llamadas" className="service-link">
-                Descubre el asistente <ArrowUpRight size={21} />
+              <Link href="/aplicacion" className="service-link">
+                Conoce Alchify App <ArrowUpRight size={21} />
               </Link>
             </article>
+
             <article id="servicio-whatsapp">
               <div className="service-title">
                 <MessageCircle size={20} />
                 <span>03 / WhatsApp IA</span>
               </div>
               <h3>
-                La reserva empieza
+                Las mismas gestiones,
                 <br />
-                con un mensaje.
+                también por mensaje.
               </h3>
               <p>
-                Consulta disponibilidad, reserva y gestiona cambios por
-                WhatsApp. Un complemento conversacional para cualquier plan.
+                El cliente puede consultar disponibilidad, reservar o hacer
+                cambios por WhatsApp. El chatbot utiliza el mismo motor de
+                reservas y las mismas reglas que el resto de Alchify.
               </p>
               <Link href="/whatsapp" className="service-link">
-                Abre la conversación <ArrowUpRight size={21} />
+                Ver WhatsApp IA <ArrowUpRight size={21} />
               </Link>
             </article>
           </div>
