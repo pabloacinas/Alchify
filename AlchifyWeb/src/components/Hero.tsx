@@ -3,14 +3,23 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 
 export default function Hero() {
   return (
-    <section className="alchify-hero product-hero">
+    <section
+      className="alchify-hero product-hero"
+      style={{ minHeight: "calc(100svh - 88px)", display: "flex" }}
+    >
       <div
         className="site-container"
-        style={{ width: "calc(100% - 80px)", maxWidth: "none" }}
+        style={{
+          width: "calc(100% - 80px)",
+          maxWidth: "none",
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+        }}
       >
         <div className="hero-overline">
           <span>Sistema de reservas para restaurantes</span>
-          <span>Menos interrupciones. Más sala.</span>
+          <span>Tu teléfono atendido, incluso en pleno servicio.</span>
         </div>
 
         <div
@@ -19,7 +28,8 @@ export default function Hero() {
             gridTemplateColumns: "minmax(0, 1.45fr) minmax(320px, 0.55fr)",
             gap: "clamp(48px, 7vw, 140px)",
             alignItems: "center",
-            padding: "clamp(52px, 6vw, 88px) 0",
+            flex: 1,
+            padding: "clamp(36px, 4.5vw, 64px) 0",
           }}
         >
           <div className="hero-copy" style={{ minWidth: 0 }}>
@@ -42,21 +52,21 @@ export default function Hero() {
             style={{
               borderTop: "1px solid #11100f",
               paddingTop: "24px",
-              alignSelf: "end",
-              marginBottom: "8px",
+              alignSelf: "center",
             }}
           >
             <p
               style={{
                 margin: 0,
-                maxWidth: "460px",
+                maxWidth: "470px",
                 fontSize: "16px",
                 lineHeight: 1.65,
               }}
             >
-              Alchify atiende llamadas, gestiona disponibilidad y centraliza el
-              trabajo de sala. Añade la aplicación completa y el chatbot de
-              WhatsApp según las necesidades de tu restaurante.
+              Alchi atiende las llamadas y gestiona la reserva de principio a
+              fin. Consulta disponibilidad, trabaja con tus mesas y deja cada
+              gestión registrada en Alchify para que el equipo no tenga que
+              interrumpir el servicio.
             </p>
 
             <div
@@ -64,7 +74,7 @@ export default function Hero() {
               style={{ marginTop: "28px", alignItems: "flex-start" }}
             >
               <Link href="/#demostracion" className="button button-dark">
-                Explorar la demo <ArrowUpRight size={19} />
+                Ver cómo funciona <ArrowUpRight size={19} />
               </Link>
               <Link href="/#contacto" className="hero-text-link">
                 Hablemos de tu restaurante <ArrowRight size={16} />
@@ -74,9 +84,9 @@ export default function Hero() {
         </div>
 
         <div className="hero-bottom">
-          <span>Diseñado alrededor del servicio.</span>
-          <Link href="/aplicacion">
-            Conoce Alchify App <ArrowUpRight size={16} />
+          <span>La llamada entra. Alchify se ocupa del resto.</span>
+          <Link href="/asistente-llamadas">
+            Conoce el asistente <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>
