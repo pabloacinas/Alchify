@@ -7,41 +7,49 @@ import {
   MessageCircle,
   PhoneCall,
 } from "lucide-react";
+
 const complete = [
   ["Comprueba el hueco", "Fecha, hora, personas y zona."],
   ["Encuentra las mesas", "Una mesa o una combinación para el grupo."],
   ["Confirma la reserva", "Valida y registra los datos de la gestión."],
   ["Prepara el resguardo", "Por el canal configurado para el cliente."],
 ];
+
 const basic = [
   ["Recoge la petición", "Fecha, hora, personas y zona solicitadas."],
   ["Pide confirmación", "Aclara que la solicitud quedará pendiente."],
-  [
-    "Avisa al restaurante",
-    "El equipo decide la disponibilidad fuera de Alchify.",
-  ],
+  ["Avisa al restaurante", "El equipo decide la disponibilidad fuera de Alchify."],
   ["Registra la decisión", "Aceptación o rechazo desde la bandeja."],
 ];
+
 export default function ProductOverview() {
   const [mode, setMode] = useState("Complete");
+
   return (
     <section id="producto" className="product-overview">
       <div className="site-container">
-        <span className="alchify-rule-label">Qué es Alchify</span>
-        <div className="section-heading" style={{ marginBottom: "72px" }}>
-          <h2>
-            Todas tus reservas,
-            <br />
-            en un mismo sistema.
-          </h2>
-          <p>
-            Alchify es un sistema de gestión y automatización de reservas para
-            restaurantes. Atiende las solicitudes que llegan por teléfono,
-            WhatsApp o directamente desde sala y las centraliza en una misma
-            operativa, para que el equipo trabaje con menos interrupciones y
-            tenga siempre el control de la disponibilidad, las mesas y cada
-            reserva.
-          </p>
+        <div
+          style={{
+            borderBottom: "1px solid #11100f",
+            paddingBottom: "64px",
+            marginBottom: "64px",
+          }}
+        >
+          <span className="alchify-rule-label">Qué es Alchify</span>
+          <div className="section-heading" style={{ marginBottom: 0 }}>
+            <h2>
+              Todas tus reservas,
+              <br />
+              en un mismo sistema.
+            </h2>
+            <p>
+              Alchify es una plataforma de gestión y automatización de reservas
+              para restaurantes. Atiende las solicitudes que llegan por teléfono,
+              WhatsApp o directamente desde sala y las centraliza en una única
+              operativa, conectando la atención al cliente con la disponibilidad,
+              las mesas y la agenda del restaurante.
+            </p>
+          </div>
         </div>
 
         <span className="alchify-rule-label">Cómo funciona</span>
@@ -56,6 +64,7 @@ export default function ProductOverview() {
             cambia según cuánto quieras automatizar.
           </p>
         </div>
+
         <div className="engine-layout">
           <div className="engine-channels">
             <span>
@@ -69,6 +78,7 @@ export default function ProductOverview() {
             </span>
             <ArrowRight className="engine-arrow" size={22} />
           </div>
+
           <div className="engine-content">
             <div className="engine-heading">
               <span className="eyebrow">Motor de reservas compartido</span>
@@ -84,6 +94,7 @@ export default function ProductOverview() {
                 ))}
               </div>
             </div>
+
             <div className="engine-steps">
               {(mode === "Complete" ? complete : basic).map(
                 ([title, detail], i) => (
@@ -95,6 +106,7 @@ export default function ProductOverview() {
                 ),
               )}
             </div>
+
             <p className="engine-note">
               <Check size={14} />
               {mode === "Complete"
