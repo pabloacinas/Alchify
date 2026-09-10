@@ -1,30 +1,36 @@
 import type { Metadata } from "next";
 import CallExperience from "@/components/CallExperience";
 import ServicePage from "@/components/ServicePage";
+
 export const metadata: Metadata = {
   title: "Asistente de llamadas con IA para restaurantes | Alchify",
   description:
-    "Descubre cómo Alchi atiende llamadas, consulta disponibilidad y gestiona reservas. Explora ejemplos paso a paso.",
+    "Alchi atiende llamadas con IA generativa, consulta disponibilidad y gestiona reservas de principio a fin.",
   alternates: { canonical: "https://www.alchify.co/asistente-llamadas" },
 };
+
 export default function Page() {
   return (
     <ServicePage
-      eyebrow="02 / Asistente de llamadas"
-      title="Suena el teléfono. Sigue el servicio."
-      description="Alchi conversa con el cliente y gestiona su petición. Tu equipo puede centrarse en las personas que ya están en la sala."
+      eyebrow="01 / Asistente de llamadas"
+      title="El teléfono deja de depender de que alguien esté libre."
+      description="Alchi atiende con voz hiperrealista, entiende peticiones abiertas y actúa sobre el sistema de reservas durante la conversación. Puede resolver una gestión completa sin interrumpir al equipo de sala."
       features={[
         {
-          title: "Conoce tu restaurante.",
-          body: "Responde sobre horarios, carta, alérgenos e información que hayas aportado como contexto. Las respuestas dependen de la documentación configurada.",
+          title: "Conversación natural con IA generativa.",
+          body: "No sigue un menú rígido ni obliga al cliente a hablar de una forma concreta. Entiende el contexto de la conversación, hace las preguntas necesarias y responde con una voz natural adaptada al restaurante.",
         },
         {
-          title: "Una conversación, pasos claros.",
-          body: "Recoge los datos, consulta disponibilidad y solicita confirmación antes de crear, modificar o cancelar una reserva. En Basic registra solicitudes pendientes de aceptación.",
+          title: "Autonomía para gestionar reservas.",
+          body: "Consulta disponibilidad real, encuentra mesas o combinaciones válidas y puede crear, modificar o cancelar reservas siguiendo las reglas configuradas para el restaurante.",
         },
         {
-          title: "La atención y la sala, conectadas.",
-          body: "La gestión utiliza el mismo motor de reservas que la aplicación. El envío de resguardos por SMS o WhatsApp depende del canal y de la configuración del servicio.",
+          title: "También conoce la información del local.",
+          body: "Puede responder sobre horarios, carta, alérgenos y otras preguntas habituales usando el contexto y la documentación que el restaurante haya configurado.",
+        },
+        {
+          title: "Todo queda conectado con Alchify.",
+          body: "Cada gestión utiliza el mismo motor de reservas que la aplicación y puede terminar con una confirmación por SMS o WhatsApp según la configuración del servicio.",
         },
       ]}
     >
