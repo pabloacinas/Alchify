@@ -11,22 +11,22 @@ import {
 const complete = [
   ["Entiende la petición", "Fecha, hora, personas, zona y cualquier detalle relevante."],
   ["Comprueba disponibilidad", "Consulta el hueco real y encuentra una mesa o combinación válida."],
-  ["Gestiona la reserva", "Crea, modifica o cancela siguiendo las reglas del restaurante."],
-  ["Deja todo registrado", "Actualiza la agenda y envía la confirmación por el canal configurado."],
+  ["Ejecuta la gestión", "Crea, modifica o cancela la reserva siguiendo las reglas del restaurante."],
+  ["Actualiza todo", "Deja agenda, mesas y confirmación sincronizadas en el mismo sistema."],
 ];
 
 const basic = [
   ["Recoge la petición", "Fecha, hora, personas y zona solicitadas."],
   ["Confirma los datos", "Comprueba con el cliente que la solicitud es correcta."],
-  ["La envía al restaurante", "El equipo decide la disponibilidad y la asignación."],
-  ["Registra la respuesta", "Aceptación o rechazo desde la bandeja de solicitudes."],
+  ["La envía al restaurante", "El equipo decide disponibilidad y asignación desde la bandeja."],
+  ["Registra la respuesta", "Aceptación o rechazo quedan guardados en Alchify."],
 ];
 
 const assistantCapabilities = [
-  "Consulta disponibilidad en tiempo real",
-  "Asigna una o varias mesas",
-  "Crea, modifica y cancela reservas",
-  "Responde dudas con el contexto del restaurante",
+  "Mantiene una conversación natural con IA generativa",
+  "Consulta disponibilidad y asigna una o varias mesas",
+  "Crea, modifica y cancela reservas durante la conversación",
+  "Responde dudas usando la información configurada del restaurante",
 ];
 
 export default function ProductOverview() {
@@ -36,17 +36,18 @@ export default function ProductOverview() {
     <section id="producto" className="product-overview">
       <div className="site-container">
         <span className="alchify-rule-label">Producto</span>
-        <div className="section-heading" style={{ marginBottom: "44px" }}>
+        <div className="section-heading" style={{ marginBottom: "36px" }}>
           <h2>
-            Un sistema de reservas
+            Las reservas se gestionan.
             <br />
-            que también atiende por ti.
+            Tu equipo solo las supervisa.
           </h2>
           <p>
-            Alchify reúne la atención al cliente y la operativa de reservas en
-            un mismo sistema. Las llamadas, WhatsApp y el trabajo del equipo
-            comparten disponibilidad, mesas y agenda, sin duplicar información
-            ni depender de procesos separados.
+            Alchify es un sistema completo de gestión automatizada de reservas.
+            Los asistentes con IA atienden por teléfono y WhatsApp, consultan la
+            disponibilidad, aplican las reglas del restaurante y actualizan la
+            agenda y las mesas. Desde la aplicación, el equipo puede revisar o
+            modificar cualquier reserva cuando lo necesite.
           </p>
         </div>
 
@@ -57,30 +58,35 @@ export default function ProductOverview() {
             background: "#11100f",
             color: "#fffaf3",
             border: "1px solid #11100f",
-            marginBottom: "64px",
+            marginBottom: "56px",
           }}
         >
-          <div style={{ padding: "clamp(28px, 4vw, 52px)" }}>
+          <div style={{ padding: "clamp(30px, 4vw, 52px)" }}>
             <span className="eyebrow" style={{ color: "#ff5a1f" }}>
-              El asistente de llamadas es el núcleo de Alchify
+              Automatización desde la primera conversación
             </span>
             <h3
               style={{
                 fontFamily: "Outfit, sans-serif",
-                fontSize: "clamp(32px, 3.6vw, 56px)",
+                fontSize: "clamp(32px, 3.4vw, 54px)",
                 lineHeight: 0.98,
                 margin: "18px 0 22px",
                 maxWidth: "760px",
               }}
             >
-              Una conversación natural. Una gestión completa.
+              Atiende, decide y actúa sobre la reserva en tiempo real.
             </h3>
-            <p style={{ maxWidth: "760px", color: "rgba(255,250,243,.7)", lineHeight: 1.7 }}>
-              Alchi utiliza IA generativa y una voz hiperrealista para mantener
-              conversaciones fluidas, entender lo que necesita cada cliente y
-              actuar sobre el sistema de reservas mientras habla. No se limita a
-              tomar nota: puede resolver la gestión de principio a fin sin que
-              una persona tenga que intervenir.
+            <p
+              style={{
+                maxWidth: "760px",
+                color: "rgba(255,250,243,.72)",
+                lineHeight: 1.7,
+              }}
+            >
+              El asistente de llamadas utiliza IA generativa y voz
+              hiperrealista para mantener una conversación fluida con el
+              cliente. Mientras habla, puede consultar el sistema y ejecutar la
+              gestión necesaria sin depender de una persona del restaurante.
             </p>
           </div>
 
@@ -96,30 +102,46 @@ export default function ProductOverview() {
                 key={item}
                 style={{
                   padding: "28px",
-                  borderBottom: index < 2 ? "1px solid rgba(255,255,255,.22)" : "none",
-                  borderRight: index % 2 === 0 ? "1px solid rgba(255,255,255,.22)" : "none",
+                  borderBottom:
+                    index < 2 ? "1px solid rgba(255,255,255,.22)" : "none",
+                  borderRight:
+                    index % 2 === 0 ? "1px solid rgba(255,255,255,.22)" : "none",
                 }}
               >
-                <span style={{ color: "#ff5a1f", fontSize: "12px", fontWeight: 800 }}>
+                <span
+                  style={{
+                    color: "#ff5a1f",
+                    fontSize: "12px",
+                    fontWeight: 800,
+                  }}
+                >
                   0{index + 1}
                 </span>
-                <p style={{ margin: "10px 0 0", fontWeight: 700, lineHeight: 1.45 }}>{item}</p>
+                <p
+                  style={{
+                    margin: "10px 0 0",
+                    fontWeight: 700,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  {item}
+                </p>
               </div>
             ))}
           </div>
         </div>
 
-        <span className="alchify-rule-label">Cómo se gestiona una reserva</span>
+        <span className="alchify-rule-label">Cómo funciona</span>
         <div className="section-heading">
           <h2>
-            Entre por donde entre,
+            Una sola lógica,
             <br />
-            termina en el mismo sistema.
+            llegue por donde llegue la reserva.
           </h2>
           <p>
-            El canal cambia, pero la lógica es la misma: entender la petición,
-            comprobar el hueco, aplicar las reglas del restaurante y dejar la
-            reserva lista para el servicio.
+            Teléfono, WhatsApp y aplicación trabajan sobre la misma
+            disponibilidad y el mismo mapa de mesas. La reserva entra por un
+            canal y Alchify se encarga de que todo lo demás quede actualizado.
           </p>
         </div>
 
@@ -168,8 +190,8 @@ export default function ProductOverview() {
             <p className="engine-note">
               <Check size={14} />
               {mode === "Complete"
-                ? "En Complete, Alchify ejecuta la gestión y la asignación automáticamente."
-                : "En Basic, el asistente recoge la solicitud y el restaurante toma la decisión final."}
+                ? "En Complete, la gestión y la asignación se ejecutan automáticamente; el equipo puede intervenir desde la app en cualquier momento."
+                : "En Basic, el asistente recoge la solicitud y el restaurante toma la decisión final desde la bandeja."}
             </p>
           </div>
         </div>
