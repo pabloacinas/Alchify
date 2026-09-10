@@ -18,7 +18,7 @@ const channels = [
     icon: PanelsTopLeft,
     number: "02",
     title: "Alchify App",
-    detail: "Agenda, mesas y reservas quedan centralizadas en un mismo sistema.",
+    detail: "Agenda, mesas y reservas centralizadas en un mismo sistema.",
   },
   {
     icon: MessageCircle,
@@ -39,7 +39,7 @@ export default function Hero() {
 
         <div className="hero-layout">
           <div className="hero-copy">
-            <h1>
+            <h1 style={{ fontSize: "clamp(54px, 5.2vw, 82px)", lineHeight: 0.9 }}>
               Tu restaurante
               <br />
               <em>nunca vuelve a perder</em>
@@ -63,29 +63,52 @@ export default function Hero() {
             </div>
           </div>
 
-          <aside className="hero-channels" aria-label="Canales de Alchify">
-            <div className="hero-channels-header">
-              <span className="eyebrow">Un sistema · tres canales</span>
-              <span>Todo conectado</span>
+          <aside
+            className="flex self-stretch flex-col border border-[#11100f] bg-[#11100f] text-[#fffaf3]"
+            aria-label="Canales de Alchify"
+          >
+            <div className="flex items-center justify-between border-b border-white/25 px-6 py-5">
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-white/60">
+                Un sistema · tres canales
+              </span>
+              <span className="text-[10px] font-semibold text-[#ff5a1f]">
+                Todo conectado
+              </span>
             </div>
-            <div className="hero-channels-list">
+
+            <div className="flex flex-1 flex-col">
               {channels.map(({ icon: Icon, number, title, detail }) => (
-                <div className="hero-channel" key={title}>
-                  <span className="hero-channel-number">{number}</span>
-                  <span className="hero-channel-icon" aria-hidden="true">
-                    <Icon size={19} />
+                <div
+                  className="group grid flex-1 grid-cols-[42px_42px_1fr_18px] items-center gap-3 border-b border-white/20 px-6 py-5 transition-colors last:border-b-0 hover:bg-white/[0.06]"
+                  key={title}
+                >
+                  <span className="font-['Outfit'] text-2xl font-extrabold text-[#ff5a1f]">
+                    {number}
+                  </span>
+                  <span className="grid h-10 w-10 place-items-center border border-white/30 text-[#ff5a1f]">
+                    <Icon size={18} />
                   </span>
                   <div>
-                    <strong>{title}</strong>
-                    <p>{detail}</p>
+                    <strong className="font-['Outfit'] text-lg font-bold">
+                      {title}
+                    </strong>
+                    <p className="mt-1 max-w-[280px] text-xs leading-relaxed text-white/55">
+                      {detail}
+                    </p>
                   </div>
-                  <ArrowUpRight className="hero-channel-arrow" size={16} />
+                  <ArrowUpRight
+                    className="text-white/35 transition-colors group-hover:text-[#ff5a1f]"
+                    size={16}
+                  />
                 </div>
               ))}
             </div>
-            <p className="hero-channels-footer">
-              Los tres canales trabajan sobre el mismo motor de reservas.
-            </p>
+
+            <div className="border-t border-white/25 px-6 py-5">
+              <p className="text-xs leading-relaxed text-white/55">
+                Los tres canales trabajan sobre el mismo motor de reservas.
+              </p>
+            </div>
           </aside>
         </div>
 
