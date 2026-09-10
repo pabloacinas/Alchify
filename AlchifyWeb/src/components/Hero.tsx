@@ -14,19 +14,20 @@ export default function Hero() {
         </div>
 
         <div
-          className="hero-layout"
           style={{
-            display: "block",
-            paddingTop: "clamp(48px, 6vw, 82px)",
-            paddingBottom: "clamp(48px, 6vw, 76px)",
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1.45fr) minmax(320px, 0.55fr)",
+            gap: "clamp(48px, 7vw, 140px)",
+            alignItems: "center",
+            padding: "clamp(52px, 6vw, 88px) 0",
           }}
         >
-          <div className="hero-copy" style={{ maxWidth: "1400px" }}>
+          <div className="hero-copy" style={{ minWidth: 0 }}>
             <h1
               style={{
-                fontSize: "clamp(58px, 7vw, 112px)",
-                lineHeight: 0.88,
-                maxWidth: "1400px",
+                fontSize: "clamp(54px, 6vw, 96px)",
+                lineHeight: 0.9,
+                maxWidth: "1120px",
               }}
             >
               Tu restaurante
@@ -35,30 +36,39 @@ export default function Hero() {
               <br />
               una reserva al teléfono.
             </h1>
+          </div>
 
-            <div
+          <div
+            style={{
+              borderTop: "1px solid #11100f",
+              paddingTop: "24px",
+              alignSelf: "end",
+              marginBottom: "8px",
+            }}
+          >
+            <p
               style={{
-                display: "grid",
-                gridTemplateColumns: "minmax(280px, 620px) auto",
-                alignItems: "end",
-                gap: "clamp(32px, 7vw, 120px)",
-                marginTop: "34px",
+                margin: 0,
+                maxWidth: "460px",
+                fontSize: "16px",
+                lineHeight: 1.65,
               }}
             >
-              <p style={{ marginTop: 0, maxWidth: "620px" }}>
-                Alchify atiende llamadas, gestiona disponibilidad y centraliza
-                el trabajo de sala. Añade la aplicación completa y el chatbot
-                de WhatsApp según las necesidades de tu restaurante.
-              </p>
+              Alchify atiende llamadas, gestiona disponibilidad y centraliza el
+              trabajo de sala. Añade la aplicación completa y el chatbot de
+              WhatsApp según las necesidades de tu restaurante.
+            </p>
 
-              <div className="hero-buttons" style={{ marginTop: 0 }}>
-                <Link href="/#demostracion" className="button button-dark">
-                  Explorar la demo <ArrowUpRight size={19} />
-                </Link>
-                <Link href="/#contacto" className="hero-text-link">
-                  Hablemos de tu restaurante <ArrowRight size={16} />
-                </Link>
-              </div>
+            <div
+              className="hero-buttons"
+              style={{ marginTop: "28px", alignItems: "flex-start" }}
+            >
+              <Link href="/#demostracion" className="button button-dark">
+                Explorar la demo <ArrowUpRight size={19} />
+              </Link>
+              <Link href="/#contacto" className="hero-text-link">
+                Hablemos de tu restaurante <ArrowRight size={16} />
+              </Link>
             </div>
           </div>
         </div>
