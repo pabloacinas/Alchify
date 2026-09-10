@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import {
   ArrowRight,
@@ -36,7 +37,7 @@ export default function ProductOverview() {
     <section id="producto" className="product-overview">
       <div className="site-container">
         <span className="alchify-rule-label">Producto</span>
-        <div className="section-heading" style={{ marginBottom: "36px" }}>
+        <div className="section-heading product-overview-heading">
           <h2>
             Las reservas se gestionan.
             <br />
@@ -51,38 +52,11 @@ export default function ProductOverview() {
           </p>
         </div>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(0, 1.05fr) minmax(320px, 0.95fr)",
-            background: "#11100f",
-            color: "#fffaf3",
-            border: "1px solid #11100f",
-            marginBottom: "56px",
-          }}
-        >
-          <div style={{ padding: "clamp(30px, 4vw, 52px)" }}>
-            <span className="eyebrow" style={{ color: "#ff5a1f" }}>
-              Automatización desde la primera conversación
-            </span>
-            <h3
-              style={{
-                fontFamily: "Outfit, sans-serif",
-                fontSize: "clamp(32px, 3.4vw, 54px)",
-                lineHeight: 0.98,
-                margin: "18px 0 22px",
-                maxWidth: "760px",
-              }}
-            >
-              Atiende, decide y actúa sobre la reserva en tiempo real.
-            </h3>
-            <p
-              style={{
-                maxWidth: "760px",
-                color: "rgba(255,250,243,.72)",
-                lineHeight: 1.7,
-              }}
-            >
+        <div className="product-automation">
+          <div className="product-automation-copy">
+            <span className="eyebrow">Automatización desde la primera conversación</span>
+            <h3>Atiende, decide y actúa sobre la reserva en tiempo real.</h3>
+            <p>
               El asistente de llamadas utiliza IA generativa y voz
               hiperrealista para mantener una conversación fluida con el
               cliente. Mientras habla, puede consultar el sistema y ejecutar la
@@ -90,42 +64,11 @@ export default function ProductOverview() {
             </p>
           </div>
 
-          <div
-            style={{
-              borderLeft: "1px solid rgba(255,255,255,.22)",
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-            }}
-          >
+          <div className="product-automation-capabilities">
             {assistantCapabilities.map((item, index) => (
-              <div
-                key={item}
-                style={{
-                  padding: "28px",
-                  borderBottom:
-                    index < 2 ? "1px solid rgba(255,255,255,.22)" : "none",
-                  borderRight:
-                    index % 2 === 0 ? "1px solid rgba(255,255,255,.22)" : "none",
-                }}
-              >
-                <span
-                  style={{
-                    color: "#ff5a1f",
-                    fontSize: "12px",
-                    fontWeight: 800,
-                  }}
-                >
-                  0{index + 1}
-                </span>
-                <p
-                  style={{
-                    margin: "10px 0 0",
-                    fontWeight: 700,
-                    lineHeight: 1.45,
-                  }}
-                >
-                  {item}
-                </p>
+              <div key={item}>
+                <span>0{index + 1}</span>
+                <p>{item}</p>
               </div>
             ))}
           </div>
@@ -147,15 +90,9 @@ export default function ProductOverview() {
 
         <div className="engine-layout">
           <div className="engine-channels">
-            <span>
-              <PhoneCall size={18} /> Una llamada
-            </span>
-            <span>
-              <MessageCircle size={18} /> Un WhatsApp
-            </span>
-            <span>
-              <CalendarDays size={18} /> Tu equipo en la app
-            </span>
+            <span><PhoneCall size={18} /> Una llamada</span>
+            <span><MessageCircle size={18} /> Un WhatsApp</span>
+            <span><CalendarDays size={18} /> Tu equipo en la app</span>
             <ArrowRight className="engine-arrow" size={22} />
           </div>
 
@@ -163,28 +100,26 @@ export default function ProductOverview() {
             <div className="engine-heading">
               <span className="eyebrow">Motor de reservas compartido</span>
               <div aria-label="Flujo según el plan">
-                {["Complete", "Basic"].map((p) => (
+                {["Complete", "Basic"].map((plan) => (
                   <button
-                    key={p}
-                    aria-pressed={mode === p}
-                    onClick={() => setMode(p)}
+                    key={plan}
+                    aria-pressed={mode === plan}
+                    onClick={() => setMode(plan)}
                   >
-                    {p}
+                    {plan}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="engine-steps">
-              {(mode === "Complete" ? complete : basic).map(
-                ([title, detail], i) => (
-                  <div key={title}>
-                    <span className="engine-step-number">0{i + 1}</span>
-                    <h3>{title}</h3>
-                    <p>{detail}</p>
-                  </div>
-                ),
-              )}
+              {(mode === "Complete" ? complete : basic).map(([title, detail], index) => (
+                <div key={title}>
+                  <span className="engine-step-number">0{index + 1}</span>
+                  <h3>{title}</h3>
+                  <p>{detail}</p>
+                </div>
+              ))}
             </div>
 
             <p className="engine-note">
