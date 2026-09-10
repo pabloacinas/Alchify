@@ -5,7 +5,7 @@ import ServicePage from "@/components/ServicePage";
 export const metadata: Metadata = {
   title: "Asistente de llamadas con IA para restaurantes | Alchify",
   description:
-    "Alchi atiende llamadas con IA generativa, consulta disponibilidad y gestiona reservas de principio a fin.",
+    "Asistente de llamadas con IA generativa, voz hiperrealista y gestión autónoma de reservas en Alchify.",
   alternates: { canonical: "https://www.alchify.co/asistente-llamadas" },
 };
 
@@ -14,7 +14,7 @@ export default function Page() {
     <ServicePage
       eyebrow="01 / Asistente de llamadas"
       title="El teléfono deja de depender de que alguien esté libre."
-      description="Alchi atiende con voz hiperrealista, entiende peticiones abiertas y actúa sobre el sistema de reservas durante la conversación. Puede resolver una gestión completa sin interrumpir al equipo de sala."
+      description="El asistente atiende con voz hiperrealista, entiende peticiones abiertas y actúa sobre el sistema de reservas durante la conversación. Puede resolver una gestión completa sin interrumpir al equipo de sala."
       features={[
         {
           title: "Conversación natural con IA generativa.",
