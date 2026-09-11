@@ -94,8 +94,20 @@ class WhatsAppConversationAgent:
             ),
             types.FunctionDeclaration(
                 name="listar_reservas_activas",
-                description="Lista exclusivamente las reservas activas asociadas al remitente actual, incluido el nombre de cada reserva.",
-                parameters_json_schema=empty,
+                description=(
+                    "Busca exclusivamente las reservas activas asociadas al teléfono "
+                    "del remitente actual. Si el cliente dice un nombre, inclúyelo para "
+                    "filtrar; la comparación tolera tildes y puntuación."
+                ),
+                parameters_json_schema={
+                    "type": "object",
+                    "properties": {
+                        "nombre": {
+                            "type": "string",
+                            "description": "Nombre dicho por el cliente; omitir si no lo ha indicado",
+                        },
+                    },
+                },
             ),
             types.FunctionDeclaration(
                 name="seleccionar_reserva",
@@ -283,7 +295,7 @@ Mensaje: {body}
         if name == "comprobar_disponibilidad":
             return self.service._tool_check_availability(args, state)
         if name == "listar_reservas_activas":
-            return {"reservas": self.service._tool_list_owned(phone)}
+            return {"reservas": self.service._tool_list_owned(phone, args.get("nombre"))}
         if name == "seleccionar_reserva":
             return self.service._tool_select_owned(phone, state, args.get("codigo"))
         if name == "preparar_reserva":

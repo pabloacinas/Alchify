@@ -6,6 +6,7 @@ from google.genai import types
 from alchify.config import Config
 from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.service import ServicioReservasReal
+from alchify.reservations.normalization import nombre_coincide
 from alchify.reservations.validators import (
     normalizar_ubicacion,
     validar_nombre_titular,
@@ -116,12 +117,19 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name="consultar_reserva",
-            description="Busca una reserva activa por código o por nombre.",
+            description=(
+                "Busca reservas activas por código, nombre o teléfono. Puede combinar "
+                "nombre y teléfono para identificar con seguridad a una persona."
+            ),
             parameters_json_schema={
                 "type": "object",
                 "properties": {
                     "codigo": {"type": "string"},
                     "nombre": {"type": "string"},
+                    "telefono": {
+                        "type": "string",
+                        "description": "Teléfono indicado por el cliente; admite prefijo y separadores",
+                    },
                 },
             },
         ),
@@ -380,19 +388,43 @@ def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
     elif nombre == "consultar_reserva":
         codigo = str(args.get("codigo") or "").strip().upper()
         nombre_buscar = str(args.get("nombre") or "").strip()
+        telefono_buscar = str(args.get("telefono") or "").strip()
         try:
             if codigo:
                 res = db.obtener_reserva_por_codigo(codigo)
                 if res:
                     return {"exito": True, "encontrada": True, "reserva": res}
                 return {"exito": False, "encontrada": False, "mensaje": f"No se encontró ninguna reserva confirmada con el código {codigo}."}
+            elif telefono_buscar:
+                res_lista = db.obtener_reservas_activas_por_telefono(telefono_buscar)
+                if nombre_buscar:
+                    res_lista = [
+                        reserva for reserva in res_lista
+                        if nombre_coincide(
+                            reserva.get("nombre") or reserva.get("nombre_cliente"),
+                            nombre_buscar,
+                        )
+                    ]
+                if res_lista:
+                    return {
+                        "exito": True,
+                        "encontrada": True,
+                        "cantidad": len(res_lista),
+                        "reservas": res_lista,
+                    }
+                detalle = f" y a nombre de {nombre_buscar}" if nombre_buscar else ""
+                return {
+                    "exito": False,
+                    "encontrada": False,
+                    "mensaje": f"No consta ninguna reserva activa asociada a ese teléfono{detalle}.",
+                }
             elif nombre_buscar:
                 res_lista = db.obtener_reservas_por_nombre(nombre_buscar)
                 if res_lista:
                     return {"exito": True, "encontrada": True, "cantidad": len(res_lista), "reservas": res_lista}
                 return {"exito": False, "encontrada": False, "mensaje": f"No consta ninguna reserva activa ni futura registrada a nombre de {nombre_buscar} (las reservas pasadas o canceladas están automáticamente omitidas)."}
             else:
-                return {"exito": False, "mensaje": "Se requiere proporcionar código de confirmación o nombre para consultar una reserva."}
+                return {"exito": False, "mensaje": "Se requiere proporcionar código de confirmación, nombre o teléfono para consultar una reserva."}
         except Exception as e:
             return {"error": str(e)}
 

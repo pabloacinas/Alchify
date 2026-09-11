@@ -233,3 +233,22 @@ class TestReservasUnitarias:
         if reserva:
             res_codigo = self.db.obtener_reserva_por_codigo(reserva.codigo_confirmacion)
             assert res_codigo is None, "No debe devolver reservas pasadas al buscar por código."
+
+    def test_busqueda_combina_telefono_y_nombre_sin_tildes(self):
+        fecha_dt = datetime.strptime(
+            self.fecha_abierta + " 14:00", "%d/%m/%Y %H:%M"
+        ).replace(tzinfo=ZoneInfo(Config.RESTAURANT_TIMEZONE))
+        primera = self.db.crear_reserva_confirmada(
+            fecha_dt, 2, "José-Luis", "+34 600 321 654", "1"
+        )
+        self.db.crear_reserva_confirmada(
+            fecha_dt.replace(hour=16), 2, "Jose Luis", "600999888", "1"
+        )
+
+        por_nombre = self.db.obtener_reservas_por_nombre("JOSE LUIS")
+        filtradas = self.db.buscar_reservas_activas(
+            nombre="Jose Luis", telefono="600-321-654"
+        )
+
+        assert len(por_nombre) == 2
+        assert [item["id"] for item in filtradas] == [primera["reserva_id"]]
