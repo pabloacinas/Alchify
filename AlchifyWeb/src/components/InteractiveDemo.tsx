@@ -8,6 +8,7 @@ interface DialogueLine {
   text: string;
   delayMs: number;
   aiMessageNumber?: number; // 1, 2, 3... mapea a /demo/[scenario_id]/[voice_id]_[aiMessageNumber].wav
+  audioFile?: string; // Intervención fija del cliente: /demo/[scenario_id]/[audioFile]
   status?: string;
   triggerEvent?: "WHATSAPP_ENVIADO";
 }
@@ -71,7 +72,7 @@ const demoScenarios: DemoScenario[] = [
     dialogue: [
       {
         speaker: "ALCHI",
-        text: "¡Hola! Bienvenido a Alchi Burger, ¿en qué puedo ayudarle?",
+        text: "¡Hola! Gracias por llamar a Alchi Burger. Soy el asistente virtual. ¿En qué puedo ayudarte?",
         delayMs: 200,
         aiMessageNumber: 1,
         status: "Llamada conectada · Saludo acústico inicial emitido",
@@ -80,6 +81,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Hola, buenas. Mira quería reservar para cenar el miércoles.",
         delayMs: 4200,
+        audioFile: "cliente_1.wav",
         status: "Detectada intención de nueva reserva gastronómica",
       },
       {
@@ -93,6 +95,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "¿Podría ser para las 10:30 de la noche para cuatro personas?",
         delayMs: 11700,
+        audioFile: "cliente_2.wav",
         status: "Consultando disponibilidad nativa: 4 personas · 22:30h...",
       },
       {
@@ -106,6 +109,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "A nombre de Pedro y el teléfono es el 684 633 443.",
         delayMs: 24000,
+        audioFile: "cliente_3.wav",
         status: "Capturadas variables: Pedro (+34 684633443)...",
       },
       {
@@ -119,6 +123,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Sí, es correcto.",
         delayMs: 42800,
+        audioFile: "cliente_4.wav",
         status: "Ejecutando herramienta crear_reserva() · Generando código 0785...",
       },
       {
@@ -144,7 +149,7 @@ const demoScenarios: DemoScenario[] = [
     dialogue: [
       {
         speaker: "ALCHI",
-        text: "¡Hola! Bienvenido a Alchi Burger, ¿en qué puedo ayudarle?",
+        text: "¡Hola! Gracias por llamar a Alchi Burger. Soy el asistente virtual. ¿En qué puedo ayudarte?",
         delayMs: 200,
         aiMessageNumber: 1,
         status: "Llamada conectada en línea de reservas...",
@@ -153,6 +158,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Hola, buenas. Tenía una reserva a nombre de Javier este viernes.",
         delayMs: 4200,
+        audioFile: "cliente_1.wav",
         status: "Ejecutando consulta en base de datos para 'Javier'...",
       },
       {
@@ -166,6 +172,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Sí, es correcto. Mira, te dije que íbamos cinco, pero al final vamos a ir ocho. ¿Podría ser?",
         delayMs: 17500,
+        audioFile: "cliente_2.wav",
         status: "Comprobando viabilidad para ampliación a 8 comensales...",
       },
       {
@@ -180,6 +187,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Sí, eso es todo. ¡Muchísimas gracias!",
         delayMs: 34500,
+        audioFile: "cliente_3.wav",
         status: "Modificación finalizada · Libro digital actualizado en tiempo real",
       },
     ],
@@ -197,7 +205,7 @@ const demoScenarios: DemoScenario[] = [
     dialogue: [
       {
         speaker: "ALCHI",
-        text: "¡Hola! Bienvenido a Alchi Burger, ¿en qué puedo ayudarle?",
+        text: "¡Hola! Gracias por llamar a Alchi Burger. Soy el asistente virtual. ¿En qué puedo ayudarte?",
         delayMs: 200,
         aiMessageNumber: 1,
         status: "Llamada conectada en línea de reservas...",
@@ -206,6 +214,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Hola, buenas tardes, mira, tenía una reserva para el miércoles a nombre de Pedro. Era porque la quería cancelar.",
         delayMs: 4200,
+        audioFile: "cliente_1.wav",
         status: "Consultando reserva para 'Pedro' el Miércoles...",
       },
       {
@@ -219,6 +228,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Sí, es esa, cancelada.",
         delayMs: 20200,
+        audioFile: "cliente_2.wav",
         status: "Ejecutando cancelación · Liberando mesa en tiempo real...",
       },
       {
@@ -244,7 +254,7 @@ const demoScenarios: DemoScenario[] = [
     dialogue: [
       {
         speaker: "ALCHI",
-        text: "¡Hola! Bienvenido a Alchi Burger, ¿en qué puedo ayudarle hoy?",
+        text: "¡Hola! Gracias por llamar a Alchi Burger. Soy el asistente virtual. ¿En qué puedo ayudarte?",
         delayMs: 200,
         aiMessageNumber: 1,
         status: "Llamada conectada en línea de atención...",
@@ -253,6 +263,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "Hola, buenas. Quería saber si hoy tenéis abierta la terraza y hasta qué hora tenéis operativa la cocina por la noche.",
         delayMs: 4500,
+        audioFile: "cliente_1.wav",
         status: "Consultando parámetros del local: terraza y horarios...",
       },
       {
@@ -266,6 +277,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "¡Qué bien! Y una duda rápida sobre la carta: ¿disponéis de pan sin gluten para las hamburguesas y alguna opción vegetariana?",
         delayMs: 25000,
+        audioFile: "cliente_2.wav",
         status: "Consultando carta y alérgenos en el PDF inyectado al modelo...",
       },
       {
@@ -279,6 +291,7 @@ const demoScenarios: DemoScenario[] = [
         speaker: "CLIENTE",
         text: "¡Ay, qué maravilla! Con eso es suficiente, era para organizarnos. Muchísimas gracias por todo, nos vemos esta noche.",
         delayMs: 47000,
+        audioFile: "cliente_3.wav",
         status: "Consulta resuelta con éxito · Camareros 100% concentrados en sala",
       },
       {
@@ -381,15 +394,16 @@ export default function InteractiveDemo() {
         audioRef.current.currentTime = 0;
       }
 
-      if (currentLine.speaker === "ALCHI" && currentLine.aiMessageNumber) {
-        // Ruta dinámica: /demo/{escenario}/{id_voz}_{num_frase}.wav
-        const dynamicUrl = `/demo/${scenario.id}/${selectedVoiceId}_${currentLine.aiMessageNumber}.wav`;
+      if (currentLine.aiMessageNumber || currentLine.audioFile) {
+        const dynamicUrl = currentLine.aiMessageNumber
+          ? `/demo/${scenario.id}/${selectedVoiceId}_${currentLine.aiMessageNumber}.wav`
+          : `/demo/${scenario.id}/${currentLine.audioFile}`;
         const audio = new Audio(dynamicUrl);
         audioRef.current = audio;
         audio.play().catch((err) => console.error(`Error reproduciendo ${dynamicUrl}:`, err));
       }
     } else if (isPlaying && currentLineIndex !== -1 && currentLineIndex === lastAudioLineIndexRef.current) {
-      if (audioRef.current && audioRef.current.paused && scenario.dialogue[currentLineIndex].speaker === "ALCHI") {
+      if (audioRef.current && audioRef.current.paused) {
         audioRef.current.play().catch(() => {});
       }
     }
