@@ -1,6 +1,5 @@
-"use client";
-
 import Image from "next/image";
+import Link from "next/link";
 import React from "react";
 
 export default function FinalCta() {
@@ -19,9 +18,15 @@ export default function FinalCta() {
             <span>Gestión y automatización de reservas</span>
           </div>
 
-          {/* Copyright */}
-          <div className="flex items-center gap-1.5 text-stone-500">
+          {/* Copyright and legal links */}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-stone-500">
             <span>© 2026 Alchify. Todos los derechos reservados.</span>
+            <Link
+              href="/aviso-legal"
+              className="text-stone-400 underline decoration-stone-600 underline-offset-4 transition-colors hover:text-stone-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff5a1f]"
+            >
+              Aviso legal
+            </Link>
           </div>
 
         </div>
