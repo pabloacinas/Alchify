@@ -158,3 +158,26 @@ La geometría es cuadrada: `border-radius: 0` para tarjetas, botones, inputs, ta
 - **Don't** usar `rounded-full`, `rounded-3xl` o píldoras como lenguaje general.
 - **Don't** añadir decoraciones circulares gigantes detrás de contenido.
 - **Don't** convertir la página en una colección de cards de SaaS genéricas.
+
+
+## Product exploration — September 2026
+
+The public shell remains orange/paper/black, with typography and thin rules. Use
+`src/app/product.css` for the product surfaces; do not extend the legacy class
+normalization rules for new components. The hero includes a small interactive
+preview, services give Alchify App the primary position, and each service has its
+own route. Hover, focus and touch navigation must all work.
+
+**Operational preview exception:** `.app-demo` deliberately mirrors the real app's
+compact controls, copper primary color and semantic status colors from
+`AlchifyAplicacion/Web/src/theme/tokens.ts`. Its small rounded controls are allowed
+inside this explicit boundary. Chat bubbles may use their conventional shape.
+This exception does not change the public brand palette or geometry.
+
+Motion must explain a user action: playback, changing a view or advancing a chat.
+No autoplay audio, decorative scrolling loops or mandatory animations. Honor
+reduced motion. Demo dialogs use native modal focus handling and Escape dismissal.
+
+All demo data are fictional and come from `src/lib/demo-data.ts`. Never embed
+customer data or credentials. Read-only means no create, edit, accept or cancel
+operation is sent to a backend. Filters and navigation remain interactive.

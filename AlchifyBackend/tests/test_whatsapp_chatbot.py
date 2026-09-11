@@ -240,6 +240,28 @@ def test_interpretacion_malformada_degrada_sin_ejecutar_reservas():
     assert reservations.create_calls == []
 
 
+def test_busqueda_whatsapp_filtra_nombre_sin_tildes_dentro_del_remitente():
+    reservations = FakeReservations([
+        {**_reservation(1, "ABC123"), "nombre": "José-Luis"},
+        {**_reservation(2, "ABC124"), "nombre": "María"},
+    ])
+    service = WhatsAppChatbotService(reservations)
+
+    result = service._tool_list_owned("600111222", "Jose Luis")
+
+    assert result["total"] == 1
+    assert result["items"][0]["codigo"] == "ABC123"
+
+
+def test_busqueda_whatsapp_no_expone_filtro_de_telefono_arbitrario():
+    declaration = next(
+        item for item in WhatsAppConversationAgent._declarations()[0].function_declarations
+        if item.name == "listar_reservas_activas"
+    )
+
+    assert set(declaration.parameters_json_schema["properties"]) == {"nombre"}
+
+
 def test_slots_malformados_de_gemini_se_descartan_o_normalizan():
     normalized = chatbot_contracts.normalizar_interpretacion({
         "intent": "modify",

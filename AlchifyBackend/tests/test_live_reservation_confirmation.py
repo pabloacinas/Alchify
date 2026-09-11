@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from alchify.config import Config
-from alchify.voice.live.tools import ejecutar_herramienta_live
+from alchify.voice.live.tools import ejecutar_herramienta_live, obtener_herramientas_live
 
 
 class TestLiveReservationConfirmation(unittest.TestCase):
@@ -128,6 +128,35 @@ class TestLiveReservationConfirmation(unittest.TestCase):
         self.assertEqual(result["estado"], "confirmada")
         self.assertNotIn("comprobante", result)
         self.assertNotIn("canal", result)
+
+    def test_search_reservation_by_phone_and_normalized_name(self):
+        self.db.obtener_reservas_activas_por_telefono.return_value = [
+            {"id": 7, "nombre": "José-Luis", "codigo_confirmacion": "654321"},
+            {"id": 8, "nombre": "María", "codigo_confirmacion": "654322"},
+        ]
+
+        result = ejecutar_herramienta_live(
+            "consultar_reserva",
+            {"telefono": "+34 600 123 456", "nombre": "Jose Luis"},
+            self.gestor,
+        )
+
+        self.assertTrue(result["exito"])
+        self.assertEqual(result["cantidad"], 1)
+        self.assertEqual(result["reservas"][0]["id"], 7)
+        self.db.obtener_reservas_activas_por_telefono.assert_called_once_with(
+            "+34 600 123 456"
+        )
+
+    @patch.object(Config, "ALCHIFY_MODE", "complete")
+    def test_search_contract_accepts_phone(self):
+        declaration = next(
+            declaration
+            for declaration in obtener_herramientas_live()[0].function_declarations
+            if declaration.name == "consultar_reserva"
+        )
+
+        self.assertIn("telefono", declaration.parameters_json_schema["properties"])
 
     @patch.object(Config, "MESSAGE_MODEL", "sms")
     @patch("alchify.messaging.service.enviar_comprobante_reserva_async")

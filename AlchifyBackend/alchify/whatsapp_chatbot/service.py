@@ -10,6 +10,7 @@ from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
 from alchify.database.repository import PostgresRepository
 from alchify.reservations.service import ServicioReservasReal
+from alchify.reservations.normalization import nombre_coincide
 from alchify.voice.live.tools import ejecutar_herramienta_live
 from .contracts import MAX_BODY_LENGTH, MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, SESSION_TTL, _normalizar_telefono
 from .conversation import ConversationMixin
@@ -181,8 +182,15 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
             "consulta_disponibilidad": availability,
         }
 
-    def _tool_list_owned(self, phone):
+    def _tool_list_owned(self, phone, name=None):
         reservations = self._owned_reservations(phone)
+        if str(name or "").strip():
+            reservations = [
+                item for item in reservations
+                if nombre_coincide(
+                    item.get("nombre") or item.get("nombre_cliente"), name
+                )
+            ]
         visible = reservations[:10]
         return {
             "total": len(reservations),

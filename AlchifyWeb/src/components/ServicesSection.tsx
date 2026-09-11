@@ -1,49 +1,108 @@
-import { ArrowRight, CalendarDays, MessageCircle, PhoneCall, Utensils } from "lucide-react";
-
-const voiceFeatures = ["Atiende llamadas con voz natural", "Crea, modifica y cancela reservas", "Consulta cualquier documento aportado como contexto", "Envía resguardos de reserva o cancelación y avisos de solicitud"];
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  MessageCircle,
+  PhoneCall,
+} from "lucide-react";
 
 export default function ServicesSection() {
   return (
-    <section id="servicios" className="border-b-2 border-[#11100f] bg-white py-24 text-[#11100f] sm:py-32">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-12 grid gap-7 lg:grid-cols-2 lg:items-end">
-          <div>
-            <span className="alchify-rule-label mb-6">Servicios</span>
-            <h2 className="font-['Outfit'] text-4xl font-extrabold leading-[0.95] tracking-[-0.05em] sm:text-6xl">Empieza por la voz. <span>Amplía el sistema.</span></h2>
-          </div>
-          <p className="max-w-lg text-base font-medium leading-relaxed text-stone-600 lg:justify-self-end">El asistente telefónico, la aplicación, las integraciones y el chatbot de WhatsApp adaptan Alchify a la operativa de cada restaurante.</p>
+    <section className="services-section" id="servicios">
+      <div className="site-container">
+        <span className="alchify-rule-label">Servicios</span>
+        <div className="section-heading">
+          <h2>
+            La reserva entra.
+            <br />
+            Alchify se encarga de gestionarla.
+          </h2>
+          <p>
+            Los asistentes con IA atienden al cliente por teléfono o WhatsApp y
+            trabajan sobre el mismo sistema de reservas. La aplicación mantiene
+            al equipo al mando: puede revisar, crear o modificar cualquier
+            gestión cuando quiera.
+          </p>
         </div>
 
-        <div className="grid border-2 border-[#11100f] lg:grid-cols-2">
-          <article id="servicio-llamadas" className="scroll-mt-24 bg-[#ff5a1f] p-6 sm:p-9 lg:border-r-2 lg:border-[#11100f]">
-            <div className="flex items-start justify-between gap-4 border-b-2 border-[#11100f] pb-6">
-              <div className="grid h-14 w-14 place-items-center border-2 border-[#11100f] bg-[#11100f] text-white"><PhoneCall className="h-7 w-7" /></div>
+        <div className="services-layout">
+          <article className="service-app" id="servicio-llamadas">
+            <div className="service-title">
+              <PhoneCall />
+              <span>01 / Asistente de llamadas</span>
+              <span className="eyebrow">Atención autónoma con IA</span>
             </div>
-            <h3 className="mt-8 max-w-lg font-['Outfit'] text-4xl font-extrabold leading-[0.94] tracking-[-0.045em] sm:text-5xl">Asistente de llamadas con IA</h3>
-            <p className="mt-5 max-w-xl text-base font-semibold leading-relaxed">Alchi atiende el teléfono mientras el equipo se concentra en el servicio. Puede consultar carta, horarios, menú del día, alérgenos, información del local o cualquier otro documento añadido como contexto.</p>
-            <div className="mt-8 grid border-y-2 border-[#11100f] sm:grid-cols-2">
-              {voiceFeatures.map((feature, index) => <div key={feature} className="flex gap-3 border-b border-[#11100f]/30 py-3 text-sm font-bold sm:odd:border-r sm:odd:pr-4 sm:even:pl-4"><span className="font-mono text-xs">0{index + 1}</span>{feature}</div>)}
+            <h3>
+              Atiende la llamada.
+              <br />
+              Resuelve la reserva.
+            </h3>
+            <p>
+              Utiliza IA generativa y voz hiperrealista para mantener una
+              conversación natural con el cliente y actuar sobre las reservas en
+              tiempo real. Puede consultar disponibilidad, asignar mesas, crear,
+              modificar o cancelar reservas y responder dudas del restaurante
+              sin depender de que alguien del equipo esté libre.
+            </p>
+            <div className="service-app-features">
+              <span>
+                <Check size={16} /> IA generativa conversacional
+              </span>
+              <span>
+                <Check size={16} /> Disponibilidad en tiempo real
+              </span>
+              <span>
+                <Check size={16} /> Gestión completa de reservas
+              </span>
+              <span>
+                <Check size={16} /> Reglas y contexto del restaurante
+              </span>
             </div>
-            <a href="#demo-llamada" className="group mt-7 inline-flex items-center gap-2 font-extrabold underline decoration-2 underline-offset-4">Escuchar una llamada <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></a>
+            <Link href="/asistente-llamadas#inicio" className="service-link">
+              Descubre el asistente <ArrowUpRight size={21} />
+            </Link>
           </article>
 
-          <div className="grid divide-y-2 divide-[#11100f]">
-            <article id="servicio-app" className="scroll-mt-24 grid gap-6 bg-[#fffaf3] p-6 sm:grid-cols-[64px_1fr] sm:p-9">
-              <div className="grid h-14 w-14 place-items-center border-2 border-[#11100f] bg-white"><CalendarDays className="h-7 w-7" /></div>
-              <div>
-                <h3 className="mt-2 font-['Outfit'] text-3xl font-extrabold tracking-[-0.035em]">Alchify App</h3>
-                <p className="mt-3 text-sm leading-relaxed text-stone-600">Software completo de gestión de reservas: agenda diaria con filtros, creación y edición de reservas, estados, avisos y un mapa de ocupación por zonas y horarios. Permite asignar una o varias mesas automática o manualmente y consultar el consumo del servicio.</p>
-                <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold"><span>Agenda diaria</span><span>Plano de mesas</span><span>Estados y avisos</span><span>Control de consumo</span></div>
+          <div className="services-secondary">
+            <article id="servicio-app">
+              <div className="service-title">
+                <CalendarDays size={20} />
+                <span>02 / Alchify App</span>
               </div>
+              <h3>
+                Todo el control,
+                <br />
+                siempre disponible.
+              </h3>
+              <p>
+                Agenda, disponibilidad, mesas y solicitudes viven en una sola
+                aplicación. El equipo puede consultar cualquier reserva o hacer
+                cambios manualmente en cualquier momento.
+              </p>
+              <Link href="/aplicacion#inicio" className="service-link">
+                Conoce Alchify App <ArrowUpRight size={21} />
+              </Link>
             </article>
 
-            <article id="servicio-whatsapp" className="scroll-mt-24 grid gap-6 bg-[#11100f] p-6 text-white sm:grid-cols-[64px_1fr] sm:p-9">
-              <div className="grid h-14 w-14 place-items-center border-2 border-white bg-[#ff5a1f] text-[#11100f]"><MessageCircle className="h-7 w-7" /></div>
-              <div>
-                <h3 className="mt-2 font-['Outfit'] text-3xl font-extrabold tracking-[-0.035em]">Chatbot IA de WhatsApp</h3>
-                <p className="mt-3 text-sm leading-relaxed text-white/65">Los clientes pueden consultar información y crear, modificar o cancelar reservas conversando por WhatsApp.</p>
-                <div className="mt-5 flex items-center gap-2 text-xs font-bold text-white/80"><Utensils className="h-4 w-4 text-[#ff5a1f]" />Carta, horarios, alérgenos y contexto propio</div>
+            <article id="servicio-whatsapp">
+              <div className="service-title">
+                <MessageCircle size={20} />
+                <span>03 / WhatsApp IA</span>
               </div>
+              <h3>
+                Las mismas gestiones,
+                <br />
+                también por mensaje.
+              </h3>
+              <p>
+                El cliente puede consultar disponibilidad, reservar o hacer
+                cambios por WhatsApp. El asistente utiliza el mismo motor de
+                reservas y las mismas reglas que el resto de Alchify.
+              </p>
+              <Link href="/whatsapp#inicio" className="service-link">
+                Ver WhatsApp IA <ArrowUpRight size={21} />
+              </Link>
             </article>
           </div>
         </div>

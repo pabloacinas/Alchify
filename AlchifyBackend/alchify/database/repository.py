@@ -36,6 +36,7 @@ from alchify.database.models import (
 )
 from alchify.restaurant.runtime import get_restaurant_config
 from alchify.restaurant.schedule import is_service_open
+from alchify.reservations.normalization import nombre_coincide
 
 
 logger = logging.getLogger(__name__)
@@ -1028,16 +1029,44 @@ class PostgresRepository:
             ).scalar_one_or_none()
             return self._reserva_to_dict(reserva) if reserva and self._es_reserva_vigente(reserva) else None
 
-    def obtener_reservas_por_nombre(self, nombre: str) -> List[Dict[str, Any]]:
-        if not nombre:
+    def buscar_reservas_activas(
+        self,
+        *,
+        codigo: Optional[str] = None,
+        nombre: Optional[str] = None,
+        telefono: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Busca reservas vigentes combinando los identificadores aportados.
+
+        El teléfono se compara por sus nueve últimos dígitos y el nombre sin
+        tildes, mayúsculas ni diferencias de puntuación. Si se proporcionan
+        varios filtros, todos deben coincidir.
+        """
+        codigo_limpio = str(codigo or "").strip().upper()
+        nombre_limpio = str(nombre or "").strip()
+        telefono_normalizado = self._normalizar_telefono(telefono or "")
+        if not any((codigo_limpio, nombre_limpio, telefono_normalizado)):
             return []
+
         with self._session_scope() as session:
-            reservas = session.execute(
-                select(Reserva)
-                .where(and_(Reserva.restaurant_id == self.restaurant_id, Reserva.nombre.ilike(f"%{nombre.strip()}%"), Reserva.estado == "confirmada"))
-                .order_by(Reserva.inicio.asc())
-            ).scalars().all()
-            return [self._reserva_to_dict(reserva) for reserva in reservas if self._es_reserva_vigente(reserva)]
+            query = select(Reserva).where(
+                Reserva.restaurant_id == self.restaurant_id,
+                Reserva.estado == "confirmada",
+            )
+            if codigo_limpio:
+                query = query.where(Reserva.codigo_confirmacion == codigo_limpio)
+            if telefono_normalizado:
+                query = query.where(Reserva.telefono_normalizado == telefono_normalizado)
+            reservas = session.execute(query.order_by(Reserva.inicio.asc())).scalars().all()
+            return [
+                self._reserva_to_dict(reserva)
+                for reserva in reservas
+                if self._es_reserva_vigente(reserva)
+                and (not nombre_limpio or nombre_coincide(reserva.nombre, nombre_limpio))
+            ]
+
+    def obtener_reservas_por_nombre(self, nombre: str) -> List[Dict[str, Any]]:
+        return self.buscar_reservas_activas(nombre=nombre)
 
     def obtener_reserva_activa_por_telefono(self, telefono: str) -> Optional[Dict[str, Any]]:
         reservas = self.obtener_reservas_activas_por_telefono(telefono)
