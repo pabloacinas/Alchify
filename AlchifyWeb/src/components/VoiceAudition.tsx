@@ -53,31 +53,31 @@ export default function VoiceAudition() {
 
   const vocesFiltradas = CATALOGO_VOCES.filter(v => v.gender === activeTab);
 
-  // Gestión limpia y robusta de reproductor HTML5 Audio
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-    const audio = new Audio(selectedVoice.fileUrl);
-    audioRef.current = audio;
-    audio.onplay = () => setIsPlaying(true);
-    audio.onpause = () => setIsPlaying(false);
-    audio.onended = () => setIsPlaying(false);
+  const createAudio = (voice: VoiceItem) => {
+    audioRef.current?.pause();
+    const player = new Audio(voice.fileUrl);
+    player.preload = "auto";
+    player.dataset.voiceId = voice.id;
+    player.onplay = () => setIsPlaying(true);
+    player.onpause = () => setIsPlaying(false);
+    player.onended = () => setIsPlaying(false);
+    player.onerror = () => setIsPlaying(false);
+    audioRef.current = player;
+    return player;
+  };
 
-    return () => {
-      audio.pause();
-      audioRef.current = null;
-    };
-  }, [selectedVoice]);
+  useEffect(() => () => audioRef.current?.pause(), []);
 
   const togglePlay = () => {
-    if (!audioRef.current) return;
+    const player =
+      audioRef.current?.dataset.voiceId === selectedVoice.id
+        ? audioRef.current
+        : createAudio(selectedVoice);
     if (isPlaying) {
-      audioRef.current.pause();
+      player.pause();
     } else {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(err => {
+      player.load();
+      player.play().catch(err => {
         console.error("Error reproduciendo:", err);
         setIsPlaying(false);
       });
@@ -93,17 +93,18 @@ export default function VoiceAudition() {
     }
     setIsPlaying(false);
     setSelectedVoice(found);
-    setTimeout(() => {
-      if (audioRef.current) {
-        audioRef.current.play().catch(err => console.error("Autoplay bloqueado:", err));
-      }
-    }, 50);
+    createAudio(found).play().catch(err => {
+      console.error("Error reproduciendo:", err);
+      setIsPlaying(false);
+    });
   };
 
   const handleTabChange = (gender: "Masculina" | "Femenina") => {
     setActiveTab(gender);
     const firstVoice = CATALOGO_VOCES.find((voice) => voice.gender === gender);
     if (firstVoice && firstVoice.id !== selectedVoice.id) {
+      audioRef.current?.pause();
+      audioRef.current = null;
       setIsPlaying(false);
       setSelectedVoice(firstVoice);
     }
