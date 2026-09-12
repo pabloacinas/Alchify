@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "sync:android:apk": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/sync-android-apk.ps1"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

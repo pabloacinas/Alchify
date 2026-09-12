@@ -111,22 +111,25 @@ export default function AgendaScreen() {
     () => scheduleSlotsForShift(schedule, date, shift),
     [schedule, date, shift]
   );
+  const activeTimeFilter = timeFilter && availableTimeSlots.includes(timeFilter) ? timeFilter : null;
 
-  useEffect(() => {
-    if (timeFilter && !availableTimeSlots.includes(timeFilter)) setTimeFilter(null);
-  }, [availableTimeSlots, timeFilter]);
-
-  useEffect(() => {
+  function selectDate(nextDate: string) {
+    setDate(nextDate);
     setTimeFilterOpen(false);
-  }, [date, shift]);
+  }
+
+  function selectShift(nextShift: ShiftFilter) {
+    setShift(nextShift);
+    setTimeFilterOpen(false);
+  }
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       if (!isScheduleShiftTime(schedule, date, item.hora_local, shift)) return false;
-      if (timeFilter && !isScheduleTimeInRange(schedule, item.hora_local, timeFilter)) return false;
+      if (activeTimeFilter && !isScheduleTimeInRange(schedule, item.hora_local, activeTimeFilter)) return false;
       return true;
     });
-  }, [items, schedule, date, shift, timeFilter]);
+  }, [items, schedule, date, shift, activeTimeFilter]);
 
   const activeReservationsCount = useMemo(
     () => filteredItems.filter((item) => item.estado === 'confirmada').length,
@@ -214,9 +217,9 @@ export default function AgendaScreen() {
                 type="date"
                 value={date}
                 min={localIsoDate()}
-                onChange={(e) => { if (e.target.value) setDate(e.target.value); }}
+                onChange={(e) => { if (e.target.value) selectDate(e.target.value); }}
                 onClick={(e) => {
-                  try { (e.currentTarget as any).showPicker?.(); } catch (_) { }
+                  try { (e.currentTarget as any).showPicker?.(); } catch { }
                 }}
                 tabIndex={0}
                 aria-label="Elegir fecha del calendario"
@@ -235,7 +238,7 @@ export default function AgendaScreen() {
 
         <View style={styles.weekBar}>
           <Pressable
-            onPress={() => setDate(addDays(date, -1))}
+            onPress={() => selectDate(addDays(date, -1))}
             style={({ pressed }) => [styles.weekNavArrow, isCompact && styles.weekNavArrowCompact, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel="Día anterior"
@@ -256,20 +259,20 @@ export default function AgendaScreen() {
                 accessibilityLabel="Días del calendario"
               >
                 {visibleDays.map((dayItem) => (
-                  <DayTab key={dayItem.date} dayItem={dayItem} selected={dayItem.date === date} compact onPress={() => setDate(dayItem.date)} />
+                  <DayTab key={dayItem.date} dayItem={dayItem} selected={dayItem.date === date} compact onPress={() => selectDate(dayItem.date)} />
                 ))}
               </ScrollView>
             </View>
           ) : (
             <View style={styles.daysRow}>
               {visibleDays.map((dayItem) => (
-                <DayTab key={dayItem.date} dayItem={dayItem} selected={dayItem.date === date} onPress={() => setDate(dayItem.date)} />
+                <DayTab key={dayItem.date} dayItem={dayItem} selected={dayItem.date === date} onPress={() => selectDate(dayItem.date)} />
               ))}
             </View>
           )}
 
           <Pressable
-            onPress={() => setDate(addDays(date, 1))}
+            onPress={() => selectDate(addDays(date, 1))}
             style={({ pressed }) => [styles.weekNavArrow, isCompact && styles.weekNavArrowCompact, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel="Día siguiente"
@@ -290,7 +293,7 @@ export default function AgendaScreen() {
             return (
               <Pressable
                 key={serviceShift.id}
-                onPress={() => setShift(serviceShift.id)}
+                onPress={() => selectShift(serviceShift.id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 style={[styles.shiftTab, selected && styles.shiftTabActive]}
@@ -313,21 +316,21 @@ export default function AgendaScreen() {
             disabled={availableTimeSlots.length === 0}
             style={({ pressed }) => [
               styles.timeFilterButton,
-              timeFilter && styles.timeFilterButtonActive,
+              activeTimeFilter && styles.timeFilterButtonActive,
               availableTimeSlots.length === 0 && styles.timeFilterButtonDisabled,
               pressed && styles.pressed,
             ]}
             accessibilityRole="button"
             accessibilityState={{ expanded: timeFilterOpen, disabled: availableTimeSlots.length === 0 }}
-            accessibilityLabel={timeFilter ? `Filtrar por franja ${scheduleTimeRangeLabel(schedule, timeFilter)}` : 'Filtrar por franja horaria'}
+            accessibilityLabel={activeTimeFilter ? `Filtrar por franja ${scheduleTimeRangeLabel(schedule, activeTimeFilter)}` : 'Filtrar por franja horaria'}
           >
             <MaterialCommunityIcons
               name="clock-time-four-outline"
               size={17}
-              color={timeFilter ? colors.primary : colors.inkSecondary}
+              color={activeTimeFilter ? colors.primary : colors.inkSecondary}
             />
-            <Text style={[styles.timeFilterButtonText, timeFilter && styles.timeFilterButtonTextActive]} numberOfLines={1}>
-              {timeFilter ? scheduleTimeRangeLabel(schedule, timeFilter) : 'Rango horario'}
+            <Text style={[styles.timeFilterButtonText, activeTimeFilter && styles.timeFilterButtonTextActive]} numberOfLines={1}>
+              {activeTimeFilter ? scheduleTimeRangeLabel(schedule, activeTimeFilter) : 'Rango horario'}
             </Text>
             <MaterialCommunityIcons name={timeFilterOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
           </Pressable>
@@ -342,14 +345,14 @@ export default function AgendaScreen() {
               >
                 <Pressable
                   onPress={() => { setTimeFilter(null); setTimeFilterOpen(false); }}
-                  style={({ pressed }) => [styles.timeFilterOption, !timeFilter && styles.timeFilterOptionSelected, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.timeFilterOption, !activeTimeFilter && styles.timeFilterOptionSelected, pressed && styles.pressed]}
                 >
-                  <Text style={[styles.timeFilterOptionText, !timeFilter && styles.timeFilterOptionTextSelected]}>Sin rango específico</Text>
-                  {!timeFilter ? <MaterialCommunityIcons name="check" size={17} color={colors.primary} /> : null}
+                  <Text style={[styles.timeFilterOptionText, !activeTimeFilter && styles.timeFilterOptionTextSelected]}>Sin rango específico</Text>
+                  {!activeTimeFilter ? <MaterialCommunityIcons name="check" size={17} color={colors.primary} /> : null}
                 </Pressable>
 
                 {availableTimeSlots.map((slot) => {
-                  const selected = timeFilter === slot;
+                  const selected = activeTimeFilter === slot;
                   return (
                     <Pressable
                       key={slot}

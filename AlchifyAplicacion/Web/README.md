@@ -23,6 +23,18 @@ npm run lint
 npm run export:web
 ```
 
+## APK privada de Android
+
+El proyecto incluye un único perfil EAS de producción que genera una APK
+instalable sin Google Play ni Android Studio:
+
+```bash
+npm run build:android:apk
+```
+
+La preparación inicial, actualización de versiones, descarga e instalación se
+documentan en [docs/APK_PRIVADA_ANDROID.md](docs/APK_PRIVADA_ANDROID.md).
+
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
 ## Get started

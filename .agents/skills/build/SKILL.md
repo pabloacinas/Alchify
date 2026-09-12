@@ -18,9 +18,27 @@ produccion correspondientes. El backend y las migraciones se ejecutan mediante
 | `/build backend` | Publica cambios backend o, con `main` ya publicada, lanza manualmente todos los backends. |
 | `/build backend <restaurante>` | Redespliega en remoto el backend actual de `main` solo en el restaurante indicado. |
 | `/build migrate` | Lanza en remoto exclusivamente el Job global de migraciones. |
+| `/build apk` | Valida y compila la APK Android de producción, la publica en Vercel Blob, actualiza su página de descarga y publica Git/Vercel. |
 
 Acepta tambien `$build`. Ante argumentos distintos, muestra la tabla y no
 cambies estado.
+
+## Publicar la APK Android
+
+Para `/build apk` o `$build apk`:
+
+1. Desde `AlchifyAplicacion/Web`, ejecuta `npm install`, `npm run typecheck`,
+   `npm test`, `npm run lint` y `npm run build:android:apk`.
+2. El último comando debe terminar la compilación EAS, descargar la APK más
+   reciente en `AlchifyAplicacion/Web/builds`, subirla al Blob público conectado
+   a `alchify-web` y actualizar `AlchifyWeb/src/data/android-release.json`.
+3. Comprueba que la URL nueva responde, que el SHA-256 del archivo local coincide
+   con el manifiesto y que `AlchifyWeb` supera `npm run lint` y `npm run build`.
+4. Continúa con **Publicar Git** y verifica el deployment `alchify-web` en Vercel.
+
+No añadas la APK a Git: el binario vive en Vercel Blob y Git solo conserva sus
+metadatos. Detente si EAS, la subida a Blob o cualquiera de las comprobaciones
+falla; no publiques un manifiesto que apunte a una versión no verificada.
 
 ## Publicar Git
 

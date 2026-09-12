@@ -10,6 +10,7 @@ import {
   Menu,
   MessageCircle,
   PhoneCall,
+  Smartphone,
   X,
 } from "lucide-react";
 
@@ -180,6 +181,14 @@ export default function Navbar() {
           </Link>
         </nav>
         <div className="nav-actions">
+          <Link
+            className="nav-download"
+            href="/descargar"
+            aria-label="Descargar Alchify para Android"
+          >
+            <Smartphone size={16} aria-hidden="true" />
+            <span>Android</span>
+          </Link>
           <a className="nav-login" href="https://app.alchify.co/login">
             Acceder <ArrowUpRight size={14} />
           </a>

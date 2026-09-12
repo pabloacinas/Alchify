@@ -19,7 +19,7 @@ export default function FinalCta() {
           </div>
 
           {/* Copyright and legal links */}
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-stone-500">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[#fffaf3]">
             <span>Alchify es un nombre comercial de Pablo Acinas Suárez.</span>
             <span>© 2026 Alchify. Todos los derechos reservados.</span>
             <Link

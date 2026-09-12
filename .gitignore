@@ -57,3 +57,6 @@ htmlcov/
 AlchifyMCP/token
 .gitignore
 !/AlchifyAdministrador/.gitignore
+
+# APK de produccion generada localmente
+/AlchifyAplicacion/Web/builds/

@@ -1,7 +1,6 @@
-import type { ReservationInput } from '@/types/api';
+import type { ReservationInput, RestaurantSchedule } from '@/types/api';
 import { isReservationTimeInPast } from './dates';
 import { isScheduleClosedDay, isScheduleServiceTime } from './restaurant-schedule';
-import type { RestaurantSchedule } from '@/types/api';
 
 export function validateReservation(
   input: ReservationInput,

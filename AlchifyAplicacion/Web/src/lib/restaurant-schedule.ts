@@ -21,7 +21,7 @@ function sortedPeriodsForDate(schedule: RestaurantSchedule | null, date: string)
   return [...periodsForDate(schedule, date)].sort(([startA], [startB]) => startA.localeCompare(startB));
 }
 
-function slotsForPeriods(periods: ReadonlyArray<readonly [string, string]>) {
+function slotsForPeriods(periods: readonly (readonly [string, string])[]) {
   const slots = new Set<string>();
   for (const [start, end] of periods) {
     let value = start;

@@ -139,6 +139,14 @@ La geometría es cuadrada: `border-radius: 0` para tarjetas, botones, inputs, ta
 ### Navigation
 - Header blanco, regla inferior negra, logo protagonista.
 - En móvil, “Acceder” puede permanecer visible y el menú debe ser compacto y cuadrado.
+- El acceso a la descarga Android permanece visible en escritorio y móvil, siempre con texto inequívoco y una superficie táctil mínima de 44 px.
+
+### Android Download
+- `/descargar` es la única página pública de instalación. Mantiene el lenguaje editorial existente con hero naranja, marca Android sobre bloque negro, CTA de descarga dominante, metadatos compactos y tres instrucciones breves separadas por reglas.
+- El CTA ocupa todo el ancho disponible en móvil y conserva una altura mínima de 56 px; el acceso persistente del header mantiene una superficie táctil mínima de 44 px en escritorio y móvil.
+- La URL y los metadatos del botón proceden de `src/data/android-release.json`; nunca se codifican directamente en el componente. La interfaz muestra versión, compilación y tamaño, mientras el manifiesto versionado conserva además fecha, SHA-256 y URL pública.
+- El APK se publica fuera de Git en Vercel Blob. `npm run sync:android:apk` selecciona o recibe la APK, la sube y actualiza el manifiesto; el flujo `/build apk` añade validación, compilación, comprobación de URL y checksum, y publicación de Git/Vercel.
+- Los avisos sobre fuentes desconocidas deben limitar el permiso al navegador o gestor usado y recomendar desactivarlo después.
 
 ### Interactive / Data Surfaces
 - Calculadora ROI, selector de voces y demo mantienen toda su funcionalidad, pero usan naranja Alchify en lugar del ámbar antiguo.

@@ -1,5 +1,5 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { View, Image, Modal, Text, StyleSheet, PanResponder, Pressable } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Image, Modal, Text, StyleSheet, PanResponder } from 'react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Slider from '@react-native-community/slider';
@@ -31,14 +31,6 @@ export function AvatarCropperModal({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Reset when visible or image changes
-  useEffect(() => {
-    if (visible) {
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-    }
-  }, [visible, imageUri]);
-
   // Derived dimensions
   const totalScale = baseScale * zoom;
   const screenImgWidth = originalWidth * totalScale;
@@ -49,19 +41,10 @@ export function AvatarCropperModal({
   const maxTy = Math.max(0, (screenImgHeight - CROP_SIZE) / 2);
 
   const panValueRef = useRef({ x: 0, y: 0 });
-  const limitsRef = useRef({ maxTx: 0, maxTy: 0 });
-
-  useEffect(() => {
-    panValueRef.current = pan;
-  }, [pan]);
-
-  useEffect(() => {
-    limitsRef.current = { maxTx, maxTy };
-  }, [maxTx, maxTy]);
-
   const panRef = useRef({ x: 0, y: 0 });
-  
-  // useMemo ensures we only create the PanResponder once but use refs to access fresh state
+
+  // PanResponder invokes these ref reads from event callbacks, never during render.
+  /* eslint-disable react-hooks/refs */
   const panResponder = React.useMemo(() => 
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -73,30 +56,32 @@ export function AvatarCropperModal({
         let newX = panRef.current.x + gestureState.dx;
         let newY = panRef.current.y + gestureState.dy;
 
-        const { maxTx: limitX, maxTy: limitY } = limitsRef.current;
-        if (newX > limitX) newX = limitX;
-        if (newX < -limitX) newX = -limitX;
-        if (newY > limitY) newY = limitY;
-        if (newY < -limitY) newY = -limitY;
+        if (newX > maxTx) newX = maxTx;
+        if (newX < -maxTx) newX = -maxTx;
+        if (newY > maxTy) newY = maxTy;
+        if (newY < -maxTy) newY = -maxTy;
 
-        setPan({ x: newX, y: newY });
+        const nextPan = { x: newX, y: newY };
+        panValueRef.current = nextPan;
+        setPan(nextPan);
       },
       onPanResponderRelease: () => {},
     }), 
-  []);
+  [maxTx, maxTy]);
+  /* eslint-enable react-hooks/refs */
 
-  // Update pan if zoom changes to keep it clamped
-  useEffect(() => {
-    setPan((currentPan) => {
-      let newX = currentPan.x;
-      let newY = currentPan.y;
-      if (newX > maxTx) newX = maxTx;
-      if (newX < -maxTx) newX = -maxTx;
-      if (newY > maxTy) newY = maxTy;
-      if (newY < -maxTy) newY = -maxTy;
-      return { x: newX, y: newY };
-    });
-  }, [maxTx, maxTy]);
+  function handleZoomChange(nextZoom: number) {
+    const nextScale = baseScale * nextZoom;
+    const nextMaxTx = Math.max(0, (originalWidth * nextScale - CROP_SIZE) / 2);
+    const nextMaxTy = Math.max(0, (originalHeight * nextScale - CROP_SIZE) / 2);
+    const nextPan = {
+      x: Math.max(-nextMaxTx, Math.min(nextMaxTx, panValueRef.current.x)),
+      y: Math.max(-nextMaxTy, Math.min(nextMaxTy, panValueRef.current.y)),
+    };
+    panValueRef.current = nextPan;
+    setPan(nextPan);
+    setZoom(nextZoom);
+  }
 
   const handleSave = async () => {
     setIsProcessing(true);
@@ -179,7 +164,7 @@ export function AvatarCropperModal({
               minimumValue={1}
               maximumValue={3}
               value={zoom}
-              onValueChange={setZoom}
+              onValueChange={handleZoomChange}
               minimumTrackTintColor={colors.primary}
               maximumTrackTintColor={colors.line}
               thumbTintColor={colors.primary}

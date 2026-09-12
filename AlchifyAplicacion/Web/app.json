@@ -43,11 +43,19 @@
           "color": "#B85F32",
           "defaultChannel": "reservas"
         }
-      ]
+      ],
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "766fa254-2b89-485a-8360-21b09117e975"
+      }
     }
   }
 }
