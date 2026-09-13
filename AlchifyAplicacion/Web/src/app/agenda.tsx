@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -339,6 +340,7 @@ export default function AgendaScreen() {
           onValueChange={(value) => setTimeFilter(value === 'todas' ? null : value)}
           icon="clock-time-four-outline"
           labelInside
+          style={styles.timeRangeSelect}
           options={[
             { label: 'Sin rango específico', value: 'todas' },
             ...availableTimeSlots.map((slot) => ({ label: scheduleTimeRangeLabel(schedule, slot), value: slot })),
@@ -372,7 +374,7 @@ export default function AgendaScreen() {
             value={status}
             onValueChange={(value) => setStatus(value as StatusFilter)}
             icon="check-circle-outline"
-            style={styles.secondaryAgendaSelect}
+            style={[styles.secondaryAgendaSelect, !isCompact && styles.secondaryAgendaSelectWide]}
             options={[
               { label: 'Confirmadas', value: 'confirmada' },
               { label: 'Canceladas', value: 'cancelada' },
@@ -385,7 +387,7 @@ export default function AgendaScreen() {
             value={location}
             onValueChange={setLocation}
             icon="map-marker-outline"
-            style={styles.secondaryAgendaSelect}
+            style={[styles.secondaryAgendaSelect, !isCompact && styles.secondaryAgendaSelectWide]}
             options={[
               { label: 'Todas', value: 'todas' },
               ...locations.map((loc) => ({ label: loc.nombre, value: loc.id })),
@@ -477,6 +479,7 @@ function DayTab({ dayItem, selected, compact = false, onPress }: {
 }
 
 type AgendaSelectOption = { label: string; value: string };
+type SelectAnchor = { x: number; y: number; width: number; height: number };
 
 function AgendaSelect({
   label,
@@ -493,17 +496,86 @@ function AgendaSelect({
   options: AgendaSelectOption[];
   icon: string;
   labelInside?: boolean;
-  style?: object;
+  style?: any;
 }) {
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<SelectAnchor | null>(null);
+  const triggerRef = useRef<any>(null);
+  const { width, height } = useWindowDimensions();
+  const useSheet = Platform.OS !== 'web' || width < 840;
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
   const valueText = labelInside && value === options[0]?.value ? label : selectedOption?.label ?? label;
+
+  useEffect(() => {
+    setOpen(false);
+  }, [useSheet]);
+
+  const close = useCallback(() => setOpen(false), []);
+
+  const openSelect = useCallback(() => {
+    if (useSheet) {
+      setOpen(true);
+      return;
+    }
+
+    const node = triggerRef.current;
+    if (!node?.measureInWindow) {
+      setAnchor(null);
+      setOpen(true);
+      return;
+    }
+
+    node.measureInWindow((x: number, y: number, measuredWidth: number, measuredHeight: number) => {
+      setAnchor({ x, y, width: measuredWidth, height: measuredHeight });
+      setOpen(true);
+    });
+  }, [useSheet]);
+
+  const menuHeight = Math.min(options.length * 44 + spacing.xs * 2, 264);
+  const menuWidth = Math.max(anchor?.width ?? 220, 220);
+  const desktopLeft = anchor
+    ? Math.max(spacing.md, Math.min(anchor.x, width - menuWidth - spacing.md))
+    : spacing.md;
+  const preferredTop = anchor ? anchor.y + anchor.height + 6 : spacing.md;
+  const desktopTop = preferredTop + menuHeight <= height - spacing.md
+    ? preferredTop
+    : Math.max(spacing.md, (anchor?.y ?? spacing.md) - menuHeight - 6);
+
+  const optionList = (
+    <ScrollView
+      style={styles.agendaSelectOptions}
+      contentContainerStyle={styles.agendaSelectOptionsContent}
+      showsVerticalScrollIndicator={false}
+      nestedScrollEnabled
+      keyboardShouldPersistTaps="handled"
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => {
+              onValueChange(option.value);
+              close();
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            style={({ pressed }) => [styles.agendaSelectOption, selected && styles.agendaSelectOptionSelected, pressed && styles.agendaSelectOptionPressed]}
+          >
+            <Text numberOfLines={1} style={[styles.agendaSelectOptionText, selected && styles.agendaSelectOptionTextSelected]}>{option.label}</Text>
+            {selected ? <MaterialCommunityIcons name="check" size={18} color={colors.primary} /> : null}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
 
   return (
     <View style={[styles.agendaSelect, labelInside && styles.agendaSelectLabelInside, style]}>
       {!labelInside ? <Text style={styles.agendaSelectLabel}>{label}</Text> : null}
       <Pressable
-        onPress={() => setOpen(true)}
+        ref={triggerRef}
+        onPress={openSelect}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${valueText}`}
         accessibilityState={{ expanded: open }}
@@ -515,32 +587,40 @@ function AgendaSelect({
           </View>
           <Text numberOfLines={1} style={styles.agendaSelectValueText}>{valueText}</Text>
         </View>
-        <MaterialCommunityIcons name="chevron-down" size={20} color={colors.primary} />
+        <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary} />
       </Pressable>
-      {open ? (
-        <View style={styles.agendaSelectMenu}>
-          <ScrollView style={styles.agendaSelectOptions} contentContainerStyle={styles.agendaSelectOptionsContent} showsVerticalScrollIndicator={false}>
-            {options.map((option) => {
-              const selected = option.value === value;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    onValueChange(option.value);
-                    setOpen(false);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={({ pressed }) => [styles.agendaSelectOption, selected && styles.agendaSelectOptionSelected, pressed && styles.agendaSelectOptionPressed]}
-                >
-                  <Text numberOfLines={1} style={[styles.agendaSelectOptionText, selected && styles.agendaSelectOptionTextSelected]}>{option.label}</Text>
-                  {selected ? <MaterialCommunityIcons name="check" size={18} color={colors.primary} /> : null}
+
+      <Modal transparent visible={open} animationType={useSheet ? 'slide' : 'fade'} onRequestClose={close}>
+        <View style={[styles.agendaSelectOverlay, useSheet ? styles.agendaSelectOverlaySheet : styles.agendaSelectOverlayDesktop]}>
+          <Pressable
+            style={styles.agendaSelectBackdrop}
+            onPress={close}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar selector"
+          />
+
+          {useSheet ? (
+            <View style={styles.agendaSelectSheet}>
+              <View style={styles.agendaSelectSheetHeader}>
+                <Text style={styles.agendaSelectSheetTitle}>{label}</Text>
+                <Pressable onPress={close} style={styles.agendaSelectClose} accessibilityRole="button" accessibilityLabel="Cerrar selector">
+                  <MaterialCommunityIcons name="close" size={20} color={colors.inkSecondary} />
                 </Pressable>
-              );
-            })}
-          </ScrollView>
+              </View>
+              {optionList}
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.agendaSelectDesktopMenu,
+                { left: desktopLeft, top: desktopTop, width: menuWidth },
+              ]}
+            >
+              {optionList}
+            </View>
+          )}
         </View>
-      ) : null}
+      </Modal>
     </View>
   );
 }
@@ -607,7 +687,7 @@ function ReservationRow({ reservation, isLast }: { reservation: Reservation; isL
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
-  agendaPrimary: { padding: spacing.xs, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginBottom: spacing.sm, position: 'relative', zIndex: 30, ...shadows.sm },
+  agendaPrimary: { padding: spacing.xs, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginBottom: spacing.sm, ...shadows.sm },
   weekSection: { marginBottom: spacing.xs, position: 'relative' },
   calendarRow: { position: 'absolute', top: -72.5, right: 0, zIndex: 10, alignItems: 'center', justifyContent: 'center' },
   weekBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, padding: 2, minHeight: 56, overflow: 'hidden' },
@@ -631,13 +711,14 @@ const styles = StyleSheet.create({
   calendarBtn: { width: 58, height: 58, borderRadius: radius.sm, backgroundColor: colors.primarySubtle, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primaryBorder },
   calendarOverlayPressable: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   hiddenNativeDateInput: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 10, borderWidth: 0, padding: 0, margin: 0 },
-  serviceFiltersRow: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.lineSubtle, position: 'relative', zIndex: 40 },
+  serviceFiltersRow: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.lineSubtle },
   shiftsContainer: { width: '100%', flexDirection: 'row', backgroundColor: colors.surfaceSubtle, borderRadius: radius.md, padding: 3, minHeight: 42 },
   shiftTab: { flex: 1, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, paddingHorizontal: spacing.sm },
   shiftTabActive: { backgroundColor: colors.primary, ...shadows.sm },
   shiftTabText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary },
   shiftTabTextActive: { color: colors.white, fontWeight: '700' },
-  secondaryFiltersPanel: { padding: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginBottom: spacing.sm },
+  timeRangeSelect: { width: '100%', flexGrow: 0, flexBasis: 'auto' as any },
+  secondaryFiltersPanel: { padding: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginTop: spacing.xs, marginBottom: spacing.sm },
   searchContainer: { minHeight: 40, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.lineSubtle, borderRadius: radius.md, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
   searchIcon: { marginRight: spacing.sm },
   searchInput: { flex: 1, fontFamily: typography.fontFamily, fontSize: 14, color: colors.ink, minHeight: 40, outlineStyle: 'none' } as any,
@@ -645,15 +726,24 @@ const styles = StyleSheet.create({
   agendaSelectRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'flex-start', gap: spacing.sm },
   agendaSelect: { flexGrow: 1, flexBasis: 0, minWidth: 0, gap: 5 },
   agendaSelectLabelInside: { width: '100%' },
-  secondaryAgendaSelect: { flexGrow: 1, flexBasis: 0, maxWidth: 230 },
+  secondaryAgendaSelect: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
+  secondaryAgendaSelectWide: { maxWidth: 230 },
   agendaSelectLabel: { fontFamily: typography.fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.inkSecondary },
   agendaSelectControl: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, paddingLeft: spacing.xs, paddingRight: spacing.sm },
   agendaSelectControlOpen: { borderColor: colors.primary, backgroundColor: colors.primarySubtle },
   agendaSelectValue: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   agendaSelectIcon: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
   agendaSelectValueText: { flex: 1, fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '700', color: colors.ink },
-  agendaSelectMenu: { maxHeight: 264, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.sm },
-  agendaSelectOptions: { maxHeight: 262 },
+  agendaSelectOverlay: { flex: 1 },
+  agendaSelectOverlayDesktop: { backgroundColor: 'transparent' },
+  agendaSelectOverlaySheet: { justifyContent: 'flex-end', padding: spacing.md, backgroundColor: 'rgba(23, 21, 19, 0.28)' },
+  agendaSelectBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  agendaSelectDesktopMenu: { position: 'absolute', maxHeight: 264, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.sm, ...shadows.md },
+  agendaSelectSheet: { width: '100%', maxHeight: '72%', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.lg, ...shadows.md },
+  agendaSelectSheetHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: spacing.lg, paddingRight: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.line },
+  agendaSelectSheetTitle: { fontFamily: typography.fontFamily, fontSize: 16, fontWeight: '800', color: colors.ink },
+  agendaSelectClose: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  agendaSelectOptions: { maxHeight: 262, flexGrow: 0 },
   agendaSelectOptionsContent: { paddingVertical: spacing.xs },
   agendaSelectOption: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle },
   agendaSelectOptionSelected: { backgroundColor: colors.primarySubtle },
