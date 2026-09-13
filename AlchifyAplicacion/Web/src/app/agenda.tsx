@@ -1,4 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { DateTimePicker } from '@expo/ui/community/datetime-picker';
+import { Picker } from '@expo/ui/community/picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -49,7 +51,7 @@ export default function AgendaScreen() {
   const [location, setLocation] = useState('todas');
   const [shift, setShift] = useState<ShiftFilter>('todos');
   const [timeFilter, setTimeFilter] = useState<string | null>(null);
-  const [timeFilterOpen, setTimeFilterOpen] = useState(false);
+  const [nativeDatePickerOpen, setNativeDatePickerOpen] = useState(false);
   const [locations, setLocations] = useState<Location[]>([]);
   const [items, setItems] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -115,12 +117,10 @@ export default function AgendaScreen() {
 
   function selectDate(nextDate: string) {
     setDate(nextDate);
-    setTimeFilterOpen(false);
   }
 
   function selectShift(nextShift: ShiftFilter) {
     setShift(nextShift);
-    setTimeFilterOpen(false);
   }
 
   const filteredItems = useMemo(() => {
@@ -196,8 +196,18 @@ export default function AgendaScreen() {
       } catch (err) {
         console.error('Error opening date picker:', err);
       }
+    } else {
+      setNativeDatePickerOpen(true);
     }
   };
+
+  function selectNativeDate(nextDate: Date) {
+    const nextIsoDate = [nextDate.getFullYear(), nextDate.getMonth() + 1, nextDate.getDate()]
+      .map((value, index) => index === 0 ? String(value) : String(value).padStart(2, '0'))
+      .join('-');
+    if (nextIsoDate >= localIsoDate()) selectDate(nextIsoDate);
+    setNativeDatePickerOpen(false);
+  }
 
   return (
     <AppShell
@@ -235,6 +245,20 @@ export default function AgendaScreen() {
             )}
           </View>
         </View>
+
+        {Platform.OS !== 'web' && nativeDatePickerOpen ? (
+          <DateTimePicker
+            value={new Date(`${date}T12:00:00`)}
+            mode="date"
+            minimumDate={new Date(`${localIsoDate()}T00:00:00`)}
+            presentation="dialog"
+            accentColor={colors.primary}
+            positiveButton={{ label: 'Aceptar' }}
+            negativeButton={{ label: 'Cancelar' }}
+            onValueChange={(_, selectedDate) => selectNativeDate(selectedDate)}
+            onDismiss={() => setNativeDatePickerOpen(false)}
+          />
+        ) : null}
 
         <View style={styles.weekBar}>
           <Pressable
@@ -310,66 +334,17 @@ export default function AgendaScreen() {
           })}
         </View>
 
-        <View style={[styles.timeFilterWrapper, isCompact && styles.timeFilterWrapperCompact]}>
-          <Pressable
-            onPress={() => availableTimeSlots.length > 0 && setTimeFilterOpen((open) => !open)}
-            disabled={availableTimeSlots.length === 0}
-            style={({ pressed }) => [
-              styles.timeFilterButton,
-              activeTimeFilter && styles.timeFilterButtonActive,
-              availableTimeSlots.length === 0 && styles.timeFilterButtonDisabled,
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: timeFilterOpen, disabled: availableTimeSlots.length === 0 }}
-            accessibilityLabel={activeTimeFilter ? `Filtrar por franja ${scheduleTimeRangeLabel(schedule, activeTimeFilter)}` : 'Filtrar por franja horaria'}
-          >
-            <MaterialCommunityIcons
-              name="clock-time-four-outline"
-              size={17}
-              color={activeTimeFilter ? colors.primary : colors.inkSecondary}
-            />
-            <Text style={[styles.timeFilterButtonText, activeTimeFilter && styles.timeFilterButtonTextActive]} numberOfLines={1}>
-              {activeTimeFilter ? scheduleTimeRangeLabel(schedule, activeTimeFilter) : 'Rango horario'}
-            </Text>
-            <MaterialCommunityIcons name={timeFilterOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
-          </Pressable>
-
-          {timeFilterOpen ? (
-            <View style={[styles.timeFilterMenu, isCompact && styles.timeFilterMenuCompact]}>
-              <ScrollView
-                style={styles.timeFilterMenuScroll}
-                contentContainerStyle={styles.timeFilterMenuContent}
-                showsVerticalScrollIndicator={false}
-                nestedScrollEnabled
-              >
-                <Pressable
-                  onPress={() => { setTimeFilter(null); setTimeFilterOpen(false); }}
-                  style={({ pressed }) => [styles.timeFilterOption, !activeTimeFilter && styles.timeFilterOptionSelected, pressed && styles.pressed]}
-                >
-                  <Text style={[styles.timeFilterOptionText, !activeTimeFilter && styles.timeFilterOptionTextSelected]}>Sin rango específico</Text>
-                  {!activeTimeFilter ? <MaterialCommunityIcons name="check" size={17} color={colors.primary} /> : null}
-                </Pressable>
-
-                {availableTimeSlots.map((slot) => {
-                  const selected = activeTimeFilter === slot;
-                  return (
-                    <Pressable
-                      key={slot}
-                      onPress={() => { setTimeFilter(slot); setTimeFilterOpen(false); }}
-                      style={({ pressed }) => [styles.timeFilterOption, selected && styles.timeFilterOptionSelected, pressed && styles.pressed]}
-                    >
-                      <Text style={[styles.timeFilterOptionText, selected && styles.timeFilterOptionTextSelected]}>
-                        {scheduleTimeRangeLabel(schedule, slot)}
-                      </Text>
-                      {selected ? <MaterialCommunityIcons name="check" size={17} color={colors.primary} /> : null}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : null}
-          </View>
+        <AgendaSelect
+          label="Rango horario"
+          value={activeTimeFilter || 'todas'}
+          onValueChange={(value) => setTimeFilter(value === 'todas' ? null : value)}
+          style={isCompact ? styles.timeFilterSelectCompact : undefined}
+        >
+          <Picker.Item label="Sin rango específico" value="todas" />
+          {availableTimeSlots.map((slot) => (
+            <Picker.Item key={slot} label={scheduleTimeRangeLabel(schedule, slot)} value={slot} />
+          ))}
+        </AgendaSelect>
         </View>
       </View>
 
@@ -392,39 +367,18 @@ export default function AgendaScreen() {
         ) : null}
         </View>
 
-        {isCompact ? (
-        <View style={[styles.filtersRowContainer, styles.filtersRowContainerCompact]}>
-          <MobileFilterRow label="Estado">
-            <FilterChip label="Confirmadas" active={status === 'confirmada'} onPress={() => setStatus(status === 'confirmada' ? 'todas' : 'confirmada')} compact />
-            <FilterChip label="Canceladas" active={status === 'cancelada'} onPress={() => setStatus(status === 'cancelada' ? 'todas' : 'cancelada')} compact />
-            <FilterChip label="Finalizadas" active={status === 'finalizada'} onPress={() => setStatus(status === 'finalizada' ? 'todas' : 'finalizada')} compact />
-            <FilterChip label="Todas" active={status === 'todas'} onPress={() => setStatus('todas')} compact />
-          </MobileFilterRow>
-          <MobileFilterRow label="Zona">
-            <FilterChip label="Todas" active={location === 'todas'} onPress={() => setLocation('todas')} compact />
-            {locations.map((loc) => (
-              <FilterChip key={loc.id} label={loc.nombre} active={location === loc.id} onPress={() => setLocation(location === loc.id ? 'todas' : loc.id)} compact />
-            ))}
-          </MobileFilterRow>
+        <View style={styles.agendaSelectRow}>
+          <AgendaSelect label="Estado" value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
+            <Picker.Item label="Confirmadas" value="confirmada" />
+            <Picker.Item label="Canceladas" value="cancelada" />
+            <Picker.Item label="Finalizadas" value="finalizada" />
+            <Picker.Item label="Todas" value="todas" />
+          </AgendaSelect>
+          <AgendaSelect label="Zona" value={location} onValueChange={setLocation}>
+            <Picker.Item label="Todas" value="todas" />
+            {locations.map((loc) => <Picker.Item key={loc.id} label={loc.nombre} value={loc.id} />)}
+          </AgendaSelect>
         </View>
-      ) : (
-        <View style={styles.filtersRowContainer}>
-          <View style={styles.statusFiltersGroup}>
-            <Text style={styles.locationGroupLabel}>Estado</Text>
-            <FilterChip label="Confirmadas" active={status === 'confirmada'} onPress={() => setStatus(status === 'confirmada' ? 'todas' : 'confirmada')} />
-            <FilterChip label="Canceladas" active={status === 'cancelada'} onPress={() => setStatus(status === 'cancelada' ? 'todas' : 'cancelada')} />
-            <FilterChip label="Finalizadas" active={status === 'finalizada'} onPress={() => setStatus(status === 'finalizada' ? 'todas' : 'finalizada')} />
-            <FilterChip label="Todas" active={status === 'todas'} onPress={() => setStatus('todas')} />
-          </View>
-          <View style={styles.locationFiltersGroup}>
-            <Text style={styles.locationGroupLabel}>Zona</Text>
-            <FilterChip label="Todas" active={location === 'todas'} onPress={() => setLocation('todas')} />
-            {locations.map((loc) => (
-              <FilterChip key={loc.id} label={loc.nombre} active={location === loc.id} onPress={() => setLocation(location === loc.id ? 'todas' : loc.id)} />
-            ))}
-          </View>
-        </View>
-        )}
       </View>
 
       <View style={styles.statsBar}>
@@ -509,27 +463,28 @@ function DayTab({ dayItem, selected, compact = false, onPress }: {
   );
 }
 
-function MobileFilterRow({ label, children }: { label: string; children: React.ReactNode }) {
+function AgendaSelect({
+  label,
+  value,
+  onValueChange,
+  children,
+  style,
+}: {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  children: React.ReactNode;
+  style?: object;
+}) {
   return (
-    <View style={styles.mobileFilterRow}>
-      <Text style={styles.mobileFilterLabel}>{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.mobileFilterScroll} contentContainerStyle={styles.mobileFilterSegments}>
-        {children}
-      </ScrollView>
+    <View style={[styles.agendaSelect, style]}>
+      <Text style={styles.agendaSelectLabel}>{label}</Text>
+      <View style={styles.agendaSelectControl}>
+        <Picker selectedValue={value} onValueChange={(nextValue) => onValueChange(String(nextValue))} style={styles.agendaPicker}>
+          {children}
+        </Picker>
+      </View>
     </View>
-  );
-}
-
-function FilterChip({ label, active, onPress, compact = false }: { label: string; active: boolean; onPress: () => void; compact?: boolean }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      style={({ pressed }) => [styles.filterChip, compact && styles.filterSegment, active && styles.filterChipActive, compact && active && styles.filterSegmentActive, pressed && styles.pressed]}
-    >
-      <Text style={[styles.filterChipText, compact && styles.filterSegmentText, active && styles.filterChipTextActive]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -627,42 +582,18 @@ const styles = StyleSheet.create({
   shiftTabActive: { backgroundColor: colors.primary, ...shadows.sm },
   shiftTabText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary },
   shiftTabTextActive: { color: colors.white, fontWeight: '700' },
-  timeFilterWrapper: { width: 218, position: 'relative', zIndex: 60 },
-  timeFilterWrapperCompact: { width: '100%' },
-  timeFilterButton: { minHeight: 42, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingHorizontal: spacing.md, backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.lineSubtle, borderRadius: radius.md },
-  timeFilterButtonActive: { borderColor: colors.primaryBorder, backgroundColor: colors.primarySubtle },
-  timeFilterButtonDisabled: { opacity: 0.55 },
-  timeFilterButtonText: { flex: 1, fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary, fontVariant: ['tabular-nums'] },
-  timeFilterButtonTextActive: { color: colors.primary, fontWeight: '700' },
-  timeFilterMenu: { position: 'absolute', top: 50, right: 0, width: 218, maxHeight: 292, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, overflow: 'hidden', ...shadows.fab },
-  timeFilterMenuCompact: { left: 0, right: 0, width: '100%' },
-  timeFilterMenuScroll: { maxHeight: 292 },
-  timeFilterMenuContent: { paddingVertical: 4 },
-  timeFilterOption: { minHeight: 42, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  timeFilterOptionSelected: { backgroundColor: colors.primarySubtle },
-  timeFilterOptionText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary, fontVariant: ['tabular-nums'] },
-  timeFilterOptionTextSelected: { color: colors.primary, fontWeight: '700' },
+  timeFilterSelect: { width: 218, flexGrow: 0 },
+  timeFilterSelectCompact: { width: '100%' },
   secondaryFiltersPanel: { padding: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginBottom: spacing.sm },
   searchContainer: { minHeight: 40, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.lineSubtle, borderRadius: radius.md, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
   searchIcon: { marginRight: spacing.sm },
   searchInput: { flex: 1, fontFamily: typography.fontFamily, fontSize: 14, color: colors.ink, minHeight: 40, outlineStyle: 'none' } as any,
   searchClearBtn: { padding: spacing.xs },
-  filtersRowContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' },
-  filtersRowContainerCompact: { alignItems: 'stretch', gap: spacing.xs },
-  statusFiltersGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap' },
-  locationFiltersGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, flexWrap: 'wrap', marginLeft: 'auto' },
-  locationGroupLabel: { fontFamily: typography.fontFamily, fontSize: 12, fontWeight: '600', color: colors.muted, marginRight: 2 },
-  mobileFilterRow: { width: '100%', flexWrap: 'nowrap', gap: spacing.sm, marginLeft: 0 },
-  mobileFilterLabel: { width: 48, fontFamily: typography.fontFamily, fontSize: 12, fontWeight: '700', color: colors.inkSecondary },
-  mobileFilterScroll: { flex: 1 },
-  mobileFilterSegments: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.surface },
-  filterChip: { minHeight: 32, paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  filterChipActive: { backgroundColor: colors.charcoal, borderColor: colors.charcoal },
-  filterChipText: { fontFamily: typography.fontFamily, fontSize: 12, fontWeight: '600', color: colors.inkSecondary },
-  filterChipTextActive: { color: colors.white, fontWeight: '700' },
-  filterSegment: { minHeight: 44, paddingHorizontal: spacing.sm + 2, borderRadius: 0, borderWidth: 0, borderRightWidth: 1, borderRightColor: colors.line, backgroundColor: colors.surface },
-  filterSegmentActive: { backgroundColor: colors.charcoal, borderRightColor: colors.charcoal },
-  filterSegmentText: { fontSize: 11.5 },
+  agendaSelectRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  agendaSelect: { flex: 1, minWidth: 0, gap: spacing.xs },
+  agendaSelectLabel: { fontFamily: typography.fontFamily, fontSize: 12, fontWeight: '700', color: colors.inkSecondary },
+  agendaSelectControl: { minHeight: 44, justifyContent: 'center', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden' },
+  agendaPicker: { width: '100%', minHeight: 42, color: colors.ink, fontFamily: typography.fontFamily, fontSize: 13 } as any,
   statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.xs, marginBottom: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.line },
   statsMetrics: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statsNumber: { fontFamily: typography.fontFamily, fontSize: 14, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },

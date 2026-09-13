@@ -44,6 +44,10 @@ function apiUrl() {
   return activeRestaurant.apiUrl.replace(/\/$/, '');
 }
 
+function clientType() {
+  return Platform.OS === 'web' ? 'web' : 'native';
+}
+
 function isNgrokApi() {
   const url = apiUrl();
   return url.includes('.ngrok-free.dev') || url.includes('.ngrok.io');
@@ -67,7 +71,14 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 
 async function saveRefreshToken(token?: string | null) {
   if (Platform.OS === 'web' || !token) return;
-  await SecureStore.setItemAsync(refreshKey(), token);
+  try {
+    await SecureStore.setItemAsync(refreshKey(), token);
+  } catch {
+    // El acceso ya fue validado por el servidor. No debemos convertir una
+    // incidencia puntual del almacén cifrado del dispositivo en un falso
+    // error de conexión; la sesión seguirá activa hasta cerrar la app.
+    console.warn('No se pudo guardar el token de sesión de Alchify en el dispositivo.');
+  }
 }
 
 async function readRefreshToken() {
@@ -101,7 +112,10 @@ async function refreshSession(): Promise<boolean> {
           ? { 'ngrok-skip-browser-warning': '1' }
           : {}),
       },
-      body: JSON.stringify(token ? { refresh_token: token } : {}),
+      body: JSON.stringify({
+        ...(token ? { refresh_token: token } : {}),
+        client_type: clientType(),
+      }),
     });
     if (generation !== restaurantGeneration) return false;
     if (!response.ok) {
@@ -144,7 +158,7 @@ export const api = {
       user: AppUser;
     }>('/api/v1/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password, client_type: Platform.OS === 'web' ? 'web' : 'native' }),
+      body: JSON.stringify({ username, password, client_type: clientType() }),
     }, false);
     accessToken = data.access_token;
     await saveRefreshToken(data.refresh_token);
@@ -157,7 +171,13 @@ export const api = {
   async logout() {
     const token = await readRefreshToken();
     try {
-      await request('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify(token ? { refresh_token: token } : {}) }, false);
+      await request('/api/v1/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(token ? { refresh_token: token } : {}),
+          client_type: clientType(),
+        }),
+      }, false);
     } finally {
       accessToken = null;
       await clearRefreshToken();

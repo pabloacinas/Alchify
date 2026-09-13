@@ -5,6 +5,8 @@ vi.mock('expo-secure-store', () => ({
   setItemAsync: vi.fn(), getItemAsync: vi.fn(), deleteItemAsync: vi.fn(),
 }));
 
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { api, configureApiRestaurant, resetApiForTests } from '../src/lib/api';
 
 function json(body: unknown, status = 200) {
@@ -25,6 +27,23 @@ describe('API client', () => {
     expect(request?.credentials).toBe('include');
   });
 
+  it('keeps a successful native login active when encrypted token storage is unavailable', async () => {
+    const nativePlatform = Platform as { OS: string };
+    nativePlatform.OS = 'android';
+    vi.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keystore unavailable'));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({
+      access_token: 'access-1',
+      refresh_token: 'refresh-1',
+      user: { id: 1, username: 'alchiburger', active: true },
+    }));
+
+    await expect(api.login('alchiburger', 'password')).resolves.toMatchObject({ username: 'alchiburger' });
+    expect(fetchMock.mock.calls[0][1]?.body).toBe(JSON.stringify({
+      username: 'alchiburger', password: 'password', client_type: 'native',
+    }));
+    nativePlatform.OS = 'web';
+  });
+
   it('refreshes once after a 401 and repeats the request', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({ code: 'sesion_invalida', message: 'Caducada' }, 401))
@@ -33,6 +52,21 @@ describe('API client', () => {
     await expect(api.unreadCount()).resolves.toEqual({ no_leidas: 3 });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(new Headers(fetchMock.mock.calls[2][1]?.headers).get('Authorization')).toBe('Bearer access-2');
+  });
+
+  it('identifies native token refreshes to the backend', async () => {
+    const nativePlatform = Platform as { OS: string };
+    nativePlatform.OS = 'android';
+    vi.mocked(SecureStore.getItemAsync).mockResolvedValueOnce('refresh-1');
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ access_token: 'access-2', refresh_token: 'refresh-2' }))
+      .mockResolvedValueOnce(json({ id: 1, username: 'alchiburger', active: true }));
+
+    await api.restore();
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://alchify-alchi-burger-os6f3lu2qa-no.a.run.app/api/v1/auth/refresh');
+    expect(fetchMock.mock.calls[0][1]?.body).toBe(JSON.stringify({ refresh_token: 'refresh-1', client_type: 'native' }));
+    nativePlatform.OS = 'web';
   });
 
   it('sends requests to the backend selected for the restaurant', async () => {
