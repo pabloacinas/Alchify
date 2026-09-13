@@ -29,7 +29,7 @@ const stageLabels = [
 
 export default function CallDemo() {
   const [scenarioId, setScenarioId] = useState("crear");
-  const [voice, setVoice] = useState<(typeof voices)[number]>("Umbriel");
+  const [voice, setVoice] = useState<(typeof voices)[number]>("Leda");
   const [step, setStep] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
