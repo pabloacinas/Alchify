@@ -440,7 +440,6 @@ export default function AgendaScreen() {
         </View>
       )}
 
-      {!isCompact ? <View style={styles.bottomListSpacer} /> : null}
       {!isCompact ? (
         <Pressable
           onPress={() => router.push({ pathname: '/reserva', params: { mode: 'new', date } })}
@@ -502,7 +501,7 @@ function AgendaSelect({
   const [anchor, setAnchor] = useState<SelectAnchor | null>(null);
   const triggerRef = useRef<any>(null);
   const { width, height } = useWindowDimensions();
-  const useSheet = Platform.OS !== 'web' || width < 840;
+  const useSheet = Platform.OS !== 'web';
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
   const valueText = labelInside && value === options[0]?.value ? label : selectedOption?.label ?? label;
 
@@ -531,8 +530,10 @@ function AgendaSelect({
     });
   }, [useSheet]);
 
-  const menuHeight = Math.min(options.length * 44 + spacing.xs * 2, 264);
-  const menuWidth = Math.max(anchor?.width ?? 220, 220);
+  const menuHeight = Math.min(options.length * 44 + spacing.xs * 2, width < 840 ? 228 : 264);
+  const viewportMenuWidth = Math.max(0, width - spacing.md * 2);
+  const minimumMenuWidth = Math.min(width < 840 ? 180 : 220, viewportMenuWidth);
+  const menuWidth = Math.min(Math.max(anchor?.width ?? minimumMenuWidth, minimumMenuWidth), viewportMenuWidth);
   const desktopLeft = anchor
     ? Math.max(spacing.md, Math.min(anchor.x, width - menuWidth - spacing.md))
     : spacing.md;
@@ -543,7 +544,7 @@ function AgendaSelect({
 
   const optionList = (
     <ScrollView
-      style={styles.agendaSelectOptions}
+      style={[styles.agendaSelectOptions, { maxHeight: menuHeight }]}
       contentContainerStyle={styles.agendaSelectOptionsContent}
       showsVerticalScrollIndicator={false}
       nestedScrollEnabled
@@ -613,7 +614,7 @@ function AgendaSelect({
             <View
               style={[
                 styles.agendaSelectDesktopMenu,
-                { left: desktopLeft, top: desktopTop, width: menuWidth },
+                { left: desktopLeft, top: desktopTop, width: menuWidth, maxHeight: menuHeight },
               ]}
             >
               {optionList}
@@ -738,12 +739,12 @@ const styles = StyleSheet.create({
   agendaSelectOverlayDesktop: { backgroundColor: 'transparent' },
   agendaSelectOverlaySheet: { justifyContent: 'flex-end', padding: spacing.md, backgroundColor: 'rgba(23, 21, 19, 0.28)' },
   agendaSelectBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  agendaSelectDesktopMenu: { position: 'absolute', maxHeight: 264, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.sm, ...shadows.md },
+  agendaSelectDesktopMenu: { position: 'absolute', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.sm, ...shadows.md },
   agendaSelectSheet: { width: '100%', maxHeight: '72%', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.lg, ...shadows.md },
   agendaSelectSheetHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: spacing.lg, paddingRight: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.line },
   agendaSelectSheetTitle: { fontFamily: typography.fontFamily, fontSize: 16, fontWeight: '800', color: colors.ink },
   agendaSelectClose: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
-  agendaSelectOptions: { maxHeight: 262, flexGrow: 0 },
+  agendaSelectOptions: { flexGrow: 0 },
   agendaSelectOptionsContent: { paddingVertical: spacing.xs },
   agendaSelectOption: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle },
   agendaSelectOptionSelected: { backgroundColor: colors.primarySubtle },
@@ -762,7 +763,7 @@ const styles = StyleSheet.create({
   rowItemFinished: { backgroundColor: colors.neutralBg },
   rowItemPressed: { backgroundColor: colors.surfaceHighlight },
   rowTimeCol: { width: 64, alignItems: 'flex-start', justifyContent: 'center', gap: 6 },
-  rowTimeText: { fontFamily: typography.fontFamily, fontSize: 18, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+  rowTimeText: { fontFamily: typography.fontFamily, fontSize: 18, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'], },
   rowTimePill: { width: 28, height: 3.5, borderRadius: 2, backgroundColor: colors.line },
   rowTimePillActive: { backgroundColor: colors.primary },
   rowTimePillNeutral: { backgroundColor: colors.neutral },
@@ -782,12 +783,11 @@ const styles = StyleSheet.create({
   rowCodeText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '700', color: colors.primary },
   rowTextCancelled: { color: colors.muted },
   rowChevron: { paddingLeft: spacing.xs },
-  fab: { position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, right: spacing.lg, minHeight: 50, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, gap: spacing.xs + 2, zIndex: 90, ...shadows.fab },
-  fabInFlow: { position: 'relative', right: 'auto', width: '100%', justifyContent: 'center', marginBottom: spacing.md, minHeight: touchTarget } as any,
-  fabWide: { bottom: 28 },
+  fab: { minHeight: 50, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, gap: spacing.xs + 2, ...shadows.fab },
+  fabInFlow: { width: '100%', justifyContent: 'center', marginBottom: spacing.md, minHeight: touchTarget },
+  fabWide: { alignSelf: 'flex-end', justifyContent: 'center', marginTop: spacing.md, marginBottom: spacing.lg },
   fabPressed: { backgroundColor: colors.primaryActive, transform: [{ scale: 0.97 }] },
   fabDisabled: { backgroundColor: colors.mutedLight, opacity: 0.6, ...(Platform.OS === 'web' ? ({ cursor: 'not-allowed' } as any) : null) },
   newReservationBlockedText: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.inkSecondary, textAlign: 'center', marginBottom: spacing.md },
   fabText: { fontFamily: typography.fontFamily, color: colors.white, fontSize: 14, fontWeight: '700', letterSpacing: -0.2 },
-  bottomListSpacer: { height: 72 },
 });
