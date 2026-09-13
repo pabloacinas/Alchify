@@ -4,7 +4,7 @@
     "slug": "alchify-aplicacion",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/LogoCircularNaranja.png",
     "scheme": "alchify",
     "userInterfaceStyle": "light",
     "ios": {
@@ -13,12 +13,7 @@
       "supportsTablet": true
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#0C0C0E",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
+      "icon": "./assets/images/LogoCircularNaranja.png",
       "predictiveBackGestureEnabled": true,
       "package": "co.alchify.app"
     },

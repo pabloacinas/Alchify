@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { findRestaurantByUsername } from '../src/config/restaurants';
 
 describe('restaurant login routing', () => {
+  it('uses the current production Cloud Run service for every built-in restaurant', () => {
+    expect(findRestaurantByUsername('alchiburger')?.apiUrl)
+      .toBe('https://alchify-alchi-burger-os6f3lu2qa-no.a.run.app');
+    expect(findRestaurantByUsername('caprichos-oviedo')?.apiUrl)
+      .toBe('https://alchify-caprichos-oviedo-os6f3lu2qa-no.a.run.app');
+    expect(findRestaurantByUsername('caprichos-salinas')?.apiUrl)
+      .toBe('https://alchify-caprichos-salinas-os6f3lu2qa-no.a.run.app');
+  });
+
   it('resolves each shared restaurant account without exposing a selector', () => {
     expect(findRestaurantByUsername('caprichos-salinas')?.id).toBe('caprichos-salinas');
     expect(findRestaurantByUsername(' CAPRICHOS-OVIEDO ')?.id).toBe('caprichos-oviedo');

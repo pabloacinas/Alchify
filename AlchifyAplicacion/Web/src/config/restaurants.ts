@@ -8,7 +8,7 @@ export type RestaurantOption = {
 
 const localApiUrl = process.env.NODE_ENV === 'development'
   ? 'http://localhost:8080'
-  : 'https://api.alchify.co';
+  : 'https://alchify-alchi-burger-os6f3lu2qa-no.a.run.app';
 
 const builtInRestaurants: RestaurantOption[] = [
   {

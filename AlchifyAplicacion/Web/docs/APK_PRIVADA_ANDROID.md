@@ -61,6 +61,12 @@ nombre incluye la versión visible y el número interno, por ejemplo
 `Alchify-1.0.0-build-3.apk`. Al terminar también muestra la huella SHA-256, que
 permite comprobar que el archivo no se ha alterado al compartirlo.
 
+Las URLs `EXPO_PUBLIC_*` se incorporan al bundle durante la compilación. El
+perfil de producción usa por defecto las URLs directas actuales de Cloud Run
+definidas en `src/config/restaurants.ts`; si se configura un override en EAS,
+debe verificarse antes de compilar porque una APK ya generada no cambia su URL
+sin una nueva compilación.
+
 Después, el mismo comando sube el archivo a Vercel Blob y actualiza los datos
 de la página pública `/descargar` de AlchifyWeb. Para que esa nueva versión se
 vea en `alchify.co`, publica los cambios resultantes con `$build` o pide

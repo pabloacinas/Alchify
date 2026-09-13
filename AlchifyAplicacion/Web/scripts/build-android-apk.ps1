@@ -1,5 +1,17 @@
 $ErrorActionPreference = 'Stop'
 
+function Get-Sha256Hex([string]$Path) {
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        return ([System.BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-', '')
+    }
+    finally {
+        $stream.Dispose()
+        $algorithm.Dispose()
+    }
+}
+
 $appRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $env:EAS_NO_VCS = '1'
 $env:EAS_PROJECT_ROOT = $appRoot
@@ -36,11 +48,11 @@ try {
 
     Write-Host "Descargando la APK firmada..."
     Invoke-WebRequest -Uri $downloadUrl -OutFile $outputFile
-    $apkHash = Get-FileHash -LiteralPath $outputFile -Algorithm SHA256
+    $apkHash = Get-Sha256Hex -Path $outputFile
 
     Write-Host ""
     Write-Host "APK guardada en: $outputFile"
-    Write-Host "SHA-256: $($apkHash.Hash)"
+    Write-Host "SHA-256: $apkHash"
 
     $webRoot = (Resolve-Path -LiteralPath (Join-Path $appRoot '..\..\AlchifyWeb')).Path
     $syncScript = Join-Path $webRoot 'scripts\sync-android-apk.ps1'
