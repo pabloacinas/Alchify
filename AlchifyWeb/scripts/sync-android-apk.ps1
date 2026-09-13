@@ -112,6 +112,14 @@ try {
     }
     $downloadUrl = $canonicalBlobUrls[0]
 
+    $legacyBlobUrls = @($currentBlobUrls | Where-Object { $_ -ne $downloadUrl })
+    foreach ($legacyBlobUrl in $legacyBlobUrls) {
+        & npx.cmd vercel@latest blob del $legacyBlobUrl | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "No se pudo eliminar la APK antigua de Vercel Blob: $legacyBlobUrl"
+        }
+    }
+
     $manifest = [ordered]@{
         version = $Version
         buildNumber = [string]$BuildNumber
