@@ -26,28 +26,40 @@ VOICES = (
     "Vindemiatrix", "Zephyr",
 )
 
-GREETING = "¡Hola! Gracias por llamar a Alchi Burger. Soy el asistente virtual. ¿En qué puedo ayudarte?"
+GREETING = "¡Hola! Gracias por llamar a Alchi Burger. ¿En qué puedo ayudarte?"
 
 ALCHI_LINES = {
     "crear-reserva": {
         1: GREETING,
-        2: "¿Para qué hora y cuántas personas sería?",
-        3: "Perfecto, sí hay disponibilidad en el salón principal. ¿A nombre de quién ponemos la reserva y qué teléfono de contacto tiene?",
-        4: "Para confirmar, sería una reserva para cuatro personas el miércoles 5 de agosto a las 22:30, a nombre de Pedro con el teléfono 684 633 443. ¿Es correcto?",
-        5: "Estupendo, tu reserva queda confirmada y te acabamos de enviar un resguardo y el código de reserva a tu teléfono. ¡Muchas gracias por elegir Alchi Burger y hasta pronto!",
+        2: "Claro. ¿Para cuántas personas?",
+        3: "¿A qué hora os gustaría venir?",
+        4: "Perfecto. ¿Preferís comedor o terraza?",
+        5: "Sí, tengo disponibilidad en terraza a las diez y media. ¿A nombre de quién hago la reserva?",
+        6: "¿Me indicas un teléfono de contacto?",
+        7: "Perfecto. Serían cuatro personas este viernes a las diez y media de la noche, en terraza, a nombre de Pedro. ¿Lo confirmo?",
+        8: "Listo, la reserva está confirmada. Te hemos enviado un comprobante por whatsapp. ¡Muchas gracias por elegir Alchi Burger y hasta pronto!",
     },
     "modificar-reserva": {
-        2: "¡Hola, Javier! Sí, veo en el sistema una reserva para ustedes de 5 personas este viernes a las 21:00h. ¿Es correcto?",
-        3: "De acuerdo, he verificado la disponibilidad y he modificado la reserva para 8 personas a las 21:00h. Recibirás un nuevo comprobante en tu móvil. ¿Sería todo?",
+        1: GREETING,
+        2: "He encontrado una reserva para cinco personas a las nueve de la noche. ¿Qué quieres modificar?",
+        3: "Déjame comprobar... Hay disponibilidad para ocho personas a las nueve. ¿Quieres que cambie la reserva de cinco a ocho personas?",
+        4: "Hecho. La reserva queda modificada para ocho personas a las nueve de la noche.",
+        5: "A ti. ¡Hasta el viernes!",
     },
     "cancelar-reserva": {
-        2: "Perfecto, he encontrado una reserva para Pedro el miércoles a las 22:30h para 4 personas. ¿Confirmas que quieres proceder con la cancelación?",
-        3: "Tu reserva ha sido cancelada correctamente y la mesa queda libre en el sistema. ¡Gracias por avisar con antelación y hasta pronto!",
+        1: GREETING,
+        2: "He encontrado una reserva para cuatro personas a las diez y media de la noche, en terraza. ¿Es esa?",
+        3: "¿Confirmas que quieres cancelarla?",
+        4: "Listo, la reserva ha quedado cancelada.",
+        5: "Gracias a ti por avisarnos. ¡Hasta otra!",
     },
     "consultas-carta": {
-        2: "¡Buenas! Sí, hoy disponemos de mesas habilitadas y climatizadas en terraza. La cocina permanece operativa de forma ininterrumpida hasta las 23:30h. ¿Deseabas reservar o tienes alguna duda más?",
-        3: "¡Sí, por supuesto! Todas nuestras hamburguesas pueden servirse en pan artesano sin gluten libre de trazas y además disponemos de tres opciones plant-based exquisitas en nuestra carta. ¿Te interesaría reservar mesa o tienes alguna otra duda?",
-        4: "¡Un placer atenderte, Elena! Muchísimas gracias por contactar con Alchi Burger y feliz tarde.",
+        1: GREETING,
+        2: "Sí. Tenemos una terraza con barra propia y columpios para que jueguen los niños.",
+        3: "Sí, el comedor interior dispone de aire acondicionado.",
+        4: "La cocina está abierta hasta las 3 y media de la tarde.",
+        5: "Sí, tenemos aparcamento privado exclusivo para clientes.",
+        6: "A ti. ¡Hasta pronto!",
     },
 }
 
@@ -55,33 +67,41 @@ CLIENT_LINES = {
     "crear-reserva": (
         "Orus",
         (
-            "Hola, buenas. Mira quería reservar para cenar el miércoles.",
-            "¿Podría ser para las 10:30 de la noche para cuatro personas?",
-            "A nombre de Pedro y el teléfono es el 684 633 443.",
-            "Sí, es correcto.",
+            "Hola, buenas. Quería reservar para cenar este viernes.",
+            "Para cuatro.",
+            "Sobre las diez y media de la noche.",
+            "Terraza, si puede ser.",
+            "A nombre de Pedro.",
+            "Usa este mismo.",
+            "Sí, perfecto.",
         ),
     ),
     "modificar-reserva": (
         "Charon",
         (
-            "Hola, buenas. Tenía una reserva a nombre de Javier este viernes.",
-            "Sí, es correcto. Mira, te dije que íbamos cinco, pero al final vamos a ir ocho. ¿Podría ser?",
-            "Sí, eso es todo. ¡Muchísimas gracias!",
+            "Hola. Tengo una reserva para este viernes a nombre de Javier y quería cambiarla.",
+            "Al final vamos a ser ocho.",
+            "Sí, por favor.",
+            "Perfecto, muchas gracias.",
         ),
     ),
     "cancelar-reserva": (
         "Orus",
         (
-            "Hola, buenas tardes, mira, tenía una reserva para el miércoles a nombre de Pedro. Era porque la quería cancelar.",
-            "Sí, es esa, cancelada.",
+            "Hola, quería cancelar una reserva que tengo para este viernes a nombre de Pedro.",
+            "Sí, esa misma.",
+            "Sí.",
+            "Perfecto, gracias.",
         ),
     ),
     "consultas-carta": (
         "Aoede",
         (
-            "Hola, buenas. Quería saber si hoy tenéis abierta la terraza y hasta qué hora tenéis operativa la cocina por la noche.",
-            "¡Qué bien! Y una duda rápida sobre la carta: ¿disponéis de pan sin gluten para las hamburguesas y alguna opción vegetariana?",
-            "¡Ay, qué maravilla! Con eso es suficiente, era para organizarnos. Muchísimas gracias por todo, nos vemos esta noche.",
+            "Hola. Una pregunta, ¿tenéis terraza?",
+            "Vale. ¿Y el comedor tiene aire acondicionado?",
+            "Perfecto. Y otra cosa, ¿hasta qué hora abre la cocina?",
+            "Vale, gracias. ¿Y se puede aparcar por allí?",
+            "Perfecto, era eso. Muchas gracias.",
         ),
     ),
 }
@@ -190,28 +210,15 @@ async def main() -> None:
         http_options=types.HttpOptions(api_version="v1beta1"),
     )
     client_total = 0 if args.skip_clients else sum(len(lines) for _, lines in CLIENT_LINES.values())
-    total = len(selected_voices) * 15 + client_total
+    assistant_total = sum(len(lines) for lines in ALCHI_LINES.values())
+    total = len(selected_voices) * assistant_total + client_total
     completed = 0
 
     for voice in selected_voices:
         voice_id = voice.lower()
-        greeting = args.demo_dir / "crear-reserva" / f"{voice_id}_1.wav"
         print(f"Generando voz de Alchi: {voice}...")
-        await synthesize(
-            client, voice=voice, text=GREETING, output=greeting,
-            instruction=ALCHI_INSTRUCTION, model=args.model, overwrite=args.overwrite,
-        )
-        completed += 1
-        for scenario in ("modificar-reserva", "cancelar-reserva", "consultas-carta"):
-            destination = args.demo_dir / scenario / f"{voice_id}_1.wav"
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            if args.overwrite or not destination.exists():
-                destination.write_bytes(greeting.read_bytes())
-            completed += 1
         for scenario, lines in ALCHI_LINES.items():
             for number, text in lines.items():
-                if scenario == "crear-reserva" and number == 1:
-                    continue
                 output = args.demo_dir / scenario / f"{voice_id}_{number}.wav"
                 await synthesize(
                     client, voice=voice, text=text, output=output,
