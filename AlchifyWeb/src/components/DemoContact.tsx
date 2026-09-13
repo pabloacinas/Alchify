@@ -26,8 +26,9 @@ export default function DemoContact() {
               Pruébalo como lo haría un cliente real.
             </h3>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/65">
-              Llama o escribe por WhatsApp al entorno de demostración y comprueba
-              cómo Alchify atiende y gestiona una reserva en tiempo real.
+              Llama o escribe por WhatsApp y comprueba cómo Alchify atiende y
+              gestiona una reserva. No es una grabación ni una simulación: estás
+              hablando con el mismo sistema que puede utilizar un restaurante.
             </p>
           </div>
           <a

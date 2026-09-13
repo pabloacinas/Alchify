@@ -1,50 +1,58 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CalendarCheck,
+  MessageCircle,
+  PhoneCall,
+  Utensils,
+} from "lucide-react";
 
 export default function Hero() {
   return (
-    <section className="alchify-hero product-hero">
+    <section className="alchify-hero product-hero" id="inicio">
       <div className="hero-shell">
         <div className="hero-overline">
-          <span>Sistema de reservas para restaurantes</span>
-          <span>Reservas atendidas y gestionadas automáticamente.</span>
+          <span>Gestión automatizada de reservas</span>
+          <span>Llamadas · WhatsApp · Reservas · Mesas</span>
         </div>
 
         <div className="hero-main">
           <div className="hero-copy">
             <h1>
-              Tu restaurante
+              Olvídate de
               <br />
-              <em>nunca vuelve a perder</em>
+              <em>gestionar</em>
               <br />
-              una reserva al teléfono.
+              las reservas.
             </h1>
           </div>
 
           <div className="hero-intro">
             <p>
-              Alchify automatiza la gestión de reservas desde que entra una
-              llamada o un mensaje hasta que la mesa queda asignada y la
-              confirmación enviada. Los asistentes con IA se ocupan de la
-              operativa y tu equipo conserva el control desde la aplicación.
+              Alchify atiende las llamadas y WhatsApp de tu restaurante,
+              responde a tus clientes y gestiona reservas, cambios y
+              cancelaciones automáticamente. Tu equipo se centra en el
+              servicio. Alchify se encarga del resto.
             </p>
 
             <div className="hero-buttons">
-              <Link href="/#producto" className="button button-dark">
-                Ver cómo funciona <ArrowUpRight size={19} />
+              <Link href="/#demostracion" className="button button-dark">
+                Probar Alchify <ArrowUpRight size={19} />
               </Link>
               <Link href="/#contacto" className="hero-text-link">
-                Hablemos de tu restaurante <ArrowRight size={16} />
+                Hablar con nosotros <ArrowRight size={16} />
               </Link>
             </div>
+            <p className="hero-risk">30 días sin riesgo · Sin permanencia</p>
           </div>
         </div>
 
-        <div className="hero-bottom">
-          <span>Todo queda gestionado. Tu equipo interviene cuando quiere.</span>
-          <Link href="/#producto">
-            Conoce Alchify <ArrowUpRight size={16} />
-          </Link>
+        <div className="hero-bottom hero-capabilities" aria-label="Capacidades principales">
+          <span><PhoneCall size={15} /> Llamadas con IA</span>
+          <span><MessageCircle size={15} /> WhatsApp</span>
+          <span><CalendarCheck size={15} /> Reservas automáticas</span>
+          <span><Utensils size={15} /> Gestión de mesas</span>
         </div>
       </div>
     </section>

@@ -5,84 +5,51 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Building2,
   CalendarDays,
   ChevronDown,
   Menu,
   MessageCircle,
+  Network,
   PhoneCall,
+  PlugZap,
   Smartphone,
   X,
 } from "lucide-react";
 
 const groups = {
   Servicios: [
-    {
-      name: "Alchify App",
-      detail: "El centro de tu sala",
-      href: "/aplicacion#inicio",
-      icon: CalendarDays,
-    },
-    {
-      name: "Asistente de llamadas",
-      detail: "Una conversación. Una reserva.",
-      href: "/asistente-llamadas#inicio",
-      icon: PhoneCall,
-    },
-    {
-      name: "WhatsApp IA",
-      detail: "Reservas en la conversación",
-      href: "/whatsapp#inicio",
-      icon: MessageCircle,
-    },
+    { name: "Asistente de llamadas", detail: "Atiende y gestiona por voz", href: "/asistente-llamadas#inicio", icon: PhoneCall },
+    { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/whatsapp#inicio", icon: MessageCircle },
+    { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/aplicacion#inicio", icon: CalendarDays },
   ],
-  Planes: [
-    {
-      name: "Basic",
-      detail: "Tú decides cada solicitud",
-      href: "/#plan-basic",
-      icon: CalendarDays,
-    },
-    {
-      name: "Complete",
-      detail: "Automatiza la gestión de reservas",
-      href: "/#plan-complete",
-      icon: CalendarDays,
-    },
-    {
-      name: "Integrated",
-      detail: "Con tu software de reservas",
-      href: "/#plan-integrated",
-      icon: CalendarDays,
-    },
+  Soluciones: [
+    { name: "Un restaurante", detail: "Toda la gestión en un sistema", href: "/#plan-basic", icon: Building2 },
+    { name: "Grupos", detail: "Una operativa por ubicación", href: "/#plan-complete", icon: Network },
+    { name: "Integraciones", detail: "Con tu software actual", href: "/#plan-integrated", icon: PlugZap },
   ],
 };
-function Dropdown({
-  name,
-  close,
-}: {
-  name: keyof typeof groups;
-  close: () => void;
-}) {
+
+function Dropdown({ name, close }: { name: keyof typeof groups; close: () => void }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+
   return (
     <div
       className="nav-group"
-      onPointerEnter={(e) => {
-        if (e.pointerType === "mouse") setOpen(true);
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setOpen(true);
       }}
-      onPointerLeave={(e) => {
-        if (
-          e.pointerType === "mouse" &&
-          !e.currentTarget.contains(document.activeElement)
-        )
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse" && !event.currentTarget.contains(document.activeElement)) {
           setOpen(false);
+        }
       }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
           setOpen(false);
           trigger.current?.focus();
         }
@@ -92,11 +59,11 @@ function Dropdown({
         ref={trigger}
         className="nav-trigger"
         aria-expanded={open}
-        aria-controls={`nav-${name}`}
+        aria-controls={"nav-" + name}
         onClick={() => setOpen(!open)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
             setOpen(true);
           }
         }}
@@ -104,12 +71,8 @@ function Dropdown({
         {name}
         <ChevronDown size={14} className={open ? "rotate-180" : ""} />
       </button>
-      <div id={`nav-${name}`} className="nav-dropdown" hidden={!open}>
-        <p>
-          {name === "Servicios"
-            ? "Un sistema conectado"
-            : "A tu manera de trabajar"}
-        </p>
+      <div id={"nav-" + name} className="nav-dropdown" hidden={!open}>
+        <p>{name === "Servicios" ? "Un sistema conectado" : "Para cada operativa"}</p>
         {groups[name].map(({ name: label, detail, href, icon: Icon }) => (
           <Link
             href={href}
@@ -120,74 +83,51 @@ function Dropdown({
             }}
           >
             <Icon size={20} />
-            <span>
-              <strong>{label}</strong>
-              <small>{detail}</small>
-            </span>
+            <span><strong>{label}</strong><small>{detail}</small></span>
             <ArrowUpRight size={17} />
           </Link>
         ))}
-        {name === "Planes" && (
-          <Link
-            href="/#planes"
-            onClick={() => {
-              setOpen(false);
-              close();
-            }}
-          >
-            Comparar todos los planes <ArrowUpRight size={16} />
-          </Link>
-        )}
+        <Link
+          href={name === "Servicios" ? "/#servicios" : "/#soluciones"}
+          onClick={() => {
+            setOpen(false);
+            close();
+          }}
+        >
+          Ver todo <ArrowUpRight size={16} />
+        </Link>
       </div>
     </div>
   );
 }
+
 export default function Navbar() {
   const [mobile, setMobile] = useState(false);
+
   return (
     <header
       className="site-nav"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") setMobile(false);
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setMobile(false);
       }}
     >
       <div className="site-nav-inner">
-        <Link href="/" className="brand" aria-label="Alchify, inicio">
-          <Image
-            src="/LogoCircular.png"
-            width={34}
-            height={34}
-            alt=""
-            priority
-          />
-          <span>
-            Alchi<span className="brand-accent">fy</span>
-          </span>
+        <Link href="/#inicio" className="brand" aria-label="Alchify, inicio">
+          <Image src="/LogoCircular.png" width={34} height={34} alt="" priority />
+          <span>Alchi<span className="brand-accent">fy</span></span>
         </Link>
-        <nav
-          aria-label="Navegación principal"
-          className={mobile ? "main-nav is-open" : "main-nav"}
-        >
-          <Link href="/#producto" onClick={() => setMobile(false)}>
-            Producto
-          </Link>
+
+        <nav aria-label="Navegación principal" className={mobile ? "main-nav is-open" : "main-nav"}>
+          <Link href="/#como-funciona" onClick={() => setMobile(false)}>Producto</Link>
           <Dropdown name="Servicios" close={() => setMobile(false)} />
-          <Link href="/#demostracion" onClick={() => setMobile(false)}>
-            Demo
-          </Link>
-          <Dropdown name="Planes" close={() => setMobile(false)} />
-          <Link href="/#calculadora-roi" onClick={() => setMobile(false)}>
-            Calculadora
-          </Link>
+          <Link href="/#demostracion" onClick={() => setMobile(false)}>Demo</Link>
+          <Dropdown name="Soluciones" close={() => setMobile(false)} />
+          <Link href="/#calculadora-roi" onClick={() => setMobile(false)}>Calculadora</Link>
         </nav>
+
         <div className="nav-actions">
-          <Link
-            className="nav-download"
-            href="/descargar"
-            aria-label="Descargar Alchify para Android"
-          >
-            <Smartphone size={16} aria-hidden="true" />
-            <span>Android</span>
+          <Link className="nav-download" href="/descargar" aria-label="Descargar Alchify para Android">
+            <Smartphone size={16} aria-hidden="true" /><span>Android</span>
           </Link>
           <a className="nav-login" href="https://app.alchify.co/login">
             Acceder <ArrowUpRight size={14} />

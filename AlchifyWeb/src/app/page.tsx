@@ -1,13 +1,23 @@
 import React from "react";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
-import ProductOverview from "@/components/ProductOverview";
 import RoiCalculator from "@/components/RoiCalculator";
 import ServicesSection from "@/components/ServicesSection";
 import DemoHub from "@/components/DemoHub";
 import PlansSection from "@/components/PlansSection";
 import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
+import FaqAccordion from "@/components/FaqAccordion";
+import {
+  AutomationSection,
+  CurrentNumberSection,
+  GuaranteeSection,
+  OnboardingSection,
+  ProblemSection,
+  ProcessSection,
+  RealSituationsSection,
+  SecuritySection,
+} from "@/components/ConversionSections";
 
 export default function Home() {
   return (
@@ -26,11 +36,19 @@ export default function Home() {
       />
       <Navbar />
       <Hero />
-      <ProductOverview />
-      <ServicesSection />
       <DemoHub />
+      <ProblemSection />
       <RoiCalculator />
+      <ProcessSection />
+      <RealSituationsSection />
+      <ServicesSection />
+      <AutomationSection />
+      <CurrentNumberSection />
+      <OnboardingSection />
       <PlansSection />
+      <SecuritySection />
+      <GuaranteeSection />
+      <FaqAccordion />
       <ContactForm />
       <FinalCta />
     </main>

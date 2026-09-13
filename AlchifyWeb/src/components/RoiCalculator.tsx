@@ -1,133 +1,88 @@
 "use client";
+
 import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
-const money = (n: number) =>
+import { ArrowUpRight, CalendarX2 } from "lucide-react";
+
+const money = (value: number) =>
   new Intl.NumberFormat("es-ES", {
     style: "currency",
     currency: "EUR",
     maximumFractionDigits: 0,
-  }).format(n);
+  }).format(value);
+
 export default function RoiCalculator() {
-  const [calls, setCalls] = useState(500);
+  const [dailyCalls, setDailyCalls] = useState(20);
   const [missed, setMissed] = useState(20);
-  const [booking, setBooking] = useState(50);
-  const [ticket, setTicket] = useState(75);
-  const missedBookings = calls * (missed / 100) * (booking / 100);
+  const [people, setPeople] = useState(3);
+  const [ticket, setTicket] = useState(30);
+
+  const missedCalls = dailyCalls * 30 * (missed / 100);
+  const opportunity = missedCalls * people * ticket;
   const fields = [
-    {
-      label: "Llamadas al mes",
-      value: calls,
-      set: setCalls,
-      min: 100,
-      max: 3000,
-      step: 50,
-      suffix: "",
-    },
-    {
-      label: "Llamadas sin atender",
-      value: missed,
-      set: setMissed,
-      min: 0,
-      max: 60,
-      step: 1,
-      suffix: "%",
-    },
-    {
-      label: "Llamadas que buscan reservar",
-      value: booking,
-      set: setBooking,
-      min: 0,
-      max: 100,
-      step: 5,
-      suffix: "%",
-    },
-    {
-      label: "Cuenta media por reserva",
-      value: ticket,
-      set: setTicket,
-      min: 10,
-      max: 300,
-      step: 5,
-      suffix: " €",
-    },
+    { label: "Llamadas recibidas al día", value: dailyCalls, set: setDailyCalls, min: 1, max: 100, step: 1, suffix: "" },
+    { label: "Porcentaje que no consigues atender", value: missed, set: setMissed, min: 0, max: 60, step: 1, suffix: "%" },
+    { label: "Personas por reserva", value: people, set: setPeople, min: 1, max: 12, step: 1, suffix: "" },
+    { label: "Ticket medio por persona", value: ticket, set: setTicket, min: 10, max: 120, step: 5, suffix: " €" },
   ];
+
   return (
     <section id="calculadora-roi" className="roi-section">
       <div className="site-container">
-        <span className="alchify-rule-label">Ponle números a tu servicio</span>
+        <span className="alchify-rule-label">Calculadora de oportunidades</span>
         <div className="section-heading">
-          <h2>
-            ¿Qué pasa cuando
-            <br />
-            nadie lo coge?
-          </h2>
+          <h2>¿Cuánto pueden costarte las llamadas que no atiendes?</h2>
           <p>
-            Explora un escenario con tus propios datos. Esta calculadora es una
-            estimación, no una promesa de ingresos.
+            Basta con perder unas pocas reservas cada semana para que el impacto
+            empiece a notarse. Ajusta los datos a la realidad de tu restaurante.
           </p>
         </div>
+
         <div className="roi-layout">
           <div className="roi-inputs">
-            {fields.map((f) => (
-              <label key={f.label} className="roi-field">
+            {fields.map((field) => (
+              <label key={field.label} className="roi-field">
                 <span>
-                  {f.label}
-                  <strong>
-                    {f.value.toLocaleString("es-ES")}
-                    {f.suffix}
-                  </strong>
+                  {field.label}
+                  <strong>{field.value.toLocaleString("es-ES")}{field.suffix}</strong>
                 </span>
                 <input
                   type="range"
-                  aria-label={f.label}
-                  aria-valuetext={`${f.value}${f.suffix}`}
-                  min={f.min}
-                  max={f.max}
-                  step={f.step}
-                  value={f.value}
-                  onChange={(e) => f.set(Number(e.target.value))}
+                  aria-label={field.label}
+                  aria-valuetext={String(field.value) + field.suffix}
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  value={field.value}
+                  onChange={(event) => field.set(Number(event.target.value))}
                 />
                 <small>
-                  {f.min}
-                  {f.suffix}
-                  <span>
-                    {f.max.toLocaleString("es-ES")}
-                    {f.suffix}
-                  </span>
+                  <span>{field.min}{field.suffix}</span>
+                  <span>{field.max}{field.suffix}</span>
                 </small>
               </label>
             ))}
           </div>
-          <div className="roi-result">
-            <span className="eyebrow">Facturación potencial asociada</span>
+
+          <div className="roi-result" aria-live="polite">
+            <CalendarX2 size={28} aria-hidden="true" />
+            <span className="eyebrow">Ingresos potencialmente en juego</span>
             <div className="roi-amount">
-              {money(missedBookings * ticket)}
-              <small>/ mes</small>
+              {money(opportunity)}<small>/ mes</small>
             </div>
             <p>
-              Equivalente a unas{" "}
-              <strong>{Math.round(missedBookings)} posibles reservas</strong> en
-              las llamadas no atendidas, con los valores que has indicado.
+              Hasta <strong>{Math.round(missedCalls)} oportunidades de reserva</strong>{" "}
+              pueden quedar sin atender al mes con los valores que has indicado.
             </p>
-            <div className="roi-hours">
-              <strong>{Math.round((calls * 2) / 60)} h</strong>
-              <span>
-                de conversación telefónica al mes
-                <br />
-                si cada llamada dura 2 minutos
-              </span>
-            </div>
             <a href="#contacto" className="button button-orange">
-              Valorar mi caso <ArrowUpRight size={17} />
+              Quiero dejar de perder reservas <ArrowUpRight size={17} />
             </a>
           </div>
         </div>
+
         <p className="roi-disclaimer">
-          Cálculo: llamadas × porcentaje sin atender × intención de reserva ×
-          cuenta media. Supone una reserva por llamada con intención de
-          reservar. No descuenta clientes que contactan de nuevo ni tiene en
-          cuenta aforo, cancelaciones, costes o margen. El resultado no
-          representa pérdidas ni ahorro garantizados.
+          Estimación orientativa: llamadas diarias × 30 días × porcentaje no
+          atendido × personas × ticket medio. No todas las llamadas generan una
+          reserva y el resultado no representa ingresos garantizados.
         </p>
       </div>
     </section>

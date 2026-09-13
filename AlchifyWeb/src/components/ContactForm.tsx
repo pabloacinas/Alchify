@@ -63,7 +63,7 @@ export default function ContactForm() {
   };
 
   return (
-    <section id="contacto" className="py-24 sm:py-32 bg-[#faf8f5] text-[#1c1b18] border-b border-stone-200/80 relative">
+    <section id="contacto" className="conversion-contact py-24 sm:py-32 bg-[#faf8f5] text-[#1c1b18] border-b border-stone-200/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         <div className="max-w-5xl mx-auto bg-white rounded-3xl border border-stone-300 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
@@ -73,11 +73,11 @@ export default function ContactForm() {
             <div className="space-y-6">
               {/* Headline */}
               <h2 className="font-['Outfit'] text-3xl sm:text-4xl font-extrabold text-stone-900 leading-tight">
-                Solicita una propuesta para tu restaurante
+                Tu equipo tiene cosas más importantes que hacer que estar pendiente del teléfono.
               </h2>
 
               <p className="text-stone-700 text-sm sm:text-base leading-relaxed">
-                Cuéntanos cómo trabajáis ahora. Prepararemos una configuración adaptada a vuestro volumen, canales y sistema de reservas.
+                Deja que Alchify atienda a tus clientes y gestione las reservas mientras tu equipo se ocupa del restaurante.
               </p>
             </div>
 
@@ -85,10 +85,10 @@ export default function ContactForm() {
             <div className="bg-white p-5 rounded-2xl border border-stone-300 shadow-xs space-y-3">
               <div className="flex items-center gap-2.5 text-amber-900 font-extrabold text-sm sm:text-base">
                 <Clock className="w-5 h-5 text-amber-600 shrink-0" />
-                <span>Recibirás una respuesta personalizada en menos de 24 horas.</span>
+                <span>30 días sin riesgo · Sin permanencia</span>
               </div>
               <p className="text-stone-600 text-xs leading-relaxed">
-                Tratamos tus datos de manera confidencial y los utilizaremos exclusivamente para preparar la propuesta de Alchify.
+                Cuéntanos cómo trabajáis y prepararemos una configuración adaptada a tu restaurante.
               </p>
             </div>
           </div>
@@ -264,10 +264,10 @@ export default function ContactForm() {
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm font-semibold text-stone-800 outline-none transition-all appearance-none cursor-pointer"
                     >
                       <option>Quiero que me recomendéis una configuración</option>
-                      <option>Basic</option>
-                      <option>Complete</option>
-                      <option>Integrated</option>
-                      <option>Chatbot IA de WhatsApp</option>
+                      <option>Automatizar un restaurante</option>
+                      <option>Grupo de restauración</option>
+                      <option>Integración con software existente</option>
+                      <option>WhatsApp con IA</option>
                     </select>
                   </div>
                 </div>

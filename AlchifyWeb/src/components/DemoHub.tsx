@@ -20,16 +20,9 @@ const ChatDemo = dynamic(() => import("./ChatDemo"), {
 
 const tabs = [
   {
-    id: "app",
-    label: "Alchify App",
-    detail: "Explora agenda y mesas",
-    icon: CalendarDays,
-    href: "/aplicacion#inicio",
-  },
-  {
     id: "llamada",
     label: "Llamadas",
-    detail: "Sigue una gestión por voz",
+    detail: "Escucha situaciones reales",
     icon: PhoneCall,
     href: "/asistente-llamadas#inicio",
   },
@@ -39,6 +32,13 @@ const tabs = [
     detail: "Prueba una conversación",
     icon: MessageCircle,
     href: "/whatsapp#inicio",
+  },
+  {
+    id: "app",
+    label: "Alchify App",
+    detail: "Explora agenda y mesas",
+    icon: CalendarDays,
+    href: "/aplicacion#inicio",
   },
 ] as const;
 
@@ -52,14 +52,14 @@ export default function DemoHub() {
         <span className="alchify-rule-label">Demo</span>
         <div className="section-heading">
           <h2>
-            Mira cómo funciona
+            No te lo contamos.
             <br />
-            <em>antes de hablar con nosotros.</em>
+            <em>Pruébalo.</em>
           </h2>
           <p>
-            Recorre la aplicación, sigue una gestión atendida por voz o comprueba
-            cómo se tramita una reserva por WhatsApp. También puedes probar el
-            sistema en directo, como lo haría un cliente real.
+            Habla directamente con Alchify como lo haría cualquier cliente.
+            Pregunta si hay mesa, modifica una reserva, consulta la carta o
+            intenta cancelar: el sistema responderá y actuará en tiempo real.
           </p>
         </div>
 
@@ -113,16 +113,14 @@ export default function DemoHub() {
             hidden={active !== i}
             tabIndex={0}
           >
-            {i === 0 ? (
-              <AppDemo compact />
-            ) : active === i ? (
-              i === 1 ? <CallDemo /> : <ChatDemo />
+            {active === i ? (
+              tab.id === "llamada" ? <CallDemo /> : tab.id === "whatsapp" ? <ChatDemo /> : <AppDemo compact />
             ) : null}
           </div>
         ))}
 
         <div className="demo-section-footer">
-          <span>Datos ficticios · Demo interactiva · Sin registro</span>
+          <span>Sistema real · Sin registro · Los ejemplos usan datos ficticios</span>
           <Link href={tabs[active].href}>
             Ver más sobre {tabs[active].label} <ArrowUpRight size={16} />
           </Link>
