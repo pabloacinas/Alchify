@@ -1,8 +1,8 @@
 {
     "version":  "1.0.0",
-    "buildNumber":  "5",
-    "sizeBytes":  108705228,
-    "sha256":  "02CFF7811ACAF2BB5E3CD25CDE33E5D1C9887EC6EFB093836492A4EC209A7B4D",
-    "publishedAt":  "2026-09-13T16:36:16Z",
+    "buildNumber":  "6",
+    "sizeBytes":  108706776,
+    "sha256":  "5E71B66F1E5A63B79B192752F1B8FABF3040B579509BCD53BAA9BE0A2B219657",
+    "publishedAt":  "2026-09-13T17:55:37Z",
     "downloadUrl":  "https://xeukcd41esvwqzb7.public.blob.vercel-storage.com/android/Alchify.apk"
 }
