@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -338,6 +339,7 @@ export default function AgendaScreen() {
           value={activeTimeFilter || 'todas'}
           onValueChange={(value) => setTimeFilter(value === 'todas' ? null : value)}
           icon="clock-time-four-outline"
+          labelInside
           options={[
             { label: 'Sin rango específico', value: 'todas' },
             ...availableTimeSlots.map((slot) => ({ label: scheduleTimeRangeLabel(schedule, slot), value: slot })),
@@ -371,6 +373,7 @@ export default function AgendaScreen() {
             value={status}
             onValueChange={(value) => setStatus(value as StatusFilter)}
             icon="check-circle-outline"
+            style={styles.secondaryAgendaSelect}
             options={[
               { label: 'Confirmadas', value: 'confirmada' },
               { label: 'Canceladas', value: 'cancelada' },
@@ -383,6 +386,7 @@ export default function AgendaScreen() {
             value={location}
             onValueChange={setLocation}
             icon="map-marker-outline"
+            style={styles.secondaryAgendaSelect}
             options={[
               { label: 'Todas', value: 'todas' },
               ...locations.map((loc) => ({ label: loc.nombre, value: loc.id })),
@@ -481,6 +485,7 @@ function AgendaSelect({
   onValueChange,
   options,
   icon,
+  labelInside = false,
   style,
 }: {
   label: string;
@@ -488,18 +493,22 @@ function AgendaSelect({
   onValueChange: (value: string) => void;
   options: AgendaSelectOption[];
   icon: string;
+  labelInside?: boolean;
   style?: object;
 }) {
   const [open, setOpen] = useState(false);
+  const { width } = useWindowDimensions();
+  const isWide = width >= 760;
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
+  const valueText = labelInside && value === options[0]?.value ? label : selectedOption?.label ?? label;
 
   return (
-    <View style={[styles.agendaSelect, style, open && styles.agendaSelectOpen]}>
-      <Text style={styles.agendaSelectLabel}>{label}</Text>
+    <View style={[styles.agendaSelect, labelInside && styles.agendaSelectLabelInside, style]}>
+      {!labelInside ? <Text style={styles.agendaSelectLabel}>{label}</Text> : null}
       <Pressable
-        onPress={() => setOpen((current) => !current)}
+        onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selectedOption?.label ?? ''}`}
+        accessibilityLabel={`${label}: ${valueText}`}
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.agendaSelectControl, open && styles.agendaSelectControlOpen, pressed && styles.pressed]}
       >
@@ -507,31 +516,44 @@ function AgendaSelect({
           <View style={styles.agendaSelectIcon}>
             <MaterialCommunityIcons name={icon as any} size={16} color={colors.primary} />
           </View>
-          <Text numberOfLines={1} style={styles.agendaSelectValueText}>{selectedOption?.label ?? ''}</Text>
+          <Text numberOfLines={1} style={styles.agendaSelectValueText}>{valueText}</Text>
         </View>
-        <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary} />
+        <MaterialCommunityIcons name="chevron-down" size={20} color={colors.primary} />
       </Pressable>
       {open ? (
-        <View style={styles.agendaSelectMenu}>
-          {options.map((option) => {
-            const selected = option.value === value;
-            return (
-              <Pressable
-                key={option.value}
-                onPress={() => {
-                  onValueChange(option.value);
-                  setOpen(false);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={({ pressed }) => [styles.agendaSelectOption, selected && styles.agendaSelectOptionSelected, pressed && styles.agendaSelectOptionPressed]}
-              >
-                <Text numberOfLines={1} style={[styles.agendaSelectOptionText, selected && styles.agendaSelectOptionTextSelected]}>{option.label}</Text>
-                {selected ? <MaterialCommunityIcons name="check" size={18} color={colors.primary} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
+        <Modal transparent animationType="fade" visible onRequestClose={() => setOpen(false)}>
+          <View style={styles.agendaSelectOverlay}>
+            <Pressable style={styles.agendaSelectBackdrop} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Cerrar selector" />
+            <View style={[styles.agendaSelectSheet, isWide && styles.agendaSelectSheetWide]}>
+              <View style={styles.agendaSelectSheetHeader}>
+                <Text style={styles.agendaSelectSheetTitle}>{label}</Text>
+                <Pressable onPress={() => setOpen(false)} style={styles.agendaSelectClose} accessibilityRole="button" accessibilityLabel="Cerrar selector">
+                  <MaterialCommunityIcons name="close" size={20} color={colors.inkSecondary} />
+                </Pressable>
+              </View>
+              <ScrollView style={styles.agendaSelectOptions} contentContainerStyle={styles.agendaSelectOptionsContent} showsVerticalScrollIndicator={false}>
+                {options.map((option) => {
+                  const selected = option.value === value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => {
+                        onValueChange(option.value);
+                        setOpen(false);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={({ pressed }) => [styles.agendaSelectOption, selected && styles.agendaSelectOptionSelected, pressed && styles.agendaSelectOptionPressed]}
+                    >
+                      <Text numberOfLines={1} style={[styles.agendaSelectOptionText, selected && styles.agendaSelectOptionTextSelected]}>{option.label}</Text>
+                      {selected ? <MaterialCommunityIcons name="check" size={18} color={colors.primary} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
       ) : null}
     </View>
   );
@@ -634,16 +656,25 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: spacing.sm },
   searchInput: { flex: 1, fontFamily: typography.fontFamily, fontSize: 14, color: colors.ink, minHeight: 40, outlineStyle: 'none' } as any,
   searchClearBtn: { padding: spacing.xs },
-  agendaSelectRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, zIndex: 60 },
-  agendaSelect: { flex: 1, minWidth: 0, gap: 5, position: 'relative', zIndex: 1 },
-  agendaSelectOpen: { zIndex: 70 },
+  agendaSelectRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'flex-start', gap: spacing.sm },
+  agendaSelect: { flexGrow: 1, flexBasis: 0, minWidth: 0, gap: 5 },
+  agendaSelectLabelInside: { width: '100%' },
+  secondaryAgendaSelect: { flexGrow: 1, flexBasis: 0, maxWidth: 230 },
   agendaSelectLabel: { fontFamily: typography.fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.inkSecondary },
   agendaSelectControl: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, paddingLeft: spacing.xs, paddingRight: spacing.sm },
   agendaSelectControlOpen: { borderColor: colors.primary, backgroundColor: colors.primarySubtle },
   agendaSelectValue: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  agendaSelectIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  agendaSelectIcon: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
   agendaSelectValueText: { flex: 1, fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '700', color: colors.ink },
-  agendaSelectMenu: { position: 'absolute', top: 67, left: 0, right: 0, zIndex: 80, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.sm, ...shadows.md },
+  agendaSelectOverlay: { flex: 1, justifyContent: 'flex-end', padding: spacing.md, backgroundColor: 'rgba(23, 21, 19, 0.28)' },
+  agendaSelectBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  agendaSelectSheet: { width: '100%', maxHeight: '72%', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.lg, ...shadows.md },
+  agendaSelectSheetWide: { width: 420, alignSelf: 'center', marginBottom: 'auto', marginTop: 96 },
+  agendaSelectSheetHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: spacing.lg, paddingRight: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.line },
+  agendaSelectSheetTitle: { fontFamily: typography.fontFamily, fontSize: 16, fontWeight: '800', color: colors.ink },
+  agendaSelectClose: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  agendaSelectOptions: { flexGrow: 0 },
+  agendaSelectOptionsContent: { paddingVertical: spacing.xs },
   agendaSelectOption: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle },
   agendaSelectOptionSelected: { backgroundColor: colors.primarySubtle },
   agendaSelectOptionPressed: { backgroundColor: colors.surfaceHighlight },
