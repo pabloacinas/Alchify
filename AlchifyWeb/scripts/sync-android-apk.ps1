@@ -18,6 +18,27 @@ function Get-Sha256Hex([string]$Path) {
     }
 }
 
+function Get-AndroidBlobUrls {
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $listOutput = & npx.cmd vercel@latest blob list --prefix 'android/' --limit 100 2>&1
+        $listExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    if ($listExitCode -ne 0) {
+        throw "No se pudo listar las APK publicadas en Vercel Blob.`n$($listOutput | Out-String)"
+    }
+
+    return @(
+        [regex]::Matches(($listOutput | Out-String), 'https://[^\s]+\.apk') |
+            ForEach-Object { $_.Value } |
+            Sort-Object -Unique
+    )
+}
+
 $webRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $webRoot '..')).Path
 $mobileBuilds = Join-Path $repositoryRoot 'AlchifyAplicacion\Web\builds'
@@ -47,6 +68,7 @@ if ([string]::IsNullOrWhiteSpace($Version) -or [string]::IsNullOrWhiteSpace($Bui
 }
 
 $temporaryEnv = Join-Path $env:TEMP "alchify-vercel-production-$PID.env"
+$previousBlobToken = $null
 Push-Location -LiteralPath $webRoot
 try {
     & npx.cmd vercel@latest env pull $temporaryEnv --environment production --yes | Out-Null
@@ -61,6 +83,8 @@ try {
         throw 'AlchifyWeb no tiene configurado BLOB_READ_WRITE_TOKEN en producción.'
     }
     $blobToken = ($tokenLine -split '=', 2)[1].Trim('"')
+    $previousBlobToken = [Environment]::GetEnvironmentVariable('BLOB_READ_WRITE_TOKEN', 'Process')
+    [Environment]::SetEnvironmentVariable('BLOB_READ_WRITE_TOKEN', $blobToken, 'Process')
 
     $previousErrorActionPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -68,7 +92,7 @@ try {
         $uploadOutput = & npx.cmd vercel@latest blob put $resolvedApk `
             --access public `
             --pathname 'android/Alchify.apk' `
-            --add-random-suffix true `
+            --allow-overwrite true `
             --cache-control-max-age 60 `
             --content-type 'application/vnd.android.package-archive' `
             --rw-token $blobToken 2>&1
@@ -81,11 +105,12 @@ try {
         throw "La subida de la APK a Vercel Blob falló.`n$($uploadOutput | Out-String)"
     }
 
-    $uploadText = $uploadOutput | Out-String
-    $urlMatch = [regex]::Match($uploadText, 'https://[^\s]+\.apk')
-    if (-not $urlMatch.Success) {
-        throw 'Vercel Blob no devolvió la URL de la APK publicada.'
+    $currentBlobUrls = Get-AndroidBlobUrls
+    $canonicalBlobUrls = @($currentBlobUrls | Where-Object { $_ -match '/android/Alchify\.apk$' })
+    if ($canonicalBlobUrls.Count -ne 1) {
+        throw "No se pudo identificar la APK canónica en Vercel Blob. Se esperaba 1 URL y se encontraron $($canonicalBlobUrls.Count)."
     }
+    $downloadUrl = $canonicalBlobUrls[0]
 
     $manifest = [ordered]@{
         version = $Version
@@ -93,18 +118,24 @@ try {
         sizeBytes = $apk.Length
         sha256 = Get-Sha256Hex -Path $resolvedApk
         publishedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-        downloadUrl = $urlMatch.Value
+        downloadUrl = $downloadUrl
     }
     $manifestPath = Join-Path $webRoot 'src\data\android-release.json'
     $manifestJson = $manifest | ConvertTo-Json
     $utf8WithoutBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($manifestPath, $manifestJson, $utf8WithoutBom)
 
-    Write-Host "APK publicada: $($urlMatch.Value)"
+    Write-Host "APK publicada: $downloadUrl"
     Write-Host "Manifiesto actualizado: $manifestPath"
 }
 finally {
     Pop-Location
+    if ($null -eq $previousBlobToken) {
+        [Environment]::SetEnvironmentVariable('BLOB_READ_WRITE_TOKEN', $null, 'Process')
+    }
+    else {
+        [Environment]::SetEnvironmentVariable('BLOB_READ_WRITE_TOKEN', $previousBlobToken, 'Process')
+    }
     if (Test-Path -LiteralPath $temporaryEnv) {
         [System.IO.File]::Delete($temporaryEnv)
     }

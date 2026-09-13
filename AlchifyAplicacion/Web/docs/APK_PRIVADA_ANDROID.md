@@ -72,6 +72,10 @@ de la página pública `/descargar` de AlchifyWeb. Para que esa nueva versión s
 vea en `alchify.co`, publica los cambios resultantes con `$build` o pide
 directamente `$build apk`, que realiza el ciclo completo.
 
+El Blob usa una única ruta canónica (`android/Alchify.apk`): cada compilación
+la sobrescribe con la APK nueva. Por ello no se acumulan copias antiguas en el
+almacenamiento y el enlace de descarga permanece estable.
+
 La sincronización requiere haber iniciado sesión en la cuenta de Vercel que
 gestiona `alchify-web`. Si hiciera falta renovar la sesión:
 

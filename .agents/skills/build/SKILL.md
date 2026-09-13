@@ -37,8 +37,10 @@ Para `/build apk` o `$build apk`:
 4. Continúa con **Publicar Git** y verifica el deployment `alchify-web` en Vercel.
 
 No añadas la APK a Git: el binario vive en Vercel Blob y Git solo conserva sus
-metadatos. Detente si EAS, la subida a Blob o cualquiera de las comprobaciones
-falla; no publiques un manifiesto que apunte a una versión no verificada.
+metadatos. La ruta canónica de Blob se sobrescribe en cada publicación, por lo
+que solo se conserva la APK activa. Detente si EAS, la subida a Blob o
+cualquiera de las comprobaciones falla; no publiques un manifiesto que apunte a
+una versión no verificada.
 
 ## Publicar Git
 
