@@ -1,0 +1,141 @@
+- generic [ref=f1e10]:
+  - generic [ref=f1e12]:
+    - generic [ref=f1e13]: Alchify
+    - generic [ref=f1e18]: Alchi Burger
+  - generic [ref=f1e21]:
+    - generic [ref=f1e23]:
+      - generic [ref=f1e24]: Agenda
+      - generic [ref=f1e26]: Hoy · Domingo, 13 de septiembre
+    - generic [ref=f1e27]:
+      - generic [ref=f1e28]:
+        - textbox "Elegir fecha del calendario" [ref=f1e31] [cursor=pointer]: 2026-09-13
+        - generic "Días del calendario" [ref=f1e34]:
+          - generic [ref=f1e35]:
+            - button "MAR 1" [ref=f1e36] [cursor=pointer]:
+              - generic [ref=f1e37]: MAR
+              - generic [ref=f1e38]: "1"
+            - button "MIÉ 2" [ref=f1e40] [cursor=pointer]:
+              - generic [ref=f1e41]: MIÉ
+              - generic [ref=f1e42]: "2"
+            - button "JUE 3" [ref=f1e44] [cursor=pointer]:
+              - generic [ref=f1e45]: JUE
+              - generic [ref=f1e46]: "3"
+            - button "VIE 4" [ref=f1e48] [cursor=pointer]:
+              - generic [ref=f1e49]: VIE
+              - generic [ref=f1e50]: "4"
+            - button "SÁB 5" [ref=f1e52] [cursor=pointer]:
+              - generic [ref=f1e53]: SÁB
+              - generic [ref=f1e54]: "5"
+            - button "DOM 6" [ref=f1e56] [cursor=pointer]:
+              - generic [ref=f1e57]: DOM
+              - generic [ref=f1e58]: "6"
+            - button "LUN 7" [ref=f1e60] [cursor=pointer]:
+              - generic [ref=f1e61]: LUN
+              - generic [ref=f1e62]: "7"
+            - button "MAR 8" [ref=f1e64] [cursor=pointer]:
+              - generic [ref=f1e65]: MAR
+              - generic [ref=f1e66]: "8"
+            - button "MIÉ 9" [ref=f1e68] [cursor=pointer]:
+              - generic [ref=f1e69]: MIÉ
+              - generic [ref=f1e70]: "9"
+            - button "JUE 10" [ref=f1e72] [cursor=pointer]:
+              - generic [ref=f1e73]: JUE
+              - generic [ref=f1e74]: "10"
+            - button "VIE 11" [ref=f1e76] [cursor=pointer]:
+              - generic [ref=f1e77]: VIE
+              - generic [ref=f1e78]: "11"
+            - button "SÁB 12" [ref=f1e80] [cursor=pointer]:
+              - generic [ref=f1e81]: SÁB
+              - generic [ref=f1e82]: "12"
+            - button "DOM 13" [ref=f1e84] [cursor=pointer]:
+              - generic [ref=f1e85]: DOM
+              - generic [ref=f1e86]: "13"
+            - button "LUN 14" [ref=f1e88] [cursor=pointer]:
+              - generic [ref=f1e89]: LUN
+              - generic [ref=f1e90]: "14"
+            - button "MAR 15" [ref=f1e92] [cursor=pointer]:
+              - generic [ref=f1e93]: MAR
+              - generic [ref=f1e94]: "15"
+            - button "MIÉ 16" [ref=f1e96] [cursor=pointer]:
+              - generic [ref=f1e97]: MIÉ
+              - generic [ref=f1e98]: "16"
+            - button "JUE 17" [ref=f1e100] [cursor=pointer]:
+              - generic [ref=f1e101]: JUE
+              - generic [ref=f1e102]: "17"
+            - button "VIE 18" [ref=f1e104] [cursor=pointer]:
+              - generic [ref=f1e105]: VIE
+              - generic [ref=f1e106]: "18"
+            - button "SÁB 19" [ref=f1e108] [cursor=pointer]:
+              - generic [ref=f1e109]: SÁB
+              - generic [ref=f1e110]: "19"
+            - button "DOM 20" [ref=f1e112] [cursor=pointer]:
+              - generic [ref=f1e113]: DOM
+              - generic [ref=f1e114]: "20"
+            - button "LUN 21" [ref=f1e116] [cursor=pointer]:
+              - generic [ref=f1e117]: LUN
+              - generic [ref=f1e118]: "21"
+            - button "MAR 22" [ref=f1e120] [cursor=pointer]:
+              - generic [ref=f1e121]: MAR
+              - generic [ref=f1e122]: "22"
+            - button "MIÉ 23" [ref=f1e124] [cursor=pointer]:
+              - generic [ref=f1e125]: MIÉ
+              - generic [ref=f1e126]: "23"
+            - button "JUE 24" [ref=f1e128] [cursor=pointer]:
+              - generic [ref=f1e129]: JUE
+              - generic [ref=f1e130]: "24"
+            - button "VIE 25" [ref=f1e132] [cursor=pointer]:
+              - generic [ref=f1e133]: VIE
+              - generic [ref=f1e134]: "25"
+            - button "SÁB 26" [ref=f1e136] [cursor=pointer]:
+              - generic [ref=f1e137]: SÁB
+              - generic [ref=f1e138]: "26"
+            - button "DOM 27" [ref=f1e140] [cursor=pointer]:
+              - generic [ref=f1e141]: DOM
+              - generic [ref=f1e142]: "27"
+            - button "LUN 28" [ref=f1e144] [cursor=pointer]:
+              - generic [ref=f1e145]: LUN
+              - generic [ref=f1e146]: "28"
+            - button "MAR 29" [ref=f1e148] [cursor=pointer]:
+              - generic [ref=f1e149]: MAR
+              - generic [ref=f1e150]: "29"
+            - button "MIÉ 30" [ref=f1e152] [cursor=pointer]:
+              - generic [ref=f1e153]: MIÉ
+              - generic [ref=f1e154]: "30"
+      - generic [ref=f1e156]:
+        - generic [ref=f1e157]:
+          - tab "Todo el día" [ref=f1e158] [cursor=pointer]
+          - tab "Comida" [ref=f1e160] [cursor=pointer]
+          - tab "Cena" [ref=f1e162] [cursor=pointer]
+        - generic [ref=f1e164]:
+          - generic [ref=f1e165]: Rango horario
+          - 'button "Rango horario: Sin rango específico" [ref=f1e166] [cursor=pointer]':
+            - generic [ref=f1e167]: Sin rango específico
+    - generic [ref=f1e170]:
+      - textbox "Buscar reservas" [ref=f1e172]:
+        - /placeholder: Buscar por cliente o teléfono...
+      - generic [ref=f1e173]:
+        - generic [ref=f1e174]:
+          - generic [ref=f1e175]: Estado
+          - 'button "Estado: Confirmadas" [ref=f1e176] [cursor=pointer]':
+            - generic [ref=f1e177]: Confirmadas
+        - generic [ref=f1e180]:
+          - generic [ref=f1e181]: Zona
+          - 'button "Zona: Todas" [ref=f1e182] [cursor=pointer]':
+            - generic [ref=f1e183]: Todas
+    - generic [ref=f1e187]:
+      - generic [ref=f1e188]: "0"
+      - generic [ref=f1e189]: comensales
+      - generic [ref=f1e190]: ·
+      - generic [ref=f1e191]: "0"
+      - generic [ref=f1e192]: reservas confirmadas
+    - button "Crear nueva reserva" [ref=f1e193] [cursor=pointer]:
+      - generic [ref=f1e194]: Nueva reserva
+    - progressbar [ref=f1e195]:
+      - progressbar [ref=f1e197]
+      - generic [ref=f1e202]: Preparando la sala
+      - generic [ref=f1e203]: Cargando las reservas y disponibilidad del día...
+  - tablist [ref=f1e204]:
+    - tab "Agenda" [ref=f1e205] [cursor=pointer]
+    - tab "Mesas" [ref=f1e208] [cursor=pointer]
+    - tab "Avisos" [ref=f1e211] [cursor=pointer]
+    - tab "Cuenta" [ref=f1e214] [cursor=pointer]

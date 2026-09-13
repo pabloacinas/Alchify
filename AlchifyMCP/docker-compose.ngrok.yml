@@ -1,10 +1,11 @@
 services:
   ngrok:
     image: ngrok/ngrok:latest
-    command: ["http", "http://alchify-mcp:${PORT:-8080}"]
+    command: ["http", "--url=${PUBLIC_BASE_URL:?PUBLIC_BASE_URL debe definirse en .env}", "http://alchify-mcp:${PORT:-8080}"]
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?NGROK_AUTHTOKEN debe definirse en .env}
     depends_on:
       - alchify-mcp
     ports:
       - "4040:4040"
+    restart: unless-stopped

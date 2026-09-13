@@ -1,6 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { Picker } from '@expo/ui/community/picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -306,8 +305,8 @@ export default function AgendaScreen() {
         </View>
         </View>
 
-        <View style={[styles.serviceFiltersRow, isCompact && styles.serviceFiltersRowCompact]}>
-        <View style={[styles.shiftsContainer, isCompact && styles.shiftsContainerCompact]}>
+        <View style={styles.serviceFiltersRow}>
+        <View style={styles.shiftsContainer}>
           {([
             { id: 'todos', label: 'Todo el día', icon: 'clock-outline' },
             { id: 'comida', label: 'Comida', icon: 'weather-sunny' },
@@ -338,13 +337,12 @@ export default function AgendaScreen() {
           label="Rango horario"
           value={activeTimeFilter || 'todas'}
           onValueChange={(value) => setTimeFilter(value === 'todas' ? null : value)}
-          style={isCompact ? styles.timeFilterSelectCompact : undefined}
-        >
-          <Picker.Item label="Sin rango específico" value="todas" />
-          {availableTimeSlots.map((slot) => (
-            <Picker.Item key={slot} label={scheduleTimeRangeLabel(schedule, slot)} value={slot} />
-          ))}
-        </AgendaSelect>
+          icon="clock-time-four-outline"
+          options={[
+            { label: 'Sin rango específico', value: 'todas' },
+            ...availableTimeSlots.map((slot) => ({ label: scheduleTimeRangeLabel(schedule, slot), value: slot })),
+          ]}
+        />
         </View>
       </View>
 
@@ -368,16 +366,28 @@ export default function AgendaScreen() {
         </View>
 
         <View style={styles.agendaSelectRow}>
-          <AgendaSelect label="Estado" value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
-            <Picker.Item label="Confirmadas" value="confirmada" />
-            <Picker.Item label="Canceladas" value="cancelada" />
-            <Picker.Item label="Finalizadas" value="finalizada" />
-            <Picker.Item label="Todas" value="todas" />
-          </AgendaSelect>
-          <AgendaSelect label="Zona" value={location} onValueChange={setLocation}>
-            <Picker.Item label="Todas" value="todas" />
-            {locations.map((loc) => <Picker.Item key={loc.id} label={loc.nombre} value={loc.id} />)}
-          </AgendaSelect>
+          <AgendaSelect
+            label="Estado"
+            value={status}
+            onValueChange={(value) => setStatus(value as StatusFilter)}
+            icon="check-circle-outline"
+            options={[
+              { label: 'Confirmadas', value: 'confirmada' },
+              { label: 'Canceladas', value: 'cancelada' },
+              { label: 'Finalizadas', value: 'finalizada' },
+              { label: 'Todas', value: 'todas' },
+            ]}
+          />
+          <AgendaSelect
+            label="Zona"
+            value={location}
+            onValueChange={setLocation}
+            icon="map-marker-outline"
+            options={[
+              { label: 'Todas', value: 'todas' },
+              ...locations.map((loc) => ({ label: loc.nombre, value: loc.id })),
+            ]}
+          />
         </View>
       </View>
 
@@ -463,27 +473,66 @@ function DayTab({ dayItem, selected, compact = false, onPress }: {
   );
 }
 
+type AgendaSelectOption = { label: string; value: string };
+
 function AgendaSelect({
   label,
   value,
   onValueChange,
-  children,
+  options,
+  icon,
   style,
 }: {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
-  children: React.ReactNode;
+  options: AgendaSelectOption[];
+  icon: string;
   style?: object;
 }) {
+  const [open, setOpen] = useState(false);
+  const selectedOption = options.find((option) => option.value === value) ?? options[0];
+
   return (
-    <View style={[styles.agendaSelect, style]}>
+    <View style={[styles.agendaSelect, style, open && styles.agendaSelectOpen]}>
       <Text style={styles.agendaSelectLabel}>{label}</Text>
-      <View style={styles.agendaSelectControl}>
-        <Picker selectedValue={value} onValueChange={(nextValue) => onValueChange(String(nextValue))} style={styles.agendaPicker}>
-          {children}
-        </Picker>
-      </View>
+      <Pressable
+        onPress={() => setOpen((current) => !current)}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${selectedOption?.label ?? ''}`}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [styles.agendaSelectControl, open && styles.agendaSelectControlOpen, pressed && styles.pressed]}
+      >
+        <View style={styles.agendaSelectValue}>
+          <View style={styles.agendaSelectIcon}>
+            <MaterialCommunityIcons name={icon as any} size={16} color={colors.primary} />
+          </View>
+          <Text numberOfLines={1} style={styles.agendaSelectValueText}>{selectedOption?.label ?? ''}</Text>
+        </View>
+        <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary} />
+      </Pressable>
+      {open ? (
+        <View style={styles.agendaSelectMenu}>
+          {options.map((option) => {
+            const selected = option.value === value;
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => {
+                  onValueChange(option.value);
+                  setOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [styles.agendaSelectOption, selected && styles.agendaSelectOptionSelected, pressed && styles.agendaSelectOptionPressed]}
+              >
+                <Text numberOfLines={1} style={[styles.agendaSelectOptionText, selected && styles.agendaSelectOptionTextSelected]}>{option.label}</Text>
+                {selected ? <MaterialCommunityIcons name="check" size={18} color={colors.primary} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -574,26 +623,32 @@ const styles = StyleSheet.create({
   calendarBtn: { width: 58, height: 58, borderRadius: radius.sm, backgroundColor: colors.primarySubtle, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primaryBorder },
   calendarOverlayPressable: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   hiddenNativeDateInput: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 10, borderWidth: 0, padding: 0, margin: 0 },
-  serviceFiltersRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.lineSubtle, position: 'relative', zIndex: 40 },
-  serviceFiltersRowCompact: { flexDirection: 'column', gap: spacing.xs },
-  shiftsContainer: { flex: 1, flexDirection: 'row', backgroundColor: colors.surfaceSubtle, borderRadius: radius.md, padding: 3, minHeight: 42 },
-  shiftsContainerCompact: { width: '100%' },
+  serviceFiltersRow: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.lineSubtle, position: 'relative', zIndex: 40 },
+  shiftsContainer: { width: '100%', flexDirection: 'row', backgroundColor: colors.surfaceSubtle, borderRadius: radius.md, padding: 3, minHeight: 42 },
   shiftTab: { flex: 1, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, paddingHorizontal: spacing.sm },
   shiftTabActive: { backgroundColor: colors.primary, ...shadows.sm },
   shiftTabText: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary },
   shiftTabTextActive: { color: colors.white, fontWeight: '700' },
-  timeFilterSelect: { width: 218, flexGrow: 0 },
-  timeFilterSelectCompact: { width: '100%' },
   secondaryFiltersPanel: { padding: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.surface, marginBottom: spacing.sm },
   searchContainer: { minHeight: 40, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.lineSubtle, borderRadius: radius.md, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
   searchIcon: { marginRight: spacing.sm },
   searchInput: { flex: 1, fontFamily: typography.fontFamily, fontSize: 14, color: colors.ink, minHeight: 40, outlineStyle: 'none' } as any,
   searchClearBtn: { padding: spacing.xs },
-  agendaSelectRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  agendaSelect: { flex: 1, minWidth: 0, gap: spacing.xs },
-  agendaSelectLabel: { fontFamily: typography.fontFamily, fontSize: 12, fontWeight: '700', color: colors.inkSecondary },
-  agendaSelectControl: { minHeight: 44, justifyContent: 'center', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden' },
-  agendaPicker: { width: '100%', minHeight: 42, color: colors.ink, fontFamily: typography.fontFamily, fontSize: 13 } as any,
+  agendaSelectRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, zIndex: 60 },
+  agendaSelect: { flex: 1, minWidth: 0, gap: 5, position: 'relative', zIndex: 1 },
+  agendaSelectOpen: { zIndex: 70 },
+  agendaSelectLabel: { fontFamily: typography.fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.inkSecondary },
+  agendaSelectControl: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, paddingLeft: spacing.xs, paddingRight: spacing.sm },
+  agendaSelectControlOpen: { borderColor: colors.primary, backgroundColor: colors.primarySubtle },
+  agendaSelectValue: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  agendaSelectIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  agendaSelectValueText: { flex: 1, fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '700', color: colors.ink },
+  agendaSelectMenu: { position: 'absolute', top: 67, left: 0, right: 0, zIndex: 80, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: radius.sm, ...shadows.md },
+  agendaSelectOption: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, paddingHorizontal: spacing.sm, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle },
+  agendaSelectOptionSelected: { backgroundColor: colors.primarySubtle },
+  agendaSelectOptionPressed: { backgroundColor: colors.surfaceHighlight },
+  agendaSelectOptionText: { flex: 1, minWidth: 0, fontFamily: typography.fontFamily, fontSize: 13, color: colors.inkSecondary },
+  agendaSelectOptionTextSelected: { fontWeight: '700', color: colors.ink },
   statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.xs, marginBottom: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.line },
   statsMetrics: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statsNumber: { fontFamily: typography.fontFamily, fontSize: 14, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },

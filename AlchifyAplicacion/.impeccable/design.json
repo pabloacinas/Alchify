@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-18T16:01:45.206Z",
+  "generatedAt": "2026-09-13T18:09:18.660Z",
   "title": "Design System: Alchify Aplicacion",
   "extensions": {
     "colorMeta": {
@@ -69,6 +69,13 @@
       "description": "Campo tactil sobre papel para datos de cliente y servicio.",
       "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Nombre</span><input class=\"ds-field-input\" value=\"Marta Ruiz\" /></label>",
       "css": ".ds-field { display: grid; gap: 8px; color: #201D1A; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; } .ds-field-label { font-size: 14px; font-weight: 700; } .ds-field-input { min-height: 48px; padding: 0 12px; border: 1px solid #D5C9B8; border-radius: 10px; background: #FFFDF8; color: #201D1A; font: inherit; font-size: 16px; } .ds-field-input:hover { border-color: #D5C9B8; } .ds-field-input:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; } .ds-field-input[aria-invalid='true'] { border-color: #A23E35; } .ds-field-input:disabled { opacity: .55; }"
+    },
+    {
+      "name": "Agenda Select",
+      "kind": "custom",
+      "description": "Selector de filtro compacto de la agenda, con icono de contexto y una opcion activa explicita.",
+      "html": "<div class=\"ds-select\"><span class=\"ds-select-label\">Estado</span><button class=\"ds-select-trigger\" aria-expanded=\"false\"><span class=\"ds-select-value\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1 15-4-4 1.4-1.4L11 14.2l4.6-4.6L17 11Z\"/></svg>Confirmadas</span><span aria-hidden=\"true\">⌄</span></button></div>",
+      "css": ".ds-select { display: grid; gap: 5px; color: #201D1A; font-family: Aptos, 'Segoe UI', ui-sans-serif, system-ui, sans-serif; } .ds-select-label { color: #70685F; font-size: 13px; font-weight: 700; } .ds-select-trigger { min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 8px; border: 1px solid #D5C9B8; border-radius: 6px; background: #F6F0E4; color: #201D1A; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; } .ds-select-value { min-width: 0; display: inline-flex; align-items: center; gap: 8px; } .ds-select-value svg { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: #FFFDF8; fill: #A85229; } .ds-select-trigger:hover { border-color: #A85229; } .ds-select-trigger:active, .ds-select-trigger[aria-expanded='true'] { border-color: #A85229; background: #F6F0E4; } .ds-select-trigger:focus-visible { outline: 3px solid #B85F32; outline-offset: 2px; }"
     },
     {
       "name": "Filter Chip",
