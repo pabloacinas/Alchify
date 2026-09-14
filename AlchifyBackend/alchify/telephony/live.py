@@ -207,9 +207,10 @@ class ControladorTelefoniaLive:
         )
 
         instruccion_saludo = (
-            "El cliente acaba de llamar. Debes realizar tú el saludo inicial inmediatamente "
-            f"diciendo exactamente: '{self.restaurant.initial_greeting}'. No añadas información. "
-            "Después continúa la conversación con naturalidad y no vuelvas a saludar."
+            "El cliente acaba de llamar. Realiza tú el saludo inicial de forma espontánea, "
+            "natural y cercana, adaptándolo al restaurante y al momento del día. Empieza a "
+            "hablar de inmediato. Después continúa la conversación con naturalidad y no "
+            "vuelvas a saludar."
             if self._saludo_dinamico else
             "La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma breve, natural y con una sola pregunta cada vez."
         )
@@ -920,9 +921,10 @@ Flujo seguro de reservas:
                             self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
                             await session.send_realtime_input(
                                 text=(
-                                    "El cliente acaba de llamar. Salúdalo inmediatamente diciendo "
-                                    f"exactamente esta frase: '{self.restaurant.initial_greeting}'. "
-                                    "No añadas información adicional."
+                                    "El cliente acaba de llamar. Inicia ahora la conversación con "
+                                    "un saludo breve, espontáneo y natural, adecuado al restaurante "
+                                    "y al momento del día. Improvisa el saludo: no leas ni reproduzcas "
+                                    "una frase prefijada."
                                 )
                             )
 

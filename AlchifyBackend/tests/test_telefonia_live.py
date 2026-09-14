@@ -187,6 +187,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
     async def test_flujo_dinamico_no_carga_wav_y_pide_saludo_a_la_misma_sesion(self):
         controlador = self.crear_controlador_parcial()
         controlador._saludo_dinamico = True
+        controlador.restaurant.initial_greeting = "TEXTO PREFIJADO QUE NO DEBE LEERSE"
         controlador._enviar_audio_twilio = AsyncMock()
         controlador.live = MagicMock()
         controlador.live.enviar_audio = AsyncMock()
@@ -200,7 +201,9 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             await controlador.ejecutar()
 
         saludo.assert_not_called()
-        self.assertIn("exactamente esta frase", sesion.send_realtime_input.await_args.kwargs["text"])
+        instruccion = sesion.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("Improvisa el saludo", instruccion)
+        self.assertNotIn(controlador.restaurant.initial_greeting, instruccion)
 
     def test_clasifica_cierre_live_recuperable_con_detalle(self):
         error = RuntimeError("1011 None. Input data processing failed.")
