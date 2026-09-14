@@ -193,6 +193,11 @@ class Config:
     # la llamada bloqueada indefinidamente; Gemini decide qué responder con lo
     # que haya entendido hasta ese momento.
     LIVE_MAX_UTTERANCE_SECONDS = _integer("LIVE_MAX_UTTERANCE_SECONDS", 25)
+    # El flujo histórico sigue siendo el valor seguro por defecto. Activarlo
+    # prepara Gemini Live mientras Twilio aún está haciendo ringing.
+    SALUDO_GRABACION = _boolean("SALUDO_GRABACION", False)
+    LIVE_PREWARM_TIMEOUT_SECONDS = float(_setting("LIVE_PREWARM_TIMEOUT_SECONDS", "1.25"))
+    LIVE_PREWARM_TTL_SECONDS = _integer("LIVE_PREWARM_TTL_SECONDS", 30)
     AUDIO_OUTPUT_DEVICE = _setting("AUDIO_OUTPUT_DEVICE")
 
     # Twilio SMS / WhatsApp.

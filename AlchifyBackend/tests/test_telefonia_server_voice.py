@@ -19,6 +19,12 @@ def test_voice_incluye_redirect_a_post_stream():
     assert "/voice/post-stream" in response.text
 
 
+def test_twiml_transmite_call_sid_al_media_stream():
+    client = TestClient(app)
+    response = client.post("/voice", data={"From": "+34600111222", "CallSid": "CA123"})
+    assert 'name="callSid" value="CA123"' in response.text
+
+
 def test_post_stream_transfiere_si_el_estado_lo_indica(monkeypatch):
     monkeypatch.setattr(Config, "TRANSFER_ENABLED", True)
     client = TestClient(app)

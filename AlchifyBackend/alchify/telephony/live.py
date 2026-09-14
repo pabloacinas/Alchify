@@ -80,6 +80,8 @@ class ControladorTelefoniaLive:
         historial: ConversationAuditService | None = None,
         llamada_id: int | None = None,
         call_sid: str | None = None,
+        saludo_dinamico: bool | None = None,
+        esperar_stream: bool = False,
     ):
         self.ws = ws
         self.stream_sid = stream_sid
@@ -95,6 +97,14 @@ class ControladorTelefoniaLive:
         self.historial = historial
         self.llamada_id = llamada_id
         self.call_sid = call_sid
+        self._saludo_dinamico = Config.SALUDO_GRABACION if saludo_dinamico is None else saludo_dinamico
+        self._stream_adjuntado = asyncio.Event()
+        if not esperar_stream:
+            self._stream_adjuntado.set()
+        self.prewarm_ready_event = asyncio.Event()
+        self._primer_audio_gemini_event = asyncio.Event()
+        self._prewarm_iniciado_en = time.monotonic()
+        self._stream_adjuntado_en = None
         self._turno_iniciado_en = None
         self._latencias_turno_s = []
         self._latencia_saludo_inicial_s = None
@@ -196,9 +206,16 @@ class ControladorTelefoniaLive:
             if Config.ALCHIFY_MODE == "basic" else ""
         )
 
+        instruccion_saludo = (
+            "El cliente acaba de llamar. Debes realizar tú el saludo inicial inmediatamente "
+            f"diciendo exactamente: '{self.restaurant.initial_greeting}'. No añadas información. "
+            "Después continúa la conversación con naturalidad y no vuelvas a saludar."
+            if self._saludo_dinamico else
+            "La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma breve, natural y con una sola pregunta cada vez."
+        )
         instrucciones_agente = f"""{system_instruction}
 
-La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma breve, natural y con una sola pregunta cada vez.
+{instruccion_saludo}
 
 Contexto telefónico:
 - {_bloque_telefono}
@@ -239,6 +256,16 @@ Flujo seguro de reservas:
             orchestrator=self.orchestrator,
             require_tool_before_audio=False,
         )
+
+    def adjuntar_stream(self, ws, stream_sid, telefono=None):
+        """Entrega a Twilio la misma sesión Live preparada durante el ringing."""
+        self.ws = ws
+        self.stream_sid = stream_sid
+        if telefono:
+            self.telefono = telefono
+        self._mark_nombre = f"assistant-fin-{stream_sid}"
+        self._stream_adjuntado_en = time.monotonic()
+        self._stream_adjuntado.set()
 
     def recibir_mulaw(self, datos_mulaw):
         if not self.activo or not datos_mulaw:
@@ -468,6 +495,7 @@ Flujo seguro de reservas:
             yield item
 
     async def _enviar_json(self, datos):
+        await self._stream_adjuntado.wait()
         async with self._send_lock:
             await self.ws.send_text(json.dumps(datos))
 
@@ -561,6 +589,12 @@ Flujo seguro de reservas:
         # En cuanto empieza la respuesta, cerrar la entrada y descartar tanto
         # frames nuevos como cualquier resto pendiente del turno anterior.
         self._bloquear_escucha_usuario("PLAYING")
+        if not self._primer_audio_gemini_event.is_set():
+            self._primer_audio_gemini_event.set()
+            self.log(
+                "[LATENCIA] Prewarm Gemini -> primer chunk: "
+                f"{time.monotonic() - self._prewarm_iniciado_en:.2f}s"
+            )
         if self._esperando_despedida:
             self._esperando_despedida = False
 
@@ -767,6 +801,7 @@ Flujo seguro de reservas:
             await self._colgar()
 
     async def _enviar_audio_twilio(self):
+        await self._stream_adjuntado.wait()
         while self.activo:
             try:
                 item = await asyncio.wait_for(self._salida.get(), timeout=0.1)
@@ -807,6 +842,11 @@ Flujo seguro de reservas:
                     self._primer_frame_enviado = True
                     latencia = time.monotonic() - self._inicio_llamada
                     self.log(f"[LATENCIA] L0 (primer audio a Twilio): {latencia:.2f}s")
+                    if self._stream_adjuntado_en is not None:
+                        self.log(
+                            "[LATENCIA] /media -> primer audio a Twilio: "
+                            f"{time.monotonic() - self._stream_adjuntado_en:.2f}s"
+                        )
             except asyncio.TimeoutError:
                 continue
             except Exception as e:
@@ -815,10 +855,15 @@ Flujo seguro de reservas:
 
     async def ejecutar(self):
         self.log("[LIVE] Iniciando sesión.")
+        self.log(
+            "[LIVE] SALUDO_GRABACION=true. Preparando saludo con Gemini Live."
+            if self._saludo_dinamico else
+            "[LIVE] SALUDO_GRABACION=false. Usando saludo WAV pregrabado."
+        )
 
         task_twilio = asyncio.create_task(self._enviar_audio_twilio())
         try:
-            frames_saludo = cargar_saludo_mulaw(Config.LIVE_VOICE_NAME)
+            frames_saludo = [] if self._saludo_dinamico else cargar_saludo_mulaw(Config.LIVE_VOICE_NAME)
             if frames_saludo:
                 duracion_ms = len(frames_saludo) * 20
                 self.log(f"[LIVE] Emitiendo saludo inicial pregrabado a Twilio ({duracion_ms}ms)...")
@@ -840,6 +885,12 @@ Flujo seguro de reservas:
                 try:
                     async with self.live.conectar(session_handle=session_handle) as session:
                         self._live_session = session
+                        if not self.prewarm_ready_event.is_set():
+                            self.prewarm_ready_event.set()
+                            self.log(
+                                "[LATENCIA] /voice -> Gemini conectado: "
+                                f"{time.monotonic() - self._prewarm_iniciado_en:.2f}s"
+                            )
                         if reconexiones:
                             self._bloquear_escucha_usuario("PROCESSING")
                             self.log(
@@ -868,7 +919,11 @@ Flujo seguro de reservas:
                         else:
                             self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
                             await session.send_realtime_input(
-                                text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{self.restaurant.initial_greeting}'"
+                                text=(
+                                    "El cliente acaba de llamar. Salúdalo inmediatamente diciendo "
+                                    f"exactamente esta frase: '{self.restaurant.initial_greeting}'. "
+                                    "No añadas información adicional."
+                                )
                             )
 
                         tarea_envio = asyncio.create_task(
@@ -956,7 +1011,9 @@ Flujo seguro de reservas:
             self.detener()
 
 
-async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=print):
+async def gestionar_media_live(
+    ws, cliente_texto, carta_md, horario_md, logger=print, live_call_manager=None,
+):
     logger("[LIVE] Conexión WebSocket de Twilio aceptada.")
     stream_sid = None
     telefono = None
@@ -996,21 +1053,31 @@ async def gestionar_media_live(ws, cliente_texto, carta_md, horario_md, logger=p
                     )
                 except Exception as error:
                     logger(f"[HISTORIAL] No se pudo iniciar el historial: {error}")
-                
-                controlador = ControladorTelefoniaLive(
-                    ws,
-                    stream_sid,
-                    telefono,
-                    cliente_texto,
-                    carta_md,
-                    horario_md,
-                    logger=logger,
-                    historial=historial,
-                    llamada_id=llamada_id,
-                    call_sid=call_sid,
-                )
-                
-                tarea_ejecucion = asyncio.create_task(controlador.ejecutar())
+
+                pending = await live_call_manager.take(call_sid) if live_call_manager else None
+                if pending and pending.controller.activo:
+                    controlador = pending.controller
+                    controlador.log = logger
+                    controlador.historial = historial
+                    controlador.llamada_id = llamada_id
+                    controlador.call_sid = call_sid
+                    controlador.adjuntar_stream(ws, stream_sid, telefono)
+                    tarea_ejecucion = pending.task
+                    logger(
+                        "[LATENCIA] /media asociada a prewarm: "
+                        f"{time.monotonic() - pending.created_at:.2f}s"
+                    )
+                else:
+                    # Si Gemini falló antes de que Twilio abriera el stream,
+                    # conservamos una llamada útil con el WAV histórico.
+                    if pending:
+                        logger("[LIVE] Prewarm fallido; activando fallback de saludo WAV.")
+                    controlador = ControladorTelefoniaLive(
+                        ws, stream_sid, telefono, cliente_texto, carta_md, horario_md,
+                        logger=logger, historial=historial, llamada_id=llamada_id,
+                        call_sid=call_sid, saludo_dinamico=False if pending else None,
+                    )
+                    tarea_ejecucion = asyncio.create_task(controlador.ejecutar())
                 break
             else:
                 logger(f"[LIVE] Evento inesperado esperando inicio: {evento}")

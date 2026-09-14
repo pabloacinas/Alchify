@@ -73,11 +73,19 @@ async def lifespan(app: FastAPI):
         CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
         if not hasattr(app.state, "whatsapp_chatbot_service"):
             app.state.whatsapp_chatbot_service = WhatsAppChatbotService() if Config.WHATSAPP_CHATBOT_ENABLED else None
+        from alchify.telephony.live_prewarmer import LiveCallManager
+        app.state.live_call_manager = LiveCallManager(
+            ttl_seconds=Config.LIVE_PREWARM_TTL_SECONDS,
+            logger=_log,
+        )
         STARTUP_ERROR = None
     except Exception as error:
         STARTUP_ERROR = f"{type(error).__name__}: {error}"
         _log(f"Arranque no preparado: {STARTUP_ERROR}")
     yield
+    manager = getattr(app.state, "live_call_manager", None)
+    if manager is not None:
+        await manager.close()
     from alchify.database.engine import dispose_engine
     dispose_engine()
     _log("Lifespan: engine disposed.")
@@ -198,7 +206,7 @@ async def twilio_message_status(request: Request):
 
 
 
-def _twiml_stream(host, telefono):
+def _twiml_stream(host, telefono, call_sid=None):
     """Devuelve el TwiML que abre el stream de audio y, al desconectarse, pide a
     /voice/post-stream la siguiente acción (colgar o transferir a un camarero).
 
@@ -213,6 +221,7 @@ def _twiml_stream(host, telefono):
         "<Response>"
         f"<Connect><Stream url=\"{wss_url}\">"
         f"<Parameter name=\"telefono\" value=\"{escape(str(telefono))}\" />"
+        f"<Parameter name=\"callSid\" value=\"{escape(str(call_sid or ''))}\" />"
         "</Stream></Connect>"
         f"<Redirect method=\"POST\">{redirect_url}</Redirect>"
         "</Response>"
@@ -226,16 +235,35 @@ async def voice(request: Request):
     if request.method == "POST":
         form = await _formulario_twilio_validado(request)
         telefono = form.get("From") or form.get("Caller")
+        call_sid = form.get("CallSid")
     else:
         await _formulario_twilio_validado(request)
         telefono = request.query_params.get("From") or request.query_params.get("Caller")
+        call_sid = request.query_params.get("CallSid")
         
     if not telefono:
         telefono = "desconocido"
     
     host = _host_publico(request)
+    if Config.SALUDO_GRABACION and call_sid:
+        from .live import ControladorTelefoniaLive
+        manager = getattr(request.app.state, "live_call_manager", None)
+        if manager is not None:
+            started = asyncio.get_running_loop().time()
+            _log("[LIVE] SALUDO_GRABACION=true. Preparando saludo con Gemini Live.")
+            pending = await manager.prepare(
+                str(call_sid),
+                lambda: ControladorTelefoniaLive(
+                    None, f"pending-{call_sid}", telefono, obtener_cliente(), CARTA_MD, HORARIO_MD,
+                    logger=_log, call_sid=str(call_sid), saludo_dinamico=True, esperar_stream=True,
+                ),
+            )
+            await manager.wait_briefly(pending, Config.LIVE_PREWARM_TIMEOUT_SECONDS)
+            _log(f"[LATENCIA] /voice -> TwiML: {asyncio.get_running_loop().time() - started:.2f}s")
+    elif Config.SALUDO_GRABACION:
+        _log("[LIVE] SALUDO_GRABACION=true sin CallSid; se iniciará Gemini al abrir /media.")
     _log(f"Llamada entrante de {_telefono_enmascarado(telefono)}; preparando Media Stream.")
-    return PlainTextResponse(_twiml_stream(host, telefono), media_type="application/xml")
+    return PlainTextResponse(_twiml_stream(host, telefono, call_sid), media_type="application/xml")
 
 
 @app.api_route("/voice/post-stream", methods=["POST"])
@@ -319,6 +347,7 @@ async def media(ws: WebSocket):
             CARTA_MD,
             HORARIO_MD,
             logger=_log,
+            live_call_manager=getattr(app.state, "live_call_manager", None),
         )
     except WebSocketDisconnect:
         _log("WebSocket Live desconectado.")

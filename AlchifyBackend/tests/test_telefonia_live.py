@@ -112,6 +112,13 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador.historial = None
         controlador.llamada_id = None
         controlador.call_sid = "CA123"
+        controlador._saludo_dinamico = False
+        controlador._stream_adjuntado = asyncio.Event()
+        controlador._stream_adjuntado.set()
+        controlador.prewarm_ready_event = asyncio.Event()
+        controlador._primer_audio_gemini_event = asyncio.Event()
+        controlador._prewarm_iniciado_en = 0
+        controlador._stream_adjuntado_en = None
         controlador._accion_final = None
         controlador._transferida_a = None
         controlador._log_conversacion = []
