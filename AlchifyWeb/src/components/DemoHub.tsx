@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -45,6 +45,25 @@ const tabs = [
 export default function DemoHub() {
   const [active, setActive] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+
+  useEffect(() => {
+    const selectDemo = (requestedDemo: string | null) => {
+      const index = tabs.findIndex((tab) => tab.id === requestedDemo);
+      if (index >= 0) setActive(index);
+    };
+    const handleDemoChange = (event: Event) => {
+      selectDemo((event as CustomEvent<string | null>).detail);
+    };
+    const timer = window.setTimeout(() => {
+      selectDemo(new URLSearchParams(window.location.search).get("demo"));
+    }, 0);
+
+    window.addEventListener("alchify-demo", handleDemoChange);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("alchify-demo", handleDemoChange);
+    };
+  }, []);
 
   return (
     <section className="demo-section" id="demostracion">
