@@ -253,6 +253,13 @@ export const api = {
   updatePushConfiguration(enabled: boolean, sound = true) {
     return request('/api/v1/notificaciones/configuracion', { method: 'PUT', body: JSON.stringify({ enabled, sound }) });
   },
+  pushSubscriptionStatus(platform: 'web' | 'expo', endpoint: string) {
+    const params = new URLSearchParams({ platform, endpoint });
+    return request<{ id: number | null; platform: 'web' | 'expo'; registered: boolean; enabled: boolean }>('/api/v1/notificaciones/suscripciones/estado?' + params.toString());
+  },
+  unsubscribePush(id: number) {
+    return request<void>('/api/v1/notificaciones/suscripciones/' + id, { method: 'DELETE' });
+  },
   subscribeWeb(subscription: { endpoint: string; keys?: { p256dh?: string; auth?: string } }) {
     return request('/api/v1/notificaciones/suscripciones', {
       method: 'POST',

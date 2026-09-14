@@ -7,7 +7,7 @@ import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { formatPhone, timeAgo } from '@/lib/dates';
-import { enablePush } from '@/lib/push';
+import { disablePush as disablePushDevice, enablePush, getPushDeviceState } from '@/lib/push';
 import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 import type { NotificationItem } from '@/types/api';
 
@@ -23,12 +23,12 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [notifications, configuration] = await Promise.all([
+      const [notifications, pushState] = await Promise.all([
         api.notifications(),
-        api.pushConfiguration(),
+        getPushDeviceState(),
       ]);
       setItems(notifications.items);
-      setPushEnabled(configuration.enabled);
+      setPushEnabled(pushState.enabled);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'No se pudieron cargar los avisos.');
     } finally {
@@ -76,9 +76,8 @@ export default function NotificationsScreen() {
     setEnabling(true);
     setPushMessage('');
     try {
-      await api.updatePushConfiguration(false);
+      setPushMessage(await disablePushDevice());
       setPushEnabled(false);
-      setPushMessage('Notificaciones pausadas en este dispositivo.');
     } catch (reason) {
       setPushMessage(reason instanceof Error ? reason.message : 'No se pudieron pausar las notificaciones.');
     } finally {

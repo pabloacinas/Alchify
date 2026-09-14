@@ -64,6 +64,13 @@ class PushSubscriptionResult(NotificationModel):
     active: bool
 
 
+class PushSubscriptionStatus(NotificationModel):
+    id: int | None = None
+    platform: Literal["web", "expo"]
+    registered: bool
+    enabled: bool
+
+
 class DispatchResult(NotificationModel):
     claimed: int
     sent: int

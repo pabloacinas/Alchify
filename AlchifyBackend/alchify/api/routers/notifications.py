@@ -12,6 +12,7 @@ from alchify.api.schemas.notifications import (
     PushConfigurationUpdate,
     PushSubscriptionCreate,
     PushSubscriptionResult,
+    PushSubscriptionStatus,
 )
 from alchify.config import Config
 from alchify.notifications.service import NotificationService
@@ -64,6 +65,17 @@ def update_configuration(
         _user_id(context), enabled=payload.enabled, sound=payload.sound
     )
     return {**result, "vapid_public_key": Config.VAPID_PUBLIC_KEY}
+
+
+@router.get("/suscripciones/estado", response_model=PushSubscriptionStatus, responses=ERROR_RESPONSES)
+def subscription_status(
+    platform: str = Query(pattern="^(web|expo)$"),
+    endpoint: str = Query(min_length=1, max_length=4096),
+    context: UserContext = Depends(get_user_context),
+) -> dict:
+    return NotificationService().subscription_status(
+        _user_id(context), platform=platform, endpoint=endpoint
+    )
 
 
 @router.post("/suscripciones", response_model=PushSubscriptionResult, status_code=201, responses=ERROR_RESPONSES)

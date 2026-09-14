@@ -9,7 +9,7 @@ import { useAuth } from '@/auth/auth-context';
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, Field, PrimaryButton, SectionCard } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { enablePush } from '@/lib/push';
+import { disablePush, enablePush, getPushDeviceState } from '@/lib/push';
 import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 
 export default function AccountScreen() {
@@ -29,8 +29,8 @@ export default function AccountScreen() {
 
   useEffect(() => {
     if (user?.service_mode !== 'basic') return;
-    api.pushConfiguration()
-      .then((configuration) => setPushEnabled(configuration.enabled))
+    getPushDeviceState()
+      .then((state) => setPushEnabled(state.enabled))
       .catch(() => setPushMessage('No se pudo consultar el estado de las notificaciones.'));
   }, [user?.service_mode]);
 
@@ -39,9 +39,8 @@ export default function AccountScreen() {
     setPushMessage('');
     try {
       if (pushEnabled) {
-        await api.updatePushConfiguration(false);
+        setPushMessage(await disablePush());
         setPushEnabled(false);
-        setPushMessage('Notificaciones pausadas en este dispositivo.');
       } else {
         setPushMessage(await enablePush());
         setPushEnabled(true);

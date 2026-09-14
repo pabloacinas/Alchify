@@ -193,6 +193,25 @@ class NotificationService:
             session.flush()
             return {"id": subscription.id, "platform": subscription.platform, "active": True}
 
+    def subscription_status(self, user_id: int, *, platform: str, endpoint: str) -> dict:
+        with get_db_session() as session:
+            subscription = session.execute(
+                select(PushSubscription).where(
+                    PushSubscription.user_id == user_id,
+                    PushSubscription.platform == platform,
+                    PushSubscription.endpoint == endpoint,
+                )
+            ).scalar_one_or_none()
+            settings = session.get(PushSettings, user_id)
+            registered = bool(subscription and subscription.active)
+            globally_enabled = bool(settings.enabled) if settings else False
+            return {
+                "id": subscription.id if subscription else None,
+                "platform": platform,
+                "registered": registered,
+                "enabled": registered and globally_enabled,
+            }
+
     def unsubscribe(self, user_id: int, subscription_id: int) -> None:
         with get_db_session() as session:
             subscription = session.get(PushSubscription, subscription_id)
