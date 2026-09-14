@@ -15,7 +15,8 @@
     "android": {
       "icon": "./assets/images/LogoCircularNaranja.png",
       "predictiveBackGestureEnabled": true,
-      "package": "co.alchify.app"
+      "package": "co.alchify.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "static",

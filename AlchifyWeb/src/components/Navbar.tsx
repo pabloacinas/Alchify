@@ -162,6 +162,9 @@ export default function Navbar() {
           <Dropdown name="Cómo funciona" close={() => setMobile(false)} />
           <Dropdown name="Servicios" close={() => setMobile(false)} />
           <Dropdown name="Planes" close={() => setMobile(false)} />
+          <Link href="/#faq" onClick={() => setMobile(false)}>
+            Preguntas Frecuentes
+          </Link>
         </nav>
 
         <div className="nav-actions">

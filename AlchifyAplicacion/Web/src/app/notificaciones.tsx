@@ -18,21 +18,41 @@ export default function NotificationsScreen() {
   const [pushMessage, setPushMessage] = useState('');
   const [enabling, setEnabling] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushAvailable, setPushAvailable] = useState(true);
   const router = useRouter();
 
   const load = useCallback(async () => {
+    setLoading(true);
     setError('');
-    try {
-      const [notifications, pushState] = await Promise.all([
-        api.notifications(),
-        getPushDeviceState(),
-      ]);
+    setPushMessage('');
+
+    const [notificationsResult, pushStateResult] = await Promise.allSettled([
+      api.notifications(),
+      getPushDeviceState(),
+    ]);
+
+    if (notificationsResult.status === 'fulfilled') {
+      const notifications = notificationsResult.value;
       setItems(notifications.items);
-      setPushEnabled(pushState.enabled);
-    } catch (reason) {
+    } else {
+      const reason = notificationsResult.reason;
       setError(reason instanceof ApiError ? reason.message : 'No se pudieron cargar los avisos.');
-    } finally {
-      setLoading(false);
+    }
+    setLoading(false);
+
+    if (pushStateResult.status === 'fulfilled') {
+      const pushState = pushStateResult.value;
+      setPushAvailable(pushState.supported);
+      setPushEnabled(pushState.enabled);
+    } else {
+      const reason = pushStateResult.reason;
+      setPushAvailable(false);
+      setPushEnabled(false);
+      setPushMessage(
+        reason instanceof Error
+          ? reason.message
+          : 'No se pudo consultar el estado de las notificaciones.'
+      );
     }
   }, []);
 
@@ -116,20 +136,34 @@ export default function NotificationsScreen() {
           </View>
           <View style={styles.pushTextWrap}>
             <Text style={styles.pushTitle}>
-              {pushEnabled ? 'Notificaciones activas' : 'Activar notificaciones'}
+              {!pushAvailable
+                ? 'Notificaciones no disponibles'
+                : pushEnabled
+                  ? 'Notificaciones activas'
+                  : 'Activar notificaciones'}
             </Text>
             <Text style={styles.pushSubtitle}>
-              {pushEnabled
+              {!pushAvailable
+                ? 'La bandeja de avisos seguirá funcionando con normalidad.'
+                : pushEnabled
                 ? 'Recibiendo avisos en este dispositivo.'
                 : 'Recibe avisos de nuevas reservas, cambios y cancelaciones.'}
             </Text>
           </View>
           <PrimaryButton
-            label={enabling ? 'Guardando…' : pushEnabled ? 'Pausar' : 'Activar'}
+            label={
+              enabling
+                ? 'Guardando…'
+                : !pushAvailable
+                  ? 'No disponible'
+                  : pushEnabled
+                    ? 'Pausar'
+                    : 'Activar'
+            }
             size="sm"
             tone={pushEnabled ? 'quiet' : 'primary'}
             onPress={pushEnabled ? disablePush : activatePush}
-            disabled={enabling}
+            disabled={enabling || !pushAvailable}
           />
         </View>
       </SectionCard>

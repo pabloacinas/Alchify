@@ -40,6 +40,24 @@ function easProjectId() {
   return Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
 }
 
+function pushError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error || '');
+  if (/Firebase Messaging|DefaultFirebaseApp|googleServicesFile/i.test(message)) {
+    return new Error('Las notificaciones push no están configuradas en esta versión de Android.');
+  }
+  return error instanceof Error
+    ? error
+    : new Error('No se pudo consultar la configuración de notificaciones.');
+}
+
+async function getExpoPushToken(projectId: string) {
+  try {
+    return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  } catch (error) {
+    throw pushError(error);
+  }
+}
+
 async function currentDescriptor(): Promise<PushDescriptor | null> {
   if (Platform.OS === 'web') {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
@@ -55,7 +73,7 @@ async function currentDescriptor(): Promise<PushDescriptor | null> {
   if (!permission.granted) return null;
   const projectId = easProjectId();
   if (!projectId) throw new Error('Falta configurar el projectId de EAS.');
-  const endpoint = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  const endpoint = await getExpoPushToken(projectId);
   return { platform: 'expo', endpoint };
 }
 
@@ -134,7 +152,7 @@ export async function enablePush(): Promise<string> {
   if (!permission.granted) throw new Error('Permiso de notificaciones denegado.');
   const projectId = easProjectId();
   if (!projectId) throw new Error('Falta configurar el projectId de EAS.');
-  const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  const token = await getExpoPushToken(projectId);
   await api.subscribeExpo(token);
   return 'Notificaciones activadas en este dispositivo.';
 }

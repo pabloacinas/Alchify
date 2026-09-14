@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "590211044015",
+    "project_id": "alchify-45495",
+    "storage_bucket": "alchify-45495.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:590211044015:android:e108df481bacf63d98ba5a",
+        "android_client_info": {
+          "package_name": "co.alchify.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDD_ViqLiWQX51L8126wbuZYFapzp30zug"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
