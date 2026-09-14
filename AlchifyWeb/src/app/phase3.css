@@ -1,0 +1,726 @@
+/* Alchify home — final hierarchy and responsive polish.
+   Kept separate from the Phase 2 layer so these refinements stay auditable. */
+
+.home-v2 {
+  scroll-padding-top: 92px;
+}
+
+.home-v2 :is(section, footer)[id] {
+  scroll-margin-top: 76px;
+}
+
+.home-v2 :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #167d50;
+  outline-offset: 3px;
+}
+
+.home-v2 .section-heading {
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr);
+  gap: clamp(38px, 6vw, 82px);
+}
+
+.home-v2 .section-heading h2 {
+  text-wrap: balance;
+}
+
+.home-v2 .section-heading > p {
+  max-width: 470px;
+  text-wrap: pretty;
+}
+
+/* Keep supporting sections concise so commercial moments lead the page. */
+.home-v2 :is(.problem-conversion, .onboarding-conversion, .faq-conversion) {
+  padding-block: 82px;
+}
+
+.home-v2 .use-cases-section {
+  padding-block: 90px;
+}
+
+.home-v2 .problem-grid article {
+  padding: 24px;
+}
+
+.home-v2 .problem-grid h3 {
+  margin-top: 34px;
+}
+
+/* Hero */
+.home-v2 .hero-v2-layout {
+  gap: clamp(52px, 6.5vw, 104px);
+}
+
+.home-v2 .hero-v2-copy h1 {
+  text-wrap: balance;
+}
+
+.home-v2 .hero-text-link {
+  padding: 12px 2px 9px;
+  border-bottom: 1px solid rgba(23, 19, 15, .55);
+  font-weight: 750;
+  transition: gap 180ms ease, border-color 180ms ease;
+}
+
+.home-v2 .hero-text-link:hover {
+  gap: 12px;
+  border-color: currentColor;
+}
+
+.home-v2 .hero-risk {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 10px;
+  border: 1px solid rgba(23, 19, 15, .2);
+  border-radius: 999px;
+  background: rgba(255, 250, 243, .24);
+}
+
+.home-v2 .hero-flow {
+  transition: transform 260ms ease, box-shadow 260ms ease;
+}
+
+.home-v2 .hero-flow:hover {
+  box-shadow: 0 40px 100px rgba(82, 35, 15, .24), inset 0 1px 0 rgba(255, 255, 255, .9);
+  transform: perspective(1200px) rotateY(0) translateY(-4px);
+}
+
+.home-v2 .flow-card {
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.home-v2 .flow-card:hover {
+  border-color: rgba(255, 90, 31, .38);
+  transform: translateX(3px);
+}
+
+/* Demo */
+.home-v2 .demo-section {
+  padding-block: 112px 84px;
+}
+
+.home-v2 .demo-contact-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.home-v2 .demo-contact-actions a:first-child {
+  background: var(--v2-orange);
+  color: var(--v2-ink);
+}
+
+.home-v2 .demo-contact-actions a:first-child:hover {
+  background: #ff784a;
+}
+
+.home-v2 .demo-contact-actions a:last-child:hover {
+  background: #167d50;
+  color: #fff;
+}
+
+.home-v2 .demo-contact-actions a:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline-color: #fff;
+  outline-offset: -5px;
+}
+
+.home-v2 .demo-proof-row span {
+  position: relative;
+  padding-left: 18px;
+}
+
+.home-v2 .demo-proof-row strong {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffe3d5;
+}
+
+.home-v2 .demo-hub-tabs > button {
+  min-height: 78px;
+}
+
+.home-v2 .demo-hub-tabs > button[aria-selected="true"] {
+  box-shadow: inset 0 -3px 0 var(--v2-orange);
+}
+
+/* Calculator */
+.home-v2 .roi-section {
+  padding-block: 108px 96px;
+}
+
+.home-v2 .roi-field {
+  padding-block: 25px;
+}
+
+.home-v2 .roi-field:first-child {
+  padding-top: 8px;
+}
+
+.home-v2 .roi-field:last-child {
+  padding-bottom: 8px;
+}
+
+.home-v2 .roi-field input[type="range"] {
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.home-v2 .roi-field input[type="range"]:focus-visible {
+  outline-offset: 2px;
+}
+
+.home-v2 .roi-result {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.home-v2 .roi-result .button {
+  align-self: flex-start;
+}
+
+/* Sequential process */
+.home-v2 .process-conversion {
+  padding-block: 108px 96px;
+}
+
+.home-v2 .process-grid article {
+  min-height: 250px;
+}
+
+.home-v2 .process-grid article::before {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: 18px;
+  height: 2px;
+  background: rgba(255, 255, 255, .12);
+  content: "";
+}
+
+.home-v2 .process-grid article:nth-child(-n + 2)::before {
+  background: linear-gradient(90deg, var(--v2-orange), rgba(255, 90, 31, .18));
+}
+
+.home-v2 .process-result-bar {
+  margin-top: 22px;
+}
+
+/* Real situations: varied rhythm without changing content. */
+.home-v2 .situations-conversion {
+  padding-block: 102px;
+}
+
+.home-v2 .situations-grid article:nth-child(2),
+.home-v2 .situations-grid article:nth-child(5) {
+  background: #fff8f2;
+}
+
+.home-v2 .situations-grid article:nth-child(3n) {
+  border-color: rgba(255, 90, 31, .28);
+}
+
+.home-v2 .customer-bubble h3 {
+  text-wrap: balance;
+}
+
+/* Product and automation */
+.home-v2 .services-v2 {
+  padding-block: 108px;
+}
+
+.home-v2 .service-card:focus-within {
+  border-color: rgba(255, 90, 31, .58);
+  box-shadow: 0 22px 55px rgba(50, 29, 18, .1);
+}
+
+.home-v2 .service-link:focus-visible {
+  outline-offset: 7px;
+}
+
+.home-v2 .automation-conversion {
+  padding-block: 112px;
+}
+
+.home-v2 .automation-core {
+  position: relative;
+  isolation: isolate;
+}
+
+.home-v2 .automation-core::before {
+  position: absolute;
+  inset: 14px;
+  z-index: -1;
+  border: 1px solid rgba(23, 19, 15, .14);
+  border-radius: 17px;
+  content: "";
+}
+
+.home-v2 .number-conversion {
+  padding-block: 94px;
+}
+
+.home-v2 .number-layout > div:first-child > p {
+  max-width: 610px;
+}
+
+/* Onboarding, use cases and plans */
+.home-v2 .onboarding-grid article {
+  padding: 24px;
+}
+
+.home-v2 .onboarding-grid h3 {
+  margin-top: 38px;
+}
+
+.home-v2 .use-cases-grid article:first-child {
+  background: rgba(255, 90, 31, .08);
+}
+
+.home-v2 .use-cases-grid article:nth-child(2) {
+  background: rgba(255, 255, 255, .065);
+}
+
+.home-v2 .use-cases-grid article:focus-within {
+  border-color: rgba(255, 90, 31, .62);
+  background: rgba(255, 255, 255, .08);
+}
+
+.home-v2 .plans-section {
+  padding-block: 116px 104px;
+}
+
+.home-v2 .plans-grid {
+  gap: 20px;
+}
+
+.home-v2 .plan-card {
+  padding: 34px;
+}
+
+.home-v2 .plan-featured {
+  transform: translateY(-8px);
+}
+
+.home-v2 .plan-featured:hover {
+  transform: translateY(-13px);
+}
+
+.home-v2 .plan-card:focus-within {
+  border-color: var(--v2-orange);
+  box-shadow: 0 24px 60px rgba(55, 31, 19, .13);
+}
+
+.home-v2 .plan-card li {
+  min-height: 32px;
+}
+
+/* Guarantee, FAQ, contact and footer */
+.home-v2 .guarantee-section {
+  padding-block: 104px;
+}
+
+.home-v2 .guarantee-layout {
+  grid-template-columns: minmax(250px, .58fr) minmax(0, 1.42fr);
+}
+
+.home-v2 .guarantee-layout h2 {
+  text-wrap: balance;
+}
+
+.home-v2 .faq-list button {
+  min-height: 68px;
+}
+
+.home-v2 .faq-question:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline-offset: -4px;
+}
+
+.home-v2 .conversion-contact {
+  padding-block: 96px !important;
+}
+
+.home-v2 .contact-v2-shell {
+  max-width: 1180px !important;
+}
+
+.home-v2 .contact-privacy-notice {
+  padding: 15px;
+  border: 1px solid #e3d9d0;
+  border-radius: 12px;
+  background: #fffaf5;
+}
+
+.home-v2 .contact-privacy-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.home-v2 .contact-privacy-check input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  accent-color: var(--v2-orange-dark);
+}
+
+.home-v2 .contact-privacy-check label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.home-v2 .contact-privacy-notice > p {
+  margin-top: 10px;
+  color: #746a63;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.home-v2 .contact-privacy-notice a {
+  color: #a9360e;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.home-v2 .site-footer {
+  padding-block: 58px;
+}
+
+@media (max-width: 1180px) {
+  .home-v2 .hero-v2-layout {
+    grid-template-columns: minmax(0, .9fr) minmax(420px, .82fr);
+  }
+
+  .home-v2 .plan-card {
+    padding-inline: 28px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .home-v2 .section-heading {
+    gap: 38px;
+  }
+
+  .home-v2 .hero-v2-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .home-v2 .hero-v2-copy h1 {
+    max-width: 780px;
+  }
+
+  .home-v2 .hero-flow {
+    width: min(720px, 100%);
+  }
+
+  .home-v2 .process-grid article {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 850px) {
+  .home-v2 .main-nav {
+    box-shadow: 0 20px 40px rgba(42, 25, 16, .13);
+  }
+
+  .home-v2 .nav-group,
+  .home-v2 .nav-trigger {
+    min-height: 48px;
+  }
+
+  .home-v2 .nav-dropdown {
+    border-radius: 0 0 14px 14px !important;
+    box-shadow: none;
+  }
+
+  .home-v2 .nav-dropdown a {
+    min-height: 58px;
+  }
+
+  .home-v2 .nav-download span {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .home-v2 .section-heading {
+    display: block;
+  }
+
+  .home-v2 .section-heading > p {
+    margin-top: 22px;
+  }
+
+  .home-v2 :is(.problem-conversion, .onboarding-conversion, .faq-conversion) {
+    padding-block: 70px;
+  }
+
+  .home-v2 :is(.demo-section, .roi-section, .process-conversion, .situations-conversion, .services-v2, .automation-conversion, .plans-section) {
+    padding-block: 82px;
+  }
+
+  .home-v2 .number-conversion,
+  .home-v2 .guarantee-section,
+  .home-v2 .conversion-contact {
+    padding-block: 76px !important;
+  }
+
+  .home-v2 .situations-grid article:nth-child(2),
+  .home-v2 .situations-grid article:nth-child(5) {
+    transform: none;
+  }
+
+  .home-v2 .plan-card li {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-v2 {
+    scroll-padding-top: 74px;
+  }
+
+  .home-v2 :is(section, footer)[id] {
+    scroll-margin-top: 66px;
+  }
+
+  .home-v2 .hero-v2-layout {
+    gap: 36px;
+    padding-block: 42px 38px;
+  }
+
+  .home-v2 .hero-v2-copy h1 {
+    font-size: clamp(47px, 15vw, 64px);
+    letter-spacing: -.062em;
+  }
+
+  .home-v2 .hero-risk {
+    width: fit-content;
+    margin-top: 16px !important;
+    font-size: 10px !important;
+  }
+
+  .home-v2 .hero-flow:hover,
+  .home-v2 .flow-card:hover {
+    transform: none;
+  }
+
+  .home-v2 .demo-contact-actions a {
+    min-height: 62px;
+  }
+
+  .home-v2 .demo-proof-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .home-v2 .demo-proof-row span {
+    min-height: 62px;
+    padding: 10px 11px;
+  }
+
+  .home-v2 .demo-hub-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .home-v2 .demo-hub-tabs > button {
+    min-height: 64px;
+  }
+
+  .home-v2 .roi-field {
+    padding-block: 20px;
+  }
+
+  .home-v2 .roi-result .button {
+    width: 100%;
+  }
+
+  .home-v2 .process-grid article::before {
+    right: 16px;
+    left: 16px;
+  }
+
+  .home-v2 .process-result-bar span {
+    flex: 1 1 150px;
+    justify-content: center;
+  }
+
+  .home-v2 .service-card-grid {
+    gap: 22px;
+  }
+
+  .home-v2 .number-layout > div:first-child > p {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .home-v2 .use-cases-section {
+    padding-block: 76px;
+  }
+
+  .home-v2 .plan-card {
+    padding: 25px 20px;
+  }
+
+  .home-v2 .guarantee-layout {
+    padding: 18px;
+  }
+
+  .home-v2 .guarantee-mark strong {
+    font-size: clamp(104px, 37vw, 148px);
+  }
+
+  .home-v2 .faq-list button {
+    min-height: 62px;
+  }
+
+  .home-v2 .contact-v2-copy,
+  .home-v2 .contact-v2-form {
+    padding: 24px 18px !important;
+  }
+
+  .home-v2 .contact-submit {
+    min-height: 54px;
+    padding-inline: 14px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 430px) {
+  .home-v2 .site-container {
+    width: calc(100% - 28px);
+  }
+
+  .home-v2 .nav-actions {
+    gap: 9px;
+  }
+
+  .home-v2 .nav-login svg {
+    display: none;
+  }
+
+  .home-v2 .hero-overline {
+    font-size: 9px;
+  }
+
+  .home-v2 .hero-v2-copy h1 {
+    font-size: clamp(46px, 14.8vw, 61px);
+  }
+
+  .home-v2 .hero-capabilities {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .home-v2 .hero-capabilities > span {
+    min-height: 54px;
+  }
+
+  .home-v2 .demo-proof-row {
+    grid-template-columns: 1fr;
+  }
+
+  .home-v2 .demo-proof-row span {
+    min-height: 50px;
+  }
+
+  .home-v2 .section-heading h2 {
+    font-size: clamp(34px, 10.6vw, 44px) !important;
+  }
+
+  .home-v2 .roi-inputs,
+  .home-v2 .roi-result {
+    padding-inline: 17px;
+  }
+
+  .home-v2 .roi-field > span {
+    gap: 12px;
+    font-size: 11px;
+  }
+
+  .home-v2 .roi-field strong {
+    white-space: nowrap;
+  }
+
+  .home-v2 .automation-list article {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+
+  .home-v2 .plan-card h3 {
+    font-size: 40px;
+  }
+
+  .home-v2 .guarantee-points span {
+    min-height: 44px;
+  }
+
+  .home-v2 .faq-question > span {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .home-v2 .faq-question svg {
+    width: 20px;
+  }
+
+  .home-v2 .footer-grid {
+    gap: 32px;
+  }
+}
+
+@media (max-width: 370px) {
+  .home-v2 .brand {
+    font-size: 22px;
+  }
+
+  .home-v2 .nav-login {
+    font-size: 11px;
+  }
+
+  .home-v2 .hero-v2-copy h1 {
+    font-size: 49px;
+  }
+
+  .home-v2 .flow-card {
+    gap: 9px;
+    padding-inline: 10px;
+  }
+
+  .home-v2 .flow-icon,
+  .home-v2 .engine-orbit {
+    width: 34px;
+    height: 34px;
+  }
+
+  .home-v2 .flow-card strong {
+    font-size: 11px;
+  }
+
+  .home-v2 .process-result-bar span {
+    flex-basis: 100%;
+  }
+
+  .home-v2 .contact-submit {
+    font-size: 13px !important;
+  }
+}
+
+@media (hover: none) {
+  .home-v2 :is(.button, .hero-flow, .flow-card, .problem-grid article, .process-grid article, .situations-grid article, .service-card, .number-flow-v2 > span, .use-cases-grid article, .plan-card):hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-v2 .hero-flow:hover,
+  .home-v2 .flow-card:hover {
+    transform: none;
+  }
+}

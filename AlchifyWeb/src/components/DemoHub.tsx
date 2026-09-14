@@ -65,6 +65,13 @@ export default function DemoHub() {
 
         <DemoContact />
 
+        <div className="demo-proof-row" aria-label="Características de la demostración">
+          <span><strong>01</strong> Llama al sistema real</span>
+          <span><strong>02</strong> Escríbele por WhatsApp</span>
+          <span><strong>03</strong> Escucha situaciones completas</span>
+          <span><strong>04</strong> Explora la aplicación</span>
+        </div>
+
         <div
           className="demo-hub-tabs"
           role="tablist"

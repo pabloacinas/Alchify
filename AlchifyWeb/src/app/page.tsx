@@ -16,12 +16,11 @@ import {
   ProblemSection,
   ProcessSection,
   RealSituationsSection,
-  SecuritySection,
 } from "@/components/ConversionSections";
 
 export default function Home() {
   return (
-    <main className="w-full min-h-screen flex flex-col selection:bg-[#ff5a1f] selection:text-[#11100f]">
+    <main className="home-v2 home-polished w-full min-h-screen flex flex-col selection:bg-[#ff5a1f] selection:text-[#11100f]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -46,7 +45,6 @@ export default function Home() {
       <CurrentNumberSection />
       <OnboardingSection />
       <PlansSection />
-      <SecuritySection />
       <GuaranteeSection />
       <FaqAccordion />
       <ContactForm />

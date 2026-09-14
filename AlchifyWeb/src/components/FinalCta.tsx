@@ -19,13 +19,15 @@ export default function FinalCta() {
           <Link href="/whatsapp#inicio">WhatsApp</Link>
           <Link href="/aplicacion#inicio">Alchify App</Link>
           <Link href="/#demostracion">Demostración</Link>
+          <Link href="/#planes">Planes</Link>
           <Link href="/#soluciones">Integraciones</Link>
           <Link href="/#contacto">Contacto</Link>
         </nav>
         <div className="footer-legal">
           <p>Alchify es una marca operada por <strong>Pablo Acinas Suárez</strong>.</p>
           <span>© 2026 Alchify. Todos los derechos reservados.</span>
-          <Link href="/aviso-legal">Aviso legal y privacidad</Link>
+          <Link href="/aviso-legal#aviso-legal">Aviso legal</Link>
+          <Link href="/aviso-legal#privacidad">Política de privacidad</Link>
         </div>
       </div>
     </footer>

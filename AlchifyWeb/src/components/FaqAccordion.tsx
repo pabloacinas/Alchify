@@ -4,8 +4,8 @@ import { useState } from "react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 
 const faqs = [
-  ["¿Tengo que cambiar el número de teléfono del restaurante?", "No. Puedes mantener tu número habitual y desviar las llamadas a Alchify."],
-  ["¿Alchify puede transferir una llamada a una persona?", "Sí. Puedes definir las situaciones en las que el asistente debe transferir la llamada al restaurante."],
+  ["¿Qué número reciben las llamadas de reservas?", "Alchify utiliza un número de reservas independiente, gestionado mediante Twilio. El restaurante lo publica en su web, Google Maps y otros canales, mientras que su línea habitual permanece intacta."],
+  ["¿Alchify puede transferir una llamada a una persona?", "Sí. Cuando la conversación requiere la intervención del equipo, Alchify puede transferirla de forma natural al número del restaurante, sin menús ni pedir al cliente que pulse ninguna tecla."],
   ["¿Qué ocurre si un cliente pregunta algo que Alchify no sabe?", "El comportamiento depende de la configuración del restaurante. Puede indicar que no dispone de esa información, solicitar otros datos o derivar la conversación cuando sea necesario."],
   ["¿Cómo sabe si hay una mesa disponible?", "Consulta la disponibilidad, las zonas, las mesas y las reglas configuradas antes de confirmar una reserva o un cambio."],
   ["¿Puedo gestionar una reserva manualmente?", "Sí. El equipo puede consultar, crear y modificar reservas desde Alchify App cuando lo necesite."],
@@ -34,16 +34,24 @@ export default function FaqAccordion() {
             return (
               <article key={question}>
                 <button
+                  id={"faq-question-" + index}
+                  className="faq-question"
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : index)}
                   aria-expanded={isOpen}
                   aria-controls={"faq-answer-" + index}
                 >
-                  <span>{question}</span>
+                  <span><small>{String(index + 1).padStart(2, "0")}</small>{question}</span>
                   <ChevronDown className={isOpen ? "is-open" : ""} />
                 </button>
-                <div id={"faq-answer-" + index} hidden={!isOpen}>
-                  <p>{answer}</p>
+                <div
+                  id={"faq-answer-" + index}
+                  className={isOpen ? "faq-answer is-open" : "faq-answer"}
+                  aria-hidden={!isOpen}
+                  aria-labelledby={"faq-question-" + index}
+                  role="region"
+                >
+                  <div><p>{answer}</p></div>
                 </div>
               </article>
             );

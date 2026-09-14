@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useState } from "react";
 import { ArrowUpRight, CalendarX2 } from "lucide-react";
 
@@ -54,6 +55,9 @@ export default function RoiCalculator() {
                   step={field.step}
                   value={field.value}
                   onChange={(event) => field.set(Number(event.target.value))}
+                  style={{
+                    "--range-progress": `${((field.value - field.min) / (field.max - field.min)) * 100}%`,
+                  } as CSSProperties}
                 />
                 <small>
                   <span>{field.min}{field.suffix}</span>
@@ -66,8 +70,12 @@ export default function RoiCalculator() {
           <div className="roi-result" aria-live="polite">
             <CalendarX2 size={28} aria-hidden="true" />
             <span className="eyebrow">Ingresos potencialmente en juego</span>
-            <div className="roi-amount">
+            <div className="roi-amount" key={Math.round(opportunity)}>
               {money(opportunity)}<small>/ mes</small>
+            </div>
+            <div className="roi-result-summary">
+              <span><strong>{Math.round(missedCalls)}</strong> llamadas no atendidas / mes</span>
+              <span><strong>{money(opportunity / 30)}</strong> potenciales / día</span>
             </div>
             <p>
               Hasta <strong>{Math.round(missedCalls)} oportunidades de reserva</strong>{" "}
