@@ -34,6 +34,7 @@ export default function FaqAccordion() {
             return (
               <article key={question}>
                 <button
+                  id={"faq-question-" + index}
                   className="faq-question"
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : index)}
@@ -47,6 +48,8 @@ export default function FaqAccordion() {
                   id={"faq-answer-" + index}
                   className={isOpen ? "faq-answer is-open" : "faq-answer"}
                   aria-hidden={!isOpen}
+                  aria-labelledby={"faq-question-" + index}
+                  role="region"
                 >
                   <div><p>{answer}</p></div>
                 </div>

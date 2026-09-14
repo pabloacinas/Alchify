@@ -20,7 +20,7 @@ import {
 
 export default function Home() {
   return (
-    <main className="home-v2 w-full min-h-screen flex flex-col selection:bg-[#ff5a1f] selection:text-[#11100f]">
+    <main className="home-v2 home-polished w-full min-h-screen flex flex-col selection:bg-[#ff5a1f] selection:text-[#11100f]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

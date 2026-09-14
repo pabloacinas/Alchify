@@ -143,12 +143,13 @@ export default function ContactForm() {
                 {/* Name & Restaurant */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    <label htmlFor="contact-full-name" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                       Nombre y Apellidos *
                     </label>
                     <div className="relative">
                       <User className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
                       <input
+                        id="contact-full-name"
                         type="text"
                         name="fullName"
                         required
@@ -160,12 +161,13 @@ export default function ContactForm() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    <label htmlFor="contact-restaurant" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                       Nombre del Restaurante *
                     </label>
                     <div className="relative">
                       <Building2 className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
                       <input
+                        id="contact-restaurant"
                         type="text"
                         name="restaurantName"
                         required
@@ -180,12 +182,13 @@ export default function ContactForm() {
                 {/* Email & City */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    <label htmlFor="contact-email" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                       Correo Electrónico *
                     </label>
                     <div className="relative">
                       <Mail className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
                       <input
+                        id="contact-email"
                         type="email"
                         name="email"
                         required
@@ -197,12 +200,13 @@ export default function ContactForm() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    <label htmlFor="contact-city" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                       Ciudad / Provincia *
                     </label>
                     <div className="relative">
                       <MapPin className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
                       <input
+                        id="contact-city"
                         type="text"
                         name="city"
                         required
@@ -217,12 +221,13 @@ export default function ContactForm() {
                 {/* Phone (Optional) & Current System */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    <label htmlFor="contact-phone" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                       Teléfono Directo <span className="text-stone-400 font-normal">(Opcional)</span>
                     </label>
                     <div className="relative">
                       <Phone className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
                       <input
+                        id="contact-phone"
                         type="tel"
                         name="phone"
                         value={formData.phone}
@@ -233,12 +238,13 @@ export default function ContactForm() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    <label htmlFor="contact-system" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                       Sistema de reservas *
                     </label>
                     <div className="relative">
                       <Layers className="absolute left-3.5 top-3 w-4 h-4 text-stone-400 pointer-events-none" />
                       <select
+                        id="contact-system"
                         name="currentSystem"
                         value={formData.currentSystem}
                         onChange={handleChange}
@@ -280,11 +286,12 @@ export default function ContactForm() {
 
                 {/* Needs / Comments */}
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                  <label htmlFor="contact-needs" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                     Necesidades o comentarios específicos <span className="text-stone-400 font-normal">(Opcional)</span>
                   </label>
                   <div className="relative">
                     <textarea
+                      id="contact-needs"
                       name="needs"
                       rows={3}
                       value={formData.needs}
