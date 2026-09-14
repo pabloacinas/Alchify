@@ -149,9 +149,9 @@ const automationItems = [
 
 export function AutomationSection() {
   return (
-    <section id="automatizacion" className="conversion-section automation-conversion">
+    <section id="ecosistema-alchify" className="conversion-section automation-conversion">
       <div className="site-container">
-        <span className="alchify-rule-label">El diferencial</span>
+        <span className="alchify-rule-label">Ecosistema Alchify</span>
         <div className="section-heading">
           <h2>No solo atendemos la reserva. La dejamos gestionada.</h2>
           <p>
