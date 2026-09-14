@@ -86,6 +86,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._frames_audio_final_enviados = 0
         controlador._saludo_completado = True
         controlador._escuchando_usuario = False
+        controlador._estado_audio = "PROCESSING"
         controlador._turno_audio_emitido = False
         controlador._contador_marcas_escucha = 0
         controlador._marca_escucha_pendiente = None
@@ -163,6 +164,43 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         texto = segunda_sesion.send_realtime_input.await_args.kwargs["text"]
         self.assertIn("se ha cortado un momento", texto)
         self.assertTrue(any("reconectando (1/1" in call.args[0] for call in controlador.log.call_args_list))
+
+    async def test_flujo_wav_conecta_gemini_despues_sin_pedir_otro_saludo(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._enviar_audio_twilio = AsyncMock()
+        controlador._salida = MagicMock()
+        controlador._salida.empty.side_effect = [False, True]
+        controlador.live = MagicMock()
+        controlador.live.enviar_audio = AsyncMock()
+        controlador.live.recibir = AsyncMock(return_value=None)
+        contexto = AsyncMock()
+        sesion = AsyncMock()
+        contexto.__aenter__.return_value = sesion
+        controlador.live.conectar.return_value = contexto
+
+        with patch("alchify.telephony.live.cargar_saludo_mulaw", return_value=[b"x" * 160]) as saludo:
+            await controlador.ejecutar()
+
+        saludo.assert_called_once()
+        sesion.send_realtime_input.assert_not_awaited()
+
+    async def test_flujo_dinamico_no_carga_wav_y_pide_saludo_a_la_misma_sesion(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._saludo_dinamico = True
+        controlador._enviar_audio_twilio = AsyncMock()
+        controlador.live = MagicMock()
+        controlador.live.enviar_audio = AsyncMock()
+        controlador.live.recibir = AsyncMock(return_value=None)
+        contexto = AsyncMock()
+        sesion = AsyncMock()
+        contexto.__aenter__.return_value = sesion
+        controlador.live.conectar.return_value = contexto
+
+        with patch("alchify.telephony.live.cargar_saludo_mulaw") as saludo:
+            await controlador.ejecutar()
+
+        saludo.assert_not_called()
+        self.assertIn("exactamente esta frase", sesion.send_realtime_input.await_args.kwargs["text"])
 
     def test_clasifica_cierre_live_recuperable_con_detalle(self):
         error = RuntimeError("1011 None. Input data processing failed.")
