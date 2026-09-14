@@ -101,7 +101,7 @@ export default function PlansSection() {
     <>
       <section id="soluciones" className="solutions-section use-cases-section">
         <div className="site-container">
-          <span className="alchify-rule-label">Formas de usar Alchify</span>
+          <span className="alchify-rule-label">Nos adaptamos a ti</span>
           <div className="section-heading">
             <h2>Se adapta a cómo gestionas tus reservas.</h2>
             <p>
