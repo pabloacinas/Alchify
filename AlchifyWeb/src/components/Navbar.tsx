@@ -7,19 +7,39 @@ import {
   ArrowUpRight,
   CalendarDays,
   ChevronDown,
+  CircleHelp,
   Menu,
   MessageCircle,
   PhoneCall,
   PlugZap,
+  Rocket,
+  Sparkles,
   Smartphone,
   X,
 } from "lucide-react";
 
 const groups = {
+  Demo: [
+    { name: "Llamadas", detail: "Escucha una conversación completa", href: "/?demo=llamada#demostracion", icon: PhoneCall },
+    { name: "WhatsApp", detail: "Prueba una conversación", href: "/?demo=whatsapp#demostracion", icon: MessageCircle },
+    { name: "Alchify App", detail: "Explora agenda y mesas", href: "/?demo=app#demostracion", icon: CalendarDays },
+  ],
+  Producto: [
+    { name: "El problema", detail: "Por qué las reservas interrumpen el servicio", href: "/#problema", icon: CircleHelp },
+    { name: "Calculadora", detail: "Estima el impacto en tu restaurante", href: "/#calculadora-roi", icon: CalendarDays },
+    { name: "Cómo funciona", detail: "De una conversación a una reserva", href: "/#como-funciona", icon: Sparkles },
+    { name: "Situaciones reales", detail: "Lo que tus clientes preguntan cada día", href: "/#situaciones", icon: MessageCircle },
+    { name: "Ecosistema", detail: "Todos los canales, un solo motor", href: "/#ecosistema-alchify", icon: PlugZap },
+  ],
+  "Cómo funciona": [
+    { name: "Número de teléfono", detail: "Un número específico para tus reservas", href: "/#numero-actual", icon: PhoneCall },
+    { name: "Puesta en marcha", detail: "Configuramos Alchify contigo", href: "/#puesta-en-marcha", icon: Rocket },
+    { name: "Nos adaptamos a ti", detail: "La solución adecuada para tu operativa", href: "/#soluciones", icon: Sparkles },
+  ],
   Servicios: [
-    { name: "Asistente de llamadas", detail: "Atiende y gestiona por voz", href: "/asistente-llamadas#inicio", icon: PhoneCall },
-    { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/whatsapp#inicio", icon: MessageCircle },
-    { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/aplicacion#inicio", icon: CalendarDays },
+    { name: "Asistente de llamadas", detail: "Atiende y gestiona por voz", href: "/#servicio-llamadas", icon: PhoneCall },
+    { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/#servicio-whatsapp", icon: MessageCircle },
+    { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/#servicio-app", icon: CalendarDays },
   ],
   Planes: [
     { name: "Basic", detail: "Atención automatizada", href: "/#plan-basic", icon: PhoneCall },
@@ -28,9 +48,26 @@ const groups = {
   ],
 };
 
+const groupDescriptions = {
+  Demo: "Pruébalo en acción",
+  Producto: "Conoce el sistema",
+  "Cómo funciona": "Del número a la puesta en marcha",
+  Servicios: "Todo Alchify, un sistema conectado",
+  Planes: "Elige cuánto automatizar",
+};
+
+const groupLinks = {
+  Demo: { href: "/#demostracion", label: "Ver demostración" },
+  Producto: { href: "/#problema", label: "Ver el producto" },
+  "Cómo funciona": { href: "/#numero-actual", label: "Ver cómo funciona" },
+  Servicios: { href: "/#servicios", label: "Ver Todo Alchify" },
+  Planes: { href: "/#planes", label: "Comparar planes" },
+};
+
 function Dropdown({ name, close }: { name: keyof typeof groups; close: () => void }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const overview = groupLinks[name];
 
   return (
     <div
@@ -70,12 +107,16 @@ function Dropdown({ name, close }: { name: keyof typeof groups; close: () => voi
         <ChevronDown size={14} className={open ? "rotate-180" : ""} />
       </button>
       <div id={"nav-" + name} className="nav-dropdown" hidden={!open}>
-        <p>{name === "Servicios" ? "Un sistema conectado" : "Elige cuánto automatizar"}</p>
+        <p>{groupDescriptions[name]}</p>
         {groups[name].map(({ name: label, detail, href, icon: Icon }) => (
           <Link
             href={href}
             key={label}
             onClick={() => {
+              if (name === "Demo") {
+                const demo = new URL(href, window.location.origin).searchParams.get("demo");
+                window.dispatchEvent(new CustomEvent("alchify-demo", { detail: demo }));
+              }
               setOpen(false);
               close();
             }}
@@ -86,13 +127,13 @@ function Dropdown({ name, close }: { name: keyof typeof groups; close: () => voi
           </Link>
         ))}
         <Link
-          href={name === "Servicios" ? "/#servicios" : "/#planes"}
+          href={overview.href}
           onClick={() => {
             setOpen(false);
             close();
           }}
         >
-          {name === "Servicios" ? "Ver todos los servicios" : "Comparar planes"} <ArrowUpRight size={16} />
+          {overview.label} <ArrowUpRight size={16} />
         </Link>
       </div>
     </div>
@@ -116,9 +157,9 @@ export default function Navbar() {
         </Link>
 
         <nav aria-label="Navegación principal" className={mobile ? "main-nav is-open" : "main-nav"}>
-          <Link href="/#demostracion" onClick={() => setMobile(false)}>Demo</Link>
-          <Link href="/#calculadora-roi" onClick={() => setMobile(false)}>Calculadora</Link>
-          <Link href="/#como-funciona" onClick={() => setMobile(false)}>Producto</Link>
+          <Dropdown name="Demo" close={() => setMobile(false)} />
+          <Dropdown name="Producto" close={() => setMobile(false)} />
+          <Dropdown name="Cómo funciona" close={() => setMobile(false)} />
           <Dropdown name="Servicios" close={() => setMobile(false)} />
           <Dropdown name="Planes" close={() => setMobile(false)} />
         </nav>
