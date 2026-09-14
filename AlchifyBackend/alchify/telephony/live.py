@@ -32,6 +32,37 @@ from .logger import close_call_logger, get_call_logger, obtener_log_crudo
 _FIN = object()
 _MARCA_FIN = object()
 _MARCA_REANUDAR_ESCUCHA = object()
+_CODIGOS_CIERRE_LIVE_RECUPERABLES = {1006, 1011, 1012, 1013, 1014}
+_MAX_RECONEXIONES_LIVE = 1
+_ESPERA_RECONEXION_LIVE_S = 0.25
+
+
+def _detalle_cierre_live(error):
+    """Extrae código y motivo de errores WebSocket sin depender del SDK."""
+    recibida = getattr(error, "rcvd", None)
+    enviada = getattr(error, "sent", None)
+    codigo = getattr(recibida, "code", None) or getattr(enviada, "code", None)
+    motivo = getattr(recibida, "reason", None) or getattr(enviada, "reason", None)
+
+    if codigo is None:
+        codigo = getattr(error, "code", None)
+    if motivo is None:
+        motivo = getattr(error, "reason", None)
+
+    if codigo is None:
+        coincidencia = re.match(r"\s*(\d{4})\b", str(error))
+        if coincidencia:
+            codigo = int(coincidencia.group(1))
+    try:
+        codigo = int(codigo) if codigo is not None else None
+    except (TypeError, ValueError):
+        codigo = None
+    return codigo, str(motivo or "").strip() or None
+
+
+def _es_cierre_live_recuperable(error):
+    codigo, _ = _detalle_cierre_live(error)
+    return codigo in _CODIGOS_CIERRE_LIVE_RECUPERABLES
 
 
 class ControladorTelefoniaLive:
@@ -803,32 +834,97 @@ Flujo seguro de reservas:
                     await asyncio.sleep(0.01)
                 await asyncio.sleep(0.05)
 
-            async with self.live.conectar() as session:
-                self._live_session = session
-                if frames_saludo:
-                    self.log("[LIVE] Sesión de Gemini Live conectada. Escuchando flujo de audio del usuario...")
-                else:
-                    self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
-                    await session.send_realtime_input(
-                        text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{self.restaurant.initial_greeting}'"
+            reconexiones = 0
+            session_handle = None
+            while self.activo:
+                try:
+                    async with self.live.conectar(session_handle=session_handle) as session:
+                        self._live_session = session
+                        if reconexiones:
+                            self._bloquear_escucha_usuario("PROCESSING")
+                            self.log(
+                                "[LIVE] Sesión de Gemini Live recuperada; "
+                                "solicitando repetir la intervención interrumpida."
+                            )
+                            contexto_recuperacion = (
+                                "Conserva todo el contexto anterior."
+                                if session_handle
+                                else (
+                                    "La sesión anterior no entregó un identificador reanudable. "
+                                    "Este es el diálogo previo, solo como contexto:\n"
+                                    f"{self.obtener_log_conversacion()}"
+                                )
+                            )
+                            await session.send_realtime_input(
+                                text=(
+                                    "La conexión de audio se ha interrumpido brevemente y puede faltar "
+                                    f"parte de la última respuesta del cliente. {contexto_recuperacion} "
+                                    "Di exactamente: 'Perdona, se ha cortado un momento. "
+                                    "¿Puedes repetirme lo último, por favor?' No supongas ningún dato."
+                                )
+                            )
+                        elif frames_saludo:
+                            self.log("[LIVE] Sesión de Gemini Live conectada. Escuchando flujo de audio del usuario...")
+                        else:
+                            self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
+                            await session.send_realtime_input(
+                                text=f"El cliente acaba de responder la llamada. Salúdalo de inmediato con un tono cercano diciendo exactamente esta frase: '{self.restaurant.initial_greeting}'"
+                            )
+
+                        tarea_envio = asyncio.create_task(
+                            self.live.enviar_audio(session, self._fuente_audio(), 16000)
+                        )
+                        tarea_recepcion = asyncio.create_task(
+                            self.live.recibir(
+                                session,
+                                on_audio=self._on_audio,
+                                on_interrupted=self._on_interrupted,
+                                on_input_activity=self._on_input_activity,
+                                on_input_transcription=self._on_input_transcription,
+                                on_output_transcription=self._on_output_transcription,
+                                on_turn_complete=self._on_turn_complete,
+                                on_tool_response=self._on_tool_response,
+                            )
+                        )
+                        try:
+                            await asyncio.gather(tarea_envio, tarea_recepcion)
+                        finally:
+                            for tarea in (tarea_envio, tarea_recepcion):
+                                if not tarea.done():
+                                    tarea.cancel()
+                            await asyncio.gather(
+                                tarea_envio,
+                                tarea_recepcion,
+                                return_exceptions=True,
+                            )
+                    break
+                except Exception as error:
+                    session_handle = self.live.session_handle
+                    if (
+                        reconexiones >= _MAX_RECONEXIONES_LIVE
+                        or not self.activo
+                        or self._cuelgue_pendiente
+                        or not _es_cierre_live_recuperable(error)
+                    ):
+                        raise
+                    reconexiones += 1
+                    codigo, motivo = _detalle_cierre_live(error)
+                    self._live_session = None
+                    self.log(
+                        "[LIVE] Conexión de Gemini interrumpida; "
+                        f"reconectando ({reconexiones}/{_MAX_RECONEXIONES_LIVE}, "
+                        f"código={codigo}, motivo={motivo or str(error)!r}, "
+                        f"sesión_reanudable={'sí' if session_handle else 'no'})."
                     )
-                
-                await asyncio.gather(
-                    self.live.enviar_audio(session, self._fuente_audio(), 16000),
-                    self.live.recibir(
-                        session,
-                        on_audio=self._on_audio,
-                        on_interrupted=self._on_interrupted,
-                        on_input_activity=self._on_input_activity,
-                        on_input_transcription=self._on_input_transcription,
-                        on_output_transcription=self._on_output_transcription,
-                        on_turn_complete=self._on_turn_complete,
-                        on_tool_response=self._on_tool_response,
-                    ),
-                )
+                    await asyncio.sleep(_ESPERA_RECONEXION_LIVE_S)
         except Exception as e:
             self._historial_estado = "error"
-            self.log(f"[LIVE] Excepción en bucle principal: {e}")
+            codigo, motivo = _detalle_cierre_live(e)
+            self.log(
+                "[LIVE] Excepción en bucle principal: "
+                f"tipo={type(e).__name__}, código={codigo}, "
+                f"motivo={motivo or str(e)!r}."
+            )
         finally:
             self._live_session = None
             self.detener()

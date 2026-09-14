@@ -113,7 +113,10 @@ class GeminiLiveSession:
         self._retener_audio_hasta_herramienta = True
         self._audio_retenido.clear()
 
-    def conectar(self):
+    def conectar(self, session_handle=None):
+        """Abre una sesión nueva o reanuda la última sesión conocida."""
+        if self.config.session_resumption is not None:
+            self.config.session_resumption.handle = session_handle
         return self.cliente.aio.live.connect(model=self.model, config=self.config)
 
     async def enviar_audio(self, session, fuente_audio, sample_rate):

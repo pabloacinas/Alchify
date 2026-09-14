@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from google.genai import types
 
@@ -7,6 +7,18 @@ from alchify.voice.live.session import GeminiLiveSession
 
 
 class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
+    async def test_conectar_aplica_handle_de_reanudacion(self):
+        cliente = MagicMock()
+        config = types.LiveConnectConfig(
+            session_resumption=types.SessionResumptionConfig(transparent=True),
+        )
+        adaptador = GeminiLiveSession(cliente, "model", config)
+
+        adaptador.conectar(session_handle="handle-recuperado")
+
+        self.assertEqual(config.session_resumption.handle, "handle-recuperado")
+        cliente.aio.live.connect.assert_called_once_with(model="model", config=config)
+
     async def test_interrumpe_antes_de_entregar_audio(self):
         eventos = []
         adaptador = GeminiLiveSession(None, "model", None)

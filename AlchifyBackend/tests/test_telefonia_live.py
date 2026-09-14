@@ -9,6 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio, es_silencio_mulaw
 from alchify.telephony.live import (
     ControladorTelefoniaLive,
+    _detalle_cierre_live,
+    _es_cierre_live_recuperable,
     gestionar_media_live,
 )
 from alchify.telephony import logger as telefonia_logger
@@ -117,6 +119,78 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador.activo = True
         controlador.log = MagicMock()
         return controlador
+
+    async def test_reconecta_una_vez_tras_cierre_1011(self):
+        class CierreLive(RuntimeError):
+            code = 1011
+            reason = "Input data processing failed"
+
+        controlador = self.crear_controlador_parcial()
+        controlador._enviar_audio_twilio = AsyncMock()
+        controlador.live = MagicMock()
+        controlador.live.session_handle = "handle-1"
+        controlador.live.enviar_audio = AsyncMock()
+        controlador.live.recibir = AsyncMock(
+            side_effect=[CierreLive("1011 Input data processing failed"), None]
+        )
+        primera_sesion = AsyncMock()
+        segunda_sesion = AsyncMock()
+        primer_contexto = AsyncMock()
+        primer_contexto.__aenter__.return_value = primera_sesion
+        segundo_contexto = AsyncMock()
+        segundo_contexto.__aenter__.return_value = segunda_sesion
+        controlador.live.conectar.side_effect = [primer_contexto, segundo_contexto]
+
+        with (
+            patch("alchify.telephony.live.cargar_saludo_mulaw", return_value=[]),
+            patch("alchify.telephony.live.asyncio.sleep", new=AsyncMock()),
+        ):
+            await controlador.ejecutar()
+
+        self.assertEqual(controlador._historial_estado, "en_curso")
+        self.assertEqual(controlador.live.conectar.call_count, 2)
+        self.assertEqual(
+            controlador.live.conectar.call_args_list[1].kwargs["session_handle"],
+            "handle-1",
+        )
+        texto = segunda_sesion.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("se ha cortado un momento", texto)
+        self.assertTrue(any("reconectando (1/1" in call.args[0] for call in controlador.log.call_args_list))
+
+    def test_clasifica_cierre_live_recuperable_con_detalle(self):
+        error = RuntimeError("1011 None. Input data processing failed.")
+
+        self.assertTrue(_es_cierre_live_recuperable(error))
+        self.assertEqual(_detalle_cierre_live(error), (1011, None))
+
+    async def test_un_segundo_cierre_1011_termina_como_error(self):
+        class CierreLive(RuntimeError):
+            code = 1011
+
+        controlador = self.crear_controlador_parcial()
+        controlador._enviar_audio_twilio = AsyncMock()
+        controlador.live = MagicMock()
+        controlador.live.session_handle = "handle-1"
+        controlador.live.enviar_audio = AsyncMock()
+        controlador.live.recibir = AsyncMock(
+            side_effect=[CierreLive("primer cierre"), CierreLive("segundo cierre")]
+        )
+        contextos = []
+        for _ in range(2):
+            contexto = AsyncMock()
+            contexto.__aenter__.return_value = AsyncMock()
+            contextos.append(contexto)
+        controlador.live.conectar.side_effect = contextos
+
+        with (
+            patch("alchify.telephony.live.cargar_saludo_mulaw", return_value=[]),
+            patch("alchify.telephony.live.asyncio.sleep", new=AsyncMock()),
+        ):
+            await controlador.ejecutar()
+
+        self.assertEqual(controlador.live.conectar.call_count, 2)
+        self.assertEqual(controlador._historial_estado, "error")
+        self.assertTrue(any("tipo=CierreLive" in call.args[0] for call in controlador.log.call_args_list))
 
     async def test_interrupcion_del_proveedor_no_corta_audio_ni_envia_clear(self):
         controlador = self.crear_controlador_parcial()
