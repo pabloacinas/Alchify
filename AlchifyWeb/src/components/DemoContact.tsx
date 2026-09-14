@@ -11,10 +11,10 @@ const displayPhone = national.length === 9
 export default function DemoContact() {
   return (
     <aside
-      className="mb-8 grid overflow-hidden border border-[#11100f] bg-[#11100f] text-[#fffaf3] md:grid-cols-[minmax(0,1fr)_auto]"
+      className="demo-contact-card mb-8 grid overflow-hidden border border-[#11100f] bg-[#11100f] text-[#fffaf3] md:grid-cols-[minmax(0,1fr)_auto]"
       aria-label="Prueba Alchify en tiempo real"
     >
-      <div className="px-6 py-6 sm:px-8 sm:py-7">
+      <div className="demo-contact-copy px-6 py-6 sm:px-8 sm:py-7">
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] font-extrabold uppercase tracking-[0.13em]">
           <span className="text-[#ff5a1f]">Demo en directo</span>
           <span className="text-white/35">·</span>
@@ -41,7 +41,7 @@ export default function DemoContact() {
         </div>
       </div>
 
-      <div className="grid border-t border-white/20 sm:grid-cols-2 md:min-w-[360px] md:grid-cols-1 md:border-l md:border-t-0">
+      <div className="demo-contact-actions grid border-t border-white/20 sm:grid-cols-2 md:min-w-[360px] md:grid-cols-1 md:border-l md:border-t-0">
         <a
           href={`tel:+${phone}`}
           className="flex min-h-[66px] items-center justify-between gap-4 border-b border-white/20 px-6 text-sm font-bold transition-colors hover:bg-[#ff5a1f] hover:text-[#11100f] sm:border-b-0 sm:border-r md:border-b md:border-r-0"

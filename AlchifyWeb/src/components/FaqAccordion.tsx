@@ -34,16 +34,21 @@ export default function FaqAccordion() {
             return (
               <article key={question}>
                 <button
+                  className="faq-question"
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : index)}
                   aria-expanded={isOpen}
                   aria-controls={"faq-answer-" + index}
                 >
-                  <span>{question}</span>
+                  <span><small>{String(index + 1).padStart(2, "0")}</small>{question}</span>
                   <ChevronDown className={isOpen ? "is-open" : ""} />
                 </button>
-                <div id={"faq-answer-" + index} hidden={!isOpen}>
-                  <p>{answer}</p>
+                <div
+                  id={"faq-answer-" + index}
+                  className={isOpen ? "faq-answer is-open" : "faq-answer"}
+                  aria-hidden={!isOpen}
+                >
+                  <div><p>{answer}</p></div>
                 </div>
               </article>
             );

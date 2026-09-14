@@ -24,9 +24,9 @@ const groups = {
     { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/aplicacion#inicio", icon: CalendarDays },
   ],
   Soluciones: [
-    { name: "Un restaurante", detail: "Toda la gestión en un sistema", href: "/#plan-basic", icon: Building2 },
-    { name: "Grupos", detail: "Una operativa por ubicación", href: "/#plan-complete", icon: Network },
-    { name: "Integraciones", detail: "Con tu software actual", href: "/#plan-integrated", icon: PlugZap },
+    { name: "Un restaurante", detail: "Toda la gestión en un sistema", href: "/#caso-restaurante", icon: Building2 },
+    { name: "Grupos", detail: "Una operativa por ubicación", href: "/#caso-grupos", icon: Network },
+    { name: "Integraciones", detail: "Con tu software actual", href: "/#caso-integracion", icon: PlugZap },
   ],
 };
 
@@ -122,6 +122,7 @@ export default function Navbar() {
           <Dropdown name="Servicios" close={() => setMobile(false)} />
           <Link href="/#demostracion" onClick={() => setMobile(false)}>Demo</Link>
           <Dropdown name="Soluciones" close={() => setMobile(false)} />
+          <Link href="/#planes" onClick={() => setMobile(false)}>Planes</Link>
           <Link href="/#calculadora-roi" onClick={() => setMobile(false)}>Calculadora</Link>
         </nav>
 

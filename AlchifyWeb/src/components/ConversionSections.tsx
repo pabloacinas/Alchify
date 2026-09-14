@@ -4,7 +4,9 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarCheck,
+  CalendarX2,
   Check,
+  Clock3,
   Database,
   KeyRound,
   LockKeyhole,
@@ -12,10 +14,12 @@ import {
   PhoneCall,
   PhoneForwarded,
   RefreshCw,
+  SearchCheck,
   ShieldCheck,
   Table2,
   Users,
   Utensils,
+  X,
 } from "lucide-react";
 
 const problemItems = [
@@ -57,10 +61,10 @@ export function ProblemSection() {
 }
 
 const processSteps = [
-  ["El cliente llama o escribe", "Contacta por teléfono o WhatsApp como hace normalmente."],
-  ["Alchify entiende qué necesita", "Una reserva, un cambio, una cancelación o una consulta habitual."],
-  ["Consulta el restaurante", "Comprueba disponibilidad, horarios, zonas, mesas y reglas del negocio."],
-  ["Lo deja gestionado", "Actualiza la reserva y la disponibilidad, y envía la confirmación correspondiente."],
+  ["El cliente llama o escribe", "Contacta por teléfono o WhatsApp como hace normalmente.", PhoneCall],
+  ["Alchify entiende qué necesita", "Una reserva, un cambio, una cancelación o una consulta habitual.", SearchCheck],
+  ["Consulta el restaurante", "Comprueba disponibilidad, horarios, zonas, mesas y reglas del negocio.", CalendarCheck],
+  ["Lo deja gestionado", "Actualiza la reserva y la disponibilidad, y envía la confirmación correspondiente.", Check],
 ] as const;
 
 export function ProcessSection() {
@@ -75,15 +79,25 @@ export function ProcessSection() {
             y actúa dentro del sistema de reservas del restaurante.
           </p>
         </div>
-        <div className="process-grid">
-          {processSteps.map(([title, detail], index) => (
+        <div className="process-channel-entry" aria-label="Canales de entrada">
+          <span><PhoneCall size={17} /> Teléfono</span>
+          <span><MessageCircle size={17} /> WhatsApp</span>
+          <ArrowDown size={18} aria-hidden="true" />
+        </div>
+        <div className="process-grid process-flow-grid">
+          {processSteps.map(([title, detail, Icon], index) => (
             <article key={title}>
-              <span>0{index + 1}</span>
+              <div className="process-step-top"><span>0{index + 1}</span><Icon size={21} /></div>
               <h3>{title}</h3>
               <p>{detail}</p>
               {index < processSteps.length - 1 && <ArrowRight aria-hidden="true" />}
             </article>
           ))}
+        </div>
+        <div className="process-result-bar">
+          <span><CalendarCheck size={16} /> Reserva actualizada</span>
+          <span><Table2 size={16} /> Mesa asignada</span>
+          <span><MessageCircle size={16} /> Confirmación enviada</span>
         </div>
         <p className="conversion-closing">
           Sin llamadas pendientes. Sin copiar datos de un sitio a otro. Sin
@@ -95,12 +109,12 @@ export function ProcessSection() {
 }
 
 const situations = [
-  ["“¿Tenéis mesa para seis hoy a las diez?”", "Consulta la disponibilidad real y, si no hay sitio, puede ofrecer horarios alternativos."],
-  ["“Vamos a llegar media hora más tarde.”", "Localiza la reserva, comprueba si el cambio es posible y la actualiza."],
-  ["“Quiero cancelar la reserva de mañana.”", "Identifica la reserva correcta y procesa la cancelación según las reglas del restaurante."],
-  ["“¿Tenéis opciones sin gluten?”", "Responde con la información configurada sobre carta, alérgenos y servicios."],
-  ["“Somos catorce para una cena de empresa.”", "Recopila los datos y sigue el flujo definido para grupos o reservas especiales."],
-  ["“Quiero hablar con alguien.”", "Cuando hace falta una persona, puede transferir la llamada al equipo."],
+  ["Reserva nueva", "“¿Tenéis mesa para seis hoy a las diez?”", "Consulta la disponibilidad real y, si no hay sitio, puede ofrecer horarios alternativos.", CalendarCheck],
+  ["Llegar tarde", "“Vamos a llegar media hora más tarde.”", "Localiza la reserva, comprueba si el cambio es posible y la actualiza.", Clock3],
+  ["Cancelación", "“Quiero cancelar la reserva de mañana.”", "Identifica la reserva correcta y procesa la cancelación según las reglas del restaurante.", CalendarX2],
+  ["Consulta", "“¿Tenéis opciones sin gluten?”", "Responde con la información configurada sobre carta, alérgenos y servicios.", Utensils],
+  ["Grupo grande", "“Somos catorce para una cena de empresa.”", "Recopila los datos y sigue el flujo definido para grupos o reservas especiales.", Users],
+  ["Hablar con alguien", "“Quiero hablar con alguien.”", "Cuando hace falta una persona, puede transferir la llamada al equipo.", PhoneForwarded],
 ] as const;
 
 export function RealSituationsSection() {
@@ -116,11 +130,11 @@ export function RealSituationsSection() {
           </p>
         </div>
         <div className="situations-grid">
-          {situations.map(([quote, answer], index) => (
+          {situations.map(([label, quote, answer, Icon], index) => (
             <article key={quote}>
-              <span>{String(index + 1).padStart(2, "0")}</span>
-              <h3>{quote}</h3>
-              <p>{answer}</p>
+              <div className="situation-top"><span>{String(index + 1).padStart(2, "0")}</span><span><Icon size={15} /> {label}</span></div>
+              <div className="conversation-bubble customer-bubble"><small>Cliente</small><h3>{quote}</h3></div>
+              <div className="conversation-bubble alchify-bubble"><small>Alchify</small><p>{answer}</p></div>
             </article>
           ))}
         </div>
@@ -150,11 +164,22 @@ export function AutomationSection() {
           </p>
         </div>
         <div className="automation-layout">
-          <div className="automation-core">
-            <span className="eyebrow">Un único motor de reservas</span>
-            <h3>Llamadas, WhatsApp y App comparten disponibilidad y mesas.</h3>
-            <div>
-              <PhoneCall /><MessageCircle /><CalendarCheck />
+          <div className="automation-map" aria-label="Un motor conecta todos los canales con la gestión del restaurante">
+            <div className="automation-nodes automation-inputs">
+              <span><PhoneCall size={17} /> Llamadas</span>
+              <span><MessageCircle size={17} /> WhatsApp</span>
+              <span><CalendarCheck size={17} /> Alchify App</span>
+            </div>
+            <div className="automation-core">
+              <span className="eyebrow">Un único motor</span>
+              <span className="automation-core-icon"><RefreshCw size={24} /></span>
+              <h3>Disponibilidad y mesas siempre sincronizadas.</h3>
+              <strong>Alchify</strong>
+            </div>
+            <div className="automation-nodes automation-outputs">
+              <span><CalendarCheck size={17} /> Disponibilidad</span>
+              <span><Table2 size={17} /> Mesas</span>
+              <span><Check size={17} /> Confirmaciones</span>
             </div>
           </div>
           <div className="automation-list">
@@ -162,7 +187,7 @@ export function AutomationSection() {
               <article key={title}>
                 <Icon size={20} />
                 <div><h3>{title}</h3><p>{detail}</p></div>
-                <Check size={17} />
+                <Check className="automation-check" size={17} />
               </article>
             ))}
           </div>
@@ -188,7 +213,7 @@ export function CurrentNumberSection() {
             Ver cómo funciona <ArrowUpRight size={19} />
           </Link>
         </div>
-        <div className="number-flow" aria-label="Flujo de una llamada">
+        <div className="number-flow number-flow-v2" aria-label="Flujo de una llamada">
           <span><PhoneCall /> Número habitual</span>
           <ArrowRight />
           <span><CalendarCheck /> Alchify gestiona</span>
@@ -220,9 +245,9 @@ export function OnboardingSection() {
             restaurante.
           </p>
         </div>
-        <div className="onboarding-grid">
+        <div className="onboarding-grid onboarding-timeline">
           {onboarding.map(([title, detail], index) => (
-            <article key={title}><span>0{index + 1}</span><h3>{title}</h3><p>{detail}</p></article>
+            <article key={title}><span><Check size={14} /> 0{index + 1}</span><h3>{title}</h3><p>{detail}</p></article>
           ))}
         </div>
         <a href="#contacto" className="button button-dark">
@@ -253,7 +278,7 @@ export function SecuritySection() {
             en Europa.
           </p>
         </div>
-        <div className="security-grid">
+        <div className="security-grid security-compact">
           {security.map(([title, detail, Icon]) => (
             <article key={title}><Icon /><h3>{title}</h3><p>{detail}</p></article>
           ))}
@@ -275,13 +300,17 @@ export function GuaranteeSection() {
         </div>
         <div>
           <span className="eyebrow">Garantía sin riesgo</span>
-          <h2>Pruébalo en tu restaurante. Decide después.</h2>
+          <h2>30 días para probar Alchify en tu restaurante.</h2>
           <p>
             Prueba Alchify durante tus primeros 30 días. Si decides que no es
             para tu restaurante, puedes cancelar y solicitar la devolución del
             importe.
           </p>
-          <h3>Sin permanencia.</h3>
+          <div className="guarantee-points">
+            <span><Check size={17} /> 30 días sin riesgo</span>
+            <span><X size={17} /> Sin permanencia</span>
+            <span><Users size={17} /> Puesta en marcha acompañada</span>
+          </div>
           <a href="#contacto" className="button button-dark">
             Probar Alchify durante 30 días <ArrowUpRight size={18} />
           </a>

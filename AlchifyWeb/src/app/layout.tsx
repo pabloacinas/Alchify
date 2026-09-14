@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import "./globals.css";
 import "./product.css";
 import "./conversion.css";
+import "./phase2.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

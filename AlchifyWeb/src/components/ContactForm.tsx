@@ -66,10 +66,10 @@ export default function ContactForm() {
     <section id="contacto" className="conversion-contact py-24 sm:py-32 bg-[#faf8f5] text-[#1c1b18] border-b border-stone-200/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-        <div className="max-w-5xl mx-auto bg-white rounded-3xl border border-stone-300 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="contact-v2-shell max-w-5xl mx-auto bg-white rounded-3xl border border-stone-300 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
 
           {/* Left Column: Context & Direct Contact Info (5 cols) */}
-          <div className="lg:col-span-5 bg-[#f3efe8] p-8 sm:p-12 border-b lg:border-b-0 lg:border-r border-stone-300 flex flex-col justify-between space-y-8 relative">
+          <div className="contact-v2-copy lg:col-span-5 bg-[#f3efe8] p-8 sm:p-12 border-b lg:border-b-0 lg:border-r border-stone-300 flex flex-col justify-between space-y-8 relative">
             <div className="space-y-6">
               {/* Headline */}
               <h2 className="font-['Outfit'] text-3xl sm:text-4xl font-extrabold text-stone-900 leading-tight">
@@ -82,7 +82,7 @@ export default function ContactForm() {
             </div>
 
             {/* SLA Guarantee Box */}
-            <div className="bg-white p-5 rounded-2xl border border-stone-300 shadow-xs space-y-3">
+            <div className="contact-guarantee bg-white p-5 rounded-2xl border border-stone-300 shadow-xs space-y-3">
               <div className="flex items-center gap-2.5 text-amber-900 font-extrabold text-sm sm:text-base">
                 <Clock className="w-5 h-5 text-amber-600 shrink-0" />
                 <span>30 días sin riesgo · Sin permanencia</span>
@@ -94,7 +94,7 @@ export default function ContactForm() {
           </div>
 
           {/* Right Column: Lead Collector Form (7 cols) */}
-          <div className="lg:col-span-7 p-8 sm:p-12 bg-white relative flex flex-col justify-between">
+          <div className="contact-v2-form lg:col-span-7 p-8 sm:p-12 bg-white relative flex flex-col justify-between">
 
             {submitted ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-12 space-y-6">
@@ -264,6 +264,9 @@ export default function ContactForm() {
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm font-semibold text-stone-800 outline-none transition-all appearance-none cursor-pointer"
                     >
                       <option>Quiero que me recomendéis una configuración</option>
+                      <option>Plan Basic</option>
+                      <option>Plan Complete</option>
+                      <option>Plan Integrated</option>
                       <option>Automatizar un restaurante</option>
                       <option>Grupo de restauración</option>
                       <option>Integración con software existente</option>
@@ -293,7 +296,7 @@ export default function ContactForm() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-4 px-8 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-base shadow-lg shadow-amber-950/20 flex items-center justify-center gap-3 transition-all duration-200 disabled:opacity-50 hover:scale-[1.01]"
+                    className="contact-submit w-full py-4 px-8 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-base shadow-lg shadow-amber-950/20 flex items-center justify-center gap-3 transition-all duration-200 disabled:opacity-50 hover:scale-[1.01]"
                   >
                     {loading ? (
                       <span>Enviando solicitud de demostración...</span>

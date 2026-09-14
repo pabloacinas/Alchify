@@ -19,6 +19,7 @@ export default function FinalCta() {
           <Link href="/whatsapp#inicio">WhatsApp</Link>
           <Link href="/aplicacion#inicio">Alchify App</Link>
           <Link href="/#demostracion">Demostración</Link>
+          <Link href="/#planes">Planes</Link>
           <Link href="/#soluciones">Integraciones</Link>
           <Link href="/#contacto">Contacto</Link>
         </nav>
