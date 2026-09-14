@@ -5,12 +5,10 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import {
   ArrowUpRight,
-  Building2,
   CalendarDays,
   ChevronDown,
   Menu,
   MessageCircle,
-  Network,
   PhoneCall,
   PlugZap,
   Smartphone,
@@ -23,10 +21,10 @@ const groups = {
     { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/whatsapp#inicio", icon: MessageCircle },
     { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/aplicacion#inicio", icon: CalendarDays },
   ],
-  Soluciones: [
-    { name: "Un restaurante", detail: "Toda la gestión en un sistema", href: "/#caso-restaurante", icon: Building2 },
-    { name: "Grupos", detail: "Una operativa por ubicación", href: "/#caso-grupos", icon: Network },
-    { name: "Integraciones", detail: "Con tu software actual", href: "/#caso-integracion", icon: PlugZap },
+  Planes: [
+    { name: "Basic", detail: "Atención automatizada", href: "/#plan-basic", icon: PhoneCall },
+    { name: "Complete", detail: "Gestión completa de reservas", href: "/#plan-complete", icon: CalendarDays },
+    { name: "Integrated", detail: "Con tu software actual", href: "/#plan-integrated", icon: PlugZap },
   ],
 };
 
@@ -72,7 +70,7 @@ function Dropdown({ name, close }: { name: keyof typeof groups; close: () => voi
         <ChevronDown size={14} className={open ? "rotate-180" : ""} />
       </button>
       <div id={"nav-" + name} className="nav-dropdown" hidden={!open}>
-        <p>{name === "Servicios" ? "Un sistema conectado" : "Para cada operativa"}</p>
+        <p>{name === "Servicios" ? "Un sistema conectado" : "Elige cuánto automatizar"}</p>
         {groups[name].map(({ name: label, detail, href, icon: Icon }) => (
           <Link
             href={href}
@@ -88,13 +86,13 @@ function Dropdown({ name, close }: { name: keyof typeof groups; close: () => voi
           </Link>
         ))}
         <Link
-          href={name === "Servicios" ? "/#servicios" : "/#soluciones"}
+          href={name === "Servicios" ? "/#servicios" : "/#planes"}
           onClick={() => {
             setOpen(false);
             close();
           }}
         >
-          Ver todo <ArrowUpRight size={16} />
+          {name === "Servicios" ? "Ver todos los servicios" : "Comparar planes"} <ArrowUpRight size={16} />
         </Link>
       </div>
     </div>
@@ -118,12 +116,11 @@ export default function Navbar() {
         </Link>
 
         <nav aria-label="Navegación principal" className={mobile ? "main-nav is-open" : "main-nav"}>
+          <Link href="/#demostracion" onClick={() => setMobile(false)}>Demo</Link>
+          <Link href="/#calculadora-roi" onClick={() => setMobile(false)}>Calculadora</Link>
           <Link href="/#como-funciona" onClick={() => setMobile(false)}>Producto</Link>
           <Dropdown name="Servicios" close={() => setMobile(false)} />
-          <Link href="/#demostracion" onClick={() => setMobile(false)}>Demo</Link>
-          <Dropdown name="Soluciones" close={() => setMobile(false)} />
-          <Link href="/#planes" onClick={() => setMobile(false)}>Planes</Link>
-          <Link href="/#calculadora-roi" onClick={() => setMobile(false)}>Calculadora</Link>
+          <Dropdown name="Planes" close={() => setMobile(false)} />
         </nav>
 
         <div className="nav-actions">

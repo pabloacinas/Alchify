@@ -7,15 +7,11 @@ import {
   CalendarX2,
   Check,
   Clock3,
-  Database,
-  KeyRound,
-  LockKeyhole,
   MessageCircle,
   PhoneCall,
   PhoneForwarded,
   RefreshCw,
   SearchCheck,
-  ShieldCheck,
   Table2,
   Users,
   Utensils,
@@ -202,23 +198,29 @@ export function CurrentNumberSection() {
     <section id="numero-actual" className="conversion-section number-conversion">
       <div className="site-container number-layout">
         <div>
-          <span className="alchify-rule-label">Tu teléfono de siempre</span>
-          <h2>No tienes que cambiar el número de tu restaurante.</h2>
+          <span className="alchify-rule-label">Un número para tus reservas</span>
+          <h2>Alchify atiende desde un número de reservas independiente.</h2>
           <p>
-            Tus clientes siguen llamando al mismo número. Las llamadas se desvían
-            a Alchify y, cuando hace falta una persona, pueden transferirse al
-            equipo del restaurante.
+            Al activar el servicio, dispones de un número específico gestionado
+            mediante Twilio. Solo tienes que publicarlo como teléfono de reservas
+            en tu web, Google Maps y los canales donde te encuentran tus clientes.
+          </p>
+          <p>
+            Tu línea original no se modifica. Si un cliente necesita hablar con
+            alguien, Alchify transfiere la conversación al restaurante de forma
+            natural, sin menús ni tener que pulsar ninguna tecla. Si cancelas el
+            servicio, basta con volver a publicar tu número habitual.
           </p>
           <Link href="/asistente-llamadas#inicio" className="service-link">
             Ver cómo funciona <ArrowUpRight size={19} />
           </Link>
         </div>
         <div className="number-flow number-flow-v2" aria-label="Flujo de una llamada">
-          <span><PhoneCall /> Número habitual</span>
+          <span><PhoneCall /> Número de reservas Alchify</span>
           <ArrowRight />
           <span><CalendarCheck /> Alchify gestiona</span>
           <ArrowRight />
-          <span><PhoneForwarded /> Tu equipo, si hace falta</span>
+          <span><PhoneForwarded /> Transferencia natural, si hace falta</span>
         </div>
       </div>
     </section>
@@ -253,39 +255,6 @@ export function OnboardingSection() {
         <a href="#contacto" className="button button-dark">
           Quiero verlo en mi restaurante <ArrowUpRight size={18} />
         </a>
-      </div>
-    </section>
-  );
-}
-
-const security = [
-  ["Infraestructura europea", "Los principales servicios se ejecutan en infraestructura ubicada en Europa.", Database],
-  ["Acceso protegido", "Cada restaurante accede de forma autenticada a su información y herramientas.", KeyRound],
-  ["Datos separados", "La información de cada negocio permanece asociada a su propio entorno.", LockKeyhole],
-  ["Privacidad desde el diseño", "Tenemos en cuenta la protección de datos y el uso responsable de IA.", ShieldCheck],
-] as const;
-
-export function SecuritySection() {
-  return (
-    <section id="seguridad" className="conversion-section security-conversion">
-      <div className="site-container">
-        <span className="alchify-rule-label">Seguridad y privacidad</span>
-        <div className="section-heading">
-          <h2>Tus reservas son importantes. Tus datos también.</h2>
-          <p>
-            Alchify está diseñado para gestionar información de clientes y
-            restaurantes con una infraestructura segura y preparada para operar
-            en Europa.
-          </p>
-        </div>
-        <div className="security-grid security-compact">
-          {security.map(([title, detail, Icon]) => (
-            <article key={title}><Icon /><h3>{title}</h3><p>{detail}</p></article>
-          ))}
-        </div>
-        <Link href="/aviso-legal" className="inline-arrow-link">
-          Consultar privacidad <ArrowUpRight size={17} />
-        </Link>
       </div>
     </section>
   );

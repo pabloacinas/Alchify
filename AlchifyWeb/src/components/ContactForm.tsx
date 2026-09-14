@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Send, CheckCircle2, Building2, User, Mail, Phone, MapPin, Layers, Clock } from "lucide-react";
 
 export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [privacyRead, setPrivacyRead] = useState(false);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -115,6 +117,7 @@ export default function ContactForm() {
                 <button
                   onClick={() => {
                     setSubmitted(false);
+                    setPrivacyRead(false);
                     setFormData({
                       fullName: "",
                       restaurantName: "",
@@ -289,6 +292,28 @@ export default function ContactForm() {
                       className="w-full p-3.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm text-stone-900 outline-none transition-all resize-none"
                     />
                   </div>
+                </div>
+
+                <div className="contact-privacy-notice">
+                  <div className="contact-privacy-check">
+                    <input
+                      id="privacy-read"
+                      name="privacyRead"
+                      type="checkbox"
+                      required
+                      checked={privacyRead}
+                      onChange={(event) => setPrivacyRead(event.target.checked)}
+                    />
+                    <label htmlFor="privacy-read">
+                      He leído la <Link href="/aviso-legal#privacidad">Política de privacidad</Link>. *
+                    </label>
+                  </div>
+                  <p>
+                    <strong>Responsable:</strong> Pablo Acinas Suárez (Alchify).{" "}
+                    <strong>Finalidad:</strong> atender tu solicitud y preparar una propuesta o demostración.{" "}
+                    <strong>Base jurídica:</strong> medidas precontractuales solicitadas por ti. Puedes ejercer tus derechos escribiendo a{" "}
+                    <a href="mailto:alchify.ai@gmail.com">alchify.ai@gmail.com</a>.
+                  </p>
                 </div>
 
                 {/* Submit Button */}

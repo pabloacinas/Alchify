@@ -4,6 +4,7 @@ import "./globals.css";
 import "./product.css";
 import "./conversion.css";
 import "./phase2.css";
+import "./legal.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -48,4 +49,3 @@ export default function RootLayout({
     </html>
   );
 }
-

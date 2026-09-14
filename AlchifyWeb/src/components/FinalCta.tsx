@@ -26,7 +26,8 @@ export default function FinalCta() {
         <div className="footer-legal">
           <p>Alchify es una marca operada por <strong>Pablo Acinas Suárez</strong>.</p>
           <span>© 2026 Alchify. Todos los derechos reservados.</span>
-          <Link href="/aviso-legal">Aviso legal y privacidad</Link>
+          <Link href="/aviso-legal#aviso-legal">Aviso legal</Link>
+          <Link href="/aviso-legal#privacidad">Política de privacidad</Link>
         </div>
       </div>
     </footer>

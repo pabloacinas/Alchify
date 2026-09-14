@@ -16,7 +16,6 @@ import {
   ProblemSection,
   ProcessSection,
   RealSituationsSection,
-  SecuritySection,
 } from "@/components/ConversionSections";
 
 export default function Home() {
@@ -46,7 +45,6 @@ export default function Home() {
       <CurrentNumberSection />
       <OnboardingSection />
       <PlansSection />
-      <SecuritySection />
       <GuaranteeSection />
       <FaqAccordion />
       <ContactForm />
