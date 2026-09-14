@@ -3,12 +3,25 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "production": {
+    "internal": {
       "autoIncrement": true,
       "distribution": "internal",
       "environment": "production",
+      "env": {
+        "ALCHIFY_ANDROID_ABIS": "arm64-v8a"
+      },
       "android": {
         "buildType": "apk"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "environment": "production",
+      "env": {
+        "ALCHIFY_ANDROID_ABIS": "armeabi-v7a,arm64-v8a,x86,x86_64"
+      },
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   }

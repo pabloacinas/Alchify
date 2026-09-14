@@ -18,14 +18,14 @@ $env:EAS_PROJECT_ROOT = $appRoot
 
 Push-Location -LiteralPath $appRoot
 try {
-    & npx.cmd eas-cli@latest build --platform android --profile production
+    & npx.cmd eas-cli@latest build --platform android --profile internal
     if ($LASTEXITCODE -ne 0) {
         throw "EAS Build terminó con el código $LASTEXITCODE."
     }
 
     $buildListOutput = & npx.cmd eas-cli@latest build:list `
         --platform android `
-        --build-profile production `
+        --build-profile internal `
         --status finished `
         --limit 1 `
         --json `

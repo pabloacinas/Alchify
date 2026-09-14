@@ -5,7 +5,11 @@ directamente, sin Google Play y sin herramientas de desarrollo dentro de la
 aplicación. La compilación se realiza en la nube con Expo Application Services
 (EAS), por lo que no hace falta instalar Android Studio.
 
-El único perfil de `eas.json` se llama `production` y genera un archivo `.apk`.
+El perfil `internal` de `eas.json` genera un archivo `.apk` instalable
+directamente. Está optimizado para teléfonos Android ARM de 64 bits
+(`arm64-v8a`), que son los dispositivos Android actuales; no es compatible con
+emuladores x86 ni con teléfonos ARM de 32 bits antiguos. El perfil `production`
+genera un `.aab` para Google Play.
 EAS conserva la clave de firma de Android y aumenta automáticamente el
 `versionCode` interno en cada compilación. Esto permite instalar una APK nueva
 encima de la anterior sin borrar la sesión ni los datos locales.
@@ -66,6 +70,17 @@ perfil de producción usa por defecto las URLs directas actuales de Cloud Run
 definidas en `src/config/restaurants.ts`; si se configura un override en EAS,
 debe verificarse antes de compilar porque una APK ya generada no cambia su URL
 sin una nueva compilación.
+
+La APK se limita a `arm64-v8a` y activa minificación, reducción de recursos y
+compresión del bundle JavaScript para evitar incluir los binarios de emulador y
+de arquitecturas antiguas. Para distribuir mediante Google Play, crea el AAB:
+
+```powershell
+npm run build:android:aab
+```
+
+Google Play genera desde ese AAB una descarga adaptada al dispositivo. El AAB
+no se puede instalar directamente ni se publica en Vercel Blob.
 
 Después, el mismo comando sube el archivo a Vercel Blob y actualiza los datos
 de la página pública `/descargar` de AlchifyWeb. Para que esa nueva versión se

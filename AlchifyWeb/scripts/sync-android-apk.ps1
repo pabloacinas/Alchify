@@ -22,7 +22,7 @@ function Get-AndroidBlobUrls {
     $previousErrorActionPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $listOutput = & npx.cmd vercel@latest blob list --prefix 'android/' --limit 100 2>&1
+        $listOutput = & npx.cmd --yes vercel@latest blob list --prefix 'android/' --limit 100 2>&1
         $listExitCode = $LASTEXITCODE
     }
     finally {
@@ -71,7 +71,7 @@ $temporaryEnv = Join-Path $env:TEMP "alchify-vercel-production-$PID.env"
 $previousBlobToken = $null
 Push-Location -LiteralPath $webRoot
 try {
-    & npx.cmd vercel@latest env pull $temporaryEnv --environment production --yes | Out-Null
+    & npx.cmd --yes vercel@latest env pull $temporaryEnv --environment production --yes | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw 'No se pudieron obtener las credenciales de Vercel Blob.'
     }
@@ -89,7 +89,7 @@ try {
     $previousErrorActionPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $uploadOutput = & npx.cmd vercel@latest blob put $resolvedApk `
+        $uploadOutput = & npx.cmd --yes vercel@latest blob put $resolvedApk `
             --access public `
             --pathname 'android/Alchify.apk' `
             --allow-overwrite true `
@@ -114,7 +114,7 @@ try {
 
     $legacyBlobUrls = @($currentBlobUrls | Where-Object { $_ -ne $downloadUrl })
     foreach ($legacyBlobUrl in $legacyBlobUrls) {
-        & npx.cmd vercel@latest blob del $legacyBlobUrl | Out-Null
+        & npx.cmd --yes vercel@latest blob del $legacyBlobUrl | Out-Null
         if ($LASTEXITCODE -ne 0) {
             throw "No se pudo eliminar la APK antigua de Vercel Blob: $legacyBlobUrl"
         }
