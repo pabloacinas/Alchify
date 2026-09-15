@@ -29,20 +29,80 @@ class WhatsAppConversationAgent:
     """Bucle acotado de tool calling para un único turno de WhatsApp."""
 
     MAX_TOOL_ROUNDS = 6
+    VERTEX_TIMEOUT_MS = 7000
+    RETRY_TIMEOUT_MS = 1800
+    TURN_BUDGET_SECONDS = 8.0
+    MIN_RETRY_TIMEOUT_MS = 1000
+    TRANSIENT_STATUS_CODES = frozenset((429, 500, 502, 503, 504))
 
     def __init__(self, service, client=None):
         self.service = service
         self._client = client
+        self._client_is_injected = client is not None
 
-    def _vertex_client(self):
-        if self._client is None:
-            self._client = genai.Client(
-                vertexai=True,
-                project=Config.GCP_PROJECT_ID,
-                location=Config.GEMINI_WHATSAPP_LOCATION,
-                http_options=HttpOptions(api_version="v1", timeout=7000),
+    def _vertex_client(self, *, timeout_ms: int | None = None):
+        """Devuelve el cliente normal o uno efímero con deadline de recuperación."""
+        timeout_ms = timeout_ms or self.VERTEX_TIMEOUT_MS
+        if self._client_is_injected:
+            # Los dobles de tests se inyectan como cliente único.
+            return self._client
+        if timeout_ms == self.VERTEX_TIMEOUT_MS:
+            if self._client is None:
+                self._client = genai.Client(
+                    vertexai=True,
+                    project=Config.GCP_PROJECT_ID,
+                    location=Config.GEMINI_WHATSAPP_LOCATION,
+                    http_options=HttpOptions(api_version="v1", timeout=timeout_ms),
+                )
+            return self._client
+        return genai.Client(
+            vertexai=True,
+            project=Config.GCP_PROJECT_ID,
+            location=Config.GEMINI_WHATSAPP_LOCATION,
+            http_options=HttpOptions(api_version="v1", timeout=timeout_ms),
+        )
+
+    @staticmethod
+    def _provider_status_code(error: Exception) -> int | None:
+        """Extrae el estado HTTP sin acoplarse a una versión del SDK de Google."""
+        for candidate in (
+            getattr(error, "status_code", None),
+            getattr(error, "code", None),
+            getattr(getattr(error, "response", None), "status_code", None),
+        ):
+            try:
+                return int(candidate)
+            except (TypeError, ValueError):
+                continue
+        return None
+
+    def _generate_with_recovery(self, *, contents, started: float, message_sid: str) -> tuple[object, bool]:
+        """Reintenta una sola vez fallos transitorios sin agotar el webhook."""
+        request = dict(
+            model=Config.GEMINI_WHATSAPP_MODEL,
+            contents=contents,
+            config=GenerateContentConfig(temperature=0.2, max_output_tokens=700, tools=self._declarations()),
+        )
+        remaining_ms = int((self.TURN_BUDGET_SECONDS - (time.monotonic() - started)) * 1000)
+        if remaining_ms < self.MIN_RETRY_TIMEOUT_MS:
+            raise TimeoutError("whatsapp chatbot turn deadline exhausted")
+        try:
+            attempt_timeout_ms = min(self.VERTEX_TIMEOUT_MS, remaining_ms)
+            return self._vertex_client(timeout_ms=attempt_timeout_ms).models.generate_content(**request), False
+        except Exception as error:
+            status_code = self._provider_status_code(error)
+            remaining_ms = int((self.TURN_BUDGET_SECONDS - (time.monotonic() - started)) * 1000)
+            retry_timeout_ms = min(self.RETRY_TIMEOUT_MS, remaining_ms)
+            if status_code not in self.TRANSIENT_STATUS_CODES or retry_timeout_ms < self.MIN_RETRY_TIMEOUT_MS:
+                raise
+            logger.warning(
+                "whatsapp_chatbot_agent_retry sid_suffix=%s status_code=%s remaining_ms=%d retry_timeout_ms=%d",
+                message_sid[-6:] if message_sid else "none", status_code, remaining_ms, retry_timeout_ms,
             )
-        return self._client
+            retry_request = dict(request)
+            # El cliente de recuperación sólo vive para este intento y tiene un
+            # timeout menor que el margen reservado para persistir y responder.
+            return self._vertex_client(timeout_ms=retry_timeout_ms).models.generate_content(**retry_request), True
 
     @staticmethod
     def _declarations():
@@ -192,7 +252,7 @@ Historial: {json.dumps(history[-MAX_HISTORY_ITEMS:], ensure_ascii=False)}
 Mensaje: {body}
 """
 
-    def run(self, *, body: str, phone: str, state: dict, history: list) -> tuple[str, str]:
+    def run(self, *, body: str, phone: str, state: dict, history: list, message_sid: str = "") -> tuple[str, str]:
         """Ejecuta un turno. Un error del proveedor no puede causar un write."""
         if _greeting(body):
             return "¡Hola! ¿En qué puedo ayudarte?", "greeting"
@@ -205,21 +265,20 @@ Mensaje: {body}
         try:
             for round_index in range(1, self.MAX_TOOL_ROUNDS + 1):
                 round_started = time.monotonic()
-                response = self._vertex_client().models.generate_content(
-                    model=Config.GEMINI_WHATSAPP_MODEL,
-                    contents=contents,
-                    config=GenerateContentConfig(temperature=0.2, max_output_tokens=700, tools=self._declarations()),
+                response, recovered = self._generate_with_recovery(
+                    contents=contents, started=started, message_sid=message_sid,
                 )
                 logger.info(
-                    "whatsapp_chatbot_agent_round round=%d latency_ms=%d",
-                    round_index, int((time.monotonic() - round_started) * 1000),
+                    "whatsapp_chatbot_agent_round sid_suffix=%s round=%d latency_ms=%d recovered=%s",
+                    message_sid[-6:] if message_sid else "none",
+                    round_index, int((time.monotonic() - round_started) * 1000), recovered,
                 )
                 calls = list(getattr(response, "function_calls", None) or [])
                 if not calls:
                     text = str(getattr(response, "text", "") or "").strip()
                     logger.info(
-                        "whatsapp_chatbot_agent_completed rounds=%d latency_ms=%d",
-                        round_index, int((time.monotonic() - started) * 1000),
+                        "whatsapp_chatbot_agent_completed sid_suffix=%s rounds=%d latency_ms=%d",
+                        message_sid[-6:], round_index, int((time.monotonic() - started) * 1000),
                     )
                     return (text or "¿En qué puedo ayudarte con tu reserva?"), "conversation"
                 candidates = list(getattr(response, "candidates", None) or [])
@@ -248,27 +307,29 @@ Mensaje: {body}
             state.clear()
             state.update(state_before_turn)
             logger.warning(
-                "whatsapp_chatbot_agent_round_limit rounds=%d latency_ms=%d",
-                self.MAX_TOOL_ROUNDS, int((time.monotonic() - started) * 1000),
+                "whatsapp_chatbot_agent_round_limit sid_suffix=%s rounds=%d latency_ms=%d",
+                message_sid[-6:] if message_sid else "none", self.MAX_TOOL_ROUNDS, int((time.monotonic() - started) * 1000),
             )
             return "No he podido completar todos los pasos. Dime en una frase qué quieres hacer.", "tool_limit"
         except TimeoutError as error:
             state.clear()
             state.update(state_before_turn)
             logger.warning(
-                "whatsapp_chatbot_agent_timeout kind=%s latency_ms=%d",
-                type(error).__name__, int((time.monotonic() - started) * 1000),
+                "whatsapp_chatbot_agent_timeout sid_suffix=%s kind=%s latency_ms=%d",
+                message_sid[-6:] if message_sid else "none", type(error).__name__, int((time.monotonic() - started) * 1000),
             )
             return "La respuesta está tardando demasiado. Puedes volver a intentarlo ahora.", "agent_timeout"
         except Exception as error:
             state.clear()
             state.update(state_before_turn)
             kind = type(error).__name__
-            is_timeout = "timeout" in kind.casefold()
+            status_code = self._provider_status_code(error)
+            is_timeout = "timeout" in kind.casefold() or status_code == 504
             intent = "agent_timeout" if is_timeout else "agent_error"
             logger.exception(
-                "whatsapp_chatbot_agent_failed kind=%s timeout=%s latency_ms=%d",
-                kind, is_timeout, int((time.monotonic() - started) * 1000),
+                "whatsapp_chatbot_agent_failed sid_suffix=%s kind=%s status_code=%s timeout=%s latency_ms=%d",
+                message_sid[-6:] if message_sid else "none", kind, status_code, is_timeout,
+                int((time.monotonic() - started) * 1000),
             )
             if is_timeout:
                 return "La respuesta está tardando demasiado. Puedes volver a intentarlo ahora.", intent

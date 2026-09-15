@@ -136,7 +136,7 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                     try:
                         if self._agent:
                             response, intent = self._agent.run(
-                                body=body, phone=phone, state=state, history=history
+                                body=body, phone=phone, state=state, history=history, message_sid=message_sid,
                             )
                         else:
                             response, intent = self._process(body, phone, state, history, interpretation)
@@ -154,8 +154,11 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 chat.expires_at = now + SESSION_TTL
                 chat.turn_revision += 1
                 chat.updated_at = datetime.now(timezone.utc)
-                logger.info("whatsapp_chatbot_message restaurant_id=%s phone_suffix=%s intent=%s attempt=%d",
-                            Config.RESTAURANT_ID, normalized_phone[-3:], intent, attempt + 1)
+                logger.info(
+                    "whatsapp_chatbot_message restaurant_id=%s phone_suffix=%s sid_suffix=%s intent=%s attempt=%d",
+                    Config.RESTAURANT_ID, normalized_phone[-3:], message_sid[-6:] if message_sid else "none",
+                    intent, attempt + 1,
+                )
                 result = {"response": chat.last_response, "duplicate": False, "intent": intent}
                 # Diagnóstico estructurado para el simulador y logs internos.
                 # El webhook únicamente usa ``response`` y no expone estos datos.

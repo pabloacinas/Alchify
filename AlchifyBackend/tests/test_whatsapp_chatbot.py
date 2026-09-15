@@ -1482,6 +1482,52 @@ def test_timeout_del_agente_no_deja_el_turno_atascado():
     assert generate.call_count == 2
 
 
+def test_504_de_vertex_se_reintenta_una_vez_y_se_recupera():
+    class VertexDeadlineError(Exception):
+        status_code = 504
+
+    generate = MagicMock(side_effect=[
+        VertexDeadlineError("deadline exceeded"),
+        SimpleNamespace(function_calls=[], text="¿A nombre de quién hago la reserva?"),
+    ])
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+
+    response, intent = WhatsAppConversationAgent(service, client=client).run(
+        body="Quiero reservar", phone="600111222", state={}, history=[], message_sid="SM-retry-504"
+    )
+
+    assert response == "¿A nombre de quién hago la reserva?"
+    assert intent == "conversation"
+    assert generate.call_count == 2
+
+
+def test_504_de_vertex_se_clasifica_como_timeout():
+    class VertexDeadlineError(Exception):
+        status_code = 504
+
+    generate = MagicMock(side_effect=[
+        VertexDeadlineError("deadline exceeded"),
+        VertexDeadlineError("deadline exceeded"),
+    ])
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    agent = WhatsAppConversationAgent(service, client=client)
+    response, intent = agent.run(
+        body="Quiero reservar", phone="600111222", state={}, history=[], message_sid="SM-timeout-504"
+    )
+
+    assert intent == "agent_timeout"
+    assert "tardando demasiado" in response.casefold()
+    # Tras el único reintento permitido, un segundo 504 sigue siendo timeout,
+    # no un error genérico.
+    assert generate.call_count == 2
+
+
 def test_limite_de_rondas_se_registra_y_restaura_el_estado():
     call = SimpleNamespace(name="listar_reservas_activas", args={})
     model_content = SimpleNamespace(role="model", parts=[])
