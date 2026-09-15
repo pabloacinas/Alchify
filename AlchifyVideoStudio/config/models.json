@@ -2,11 +2,17 @@
   "version": "2026-09-15.2",
   "prices_valid_until": "2026-09-30",
   "paid_configuration_verified": true,
-  "stage_max_microusd": {},
+  "stage_max_microusd": {  "script": 100000,
+  "voice": 200000,
+  "storyboard": 100000,
+  "storyboard_qa": 50000,
+  "video_qa": 50000,
+  "render": 50000,
+  "final_qa": 50000},
   "models": [
     {"id":"fixture-video","provider":"fixture","verified":true,"operations":["image_to_video","text_to_video"],"durations":[4,6,8],"resolutions":["720p","1080p"],"ratios":["9:16","16:9"],"tiers":["draft","standard","final"],"controls":{"first_frame":true,"last_frame":false,"subject_reference_images":0,"reference_images":0},"microusd_per_second":0},
-    {"id":"veo-3.1-fast-generate-001","provider":"vertex","verified":true,"documented":true,"contract_tested":true,"live_verified":false,"operations":["text_to_video","image_to_video"],"durations":[4,6,8],"resolutions":["720p","1080p"],"ratios":["9:16","16:9"],"tiers":["draft"],"controls":{"first_frame":true,"last_frame":true,"subject_reference_images":0,"reference_images":0},"quality":0.8,"microusd_per_second":120000},
-    {"id":"veo-3.1-generate-001","provider":"vertex","verified":true,"documented":true,"contract_tested":true,"live_verified":false,"operations":["text_to_video","image_to_video"],"durations":[4,6,8],"resolutions":["720p","1080p"],"ratios":["9:16","16:9"],"tiers":["standard","final"],"controls":{"first_frame":true,"last_frame":true,"subject_reference_images":0,"reference_images":0},"quality":0.95,"microusd_per_second":400000}
+    {"id":"veo-3.1-fast-generate-001","provider":"vertex","verified":true,"documented":true,"contract_tested":true,"live_verified":false,"operations":["text_to_video","image_to_video"],"durations":[4,6,8],"resolutions":["720p","1080p"],"ratios":["9:16","16:9"],"tiers":["draft"],"controls":{"first_frame":true,"last_frame":true,"subject_reference_images":0,"reference_images":0},"native_audio":true,"quality":0.8,"microusd_per_second":120000},
+    {"id":"veo-3.1-generate-001","provider":"vertex","verified":true,"documented":true,"contract_tested":true,"live_verified":false,"operations":["text_to_video","image_to_video"],"durations":[4,6,8],"resolutions":["720p","1080p"],"ratios":["9:16","16:9"],"tiers":["standard","final"],"controls":{"first_frame":true,"last_frame":true,"subject_reference_images":0,"reference_images":0},"native_audio":true,"quality":0.95,"microusd_per_second":400000}
   ],
   "tts_models": [
     {"id":"fixture-tts","provider":"fixture","contract_tested":true,"healthy":true,"locales":["es-ES"],"controls":{"base_voice":true,"style_instructions":true,"tone_emotion":true,"pace":true,"accent":true,"audio_tags":true}},

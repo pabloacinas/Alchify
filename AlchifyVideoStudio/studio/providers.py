@@ -203,7 +203,7 @@ class VertexProvider:
             instance["lastFrame"] = {"bytesBase64Encoded":base64.b64encode(Path(payload["last_frame"]).read_bytes()).decode(),"mimeType":"image/png"}
         return {"instances":[instance],
             "parameters":{"aspectRatio":payload.get("aspect_ratio", "9:16"), "durationSeconds":payload["duration"], "resolution":payload.get("resolution", "720p"), "sampleCount":1,
-                "generateAudio":False, "storageUri":f"gs://{self.s.bucket}/generations/"}}
+                "generateAudio":payload.get("native_audio", False), "storageUri":f"gs://{self.s.bucket}/generations/"}}
 
     def poll(self, operation):
         if "result" in operation:

@@ -75,6 +75,8 @@ class Studio:
             self.library.resolve(ref)
             if not asset.approved:
                 raise ValueError(f"Asset pendiente de aprobación: {asset.id}")
+            if not asset.mime.startswith("image/"):
+                raise ValueError(f"La referencia visual debe ser una imagen: {asset.id}")
         selected = next((m for m in self.registry.models if m.id == request.model and m.provider == request.provider), None)
         if selected is None:
             raise ValueError("El modelo solicitado no existe en el proveedor seleccionado")
@@ -82,7 +84,8 @@ class Studio:
             operation="image_to_video" if request.first_frame else "text_to_video",
             first_frame=bool(request.first_frame), last_frame=bool(request.last_frame),
             duration_seconds=request.duration_seconds, resolution=request.resolution,
-            aspect_ratio=request.aspect_ratio, quality_tier=selected.tiers[0])
+            aspect_ratio=request.aspect_ratio, quality_tier=selected.tiers[0],
+            native_audio=request.native_audio and request.provider != "fixture")
         model, duration, cost = self.registry.route(requirements, request.provider, override=request.model)
         if request.provider != "fixture":
             if not self.settings.allow_paid or not self.settings.bucket:
@@ -102,7 +105,10 @@ class Studio:
             "model": model.id, "prompt": " ".join(x for x in (request.prompt, request.instructions) if x),
             "duration": duration, "resolution": request.resolution, "aspect_ratio": request.aspect_ratio,
             "first_frame": str(first_frame) if first_frame else None,
-            "last_frame": str(self.library.resolve(request.last_frame)) if request.last_frame else None}
+            "last_frame": str(self.library.resolve(request.last_frame)) if request.last_frame else None,
+            "native_audio": request.native_audio and request.provider != "fixture"}
+        if first_frame:
+            payload["prompt"] += " Use the supplied first-frame image as the visual ground truth for the character, setting, product and art direction."
         try:
             clip.operation = self._clip_provider(request.provider).submit("video", payload, clip.id)
             clip.status = "generating"

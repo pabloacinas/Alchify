@@ -267,6 +267,7 @@ class SimpleClipRequest(Record):
     aspect_ratio: Literal["9:16", "16:9"] = "9:16"
     first_frame: AssetReference | None = None
     last_frame: AssetReference | None = None
+    native_audio: bool = True
     max_microusd: int = Field(default=0, ge=0)
 
 
