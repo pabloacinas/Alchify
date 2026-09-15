@@ -48,10 +48,34 @@ def test_router_hard_constraints_and_fallback(studio):
     req=ModelRequirements(duration_seconds=4.5)
     m,d,c=r.route(req,"fixture")
     assert d==6 and c==0
-    with pytest.raises(ValueError): r.route(req,"vertex")
+    assert r.route(req,"vertex")[0].id == "veo-3.1-generate-001"
     with pytest.raises(ValueError): r.route(req,"fixture",excluded=[m.id])
-    req.first_last_frame=True
+    req.last_frame=True
     with pytest.raises(ValueError): r.route(req,"fixture")
+
+
+def test_registry_routes_veo_tiers_and_contract_controls(studio):
+    draft = ModelRequirements(duration_seconds=4, quality_tier="draft", resolution="1080p")
+    final = ModelRequirements(duration_seconds=4, quality_tier="final", resolution="1080p", last_frame=True)
+    assert studio.registry.route(draft, "vertex")[0].id == "veo-3.1-fast-generate-001"
+    assert studio.registry.route(final, "vertex")[0].id == "veo-3.1-generate-001"
+    with pytest.raises(ValueError):
+        studio.registry.route(ModelRequirements(duration_seconds=4, quality_tier="final", subject_reference_images=1), "vertex")
+
+
+def test_tts_registry_is_provider_neutral(studio):
+    from studio.domain import VoiceDirection
+    fixture = studio.registry.route_tts(VoiceDirection(), "fixture")
+    vertex = studio.registry.route_tts(VoiceDirection(audio_tags=["[sonríe]"]), "vertex")
+    assert fixture["id"] == "fixture-tts"
+    assert vertex["id"] == "gemini-3.1-flash-tts-preview"
+
+
+def test_settings_supply_only_the_default_campaign_voice(studio):
+    studio.settings.tts_voice = "Aoede"
+    assert studio.create(brief()).brief.voice.base_voice == "Aoede"
+    explicit = CreativeBrief(title="Explícita", objective="Prueba", voice={"base_voice": "Kore"})
+    assert studio.create(explicit).brief.voice.base_voice == "Kore"
 
 
 def test_concurrent_budget_reservation(studio):

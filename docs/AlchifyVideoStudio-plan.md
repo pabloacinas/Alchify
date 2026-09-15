@@ -2,6 +2,12 @@
 
 Fecha de verificación: 15 de septiembre de 2026.
 
+## Actualización de capacidades Vertex — 15 de septiembre de 2026
+
+La configuración implementada sustituye la voz heredada `es-ES-Standard-A` por `gemini-3.1-flash-tts-preview` en Vertex AI, con `Kore` como voz base y `es-ES`. El modelo se selecciona en el registry, no en la orquestación. La dirección de voz contiene voz, estilo, tono/emoción, ritmo, acento y etiquetas; el adaptador aplica solo los controles declarados por el modelo.
+
+El registry separa `first_frame`, `last_frame`, `subject_reference_images` y `reference_images`. Los contract tests validan payloads de first frame, first+last frame, 1080p y 9:16/16:9. Las referencias de sujeto y generales quedan deshabilitadas hasta verificar su contrato. Veo Fast queda reservado al tier `draft`; Veo estándar cubre `standard` y `final`. El registry conserva `paid_configuration_verified: false` y todos los tests son locales.
+
 ## 1. Alcance y decisión
 
 Este documento ejecuta la primera fase solicitada en `Prompt_Codex_AlchifyVideoStudio.md`: inspección, contraste documental y diseño previo a código. El documento de técnicas sirve como requisitos de producción y contexto; sus afirmaciones sobre disponibilidad no sustituyen a la documentación oficial ni a una prueba en nuestra cuenta.

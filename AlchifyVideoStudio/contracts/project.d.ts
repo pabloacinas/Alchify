@@ -27,6 +27,31 @@ export type Cta = string;
 export type Language = string;
 export type DurationSeconds = number;
 export type SpeechMode = "voiceover" | "native_dialogue" | "lipsync";
+export type Provider = string | null;
+export type Model = string | null;
+export type BaseVoice = string;
+export type StyleInstructions = string;
+export type ToneEmotion = string;
+export type Pace = string;
+export type Locale = string;
+export type Accent = string;
+/**
+ * @maxItems 12
+ */
+export type AudioTags =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string];
 export type AssetId = string;
 export type Version = number;
 export type Sha256 = string;
@@ -114,7 +139,7 @@ export type Text = string;
 export type Action = string;
 export type SampleRate = number;
 export type SampleCount = number;
-export type Provider = string;
+export type Provider1 = string;
 export type VoiceId = string;
 export type Id2 = string;
 export type Text1 = string;
@@ -133,8 +158,10 @@ export type Lighting = string;
 export type Style = string;
 export type Operation = "text_to_video" | "image_to_video";
 export type IdentityCritical = boolean;
-export type ReferenceCount = number;
-export type FirstLastFrame = boolean;
+export type FirstFrame = boolean;
+export type LastFrame = boolean;
+export type SubjectReferenceImages = number;
+export type ReferenceImages = number;
 export type NativeAudio = boolean;
 export type DurationSeconds1 = number;
 export type Resolution = "720p" | "1080p";
@@ -146,8 +173,8 @@ export type Confidence = number;
 export type HardFailures = string[];
 export type Evidence = string[];
 export type Id4 = string;
-export type Provider1 = string;
-export type Model = string;
+export type Provider2 = string;
+export type Model1 = string;
 export type OperationId = string;
 export type Prompt = string;
 export type Inputs = AssetReference[];
@@ -195,8 +222,27 @@ export interface CreativeBrief {
   language: Language;
   duration_seconds: DurationSeconds;
   speech_mode: SpeechMode;
+  voice: VoiceDirection;
+  scene_voice_overrides: SceneVoiceOverrides;
   asset_refs: AssetRefs;
   budget: BudgetPolicy;
+}
+/**
+ * Portable direction. A provider decides which controls it can honor.
+ */
+export interface VoiceDirection {
+  provider: Provider;
+  model: Model;
+  base_voice: BaseVoice;
+  style_instructions: StyleInstructions;
+  tone_emotion: ToneEmotion;
+  pace: Pace;
+  locale: Locale;
+  accent: Accent;
+  audio_tags: AudioTags;
+}
+export interface SceneVoiceOverrides {
+  [k: string]: VoiceDirection;
 }
 export interface AssetReference {
   asset_id: AssetId;
@@ -222,8 +268,9 @@ export interface VoiceTrack {
   ref: AssetReference;
   sample_rate: SampleRate;
   sample_count: SampleCount;
-  provider: Provider;
+  provider: Provider1;
   voice_id: VoiceId;
+  direction: VoiceDirection;
   segments: Segments;
 }
 export interface VoiceSegment {
@@ -254,12 +301,15 @@ export interface Scene {
   takes: Takes;
   selected_take_id: SelectedTakeId;
   model_override: ModelOverride;
+  voice_override: VoiceDirection | null;
 }
 export interface ModelRequirements {
   operation: Operation;
   identity_critical: IdentityCritical;
-  reference_count: ReferenceCount;
-  first_last_frame: FirstLastFrame;
+  first_frame: FirstFrame;
+  last_frame: LastFrame;
+  subject_reference_images: SubjectReferenceImages;
+  reference_images: ReferenceImages;
   native_audio: NativeAudio;
   duration_seconds: DurationSeconds1;
   resolution: Resolution;
@@ -278,8 +328,8 @@ export interface Scores {
 }
 export interface GenerationTake {
   id: Id4;
-  provider: Provider1;
-  model: Model;
+  provider: Provider2;
+  model: Model1;
   operation_id: OperationId;
   prompt: Prompt;
   inputs: Inputs;

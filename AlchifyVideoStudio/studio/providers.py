@@ -97,9 +97,9 @@ class VertexProvider:
             raise ProviderError(f"Google HTTP {response.status_code}: {response.text[:500]}", kind, int(retry) if retry.isdigit() else 0)
         return response.json()
 
-    def _model_url(self, model, method, location="global"):
+    def _model_url(self, model, method, location="global", version="v1"):
         host = "aiplatform.googleapis.com" if location == "global" else f"{location}-aiplatform.googleapis.com"
-        return f"https://{host}/v1/projects/{self.s.gcp_project}/locations/{location}/publishers/google/models/{model}:{method}"
+        return f"https://{host}/{version}/projects/{self.s.gcp_project}/locations/{location}/publishers/google/models/{model}:{method}"
 
     def _part(self, path):
         import mimetypes
@@ -138,21 +138,38 @@ class VertexProvider:
             result = {"script": Script.model_validate(self._json(prompt, Script.model_json_schema())).model_dump(mode="json")}
         elif stage == "voice":
             paths = []
+            direction = payload["direction"]
+            model = payload["model"]
+            location = payload["location"]
+            style = " ".join(filter(None, [direction["style_instructions"], f"Tono/emoción: {direction['tone_emotion']}.", f"Ritmo: {direction['pace']}.", f"Acento: {direction['accent']}."]))
             for i, b in enumerate(payload["script"]["blocks"]):
+                direction = payload.get("scene_directions", {}).get(b["id"], payload["direction"])
+                selected = payload.get("scene_models", {}).get(b["id"], {})
+                model = selected.get("model", payload["model"])
+                location = selected.get("location", payload["location"])
+                style = " ".join(filter(None, [direction["style_instructions"], f"Tono/emoción: {direction['tone_emotion']}.", f"Ritmo: {direction['pace']}.", f"Acento: {direction['accent']}."]))
                 path = out / f"voice-{i}.wav"
                 if path.exists():
                     paths.append(path)
                     continue  # Resume a rate-limited batch without paying again for completed segments.
-                raw = self._post("https://texttospeech.googleapis.com/v1/text:synthesize", {
-                    "input":{"text":b["text"]}, "voice":{"languageCode":payload["language"],"name":self.s.tts_voice},
-                    "audioConfig":{"audioEncoding":"LINEAR16","sampleRateHertz":48000}})
-                path.write_bytes(base64.b64decode(raw["audioContent"]))
+                tags = " ".join(direction.get("audio_tags", []))
+                raw = self._post(self._model_url(model, "generateContent", location, "v1beta1"), {
+                    "contents": [{"role": "user", "parts": [{"text": f"{style} {tags}\n\nDi exactamente este texto en español de España:\n{b['text']}"}]}],
+                    "generationConfig": {"speechConfig": {"languageCode": direction["locale"], "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": direction["base_voice"]}}}}
+                })
+                try:
+                    pcm = base64.b64decode(raw["candidates"][0]["content"]["parts"][0]["inlineData"]["data"])
+                except (KeyError, IndexError, TypeError) as exc:
+                    raise ProviderError("Gemini TTS no devolvió audio PCM", "policy") from exc
+                with wave.open(str(path), "wb") as output:
+                    output.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+                    output.writeframes(pcm)
                 trimmed=out/f"trimmed-{i}.wav"
                 run([ffmpeg(),"-y","-v","error","-i",path,"-af","silenceremove=start_periods=1:start_duration=0.05:start_threshold=-50dB:start_silence=0.1:stop_periods=1:stop_duration=0.3:stop_threshold=-50dB:stop_silence=0.15","-ar","48000","-ac","1",trimmed])
                 trimmed.replace(path)
                 paths.append(path)
             path = out / "voice.wav"
-            result = {"path":str(path), "ends":join_wavs(paths,path), "voice_id":self.s.tts_voice}
+            result = {"path":str(path), "ends":join_wavs(paths,path), "voice_id":direction["base_voice"], "model":model}
         elif stage == "storyboard":
             parts = [{"text":payload["prompt"] + " Create a single first frame, never a grid. Preserve the identities in the input references."}]
             parts += [self._part(p) for p in payload["references"]]
@@ -179,8 +196,13 @@ class VertexProvider:
         return {"provider":"vertex", "id":key, "result":result}
 
     def video_payload(self, payload):
-        return {"instances":[{"prompt":payload["prompt"], "image":{"bytesBase64Encoded":base64.b64encode(Path(payload["first_frame"]).read_bytes()).decode(),"mimeType":"image/png"}}],
-            "parameters":{"aspectRatio":"9:16", "durationSeconds":payload["duration"], "resolution":"720p", "sampleCount":1,
+        instance = {"prompt": payload["prompt"]}
+        if payload.get("first_frame"):
+            instance["image"] = {"bytesBase64Encoded":base64.b64encode(Path(payload["first_frame"]).read_bytes()).decode(),"mimeType":"image/png"}
+        if payload.get("last_frame"):
+            instance["lastFrame"] = {"bytesBase64Encoded":base64.b64encode(Path(payload["last_frame"]).read_bytes()).decode(),"mimeType":"image/png"}
+        return {"instances":[instance],
+            "parameters":{"aspectRatio":payload.get("aspect_ratio", "9:16"), "durationSeconds":payload["duration"], "resolution":payload.get("resolution", "720p"), "sampleCount":1,
                 "generateAudio":False, "storageUri":f"gs://{self.s.bucket}/generations/"}}
 
     def poll(self, operation):

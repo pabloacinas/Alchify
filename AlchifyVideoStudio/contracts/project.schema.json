@@ -129,6 +129,16 @@
           "title": "Speech Mode",
           "type": "string"
         },
+        "voice": {
+          "$ref": "#/$defs/VoiceDirection"
+        },
+        "scene_voice_overrides": {
+          "additionalProperties": {
+            "$ref": "#/$defs/VoiceDirection"
+          },
+          "title": "Scene Voice Overrides",
+          "type": "object"
+        },
         "asset_refs": {
           "items": {
             "$ref": "#/$defs/AssetReference"
@@ -238,16 +248,27 @@
           "title": "Identity Critical",
           "type": "boolean"
         },
-        "reference_count": {
-          "default": 1,
+        "first_frame": {
+          "default": true,
+          "title": "First Frame",
+          "type": "boolean"
+        },
+        "last_frame": {
+          "default": false,
+          "title": "Last Frame",
+          "type": "boolean"
+        },
+        "subject_reference_images": {
+          "default": 0,
           "minimum": 0,
-          "title": "Reference Count",
+          "title": "Subject Reference Images",
           "type": "integer"
         },
-        "first_last_frame": {
-          "default": false,
-          "title": "First Last Frame",
-          "type": "boolean"
+        "reference_images": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Reference Images",
+          "type": "integer"
         },
         "native_audio": {
           "default": false,
@@ -483,6 +504,17 @@
           ],
           "default": null,
           "title": "Model Override"
+        },
+        "voice_override": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VoiceDirection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -700,6 +732,76 @@
       "title": "TimelineClip",
       "type": "object"
     },
+    "VoiceDirection": {
+      "additionalProperties": false,
+      "description": "Portable direction. A provider decides which controls it can honor.",
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "base_voice": {
+          "default": "Kore",
+          "title": "Base Voice",
+          "type": "string"
+        },
+        "style_instructions": {
+          "default": "Locuci\u00f3n publicitaria natural, cercana y expresiva.",
+          "title": "Style Instructions",
+          "type": "string"
+        },
+        "tone_emotion": {
+          "default": "c\u00e1lido, seguro y optimista",
+          "title": "Tone Emotion",
+          "type": "string"
+        },
+        "pace": {
+          "default": "ritmo conversacional \u00e1gil, con pausas breves para los beneficios",
+          "title": "Pace",
+          "type": "string"
+        },
+        "locale": {
+          "default": "es-ES",
+          "title": "Locale",
+          "type": "string"
+        },
+        "accent": {
+          "default": "espa\u00f1ol de Espa\u00f1a",
+          "title": "Accent",
+          "type": "string"
+        },
+        "audio_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Audio Tags",
+          "type": "array"
+        }
+      },
+      "title": "VoiceDirection",
+      "type": "object"
+    },
     "VoiceSegment": {
       "additionalProperties": false,
       "properties": {
@@ -756,6 +858,9 @@
           "title": "Voice Id",
           "type": "string"
         },
+        "direction": {
+          "$ref": "#/$defs/VoiceDirection"
+        },
         "segments": {
           "items": {
             "$ref": "#/$defs/VoiceSegment"
@@ -769,6 +874,7 @@
         "sample_count",
         "provider",
         "voice_id",
+        "direction",
         "segments"
       ],
       "title": "VoiceTrack",

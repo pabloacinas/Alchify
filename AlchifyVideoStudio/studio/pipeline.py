@@ -25,6 +25,10 @@ class Studio:
         self.registry = Registry(settings.registry_path)
 
     def create(self, brief, mode="fixture"):
+        # Environment configuration supplies the campaign default without overriding an explicit brief.
+        if "base_voice" not in brief.voice.model_fields_set:
+            brief = brief.model_copy(deep=True)
+            brief.voice.base_voice = self.settings.tts_voice
         for ref in brief.asset_refs:
             asset = self.library.get(ref)
             self.library.resolve(ref)
@@ -173,7 +177,15 @@ class Worker:
         if stage == "script":
             return {"brief":p.brief.model_dump(mode="json")}, self.studio.registry.stage_quote(stage,p.mode)
         if stage == "voice":
-            return {"script":p.script.model_dump(mode="json"),"language":p.brief.language}, self.studio.registry.stage_quote(stage,p.mode)
+            direction = p.brief.voice
+            model = self.studio.registry.route_tts(direction, p.mode, direction.model or (self.settings.tts_model if p.mode == "vertex" else None))
+            scene_models = {}
+            for scene_id, override in p.brief.scene_voice_overrides.items():
+                selected = self.studio.registry.route_tts(override, p.mode, override.model or (self.settings.tts_model if p.mode == "vertex" else None))
+                scene_models[scene_id] = {"model": selected["id"], "location": selected.get("location", self.settings.tts_location)}
+            return {"script":p.script.model_dump(mode="json"), "direction":direction.model_dump(mode="json"),
+                "scene_directions": {key: value.model_dump(mode="json") for key, value in p.brief.scene_voice_overrides.items()}, "scene_models": scene_models,
+                "model":model["id"], "location":model.get("location", self.settings.tts_location), "provider":model["provider"]}, self.studio.registry.stage_quote(stage,p.mode)
         scene = self._scene(p,job["scene_id"])
         refs = [str(self.lib.resolve(r)) for r in scene.refs if r.role in ("character","location","ui","brand")]
         common = {"scene":scene.model_dump(mode="json"), "prompt":compile_prompt(scene), "references":refs}
@@ -189,19 +201,21 @@ class Worker:
                 model,duration,quote = self.studio.registry.route(scene.requirements,p.mode,rejected_models,scene.model_override)
             except ValueError:
                 model,duration,quote = self.studio.registry.route(scene.requirements,p.mode,override=scene.model_override)
-            common.update(first_frame=str(self.lib.resolve(scene.storyboard)), model=model.id, duration=duration)
+            common.update(first_frame=str(self.lib.resolve(scene.storyboard)) if scene.requirements.first_frame else None,
+                model=model.id, duration=duration, resolution=scene.requirements.resolution, aspect_ratio=scene.requirements.aspect_ratio)
             return common,quote
         elif stage == "video_qa":
             common["path"] = str(self.lib.resolve(scene.takes[-1].output))
         return common,self.studio.registry.stage_quote(stage,p.mode)
 
     def _generate(self, job, p):
-        provider = self._provider(p.mode)
         operation = job["operation"]
+        provider = self._provider((operation or {}).get("provider", p.mode))
         if operation is None:
             payload,quote = self._payload(job,p)
             if job["request"]:
                 payload=job["request"]  # A retry uses the exact frozen direction and references.
+            provider = self._provider(payload.get("provider", p.mode))
             self.store.reserve(job,quote,payload)
             operation = provider.submit(job["stage"],payload,job["id"])
             self.store.change(job,operation=operation,status="polling")
@@ -236,10 +250,11 @@ class Worker:
                         raise ValueError("Un bloque de voz supera 8 s; acorta el guion antes de continuar")
                     segments.append(VoiceSegment(id=block.id,text=block.text,start_sample=cursor,end_sample=end))
                     cursor=end
-                current.voice = VoiceTrack(ref=asset.ref("voice"),sample_rate=rate,sample_count=total,segments=segments,provider=current.mode,voice_id=result["voice_id"])
+                current.voice = VoiceTrack(ref=asset.ref("voice"),sample_rate=rate,sample_count=total,segments=segments,provider=job["request"].get("provider", current.mode),voice_id=result["voice_id"],direction=current.brief.voice)
                 actor = next((r.asset_id for r in current.brief.asset_refs if r.role == "character"),None)
                 current.plan = ShotPlan(scenes=[Scene(id=b.id,purpose=b.purpose,voice_segment_id=b.id,actor_id=actor,action=b.action,
-                    refs=current.brief.asset_refs,requirements=ModelRequirements(duration_seconds=(s.end_sample-s.start_sample)/rate,identity_critical=bool(actor)))
+                    refs=current.brief.asset_refs, voice_override=current.brief.scene_voice_overrides.get(b.id),
+                    requirements=ModelRequirements(duration_seconds=(s.end_sample-s.start_sample)/rate,identity_critical=bool(actor)))
                     for b,s in zip(current.script.blocks,segments)])
                 current.status = "storyboarding"
             elif stage == "storyboard":

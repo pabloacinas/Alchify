@@ -51,6 +51,19 @@ class BudgetPolicy(Record):
     max_retries: int = Field(default=2, ge=0, le=4)
 
 
+class VoiceDirection(Record):
+    """Portable direction. A provider decides which controls it can honor."""
+    provider: str | None = None
+    model: str | None = None
+    base_voice: str = "Kore"
+    style_instructions: str = "Locución publicitaria natural, cercana y expresiva."
+    tone_emotion: str = "cálido, seguro y optimista"
+    pace: str = "ritmo conversacional ágil, con pausas breves para los beneficios"
+    locale: str = "es-ES"
+    accent: str = "español de España"
+    audio_tags: list[str] = Field(default_factory=list, max_length=12)
+
+
 class CreativeBrief(Record):
     title: str = Field(min_length=3, max_length=150)
     objective: str = Field(min_length=3, max_length=1000)
@@ -60,6 +73,8 @@ class CreativeBrief(Record):
     language: str = "es-ES"
     duration_seconds: int = Field(default=24, ge=8, le=60)
     speech_mode: Literal["voiceover", "native_dialogue", "lipsync"] = "voiceover"
+    voice: VoiceDirection = Field(default_factory=VoiceDirection)
+    scene_voice_overrides: dict[str, VoiceDirection] = Field(default_factory=dict)
     asset_refs: list[AssetReference] = Field(default_factory=list)
     budget: BudgetPolicy = Field(default_factory=BudgetPolicy)
 
@@ -106,6 +121,7 @@ class VoiceTrack(Record):
     sample_count: int = Field(gt=0)
     provider: str
     voice_id: str
+    direction: VoiceDirection
     segments: list[VoiceSegment]
 
     @model_validator(mode="after")
@@ -123,8 +139,10 @@ class VoiceTrack(Record):
 class ModelRequirements(Record):
     operation: Literal["text_to_video", "image_to_video"] = "image_to_video"
     identity_critical: bool = False
-    reference_count: int = Field(default=1, ge=0)
-    first_last_frame: bool = False
+    first_frame: bool = True
+    last_frame: bool = False
+    subject_reference_images: int = Field(default=0, ge=0)
+    reference_images: int = Field(default=0, ge=0)
     native_audio: bool = False
     duration_seconds: float = Field(gt=0, le=8)
     resolution: Literal["720p", "1080p"] = "720p"
@@ -182,6 +200,7 @@ class Scene(Record):
     takes: list[GenerationTake] = Field(default_factory=list)
     selected_take_id: str | None = None
     model_override: str | None = None
+    voice_override: VoiceDirection | None = None
 
 
 class ShotPlan(Record):

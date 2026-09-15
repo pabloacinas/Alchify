@@ -8,12 +8,15 @@ class ModelCapability(Record):
     id: str
     provider: str
     verified: bool = False
+    documented: bool = False
+    contract_tested: bool = False
+    live_verified: bool = False
     operations: list[str]
     durations: list[int]
     resolutions: list[str]
     ratios: list[str]
-    max_references: int = 1
-    first_last_frame: bool = False
+    tiers: list[str] = Field(default_factory=lambda: ["standard"])
+    controls: dict[str, int | bool] = Field(default_factory=dict)
     native_audio: bool = False
     identity_strength: float = Field(default=.8, ge=0, le=1)
     quality: float = Field(default=.8, ge=0, le=1)
@@ -27,6 +30,18 @@ class Registry:
     def __init__(self, path):
         self.data = json.loads(path.read_text(encoding="utf-8"))
         self.models = [ModelCapability.model_validate(m) for m in self.data["models"]]
+        self.tts_models = self.data.get("tts_models", [])
+
+    @staticmethod
+    def _supports_controls(model, requirements):
+        controls = model.controls
+        if requirements.first_frame and not controls.get("first_frame", False):
+            return False
+        if requirements.last_frame and not controls.get("last_frame", False):
+            return False
+        if requirements.subject_reference_images > controls.get("subject_reference_images", 0):
+            return False
+        return requirements.reference_images <= controls.get("reference_images", 0)
 
     def route(self, requirements, provider, excluded=(), override=None):
         choices = []
@@ -37,7 +52,7 @@ class Registry:
                 continue
             if requirements.operation not in m.operations or requirements.resolution not in m.resolutions or requirements.aspect_ratio not in m.ratios:
                 continue
-            if requirements.reference_count > m.max_references or (requirements.first_last_frame and not m.first_last_frame) or (requirements.native_audio and not m.native_audio):
+            if requirements.quality_tier not in m.tiers or not self._supports_controls(m, requirements) or (requirements.native_audio and not m.native_audio):
                 continue
             if requirements.identity_critical and (m.identity_strength < .8 or requirements.operation != "image_to_video"):
                 continue
@@ -54,6 +69,24 @@ class Registry:
         if provider != "fixture" and date.fromisoformat(self.data["prices_valid_until"]) < date.today():
             raise ValueError("Tarifas caducadas; actualiza el registry antes de generar")
         return model, duration, cost
+
+    def route_tts(self, direction, provider, override=None):
+        wanted_provider = direction.provider or provider
+        wanted_model = override or direction.model
+        for model in self.tts_models:
+            if model["provider"] != wanted_provider:
+                continue
+            if wanted_model and model["id"] != wanted_model:
+                continue
+            if not model.get("contract_tested") or not model.get("healthy", True):
+                continue
+            controls = model.get("controls", {})
+            if direction.audio_tags and not controls.get("audio_tags", False):
+                continue
+            if direction.locale not in model.get("locales", []):
+                continue
+            return model
+        raise ValueError("Ningún modelo TTS probado por contrato satisface la dirección de voz")
 
     def stage_quote(self, stage, mode):
         if mode == "fixture":
