@@ -1,0 +1,35 @@
+name: Video Studio checks
+on:
+  pull_request:
+    paths: ['AlchifyVideoStudio/**', '.github/workflows/video-studio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: studio_test
+          POSTGRES_PASSWORD: studio_test
+          POSTGRES_DB: studio_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U studio_test" --health-interval 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: AlchifyVideoStudio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: pip install -r requirements.lock.txt && pip install --no-deps -e .
+      - run: npm ci
+      - run: python -m pytest -q
+        env:
+          STUDIO_TEST_DATABASE_URL: postgresql+psycopg://studio_test:studio_test@127.0.0.1:5432/studio_test
+      - run: python -m studio.cli schemas && node scripts/contracts.mjs && git diff --exit-code -- contracts/
+      - run: npm run typecheck && npm run build

@@ -1,0 +1,11 @@
+{
+  "version": "2026-09-15.1",
+  "prices_valid_until": "2026-09-30",
+  "paid_configuration_verified": false,
+  "stage_max_microusd": {},
+  "models": [
+    {"id":"fixture-video","provider":"fixture","verified":true,"operations":["image_to_video","text_to_video"],"durations":[4,6,8],"resolutions":["720p","1080p"],"ratios":["9:16","16:9"],"max_references":1,"microusd_per_second":0},
+    {"id":"veo-3.1-fast-generate-001","provider":"vertex","operations":["image_to_video"],"durations":[4,6,8],"resolutions":["720p"],"ratios":["9:16","16:9"],"max_references":1,"quality":0.8,"microusd_per_second":120000},
+    {"id":"veo-3.1-generate-001","provider":"vertex","operations":["image_to_video"],"durations":[4,6,8],"resolutions":["720p"],"ratios":["9:16","16:9"],"max_references":1,"quality":0.95,"microusd_per_second":400000}
+  ]
+}

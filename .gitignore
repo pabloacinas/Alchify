@@ -60,3 +60,13 @@ AlchifyMCP/token
 
 # APK de produccion generada localmente
 /AlchifyAplicacion/Web/builds/
+
+# Video Studio: source manifests are tracked; generated media stays local.
+!/AlchifyVideoStudio/**/package.json
+!/AlchifyVideoStudio/**/package-lock.json
+!/AlchifyVideoStudio/.env.example
+/AlchifyVideoStudio/.studio/
+/AlchifyVideoStudio/**/.next/
+/AlchifyVideoStudio/**/dist/
+/AlchifyVideoStudio/**/*.egg-info/
+*.tsbuildinfo

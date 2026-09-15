@@ -1,0 +1,14 @@
+title: El restaurante no contesta
+objective: Presentar Alchify e invitar a descubrir el producto
+audience: Responsables de restaurantes durante el servicio
+product_claims:
+  - Alchify es un asistente para restaurantes.
+cta: Descubre Alchify
+language: es-ES
+duration_seconds: 24
+speech_mode: voiceover
+asset_refs: []
+budget:
+  project_microusd: 20000000
+  scene_microusd: 5000000
+  max_retries: 2
