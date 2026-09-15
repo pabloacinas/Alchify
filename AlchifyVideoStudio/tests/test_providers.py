@@ -31,6 +31,12 @@ def test_vertex_video_contract_first_last_frame(tmp_path):
     assert payload["parameters"]["aspectRatio"] == "16:9"
 
 
+def test_vertex_video_contract_text_to_video():
+    p=provider()
+    payload=p.video_payload({"prompt":"One simple shot","duration":4,"resolution":"720p","aspect_ratio":"9:16"})
+    assert payload["instances"] == [{"prompt":"One simple shot"}]
+
+
 def test_vertex_tts_contract_payload_and_pcm_to_wav(tmp_path):
     p=provider(); p.s.root=tmp_path
     captured=[]

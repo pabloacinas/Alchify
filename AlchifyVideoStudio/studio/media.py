@@ -166,7 +166,7 @@ def render(project, library, output_dir, engine="ffmpeg"):
         for i,c in enumerate(timeline.clips):
             filters.append(f"[base{i}][{len(paths)+1+i}:v]overlay=enable='between(t,{c.start_frame/timeline.fps},{(c.start_frame+c.duration_frames)/timeline.fps})'[base{i+1}]")
         filters.append(f"[base{len(paths)}][{2*len(paths)+1}:v]overlay=enable='gte(t,{max(0,timeline.duration_frames/timeline.fps-2)})'[v]")
-        args += ["-filter_complex", ";".join(filters), "-map", "[v]", "-map", f"{len(paths)}:a", "-t", timeline.duration_frames/timeline.fps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", output]
+        args += ["-filter_complex_threads", "1", "-filter_complex", ";".join(filters), "-map", "[v]", "-map", f"{len(paths)}:a", "-t", timeline.duration_frames/timeline.fps, "-c:v", "libx264", "-threads", "1", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", output]
         run(args, timeout=900)
     validate_media(output)
     metadata=probe(output)

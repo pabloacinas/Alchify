@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {VideoProject,AssetReference} from '../../contracts/project';
+import SimpleClips from './simple-clips';
 
 type Asset={id:string;version:number;sha256:string;kind:string;mime:string;approved:boolean;rights:string};
 type Detail={project:VideoProject;jobs:{id:string;stage:string;status:string;error:string|null}[];ledger:{id:string;amount:number;state:string}[]};
@@ -17,6 +18,7 @@ async function api<T>(path:string,body?:unknown):Promise<T>{
 export default function StudioPage(){
   const [projects,setProjects]=useState<VideoProject[]>([]),[id,setId]=useState(''),[detail,setDetail]=useState<Detail|null>(null);
   const [tab,setTab]=useState('storyboard'),[assets,setAssets]=useState<Asset[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[creating,setCreating]=useState(false);
+  const [workspace,setWorkspace]=useState<'projects'|'clips'>('projects');
   const [title,setTitle]=useState(''),[objective,setObjective]=useState(''),[cta,setCta]=useState('Descubre Alchify'),[mode,setMode]=useState('fixture'),[budget,setBudget]=useState(20),[assetIds,setAssetIds]=useState<string[]>([]),[estimate,setEstimate]=useState('');
   const [selectedScene,setSelectedScene]=useState('');
   const [override,setOverride]=useState('');
@@ -34,15 +36,15 @@ export default function StudioPage(){
   const committed=detail?.ledger.filter(l=>l.state!=='released').reduce((a,l)=>a+l.amount,0)||0;
   return <div className="studio-shell">
     <aside className="project-rail"><a className="wordmark" href="/">alchify<span>Video Studio</span></a>
-      <button className="primary" onClick={()=>setCreating(true)}>Nueva campaña</button>
-      <nav aria-label="Campañas"><h2>Proyectos</h2>{projects.length===0?<p className="rail-empty">Tu próxima campaña empieza aquí.</p>:projects.map(p=><button key={p.id} aria-current={id===p.id?'page':undefined} onClick={()=>{setId(p.id);setCreating(false);setSelectedScene('');}}><strong>{p.brief.title}</strong><span>{statusLabels[p.status]||p.status}</span></button>)}</nav>
+      <div className="rail-actions"><button className="primary" onClick={()=>{setWorkspace('projects');setCreating(true);}}>Nueva campaña</button><button className={workspace==='clips'?'active':''} aria-current={workspace==='clips'?'page':undefined} onClick={()=>{setWorkspace('clips');setCreating(false);}}>Clip simple</button></div>
+      <nav aria-label="Campañas"><h2>Proyectos</h2>{projects.length===0?<p className="rail-empty">Tu próxima campaña empieza aquí.</p>:projects.map(p=><button key={p.id} aria-current={workspace==='projects'&&id===p.id?'page':undefined} onClick={()=>{setWorkspace('projects');setId(p.id);setCreating(false);setSelectedScene('');}}><strong>{p.brief.title}</strong><span>{statusLabels[p.status]||p.status}</span></button>)}</nav>
       <p className="rail-foot">Producción por planos.<br/>Cada toma, bajo control.</p>
     </aside>
-    <main><header><div><h1>{creating?'Nueva campaña':project?.brief.title||'Tu mesa de producción'}</h1><p>{project&&!creating?`${project.mode==='fixture'?'Prueba local · medios sintéticos':'Vertex AI'} · ${statusLabels[project.status]||project.status}`:'Del brief al montaje, con cada plano a la vista.'}</p></div>
-      {project&&!creating&&<div className="header-actions">{project.status==='draft'&&<button className="primary" disabled={busy} onClick={()=>action(async()=>{await api(`projects/${id}/start`,{});})}>Iniciar producción</button>}{!['draft','completed','cancelled','needs_review'].includes(project.status)&&<button disabled={busy} onClick={()=>action(async()=>{await api(`projects/${id}/cancel`,{});})}>Cancelar</button>}</div>}
+    <main><header><div><h1>{workspace==='clips'?'Clip simple':creating?'Nueva campaña':project?.brief.title||'Tu mesa de producción'}</h1><p>{workspace==='clips'?'Generación directa de una sola toma con el modelo que elijas.':project&&!creating?`${project.mode==='fixture'?'Prueba local · medios sintéticos':'Vertex AI'} · ${statusLabels[project.status]||project.status}`:'Del brief al montaje, con cada plano a la vista.'}</p></div>
+      {workspace==='projects'&&project&&!creating&&<div className="header-actions">{project.status==='draft'&&<button className="primary" disabled={busy} onClick={()=>action(async()=>{await api(`projects/${id}/start`,{});})}>Iniciar producción</button>}{!['draft','completed','cancelled','needs_review'].includes(project.status)&&<button disabled={busy} onClick={()=>action(async()=>{await api(`projects/${id}/cancel`,{});})}>Cancelar</button>}</div>}
     </header>
     {error&&<div className="error" role="alert">{error}<button onClick={()=>action(load)}>Reintentar conexión</button></div>}
-    {creating?<form className="brief-form" onSubmit={e=>{e.preventDefault();action(async()=>{const p=await api<VideoProject>('projects',{brief:brief(),mode});setId(p.id);setCreating(false);});}}>
+    {workspace==='clips'?<SimpleClips/>:creating?<form className="brief-form" onSubmit={e=>{e.preventDefault();action(async()=>{const p=await api<VideoProject>('projects',{brief:brief(),mode});setId(p.id);setCreating(false);});}}>
       <label>Nombre de campaña<input required minLength={3} maxLength={150} value={title} onChange={e=>setTitle(e.target.value)} placeholder="El restaurante no contesta"/></label>
       <label>Objetivo<textarea required minLength={3} value={objective} onChange={e=>setObjective(e.target.value)} placeholder="Qué queremos contar y a quién" rows={4}/></label>
       <div className="form-row"><label>Llamada a la acción<input required value={cta} onChange={e=>setCta(e.target.value)}/></label><label>Presupuesto máximo (USD)<input required type="number" min={0} max={1000} value={budget} onChange={e=>setBudget(Number(e.target.value))}/></label></div>

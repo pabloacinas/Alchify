@@ -257,6 +257,31 @@ class RenderOutput(Record):
     qa: QAEvaluation
 
 
+class SimpleClipRequest(Record):
+    provider: Literal["fixture", "vertex"] = "fixture"
+    model: str
+    prompt: str = Field(min_length=3, max_length=4000)
+    instructions: str = Field(default="", max_length=2000)
+    duration_seconds: Literal[4, 6, 8] = 4
+    resolution: Literal["720p", "1080p"] = "720p"
+    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
+    first_frame: AssetReference | None = None
+    last_frame: AssetReference | None = None
+    max_microusd: int = Field(default=0, ge=0)
+
+
+class SimpleClip(Record):
+    id: str = Field(default_factory=uid)
+    status: Literal["submitting", "generating", "completed", "failed"]
+    request: SimpleClipRequest
+    model: str
+    estimated_microusd: int = Field(ge=0)
+    created_at: float = Field(ge=0)
+    operation: dict | None = None
+    output: AssetReference | None = None
+    error: str | None = None
+
+
 class VideoProject(Record):
     schema_version: Literal[1] = 1
     id: str = Field(default_factory=uid)

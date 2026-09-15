@@ -10,8 +10,9 @@ from sqlalchemy import update, select
 from .assets import AssetLibrary
 from .db import Store, Conflict, BudgetExceeded, jobs
 from .domain import (CreativeBrief, VideoProject, Script, VoiceTrack, VoiceSegment, ShotPlan, Scene,
-    ModelRequirements, GenerationTake, QAEvaluation, Timeline, TimelineClip, RenderOutput, digest, uid)
-from .media import render, wav_info, ffmpeg, run
+    ModelRequirements, GenerationTake, QAEvaluation, Timeline, TimelineClip, RenderOutput,
+    SimpleClip, SimpleClipRequest, digest, uid)
+from .media import render, wav_info, ffmpeg, run, fixture_still
 from .providers import FixtureProvider, VertexProvider, ProviderError
 from .routing import Registry, compile_prompt
 
@@ -23,6 +24,7 @@ class Studio:
         self.store.migrate()
         self.library = AssetLibrary(self.store, settings.root)
         self.registry = Registry(settings.registry_path)
+        self.clip_providers = {"fixture": FixtureProvider(settings.root / "work")}
 
     def create(self, brief, mode="fixture"):
         # Environment configuration supplies the campaign default without overriding an explicit brief.
@@ -58,6 +60,83 @@ class Studio:
         upper = costs["script"] + costs["voice"] + costs["render"] + costs["final_qa"] + 12*attempts*(costs["storyboard"]+costs["storyboard_qa"]+8*max(m.microusd_per_second for m in models)+costs["video_qa"])
         return {"currency":"USD", "maximum_microusd":upper, "budget_microusd":brief.budget.project_microusd,
             "fits_worst_case":upper <= brief.budget.project_microusd, "note":"Máximo conservador antes del guion, con todos los reintentos; gasto real aún desconocido"}
+
+    def _clip_provider(self, provider):
+        if provider not in self.clip_providers:
+            self.clip_providers[provider] = VertexProvider(self.settings)
+        return self.clip_providers[provider]
+
+    def create_simple_clip(self, request: SimpleClipRequest):
+        if request.last_frame and not request.first_frame:
+            raise ValueError("El último fotograma requiere también un primer fotograma")
+        refs = [r for r in (request.first_frame, request.last_frame) if r]
+        for ref in refs:
+            asset = self.library.get(ref)
+            self.library.resolve(ref)
+            if not asset.approved:
+                raise ValueError(f"Asset pendiente de aprobación: {asset.id}")
+        selected = next((m for m in self.registry.models if m.id == request.model and m.provider == request.provider), None)
+        if selected is None:
+            raise ValueError("El modelo solicitado no existe en el proveedor seleccionado")
+        requirements = ModelRequirements(
+            operation="image_to_video" if request.first_frame else "text_to_video",
+            first_frame=bool(request.first_frame), last_frame=bool(request.last_frame),
+            duration_seconds=request.duration_seconds, resolution=request.resolution,
+            aspect_ratio=request.aspect_ratio, quality_tier=selected.tiers[0])
+        model, duration, cost = self.registry.route(requirements, request.provider, override=request.model)
+        if request.provider != "fixture":
+            if not self.settings.allow_paid or not self.settings.bucket:
+                raise ValueError("Activa Vertex con STUDIO_ALLOW_PAID=1 y un bucket Studio dedicado")
+            if request.max_microusd < cost:
+                raise BudgetExceeded(f"El límite del clip no cubre el coste estimado ({cost / 1_000_000:.2f} USD)")
+        clip = SimpleClip(status="submitting", request=request, model=model.id,
+            estimated_microusd=cost, created_at=time.time())
+        self.store.create_clip(clip)
+        work = self.settings.root / "work" / clip.id
+        work.mkdir(parents=True, exist_ok=True)
+        first_frame = self.library.resolve(request.first_frame) if request.first_frame else None
+        if request.provider == "fixture" and first_frame is None:
+            first_frame = work / "simple-clip.png"
+            fixture_still(first_frame, request.prompt, 0)
+        payload = {
+            "model": model.id, "prompt": " ".join(x for x in (request.prompt, request.instructions) if x),
+            "duration": duration, "resolution": request.resolution, "aspect_ratio": request.aspect_ratio,
+            "first_frame": str(first_frame) if first_frame else None,
+            "last_frame": str(self.library.resolve(request.last_frame)) if request.last_frame else None}
+        try:
+            clip.operation = self._clip_provider(request.provider).submit("video", payload, clip.id)
+            clip.status = "generating"
+            with self.store.tx() as c:
+                self.store.save_clip(c, clip)
+            return self.refresh_simple_clip(clip.id)
+        except Exception as exc:
+            clip.status, clip.error = "failed", f"{type(exc).__name__}: {exc}"
+            with self.store.tx() as c:
+                self.store.save_clip(c, clip)
+            raise
+
+    def refresh_simple_clip(self, clip_id):
+        clip = self.store.clip(clip_id)
+        if clip.status != "generating":
+            return clip
+        try:
+            result = self._clip_provider(clip.request.provider).poll(clip.operation)
+            if result is None:
+                return clip
+            asset = self.library.ingest(result["path"], f"simple-{clip.id}", "clip",
+                "Fixture generated for testing" if clip.request.provider == "fixture" else "Generated for Alchify",
+                provenance={"provider": clip.request.provider, "model": clip.model,
+                    "operation": clip.operation.get("id"), "gcs_uri": result.get("gcs_uri")})
+            clip.output, clip.status = asset.ref("clip"), "completed"
+        except ProviderError as exc:
+            if exc.kind in ("transient_poll", "quota"):
+                return clip
+            clip.status, clip.error = "failed", str(exc)
+        with self.store.tx() as c:
+            current = self.store.clip(clip_id, c, True)
+            if current.status == "generating":
+                self.store.save_clip(c, clip)
+        return clip
 
     def select_take(self, pid, scene_id, take_id, revision):
         with self.store.tx() as c:

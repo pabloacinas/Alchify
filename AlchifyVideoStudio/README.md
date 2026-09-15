@@ -2,6 +2,12 @@
 
 Pipeline por planos para anuncios verticales. El modo `fixture` es el predeterminado de pruebas y no usa red. `STUDIO_ALLOW_PAID=0` bloquea la creación de proveedores Vertex aunque haya credenciales.
 
+## Clip simple
+
+La sección **Clip simple** genera una única toma sin crear campaña, guion, voz, storyboard ni montaje. Permite elegir un modelo habilitado en el registry, prompt, instrucciones de realización, duración, resolución, formato y, cuando el contrato del modelo lo permita, primer y último fotograma.
+
+Los clips tienen historial y estado propios en `studio_simple_clips`. Una generación Vertex exige `STUDIO_ALLOW_PAID=1`, bucket configurado y un `max_microusd` explícito que cubra la estimación. El modo fixture comprueba todo el flujo sin red ni coste.
+
 ## Voz Vertex
 
 La voz por defecto es `gemini-3.1-flash-tts-preview` en Vertex AI. Cada campaña incluye `brief.voice` con `base_voice`, instrucciones de estilo, tono/emoción, ritmo, `locale`/acento y `audio_tags`; `scene_voice_overrides` permite variarlos por bloque/escena. El registry decide proveedor y modelo; el pipeline no presupone Gemini para otros adaptadores TTS.

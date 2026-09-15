@@ -5,7 +5,7 @@ import time
 from sqlalchemy import (create_engine, MetaData, Table, Column, String, Integer,
                         Float, JSON, select, insert, update, text, func)
 
-from .domain import VideoProject, uid
+from .domain import VideoProject, SimpleClip, uid
 
 metadata = MetaData()
 projects = Table("studio_projects", metadata,
@@ -25,6 +25,8 @@ ledger = Table("studio_ledger", metadata,
 assets = Table("studio_assets", metadata,
     Column("id", String, primary_key=True), Column("version", Integer, primary_key=True),
     Column("data", JSON, nullable=False))
+simple_clips = Table("studio_simple_clips", metadata,
+    Column("id", String, primary_key=True), Column("data", JSON, nullable=False))
 
 
 class Conflict(Exception):
@@ -80,6 +82,30 @@ class Store:
     def list_projects(self):
         with self.engine.connect() as c:
             return [r[0] for r in c.execute(select(projects.c.data))]
+
+    def create_clip(self, clip):
+        with self.tx() as c:
+            c.execute(insert(simple_clips).values(id=clip.id, data=clip.model_dump(mode="json")))
+
+    def clip(self, clip_id, c=None, lock=False):
+        if c is None:
+            with self.engine.connect() as conn:
+                return self.clip(clip_id, conn)
+        q = select(simple_clips.c.data).where(simple_clips.c.id == clip_id)
+        if lock:
+            q = q.with_for_update()
+        data = c.execute(q).scalar_one_or_none()
+        if data is None:
+            raise KeyError(clip_id)
+        return SimpleClip.model_validate(data)
+
+    def save_clip(self, c, clip):
+        c.execute(update(simple_clips).where(simple_clips.c.id == clip.id).values(data=clip.model_dump(mode="json")))
+
+    def list_clips(self):
+        with self.engine.connect() as c:
+            rows = [r[0] for r in c.execute(select(simple_clips.c.data))]
+            return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
     def enqueue(self, c, pid, stage, scene_id=None, attempt=0, suffix=""):
         key = f"{pid}/{stage}/{scene_id or '-'}/{attempt}/{suffix}"

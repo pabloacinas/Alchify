@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import update,select,create_engine,text
 from sqlalchemy.engine import make_url
 
-from studio.domain import CreativeBrief, VideoProject, ModelRequirements, QAEvaluation
+from studio.domain import CreativeBrief, VideoProject, ModelRequirements, QAEvaluation, SimpleClipRequest
 from studio.settings import Settings
 from studio.pipeline import Studio,Worker
 from studio.db import jobs,BudgetExceeded,Conflict
@@ -27,7 +27,7 @@ def studio(tmp_path,request):
         admin=create_engine(base)
         with admin.begin() as c:c.execute(text(f'CREATE SCHEMA "{schema}"'))
         url=base.update_query_dict({"options":f"-csearch_path={schema}"}).render_as_string(hide_password=False)
-    app=Studio(Settings(root=tmp_path,database_url=url,registry_path=Path(__file__).parents[1]/"config/models.json"))
+    app=Studio(Settings(root=tmp_path,database_url=url,registry_path=Path(__file__).parents[1]/"config/models.json",allow_paid=False,bucket="",render_engine="ffmpeg"))
     yield app
     app.store.engine.dispose()
     if admin:
@@ -76,6 +76,21 @@ def test_settings_supply_only_the_default_campaign_voice(studio):
     assert studio.create(brief()).brief.voice.base_voice == "Aoede"
     explicit = CreativeBrief(title="Explícita", objective="Prueba", voice={"base_voice": "Kore"})
     assert studio.create(explicit).brief.voice.base_voice == "Kore"
+
+
+def test_simple_clip_fixture_skips_campaign_pipeline(studio):
+    clip=studio.create_simple_clip(SimpleClipRequest(model="fixture-video",prompt="Una sola toma vertical"))
+    assert clip.status == "completed"
+    assert clip.output and studio.library.resolve(clip.output).stat().st_size > 1000
+    assert studio.store.list_projects() == []
+    assert studio.store.list_clips()[0]["id"] == clip.id
+
+
+def test_simple_vertex_clip_requires_paid_opt_in(studio):
+    with pytest.raises(ValueError, match="STUDIO_ALLOW_PAID"):
+        studio.create_simple_clip(SimpleClipRequest(
+            provider="vertex", model="veo-3.1-fast-generate-001",
+            prompt="Una sola toma", max_microusd=1_000_000))
 
 
 def test_concurrent_budget_reservation(studio):

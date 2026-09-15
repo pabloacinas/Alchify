@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from .db import Conflict
-from .domain import CreativeBrief, AssetReference
+from .domain import CreativeBrief, AssetReference, SimpleClipRequest
 from .pipeline import Studio
 from .settings import Settings
 
@@ -87,6 +87,15 @@ def create_app(settings=None):
 
     @app.get("/models")
     def models(): return [m.model_dump(mode="json") for m in studio.registry.models if m.verified]
+
+    @app.get("/clips")
+    def clips(): return studio.store.list_clips()
+
+    @app.post("/clips",status_code=201)
+    def create_clip(body:SimpleClipRequest): return studio.create_simple_clip(body)
+
+    @app.get("/clips/{clip_id}")
+    def clip(clip_id:str): return studio.refresh_simple_clip(clip_id)
 
     @app.post("/projects/{pid}/scenes/{sid}/regenerate",status_code=202)
     def regenerate(pid:str,sid:str,body:Regeneration):
