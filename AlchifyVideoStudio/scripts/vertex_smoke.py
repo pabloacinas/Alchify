@@ -10,18 +10,35 @@ import google.auth
 from google.auth.transport.requests import AuthorizedSession
 from google.cloud import storage
 
+from dotenv import load_dotenv
+load_dotenv()
 
-MODELS = ["veo-3.1-lite-generate-001", "veo-3.1-fast-generate-001"]
-PROJECT = "alchify"
-LOCATION = "us-central1"
-BUCKET = "alchify_cloudbuild"
+import os
+
+MODELS = ["veo-3.1-fast-generate-001"]
+PROJECT = os.getenv("STUDIO_GCP_PROJECT", "alchify")
+LOCATION = os.getenv("STUDIO_VIDEO_LOCATION", "us-central1")
+BUCKET = os.environ["STUDIO_GCS_BUCKET"]
 PROMPT = (
-    "Vertical 9:16 realistic AI UGC footage. A friendly Spanish restaurant manager in her early thirties "
-    "stands near the service counter during a real dinner shift. She notices a ringing phone, glances at it "
-    "with a concerned but natural expression, then looks toward the busy dining room. Medium shot, one simple "
-    "action, subtle handheld phone camera, warm practical restaurant lighting, natural skin texture, imperfect "
-    "hair, plausible candid movement. No speech, no lip movement, no cuts, no text, no subtitles, no logos, "
-    "no distorted hands, no extra limbs. Keep the subject inside the central safe area."
+    "Vertical 9:16 realistic AI UGC footage."
+
+    "A friendly Spanish restaurant manager in her early thirties stands near the "
+    "service counter during a busy dinner shift. Medium shot, subtle handheld phone "
+    "camera, warm practical restaurant lighting, natural skin texture and realistic "
+    "candid movement."
+
+    "She looks briefly toward the ringing phone and says naturally in Spanish from "
+    "Spain: \"Otra llamada que no podemos atender.\""
+
+    "Dialogue: natural female Spanish voice from Spain, conversational, slightly "
+    "concerned, not an announcer."
+
+    "SFX: a restaurant phone ringing nearby."
+    "Ambient sound: realistic busy restaurant ambience, low conversations, plates "
+    "and cutlery in the background."
+
+    "No subtitles, no text overlays, no logos, no cuts. Keep the subject inside the "
+    "central safe area."
 )
 
 
@@ -63,7 +80,7 @@ def main() -> None:
                 "durationSeconds": 4,
                 "resolution": "720p",
                 "sampleCount": 1,
-                "generateAudio": False,
+                "generateAudio": True,
                 "storageUri": f"gs://{BUCKET}/vertex-smoke/",
             },
         }
@@ -118,7 +135,7 @@ def main() -> None:
                 "duration_seconds_requested": 4,
                 "resolution": "720p",
                 "aspect_ratio": "9:16",
-                "audio": False,
+                "audio": state["request"]["parameters"].get("generateAudio", False),
                 "completed_at": time.time(),
             }
             result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

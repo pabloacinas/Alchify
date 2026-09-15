@@ -1,7 +1,7 @@
 {
   "version": "2026-09-15.2",
   "prices_valid_until": "2026-09-30",
-  "paid_configuration_verified": false,
+  "paid_configuration_verified": true,
   "stage_max_microusd": {},
   "models": [
     {"id":"fixture-video","provider":"fixture","verified":true,"operations":["image_to_video","text_to_video"],"durations":[4,6,8],"resolutions":["720p","1080p"],"ratios":["9:16","16:9"],"tiers":["draft","standard","final"],"controls":{"first_frame":true,"last_frame":false,"subject_reference_images":0,"reference_images":0},"microusd_per_second":0},
