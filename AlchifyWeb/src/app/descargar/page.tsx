@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -26,18 +27,23 @@ function formatSize(bytes: number) {
 const steps = [
   {
     icon: Download,
-    title: "Descarga la aplicación",
-    body: "Pulsa el botón de descarga y espera a que termine. El archivo aparecerá en Descargas.",
+    title: "Descarga el APK",
+    body: "Pulsa el botón y espera a que termine. Encontrarás el archivo en Descargas o en la notificación del navegador.",
+  },
+  {
+    icon: Smartphone,
+    title: "Abre el instalador",
+    body: "Toca el archivo descargado. Android abrirá el instalador de la aplicación de forma automática.",
   },
   {
     icon: Settings,
-    title: "Permite esta instalación",
-    body: "Si Android te lo pide, autoriza temporalmente a tu navegador o gestor de archivos para instalar apps desconocidas.",
+    title: "Autoriza esta fuente",
+    body: "Si Android lo solicita, permite instalar apps desconocidas solo desde el navegador o gestor de archivos que estés usando.",
   },
   {
     icon: ShieldCheck,
-    title: "Abre el archivo e instala",
-    body: "Toca la APK descargada, elige Instalar y abre Alchify cuando Android termine.",
+    title: "Instala y entra",
+    body: "Pulsa Instalar. Cuando termine, abre Alchify e inicia sesión con las credenciales de tu restaurante.",
   },
 ];
 
@@ -53,16 +59,16 @@ export default function DownloadPage() {
                 <ArrowLeft size={15} /> Volver a Alchify
               </Link>
               <h1>
-                Alchify en
+                Tu sala,
                 <br />
-                tu Android.
+                también en Android.
               </h1>
               <p>
-                Instala la aplicación privada directamente en tu teléfono. No
-                necesitas Google Play ni crear ninguna cuenta nueva.
+                Descarga la aplicación oficial de Alchify para consultar la agenda,
+                las reservas y las mesas desde tu teléfono.
               </p>
               <a className="button button-dark android-download-button" href={release.downloadUrl}>
-                <FileDown size={20} aria-hidden="true" /> Descargar APK
+                <FileDown size={20} aria-hidden="true" /> Descargar app
               </a>
               <div
                 className="android-release-meta"
@@ -75,8 +81,17 @@ export default function DownloadPage() {
               </div>
             </div>
             <div className="android-mark" aria-hidden="true">
-              <Smartphone size={116} strokeWidth={1.25} />
-              <span>ANDROID</span>
+              <div className="android-mark-topline">
+                <span>ALCHIFY APP</span>
+                <span>ANDROID</span>
+              </div>
+              <div className="android-mark-logo">
+                <Image src="/LogoCircular.png" width={94} height={94} alt="" priority />
+              </div>
+              <div className="android-mark-copy">
+                <strong>Agenda, reservas<br />y mesas.</strong>
+                <span>Todo el servicio, en una sola vista.</span>
+              </div>
             </div>
           </div>
         </section>
@@ -85,8 +100,8 @@ export default function DownloadPage() {
           <div className="site-container">
             <div className="android-install-heading">
               <span className="alchify-rule-label">Instalación</span>
-              <h2>Tres pasos y listo.</h2>
-              <p>Android puede mostrar un aviso porque la aplicación no procede de Google Play.</p>
+              <h2>Instálala con tranquilidad.</h2>
+              <p>El proceso es sencillo. Los nombres de los menús pueden cambiar ligeramente según tu móvil.</p>
             </div>
             <ol className="android-install-steps">
               {steps.map(({ icon: Icon, title, body }, index) => (
@@ -101,10 +116,21 @@ export default function DownloadPage() {
             <div className="android-safety-note">
               <Check size={24} aria-hidden="true" />
               <div>
-                <strong>Es una versión firmada de Alchify.</strong>
+                <strong>Instala solo desde esta página oficial.</strong>
                 <p>
-                  Autoriza únicamente la app desde la que abras el archivo. Puedes
-                  desactivar de nuevo ese permiso al terminar la instalación.
+                  El permiso para instalar desde fuentes desconocidas debe aplicarse únicamente
+                  al navegador o gestor de archivos utilizado. Puedes retirarlo al terminar.
+                </p>
+              </div>
+            </div>
+            <div className="android-play-protect-note">
+              <ShieldCheck size={28} aria-hidden="true" />
+              <div>
+                <span className="alchify-rule-label">Si aparece Play Protect</span>
+                <h3>Es una advertencia habitual al instalar una APK.</h3>
+                <p>
+                  Comprueba que la descarga procede de Alchify. Después, abre <strong>“Más detalles”</strong> y
+                  selecciona <strong>“Instalar de todos modos”</strong> o la opción equivalente de tu dispositivo.
                 </p>
               </div>
             </div>
