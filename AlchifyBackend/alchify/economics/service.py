@@ -447,10 +447,16 @@ class EconomicsService:
         metrics = (
             ("cpu_seconds", "cpu_active_seconds", "vCPU_second"),
             ("memory_gib_seconds", "memory_active_gib_seconds", "GiB_second"),
+            # Cloud Run request-based billing has a small per-request charge.
+            # The count is exact (one HTTP/WebSocket request per call), while
+            # the monetary allocation remains explicitly estimated alongside
+            # CPU/memory.
+            ("request_count", "requests", "1M_request"),
         )
         for source_key, metric, unit in metrics:
             try:
-                quantity = Decimal(str(allocation.get(source_key, "0")))
+                default_quantity = "1" if source_key == "request_count" else "0"
+                quantity = Decimal(str(allocation.get(source_key, default_quantity)))
             except (InvalidOperation, TypeError, ValueError):
                 quantity = Decimal("0")
             if quantity <= 0:
@@ -466,7 +472,8 @@ class EconomicsService:
             )
             if row is None:
                 continue
-            amount = quantity * Decimal(str(row.unit_rate))
+            divisor = Decimal("1000000") if unit.startswith("1M_") else Decimal("1")
+            amount = (quantity / divisor) * Decimal(str(row.unit_rate))
             idem = f"cloud-run:{summary.call_id}:{metric}:{observed_at.date()}:{row.id}"
             if session.execute(select(CallCostComponent.id).where(CallCostComponent.restaurant_id == summary.restaurant_id, CallCostComponent.idempotency_key == idem)).scalar_one_or_none() is not None:
                 continue
