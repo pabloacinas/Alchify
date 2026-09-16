@@ -28,10 +28,10 @@ El cierre de audio nunca espera a Twilio ni a Cloud Billing. La primera fase
   una reconexión es otra sesión y sus deltas se suman.
 * **Cloud Run (`allocated_estimate`)**: en cada instancia se mide tiempo de
   proceso activo y se reparte cada intervalo entre las llamadas concurrentes.
-  Se aplican las tarifas versionadas de CPU/memoria de la región. No es un
-  coste directo exacto (Cloud Run factura instancia, no llamada); el snapshot
-  incluye servicio, revisión, región, CPU, memoria y concurrencia para
-  reconciliarlo con Monitoring/Billing.
+  Se aplican las tarifas versionadas de CPU/memoria y la tarifa por request de
+  la región. No es un coste directo exacto (Cloud Run factura instancia, no
+  llamada); el snapshot incluye servicio, revisión, región, CPU, memoria y
+  concurrencia para reconciliarlo con Monitoring/Billing.
 * Cloud SQL, Logging, Monitoring, Secret Manager, Storage y Artifact Registry
   son compartidos/fijos para esta arquitectura y no se mezclan en
   `total_call_cost`. Si se configura un componente variable adicional, se
