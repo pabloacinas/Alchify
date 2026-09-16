@@ -539,7 +539,13 @@ class EconomicsService:
         # parcial aunque Twilio ya haya entregado su precio.
         if missing or summary.twilio_duration_seconds is None or usage_count == 0:
             summary.status = "partial"
-        elif summary.status not in {"error", "final"}:
+        elif summary.reconciled_at is not None:
+            # Twilio price/duration and at least one complete Live usage event
+            # are present.  ``reconciled_at`` is only set by the asynchronous
+            # provider reconciliation, so this is the definitive state for
+            # the gross operational ledger.
+            summary.status = "final"
+        elif summary.status != "error":
             summary.status = "provisional"
 
 
