@@ -10,6 +10,13 @@ from alchify.reservations import GestorReservas
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 
 
+_DIAS_SEMANA = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+
+def dia_semana(fecha: str) -> str:
+    return _DIAS_SEMANA[datetime.strptime(fecha, "%Y-%m-%d").weekday()]
+
+
 def proximo_dia_abierto():
     for dias in range(1, 15):
         fecha = datetime.now() + timedelta(days=dias)
@@ -47,7 +54,13 @@ def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
             orchestrator.procesar(
                 "call-1",
                 "comprobar_disponibilidad",
-                {"fecha": fecha, "hora": "14:00", "personas": 2, "ubicacion": "1"},
+                {
+                    "fecha": fecha,
+                    "dia_semana_indicado": dia_semana(fecha),
+                    "hora": "14:00",
+                    "personas": 2,
+                    "ubicacion": "1",
+                },
             )
         )
         assert disponibilidad.get("disponible") is True
@@ -75,14 +88,44 @@ def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
 
 def test_comprobar_disponibilidad_guardrail(repository, db_session):
     orchestrator = _orchestrator(repository, db_session)
+    fecha = proximo_dia_abierto()
 
     resultado = asyncio.run(
         orchestrator.procesar(
             "call-g",
             "comprobar_disponibilidad",
-            {"fecha": proximo_dia_abierto(), "hora": None, "personas": None},
+            {
+                "fecha": fecha,
+                "dia_semana_indicado": dia_semana(fecha),
+                "hora": None,
+                "personas": None,
+            },
         )
     )
 
     assert resultado.get("estado") == "datos_incompletos"
     assert "el número de comensales" in resultado.get("datos_faltantes", [])
+
+
+def test_comprobar_disponibilidad_rechaza_dia_y_fecha_contradictorios(repository, db_session):
+    orchestrator = _orchestrator(repository, db_session)
+    fecha = proximo_dia_abierto()
+    dia_real = dia_semana(fecha)
+    dia_incorrecto = next(dia for dia in _DIAS_SEMANA if dia != dia_real)
+
+    resultado = asyncio.run(
+        orchestrator.procesar(
+            "call-fecha-ambigua",
+            "comprobar_disponibilidad",
+            {
+                "fecha": fecha,
+                "dia_semana_indicado": dia_incorrecto,
+                "hora": "14:00",
+                "personas": 2,
+                "ubicacion": "1",
+            },
+        )
+    )
+
+    assert resultado.get("estado") == "fecha_ambigua"
+    assert resultado.get("dia_semana_calculado") == dia_real

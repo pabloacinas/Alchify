@@ -58,9 +58,10 @@ class TestLiveAudio(unittest.TestCase):
         disponibilidad = por_nombre["comprobar_disponibilidad"].parameters_json_schema
         self.assertEqual(
             disponibilidad["required"],
-            ["fecha", "hora", "personas", "ubicacion"],
+            ["fecha", "dia_semana_indicado", "hora", "personas", "ubicacion"],
         )
         self.assertEqual(disponibilidad["properties"]["fecha"]["minLength"], 1)
+        self.assertEqual(disponibilidad["properties"]["dia_semana_indicado"]["minLength"], 1)
         self.assertEqual(disponibilidad["properties"]["hora"]["minLength"], 1)
         self.assertEqual(disponibilidad["properties"]["personas"]["minimum"], 1)
         self.assertEqual(disponibilidad["properties"]["ubicacion"]["minLength"], 1)

@@ -570,7 +570,13 @@
   }
 
   .home-v2 .guarantee-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
     padding: 18px;
+  }
+
+  .home-v2 .guarantee-mark {
+    width: 100%;
   }
 
   .home-v2 .guarantee-mark strong {
