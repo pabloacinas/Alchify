@@ -2423,12 +2423,14 @@ button {
     width: calc(100% - 32px);
   }
   .site-nav-inner {
-    height: auto;
+    height: 66px;
     min-height: 66px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     padding: 10px 16px;
+    gap: 8px;
   }
   .brand {
+    flex-shrink: 0;
     font-size: 23px;
   }
   .brand img {
@@ -2436,32 +2438,40 @@ button {
     height: 30px;
   }
   .nav-actions {
-    flex: 1 0 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
-    gap: 8px;
-    order: 2;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    order: initial;
+    margin-left: auto;
   }
   .nav-download {
-    width: 100%;
-    min-width: 0;
-    padding: 0 8px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    flex: 0 0 40px;
+    padding: 0;
+    gap: 0;
     justify-content: center;
   }
   .nav-download span {
-    display: inline;
-    font-size: 9px;
+    display: none;
   }
   .nav-login {
-    width: 100%;
+    width: auto;
     min-width: 0;
-    padding: 0 8px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    gap: 5px;
     font-size: 9px;
     white-space: nowrap;
   }
   .nav-mobile-toggle {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
   }
   .android-download-hero-grid {
     grid-template-columns: 1fr;
