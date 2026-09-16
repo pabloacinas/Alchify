@@ -185,16 +185,18 @@ def reconcile_call(call_id: int, *, client=None) -> str:
                 summary.twilio_billed_minutes = (duration / Decimal("60")).to_integral_value(rounding=ROUND_CEILING)
             priced = _add_twilio_component(session, summary=summary, sid=llamada.call_sid, call_resource=resource)
             # Una transferencia crea legs hijos con coste propio.
+            children_priced = True
             try:
                 children = client.calls.list(parent_call_sid=llamada.call_sid)
             except TypeError:
                 children = []
             for child in children:
-                _add_twilio_component(session, summary=summary, sid=child.sid, call_resource=child)
+                if not _add_twilio_component(session, summary=summary, sid=child.sid, call_resource=child):
+                    children_priced = False
             _reconcile_messages(session, summary, client)
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
             summary.calculated_at = datetime.now(timezone.utc)
-            if priced:
+            if priced and children_priced:
                 summary.next_attempt_at = None
                 summary.last_error = None
                 summary.reconciled_at = datetime.now(timezone.utc)
