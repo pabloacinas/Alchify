@@ -14,7 +14,7 @@ import {
   PlugZap,
   Rocket,
   Sparkles,
-  Download,
+  Smartphone,
   X,
 } from "lucide-react";
 
@@ -169,7 +169,7 @@ export default function Navbar() {
 
         <div className="nav-actions">
           <Link className="nav-download" href="/descargar" aria-label="Descargar la aplicación de Alchify para Android">
-            <Download size={16} aria-hidden="true" /><span>Descargar app</span>
+            <Smartphone size={16} aria-hidden="true" /><span>Descargar app</span>
           </Link>
           <a className="nav-login" href="https://app.alchify.co/login" aria-label="Acceso a sala de Alchify">
             Acceso a sala <ArrowUpRight size={14} />
