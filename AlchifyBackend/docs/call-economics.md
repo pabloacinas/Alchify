@@ -39,6 +39,10 @@ El cierre de audio nunca espera a Twilio ni a Cloud Billing. La primera fase
 
 `total_call_cost` es voz + infraestructura asignada; no incluye mensajería.
 `interaction_total_cost` añade `linked_messaging_cost`.
+Los campos `reconciled_total_call_cost`/`reconciled_cost_per_minute` y
+`call_cost_components.cost_basis = 'net'` están reservados para una futura
+importación de Billing con créditos/impuestos reales; nunca sustituyen el
+bruto publicado que se conserva con `cost_basis = 'gross'`.
 
 ## Tarifas
 
