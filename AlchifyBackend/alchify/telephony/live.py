@@ -185,6 +185,16 @@ class ControladorTelefoniaLive:
             # El repositorio ya existe aquí, por lo que los mensajes generados
             # por herramientas quedan vinculados al id de la llamada.
             self._configurar_economia(llamada_id, call_sid)
+        elif esperar_stream:
+            # El prewarm puede generar el saludo y su usage_metadata antes de
+            # que Twilio abra /media. No perder ese consumo: se vincula al id
+            # de llamada real desde ``_configurar_economia`` al recibir start.
+            self._economics_recorder = CallEconomicsRecorder(
+                call_id=None,
+                restaurant_id=Config.RESTAURANT_ID,
+                model=Config.GEMINI_LIVE_MODEL,
+                region=Config.GEMINI_LIVE_LOCATION,
+            )
         
         system_instruction = crear_system_prompt(carta_md, horario_md)
         _bloque_telefono = (
@@ -289,12 +299,17 @@ Flujo seguro de reservas:
         self.llamada_id = int(llamada_id)
         if call_sid:
             self.call_sid = call_sid
-        self._economics_recorder = CallEconomicsRecorder(
-            call_id=self.llamada_id,
-            restaurant_id=Config.RESTAURANT_ID,
-            model=Config.GEMINI_LIVE_MODEL,
-            region=Config.GEMINI_LIVE_LOCATION,
-        )
+        recorder = self._economics_recorder
+        if recorder is None:
+            recorder = CallEconomicsRecorder(
+                call_id=self.llamada_id,
+                restaurant_id=Config.RESTAURANT_ID,
+                model=Config.GEMINI_LIVE_MODEL,
+                region=Config.GEMINI_LIVE_LOCATION,
+            )
+            self._economics_recorder = recorder
+        else:
+            recorder.bind_call(self.llamada_id, restaurant_id=Config.RESTAURANT_ID)
         try:
             cpu = Decimal(os.getenv("ALCHIFY_CLOUD_RUN_CPU", "1"))
             # Valores por defecto reflejan la configuración comprobada en
@@ -980,7 +995,10 @@ Flujo seguro de reservas:
                     if economics_recorder is not None:
                         economics_recorder.start_session(
                             reconexiones,
-                            stable_connection_id(economics_recorder.call_id, reconexiones),
+                            stable_connection_id(
+                                economics_recorder.call_id or f"prewarm:{self.call_sid or self.stream_sid}",
+                                reconexiones,
+                            ),
                         )
                     async with self.live.conectar(session_handle=session_handle) as session:
                         self._live_session = session

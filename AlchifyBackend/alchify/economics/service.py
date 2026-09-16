@@ -33,7 +33,7 @@ from alchify.database.models import (
 
 
 logger = logging.getLogger(__name__)
-METHODOLOGY_VERSION = "call-economics-v1"
+METHODOLOGY_VERSION = "call-economics-v2"
 REPORTING_CURRENCY = "EUR"
 MICRO = Decimal("0.000000000001")
 
@@ -174,8 +174,11 @@ class CallEconomicsRecorder:
     en logs para que el backfill pueda reintentarlo.
     """
 
-    def __init__(self, *, call_id: int, restaurant_id: str, model: str, region: str):
-        self.call_id = int(call_id)
+    def __init__(self, *, call_id: int | None, restaurant_id: str, model: str, region: str):
+        # Un prewarm de Gemini empieza durante /voice, antes de que /media
+        # cree la fila ``llamadas``. Conservamos su usage_metadata en memoria
+        # y lo vinculamos al id real cuando llega Media Stream.
+        self.call_id = int(call_id) if call_id is not None else None
         self.restaurant_id = restaurant_id
         self.model = model
         self.region = region
@@ -183,6 +186,16 @@ class CallEconomicsRecorder:
         self._event_sequence = 0
         self.errors: list[str] = []
         self.runtime_allocation: dict[str, Any] = {}
+
+    def bind_call(self, call_id: int, *, restaurant_id: str | None = None) -> None:
+        """Asocia de forma segura una captura iniciada durante el prewarm."""
+
+        normalized_id = int(call_id)
+        if self.call_id is not None and self.call_id != normalized_id:
+            raise ValueError("El recorder económico ya está asociado a otra llamada")
+        self.call_id = normalized_id
+        if restaurant_id:
+            self.restaurant_id = restaurant_id
 
     def start_session(self, session_index: int, connection_id: str | None = None) -> None:
         self.sessions.setdefault(
@@ -258,6 +271,27 @@ class CallEconomicsRecorder:
     @property
     def event_count(self) -> int:
         return sum(len(session.events) for session in self.sessions.values())
+
+    @property
+    def pricing_complete(self) -> bool:
+        """Indica si cada observación con tokens trae un desglose facturable.
+
+        El total bruto se conserva aunque falte el detalle por modalidad, pero
+        no se declara una llamada ``final`` porque no sería posible asignar
+        con precisión texto frente a audio.
+        """
+
+        events = [event for session in self.sessions.values() for event in session.events]
+        if not events:
+            return False
+        modalities = (
+            "input_text_tokens", "output_text_tokens", "input_audio_tokens",
+            "output_audio_tokens", "input_video_tokens", "output_video_tokens",
+        )
+        for event in events:
+            if int(event.get("total_tokens") or 0) > 0 and not any(int(event.get(key) or 0) for key in modalities):
+                return False
+        return True
 
 
 def _round_money(value: Decimal | None) -> Decimal:
@@ -342,7 +376,7 @@ class EconomicsService:
                     snapshot["usage_event_count"] = recorder.event_count
                     snapshot["usage_capture_errors"] = list(recorder.errors)
                 summary.runtime_snapshot = snapshot
-                summary.audit_metadata = {
+                audit_metadata = {
                     **dict(summary.audit_metadata or {}),
                     "usage_capture": recorder.export() if recorder is not None else None,
                 }
@@ -351,8 +385,13 @@ class EconomicsService:
                 summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0)
                 if recorder is not None:
                     self._persist_usage(session, recorder, finalizada_en)
-                    self._persist_vertex_components(session, summary, recorder, finalizada_en)
+                    unpriced_metrics = self._persist_vertex_components(session, summary, recorder, finalizada_en)
                     self._persist_cloud_run_components(session, summary, recorder, finalizada_en)
+                    audit_metadata["usage_pricing_complete"] = recorder.pricing_complete and not unpriced_metrics
+                    audit_metadata["unpriced_vertex_metrics"] = sorted(unpriced_metrics)
+                else:
+                    audit_metadata["usage_pricing_complete"] = False
+                summary.audit_metadata = audit_metadata
                 self.recalculate_summary(session, summary)
         except Exception as error:  # métricas nunca deben romper la llamada
             logger.exception("call_economics_persist_failed call_id=%s error=%s", call_id, type(error).__name__)
@@ -394,7 +433,7 @@ class EconomicsService:
                     raw_usage=raw,
                 ))
 
-    def _persist_vertex_components(self, session, summary: CallEconomics, recorder: CallEconomicsRecorder, observed_at: datetime) -> None:
+    def _persist_vertex_components(self, session, summary: CallEconomics, recorder: CallEconomicsRecorder, observed_at: datetime) -> set[str]:
         totals = {key: 0 for key in ("input_text_tokens", "output_text_tokens", "input_audio_tokens", "output_audio_tokens", "input_video_tokens", "output_video_tokens", "cached_tokens", "tool_use_prompt_tokens", "thoughts_tokens")}
         for usage_session in recorder.sessions.values():
             for event in usage_session.events:
@@ -408,12 +447,14 @@ class EconomicsService:
             "input_video_tokens": "input_video_tokens",
             "output_video_tokens": "output_video_tokens",
         }
+        unpriced_metrics: set[str] = set()
         for key, metric in metric_names.items():
             quantity = Decimal(totals[key])
             if quantity <= 0:
                 continue
             row = _pricing_row(session, provider="google", service="vertex-ai-live", model=recorder.model, region=recorder.region, metric=metric, at=observed_at)
             if row is None:
+                unpriced_metrics.add(metric)
                 continue
             amount = (quantity / Decimal("1000000")) * Decimal(str(row.unit_rate))
             idem = f"vertex:{recorder.call_id}:{metric}:{observed_at.date()}:{row.id}"
@@ -442,6 +483,7 @@ class EconomicsService:
                 raw_metadata={"metric": metric, "model": recorder.model, "region": recorder.region, "source_url": row.source_url},
                 idempotency_key=idem,
             ))
+        return unpriced_metrics
 
     def _persist_cloud_run_components(self, session, summary: CallEconomics, recorder: CallEconomicsRecorder, observed_at: datetime) -> None:
         allocation = recorder.runtime_allocation or {}
@@ -537,7 +579,8 @@ class EconomicsService:
         # Sin usage_metadata no podemos afirmar que el consumo de Vertex sea
         # completo (caso habitual del backfill histórico); se conserva como
         # parcial aunque Twilio ya haya entregado su precio.
-        if missing or summary.twilio_duration_seconds is None or usage_count == 0:
+        usage_pricing_complete = bool((summary.audit_metadata or {}).get("usage_pricing_complete", False))
+        if missing or summary.twilio_duration_seconds is None or usage_count == 0 or not usage_pricing_complete:
             summary.status = "partial"
         elif summary.reconciled_at is not None:
             # Twilio price/duration and at least one complete Live usage event
@@ -562,5 +605,5 @@ def runtime_snapshot(*, service: str | None = None, revision: str | None = None,
     }
 
 
-def stable_connection_id(call_id: int, session_index: int) -> str:
+def stable_connection_id(call_id: int | str | None, session_index: int) -> str:
     return hashlib.sha256(f"{call_id}:{session_index}:{uuid.uuid4().hex}".encode()).hexdigest()[:32]

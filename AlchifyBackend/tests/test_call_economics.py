@@ -89,6 +89,36 @@ def test_recorder_deduplicates_and_deltas_cumulative_live_usage():
     assert events[1]["total_tokens"] == 14
 
 
+def test_recorder_keeps_prewarm_usage_until_a_real_call_id_is_available():
+    recorder = CallEconomicsRecorder(
+        call_id=None, restaurant_id="alchi-burger", model="m", region="r",
+    )
+    recorder.start_session(0, "prewarm-connection")
+    message = _usage_message(
+        prompt_tokens_details=[types.ModalityTokenCount(modality=types.MediaModality.AUDIO, token_count=10)],
+        response_tokens_details=[types.ModalityTokenCount(modality=types.MediaModality.AUDIO, token_count=20)],
+        total_token_count=30,
+    )
+
+    assert recorder.record_usage_message(message, session_index=0)
+    recorder.bind_call(42)
+
+    assert recorder.call_id == 42
+    assert recorder.event_count == 1
+    assert recorder.pricing_complete is True
+
+
+def test_recorder_does_not_claim_pricing_complete_without_modality_details():
+    recorder = CallEconomicsRecorder(
+        call_id=9, restaurant_id="alchi-burger", model="m", region="r",
+    )
+    recorder.start_session(0, "connection-a")
+
+    assert recorder.record_usage_message(_usage_message(total_token_count=12), session_index=0)
+
+    assert recorder.pricing_complete is False
+
+
 def test_runtime_tracker_splits_overlapping_calls():
     tracker = RuntimeCallTracker()
     tracker._last_tick -= 2

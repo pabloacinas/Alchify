@@ -52,9 +52,16 @@ def refresh_fx_rate(rate_date, *, base: str = "USD", quote: str = REPORTING_CURR
         ]
         latest = max(candidates, key=lambda row: row.get("TIME_PERIOD", ""), default=None)
         value = latest.get("OBS_VALUE") if latest else None
-        rate = _decimal(value)
-        if rate is None or rate <= 0:
+        quoted_per_eur = _decimal(value)
+        if quoted_per_eur is None or quoted_per_eur <= 0:
             return None
+        # ECB publica sus referencias como unidades de ``base`` por un EUR
+        # (por ejemplo, 1 EUR = 1.1537 USD). El ledger necesita exactamente
+        # lo contrario: EUR por una unidad de la moneda de origen.
+        if latest.get("CURRENCY") != base or latest.get("CURRENCY_DENOM") != quote:
+            logger.warning("fx_rate_unexpected_ecb_pair base=%s quote=%s", base, quote)
+            return None
+        rate = Decimal("1") / quoted_per_eur
         with get_db_session() as session:
             stmt = insert(FxRate.__table__).values(
                 rate_date=rate_date,
@@ -131,6 +138,47 @@ def _add_twilio_component(session, *, summary, sid: str, call_resource, componen
     return True
 
 
+def _hydrate_reporting_amounts(session, summary: CallEconomics) -> bool:
+    """Completa EUR para líneas ya guardadas cuando ECB llegó después.
+
+    La voz no espera a una red externa. Por tanto, Vertex/Cloud Run pueden
+    haber quedado primero con importe nativo USD y sin EUR; esta fase hace que
+    la reconciliación sea convergente en vez de dejar llamadas parciales.
+    """
+
+    missing = False
+    rows = session.execute(
+        select(CallCostComponent).where(
+            CallCostComponent.call_id == summary.call_id,
+            CallCostComponent.restaurant_id == summary.restaurant_id,
+            CallCostComponent.native_amount.is_not(None),
+            CallCostComponent.reporting_amount.is_(None),
+        )
+    ).scalars().all()
+    for row in rows:
+        currency = str(row.native_currency or "").upper()
+        reporting = str(row.reporting_currency or REPORTING_CURRENCY).upper()
+        observed = row.observed_at or row.calculated_at
+        fx = _fx(session, observed, currency, reporting)
+        if fx is None:
+            missing = True
+            continue
+        row.reporting_amount = Decimal(str(row.native_amount)) * fx
+        row.reporting_currency = reporting
+    return missing
+
+
+def _has_missing_reporting_amount(session, summary: CallEconomics) -> bool:
+    return session.execute(
+        select(CallCostComponent.id).where(
+            CallCostComponent.call_id == summary.call_id,
+            CallCostComponent.restaurant_id == summary.restaurant_id,
+            CallCostComponent.native_amount.is_not(None),
+            CallCostComponent.reporting_amount.is_(None),
+        ).limit(1)
+    ).scalar_one_or_none() is not None
+
+
 def _reconcile_messages(session, summary, client) -> None:
     rows = session.execute(
         select(MessageDelivery).join(
@@ -180,6 +228,7 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             resource = client.calls(llamada.call_sid).fetch()
             observed_date = (getattr(resource, "end_time", None) or llamada.finalizada_en or datetime.now(timezone.utc)).date()
             refresh_fx_rate(observed_date)
+            _hydrate_reporting_amounts(session, summary)
             duration = _decimal(getattr(resource, "duration", None))
             if duration is not None:
                 summary.twilio_duration_seconds = duration
@@ -192,12 +241,20 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             except TypeError:
                 children = []
             for child in children:
-                if not _add_twilio_component(session, summary=summary, sid=child.sid, call_resource=child):
+                try:
+                    child_resource = client.calls(child.sid).fetch()
+                except Exception as child_error:
+                    logger.warning("twilio_child_call_reconcile_failed call_id=%s sid=%s error=%s", call_id, child.sid, type(child_error).__name__)
+                    children_priced = False
+                    continue
+                if not _add_twilio_component(session, summary=summary, sid=child.sid, call_resource=child_resource):
                     children_priced = False
             _reconcile_messages(session, summary, client)
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
             summary.calculated_at = datetime.now(timezone.utc)
-            if priced and children_priced:
+            _hydrate_reporting_amounts(session, summary)
+            missing_reporting = _has_missing_reporting_amount(session, summary)
+            if priced and children_priced and not missing_reporting:
                 summary.next_attempt_at = None
                 summary.last_error = None
                 summary.reconciled_at = datetime.now(timezone.utc)
@@ -258,7 +315,8 @@ def reconcile_due(*, limit: int = 50) -> dict[str, int]:
             .where(
                 CallEconomics.restaurant_id == Config.RESTAURANT_ID,
                 CallEconomics.status.in_(("pending", "partial", "provisional", "error")),
-                (CallEconomics.next_attempt_at.is_(None) | (CallEconomics.next_attempt_at <= now)),
+                CallEconomics.next_attempt_at.is_not(None),
+                CallEconomics.next_attempt_at <= now,
             )
             .order_by(CallEconomics.created_at.asc())
             .with_for_update(skip_locked=True)

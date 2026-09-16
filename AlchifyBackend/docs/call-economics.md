@@ -25,7 +25,10 @@ El cierre de audio nunca espera a Twilio ni a Cloud Billing. La primera fase
   `LiveServerMessage.usage_metadata`. Se conserva el payload completo y se
   normalizan contadores de texto/audio/vídeo, caché, tools, thoughts y total.
   Si el SDK entrega acumulados, se almacenan deltas para no facturar dos veces;
-  una reconexión es otra sesión y sus deltas se suman.
+  una reconexión es otra sesión y sus deltas se suman. El prewarm del saludo
+  puede empezar antes de existir la fila de llamada: ese uso se conserva en
+  memoria y se vincula al id real al abrirse `/media`. Si falta el desglose por
+  modalidad o la tarifa de una modalidad usada, la llamada queda `partial`.
 * **Cloud Run (`allocated_estimate`)**: en cada instancia se mide tiempo de
   proceso activo y se reparte cada intervalo entre las llamadas concurrentes.
   Se aplican las tarifas versionadas de CPU/memoria y la tarifa por request de
@@ -52,8 +55,10 @@ La migración siembra en `pricing_catalog` las tarifas publicadas vigentes al
 no hay tarifas desperdigadas en el código. Para actualizar una tarifa se
 inserta una nueva fila con `effective_from` y fuente, sin editar datos
 históricos. La conversión USD→EUR se carga desde ECB mediante
-`refresh_fx_rate` en el reconciliador; si ECB no responde, se conservan los
-importes USD y el resumen permanece parcial.
+`refresh_fx_rate` en el reconciliador; ECB publica USD por EUR, por lo que el
+ledger almacena explícitamente su inversa (EUR por USD). Si ECB no responde,
+se conservan los importes USD y el resumen permanece parcial; un lote posterior
+rellena EUR sin volver a ejecutar la llamada.
 
 La tabla oficial de Gemini 2.5 Flash Live publica tarifas separadas para texto,
 audio y audio de salida; no publica una tarifa de *cached input* para Live. Por
@@ -71,10 +76,13 @@ WHERE calculated_at >= date_trunc('month', now())
 GROUP BY provider;
 ```
 
-En producción queda un Cloud Run Job `alchify-economics-reconcile` y un
-Cloud Scheduler `alchify-economics-reconcile-5m` que lo ejecuta cada cinco
-minutos. Así no se añade latencia al servicio de voz ni se expone un endpoint
-de reconciliación a Internet. Manualmente se puede ejecutar
+En producción queda un Cloud Run Job y un Cloud Scheduler por restaurante:
+`alchify-economics-reconcile`,
+`alchify-economics-reconcile-caprichos-oviedo` y
+`alchify-economics-reconcile-caprichos-salinas` (con sus jobs `-5m`). Cada
+uno usa solo las credenciales Twilio del servicio correspondiente y se ejecuta
+cada cinco minutos. Así no se añade latencia al servicio de voz ni se expone un
+endpoint de reconciliación a Internet. Manualmente se puede ejecutar
 `python scripts/reconcile_call_economics.py --limit 200` con las mismas
 variables de entorno del servicio. No se rotan ni se trasladan credenciales:
 el despliegue sigue usando las variables existentes.
@@ -93,8 +101,8 @@ pero no ofrece una etiqueta fiable por llamada cuando hay concurrencia.
 
 Si Twilio devuelve HTTP 404 para un SID antiguo (por cuenta distinta o recurso
 eliminado), se conserva la duración local y se marca `last_error =
-twilio_call_not_found`; no se reintenta indefinidamente ni se presenta un coste
-Twilio cero como si fuera real.
+twilio_call_not_found`; se elimina de la cola de reintentos y no se presenta
+un coste Twilio cero como si fuera real.
 
 Los estados son `pending`, `partial`, `provisional`, `final` y `error`; los
 fallos transitorios quedan en `last_error`/logs y son reintentables.
