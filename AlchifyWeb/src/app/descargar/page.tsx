@@ -90,7 +90,6 @@ export default function DownloadPage() {
                 priority
                 sizes="(max-width: 850px) 70vw, 360px"
               />
-              <figcaption>Alchify App · agenda, reservas y mesas</figcaption>
             </figure>
           </div>
         </section>
