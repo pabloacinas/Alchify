@@ -7,7 +7,8 @@ LABEL org.opencontainers.image.title="Alchify Backend"
 # Variables de entorno para Python
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PORT=8080
+    PORT=8080 \
+    PYTHONPATH=/app
 
 # Crear usuario no root
 RUN groupadd -r alchify && useradd -r -g alchify alchify
