@@ -51,6 +51,12 @@ históricos. La conversión USD→EUR se carga desde ECB mediante
 `refresh_fx_rate` en el reconciliador; si ECB no responde, se conservan los
 importes USD y el resumen permanece parcial.
 
+La tabla oficial de Gemini 2.5 Flash Live publica tarifas separadas para texto,
+audio y audio de salida; no publica una tarifa de *cached input* para Live. Por
+eso se guardan `cached_tokens` y `cache_tokens_details` para auditoría, pero no
+se cobra dos veces ese contexto. Fuente: [Vertex AI Generative AI
+pricing](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing).
+
 ## Consultas y reconciliación
 
 ```sql
