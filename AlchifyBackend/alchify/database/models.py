@@ -427,6 +427,7 @@ class NotificationEvent(Base):
     id = Column(BigInteger, Identity(always=False), primary_key=True)
     restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
     reservation_id = Column(BigInteger, nullable=True)
+    source_call_id = Column(BigInteger, nullable=True)
     event_type = Column(String(32), nullable=False)
     origin = Column(String(32), nullable=False)
     snapshot = Column(JSONB, nullable=False)
@@ -443,6 +444,12 @@ class NotificationEvent(Base):
             ["restaurant_id", "reservation_id"],
             ["reservas.restaurant_id", "reservas.id"],
             name="fk_notification_events_restaurant_reservation",
+        ),
+        ForeignKeyConstraint(
+            ["restaurant_id", "source_call_id"],
+            ["llamadas.restaurant_id", "llamadas.id"],
+            name="fk_notification_events_source_call",
+            ondelete="SET NULL",
         ),
         UniqueConstraint("restaurant_id", "id", name="uq_notification_events_restaurant_id"),
         UniqueConstraint("restaurant_id", "dedup_key", name="uq_notification_events_restaurant_dedup"),
@@ -662,4 +669,182 @@ class Llamada(Base):
         UniqueConstraint("restaurant_id", "id", name="uq_llamadas_restaurant_id"),
         Index("ix_llamadas_telefono_inicio", "restaurant_id", "telefono", "iniciada_en"),
         Index("ix_llamadas_reserva_id", "restaurant_id", "reserva_id"),
+    )
+
+
+class CallEconomics(Base):
+    """Resumen contable derivado de una llamada.
+
+    Los importes del resumen están expresados en ``reporting_currency`` y el
+    ledger de componentes conserva siempre los importes nativos del proveedor.
+    """
+
+    __tablename__ = "call_economics"
+
+    call_id = Column(BigInteger, primary_key=True)
+    restaurant_id = Column(String(64), nullable=False)
+    local_duration_seconds = Column(Numeric(14, 3), nullable=True)
+    twilio_duration_seconds = Column(Numeric(14, 3), nullable=True)
+    twilio_billed_minutes = Column(Numeric(14, 6), nullable=True)
+    reporting_currency = Column(String(3), nullable=False, server_default=text("'EUR'"))
+    voice_direct_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    linked_messaging_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    direct_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    allocated_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    total_call_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    interaction_total_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    cost_per_minute = Column(Numeric(24, 12), nullable=True)
+    cost_basis = Column(String(32), nullable=False, server_default=text("'gross'"))
+    status = Column(String(20), nullable=False, server_default=text("'pending'"))
+    methodology_version = Column(String(64), nullable=False, server_default=text("'v1'"))
+    calculated_at = Column(DateTime(timezone=True), nullable=True)
+    reconciled_at = Column(DateTime(timezone=True), nullable=True)
+    next_attempt_at = Column(DateTime(timezone=True), nullable=True)
+    reconciliation_attempts = Column(Integer, nullable=False, server_default=text("0"))
+    last_error = Column(Text, nullable=True)
+    runtime_snapshot = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    audit_metadata = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "call_id"],
+            ["llamadas.restaurant_id", "llamadas.id"],
+            name="fk_call_economics_call",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "call_id", name="uq_call_economics_restaurant_call"),
+        CheckConstraint("status IN ('pending', 'partial', 'provisional', 'final', 'error')", name="call_economics_status_check"),
+        CheckConstraint("cost_basis IN ('gross', 'net')", name="call_economics_basis_check"),
+        CheckConstraint("reconciliation_attempts >= 0", name="call_economics_attempts_check"),
+        Index("ix_call_economics_due", "status", "next_attempt_at"),
+        Index("ix_call_economics_restaurant_created", "restaurant_id", "created_at"),
+    )
+
+
+class CallCostComponent(Base):
+    """Línea auditable de coste directo o asignado de una llamada."""
+
+    __tablename__ = "call_cost_components"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    call_id = Column(BigInteger, nullable=False)
+    restaurant_id = Column(String(64), nullable=False)
+    component_type = Column(String(32), nullable=False)
+    provider = Column(String(32), nullable=False)
+    service = Column(String(80), nullable=False)
+    source_reference = Column(String(255), nullable=True)
+    accuracy = Column(String(32), nullable=False)
+    quantity = Column(Numeric(24, 12), nullable=True)
+    quantity_unit = Column(String(40), nullable=True)
+    unit_rate = Column(Numeric(30, 15), nullable=True)
+    native_amount = Column(Numeric(24, 12), nullable=True)
+    native_currency = Column(String(3), nullable=True)
+    reporting_amount = Column(Numeric(24, 12), nullable=True)
+    reporting_currency = Column(String(3), nullable=True)
+    pricing_version = Column(String(100), nullable=True)
+    observed_at = Column(DateTime(timezone=True), nullable=True)
+    calculated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    raw_metadata = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    idempotency_key = Column(String(255), nullable=False)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "call_id"],
+            ["llamadas.restaurant_id", "llamadas.id"],
+            name="fk_call_cost_components_call",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "idempotency_key", name="uq_call_cost_components_idempotency"),
+        CheckConstraint("accuracy IN ('provider_actual', 'usage_calculated', 'allocated_estimate', 'billing_reconciled', 'unknown')", name="call_cost_components_accuracy_check"),
+        Index("ix_call_cost_components_call", "restaurant_id", "call_id"),
+        Index("ix_call_cost_components_provider", "restaurant_id", "provider", "calculated_at"),
+    )
+
+
+class CallAIUsageEvent(Base):
+    """Payload bruto y contadores de cada mensaje de uso de Gemini Live."""
+
+    __tablename__ = "call_ai_usage_events"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    call_id = Column(BigInteger, nullable=False)
+    restaurant_id = Column(String(64), nullable=False)
+    session_index = Column(Integer, nullable=False)
+    connection_id = Column(String(80), nullable=False)
+    event_index = Column(Integer, nullable=False)
+    model = Column(String(160), nullable=False)
+    region = Column(String(80), nullable=False)
+    observed_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    input_text_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    output_text_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    input_audio_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    output_audio_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    input_video_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    output_video_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    cached_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    tool_use_prompt_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    thoughts_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    total_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    raw_usage = Column(JSONB, nullable=False)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "call_id"],
+            ["llamadas.restaurant_id", "llamadas.id"],
+            name="fk_call_ai_usage_events_call",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("restaurant_id", "call_id", "session_index", "event_index", name="uq_call_ai_usage_event_order"),
+        CheckConstraint("session_index >= 0", name="call_ai_usage_session_check"),
+        CheckConstraint("event_index >= 0", name="call_ai_usage_event_check"),
+        CheckConstraint("input_text_tokens >= 0 AND output_text_tokens >= 0 AND input_audio_tokens >= 0 AND output_audio_tokens >= 0", name="call_ai_usage_tokens_check"),
+        Index("ix_call_ai_usage_events_call", "restaurant_id", "call_id", "session_index"),
+    )
+
+
+class PricingCatalog(Base):
+    """Catálogo versionado de tarifas publicadas o reconciliadas."""
+
+    __tablename__ = "pricing_catalog"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    provider = Column(String(32), nullable=False)
+    service = Column(String(80), nullable=False)
+    model = Column(String(160), nullable=True)
+    region = Column(String(80), nullable=True)
+    metric = Column(String(80), nullable=False)
+    unit = Column(String(40), nullable=False)
+    unit_rate = Column(Numeric(30, 15), nullable=False)
+    currency = Column(String(3), nullable=False)
+    effective_from = Column(DateTime(timezone=True), nullable=False)
+    effective_to = Column(DateTime(timezone=True), nullable=True)
+    source_url = Column(Text, nullable=False)
+    source_hash = Column(String(128), nullable=True)
+    rate_metadata = Column("metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        Index("ix_pricing_catalog_lookup", "provider", "service", "model", "region", "metric", "effective_from"),
+    )
+
+
+class FxRate(Base):
+    """Tipo de cambio diario usado para la moneda de reporte."""
+
+    __tablename__ = "fx_rates"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    rate_date = Column(Date, nullable=False)
+    base_currency = Column(String(3), nullable=False)
+    quote_currency = Column(String(3), nullable=False)
+    rate = Column(Numeric(24, 12), nullable=False)
+    source = Column(String(80), nullable=False)
+    source_reference = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("rate_date", "base_currency", "quote_currency", "source", name="uq_fx_rates_day_pair_source"),
+        CheckConstraint("rate > 0", name="fx_rates_positive_check"),
     )

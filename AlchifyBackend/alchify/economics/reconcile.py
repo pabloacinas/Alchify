@@ -1,0 +1,243 @@
+"""Reconciliación eventual de precios Twilio y de costes derivados."""
+
+from __future__ import annotations
+
+import logging
+import csv
+import io
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+
+from alchify.config import Config
+from alchify.database.engine import get_db_session
+from alchify.database.models import CallCostComponent, CallEconomics, FxRate, Llamada, MessageDelivery, NotificationEvent
+from .service import EconomicsService, REPORTING_CURRENCY, _fx
+
+
+logger = logging.getLogger(__name__)
+RETRY_DELAYS = (60, 300, 900, 3600, 21600, 86400, 172800)
+
+
+def refresh_fx_rate(rate_date, *, base: str = "USD", quote: str = REPORTING_CURRENCY) -> Decimal | None:
+    """Obtiene el cambio ECB del día y lo guarda; nunca se ejecuta en la voz.
+
+    El API puede no tener datos en fines de semana/festivos. En ese caso se
+    conserva la última cotización anterior mediante ``_fx``.
+    """
+
+    if base == quote:
+        return Decimal("1")
+    params = urllib.parse.urlencode({
+        "startPeriod": rate_date.isoformat(),
+        "endPeriod": rate_date.isoformat(),
+        "format": "csvdata",
+    })
+    url = f"https://data-api.ecb.europa.eu/service/data/EXR/D.{base}.{quote}.SP00.A?{params}"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as response:
+            rows = list(csv.DictReader(io.StringIO(response.read().decode("utf-8"))))
+        value = next((row.get("OBS_VALUE") for row in rows if row.get("OBS_VALUE")), None)
+        rate = _decimal(value)
+        if rate is None or rate <= 0:
+            return None
+        with get_db_session() as session:
+            stmt = insert(FxRate.__table__).values(
+                rate_date=rate_date,
+                base_currency=base,
+                quote_currency=quote,
+                rate=rate,
+                source="ecb-exr",
+                source_reference=url,
+            ).on_conflict_do_update(
+                constraint="uq_fx_rates_day_pair_source",
+                set_={"rate": rate, "source_reference": url},
+            )
+            session.execute(stmt)
+        return rate
+    except Exception as error:
+        logger.warning("fx_rate_refresh_failed date=%s error=%s", rate_date, type(error).__name__)
+        return None
+
+
+def _decimal(value) -> Decimal | None:
+    if value in (None, ""):
+        return None
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
+def _twilio_client():
+    if not Config.TWILIO_ACCOUNT_SID or not Config.TWILIO_AUTH_TOKEN:
+        return None
+    from twilio.rest import Client
+    return Client(Config.TWILIO_ACCOUNT_SID, Config.TWILIO_AUTH_TOKEN)
+
+
+def _add_twilio_component(session, *, summary, sid: str, call_resource, component_type: str = "voice") -> bool:
+    raw_price = _decimal(getattr(call_resource, "price", None))
+    if raw_price is None:
+        return False
+    currency = str(getattr(call_resource, "price_unit", None) or "USD").upper()
+    amount = abs(raw_price)
+    observed = getattr(call_resource, "end_time", None) or datetime.now(timezone.utc)
+    idem = f"twilio:{component_type}:{sid}"
+    if session.execute(select(CallCostComponent.id).where(CallCostComponent.restaurant_id == summary.restaurant_id, CallCostComponent.idempotency_key == idem)).scalar_one_or_none() is not None:
+        return True
+    fx = _fx(session, observed, currency, REPORTING_CURRENCY)
+    session.add(CallCostComponent(
+        call_id=summary.call_id,
+        restaurant_id=summary.restaurant_id,
+        component_type=component_type,
+        provider="twilio",
+        service="voice" if component_type == "voice" else "messaging",
+        source_reference=sid,
+        accuracy="provider_actual",
+        quantity=_decimal(getattr(call_resource, "duration", None)),
+        quantity_unit="second" if component_type == "voice" else "message",
+        native_amount=amount,
+        native_currency=currency,
+        reporting_amount=(amount * fx if fx is not None else None),
+        reporting_currency=REPORTING_CURRENCY,
+        pricing_version="twilio-resource-price",
+        observed_at=observed,
+        raw_metadata={
+            "sid": sid,
+            "price_signed": str(raw_price),
+            "price_unit": currency,
+            "status": str(getattr(call_resource, "status", "") or ""),
+            "duration_seconds": str(getattr(call_resource, "duration", "") or ""),
+            "date_updated": str(getattr(call_resource, "date_updated", "") or ""),
+        },
+        idempotency_key=idem,
+    ))
+    return True
+
+
+def _reconcile_messages(session, summary, client) -> None:
+    rows = session.execute(
+        select(MessageDelivery).join(
+            NotificationEvent,
+            (NotificationEvent.restaurant_id == MessageDelivery.restaurant_id)
+            & (NotificationEvent.id == MessageDelivery.event_id),
+        ).where(
+            MessageDelivery.restaurant_id == summary.restaurant_id,
+            NotificationEvent.source_call_id == summary.call_id,
+            MessageDelivery.provider_sid.is_not(None),
+        )
+    ).scalars().all()
+    for delivery in rows:
+        try:
+            message = client.messages(delivery.provider_sid).fetch()
+            _add_twilio_component(session, summary=summary, sid=delivery.provider_sid, call_resource=message, component_type="messaging")
+        except Exception as error:
+            logger.warning("twilio_message_reconcile_failed call_id=%s sid=%s error=%s", summary.call_id, delivery.provider_sid, type(error).__name__)
+
+
+def reconcile_call(call_id: int, *, client=None) -> str:
+    """Reconcilia una llamada y devuelve ``final``, ``pending`` o ``error``."""
+    client = client or _twilio_client()
+    with get_db_session() as session:
+        row = session.execute(
+            select(Llamada, CallEconomics).join(
+                CallEconomics,
+                (CallEconomics.call_id == Llamada.id) & (CallEconomics.restaurant_id == Llamada.restaurant_id),
+            ).where(Llamada.id == call_id, Llamada.restaurant_id == Config.RESTAURANT_ID)
+        ).one_or_none()
+        if row is None:
+            return "error"
+
+        llamada, summary = row
+        if not llamada.call_sid:
+            summary.status = "partial"
+            summary.last_error = "call_sid_missing"
+            return "pending"
+        if client is None:
+            summary.status = "error"
+            summary.last_error = "twilio_not_configured"
+            summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
+            attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
+            summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
+            return "error"
+        try:
+            resource = client.calls(llamada.call_sid).fetch()
+            observed_date = (getattr(resource, "end_time", None) or llamada.finalizada_en or datetime.now(timezone.utc)).date()
+            refresh_fx_rate(observed_date)
+            duration = _decimal(getattr(resource, "duration", None))
+            if duration is not None:
+                summary.twilio_duration_seconds = duration
+                summary.twilio_billed_minutes = (duration / Decimal("60")).to_integral_value(rounding=ROUND_CEILING)
+            priced = _add_twilio_component(session, summary=summary, sid=llamada.call_sid, call_resource=resource)
+            # Una transferencia crea legs hijos con coste propio.
+            try:
+                children = client.calls.list(parent_call_sid=llamada.call_sid)
+            except TypeError:
+                children = []
+            for child in children:
+                _add_twilio_component(session, summary=summary, sid=child.sid, call_resource=child)
+            _reconcile_messages(session, summary, client)
+            summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
+            summary.calculated_at = datetime.now(timezone.utc)
+            if priced:
+                summary.next_attempt_at = None
+                summary.last_error = None
+                summary.reconciled_at = datetime.now(timezone.utc)
+            else:
+                attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
+                summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
+            EconomicsService.recalculate_summary(session, summary)
+            return "final" if priced else "pending"
+        except Exception as error:
+            summary.status = "error"
+            summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
+            summary.last_error = type(error).__name__
+            attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
+            summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
+            logger.exception("twilio_call_reconcile_failed call_id=%s error=%s", call_id, type(error).__name__)
+            return "error"
+
+
+def reconcile_call_sid(call_sid: str) -> str:
+    """Resuelve el identificador operativo y reconcilia sin bloquear Twilio."""
+
+    if not call_sid:
+        return "error"
+    with get_db_session() as session:
+        call_id = session.execute(
+            select(Llamada.id).where(
+                Llamada.restaurant_id == Config.RESTAURANT_ID,
+                Llamada.call_sid == call_sid,
+            ).order_by(Llamada.id.desc()).limit(1)
+        ).scalar_one_or_none()
+    return reconcile_call(call_id) if call_id is not None else "error"
+
+
+def reconcile_due(*, limit: int = 50) -> dict[str, int]:
+    """Procesa lotes pendientes; el endpoint/job puede invocarlo repetidamente."""
+    now = datetime.now(timezone.utc)
+    # La cotización es un dato externo eventual y se refresca fuera del
+    # WebSocket; si ECB no responde, los importes nativos siguen auditables.
+    refresh_fx_rate(now.date())
+    with get_db_session() as session:
+        ids = session.execute(
+            select(CallEconomics.call_id)
+            .where(
+                CallEconomics.restaurant_id == Config.RESTAURANT_ID,
+                CallEconomics.status.in_(("pending", "partial", "provisional", "error")),
+                (CallEconomics.next_attempt_at.is_(None) | (CallEconomics.next_attempt_at <= now)),
+            )
+            .order_by(CallEconomics.created_at.asc())
+            .with_for_update(skip_locked=True)
+            .limit(limit)
+        ).scalars().all()
+    result = {"claimed": len(ids), "final": 0, "pending": 0, "error": 0}
+    for call_id in ids:
+        state = reconcile_call(call_id)
+        result[state] = result.get(state, 0) + 1
+    return result

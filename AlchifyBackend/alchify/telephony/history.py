@@ -16,6 +16,7 @@ from alchify.database.engine import get_db_session
 from alchify.database.models import Llamada
 from alchify.config import Config
 from alchify.billing.runtime import BillingUsageService
+from alchify.economics.service import CallEconomicsRecorder, EconomicsService, runtime_snapshot
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,10 @@ class ConversationAuditService:
             )
             session.add(llamada)
             session.flush()
+            # El resumen económico se crea en ``persist_final`` dentro de una
+            # transacción secundaria. Nunca se mezcla con esta transacción
+            # operativa: un fallo de la tabla/DB del ledger no puede impedir
+            # registrar la llamada ni abrir el WebSocket.
             return llamada.id
 
     def obtener_estado_por_call_sid(self, call_sid: str) -> dict | None:
@@ -111,7 +116,12 @@ class ConversationAuditService:
         finalizada_en: datetime | None = None,
         transferida_a: str | None = None,
         call_sid: str | None = None,
+        economics_recorder: CallEconomicsRecorder | None = None,
+        economics_runtime_snapshot: dict | None = None,
     ) -> None:
+        ended_at = None
+        started_at = None
+        restaurant_id = Config.RESTAURANT_ID
         with get_db_session() as session:
             llamada = session.query(Llamada).filter(
                 Llamada.restaurant_id == Config.RESTAURANT_ID,
@@ -148,3 +158,17 @@ class ConversationAuditService:
                         "voice", reference=reference, source="twilio-voice", quantity=minutes,
                         occurred_at=started_at, details={"provider": "twilio", "call_state": estado}, session=session,
                     )
+        if ended_at and started_at:
+            try:
+                local_seconds = Decimal(str((ended_at - started_at).total_seconds()))
+                EconomicsService().persist_final(
+                    call_id=llamada_id,
+                    restaurant_id=restaurant_id,
+                    local_duration_seconds=max(Decimal("0"), local_seconds),
+                    finalizada_en=ended_at,
+                    runtime_snapshot=economics_runtime_snapshot,
+                    recorder=economics_recorder,
+                )
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("call_economics_finalize_failed call_id=%s", llamada_id)

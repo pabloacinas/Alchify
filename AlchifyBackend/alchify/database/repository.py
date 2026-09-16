@@ -50,6 +50,9 @@ class PostgresRepository:
         # que crea una sesión y hace commit/rollback de forma uniforme.
         self._session_factory = session_factory or get_db_session
         self.restaurant_id = Config.RESTAURANT_ID
+        # Se rellena para operaciones originadas en una llamada de voz. Las
+        # operaciones desde aplicación/WhatsApp permanecen sin este vínculo.
+        self.source_call_id: int | None = None
         self._timezone = ZoneInfo(get_restaurant_config().timezone)
 
     @contextmanager
@@ -128,6 +131,7 @@ class PostgresRepository:
         origin: str,
         mesas: List[Mesa],
         encolar_mensaje_cliente: bool = False,
+        source_call_id: int | None = None,
     ) -> NotificationEvent:
         inicio = reserva.inicio.astimezone(self._timezone)
         snapshot = {
@@ -145,6 +149,7 @@ class PostgresRepository:
         evento = NotificationEvent(
             restaurant_id=self.restaurant_id,
             reservation_id=reserva.id,
+            source_call_id=source_call_id if source_call_id is not None else self.source_call_id,
             event_type=event_type,
             origin=origin,
             snapshot=snapshot,

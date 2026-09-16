@@ -22,6 +22,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copiar únicamente el runtime genérico.
 COPY alchify ./alchify
 COPY scripts/generate_vapid_keys.py ./scripts/generate_vapid_keys.py
+COPY scripts/reconcile_call_economics.py ./scripts/reconcile_call_economics.py
+COPY scripts/backfill_call_economics.py ./scripts/backfill_call_economics.py
 
 # Cambiar permisos y cambiar al usuario no root
 RUN chown -R alchify:alchify /app

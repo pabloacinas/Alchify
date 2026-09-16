@@ -194,10 +194,18 @@ jobs:
 
           for SERVICE in ${SERVICES}; do
             echo "Deploying ${SERVICE}"
+            if [[ "${SERVICE}" == "alchify-alchi-burger" ]]; then
+              CLOUD_RUN_MEMORY_GIB="0.5"
+              CLOUD_RUN_CONCURRENCY="80"
+            else
+              CLOUD_RUN_MEMORY_GIB="1"
+              CLOUD_RUN_CONCURRENCY="4"
+            fi
             gcloud run deploy "${SERVICE}" \
               --project="${PROJECT_ID}" \
               --region="${REGION}" \
               --image="${IMAGE_URI}" \
+              --update-env-vars="ALCHIFY_CLOUD_RUN_CPU=1,ALCHIFY_CLOUD_RUN_MEMORY_GIB=${CLOUD_RUN_MEMORY_GIB},ALCHIFY_CLOUD_RUN_CONCURRENCY=${CLOUD_RUN_CONCURRENCY}" \
               --quiet
 
             SERVICE_JSON="$(gcloud run services describe "${SERVICE}" \

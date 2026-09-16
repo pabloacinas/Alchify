@@ -3,10 +3,12 @@
 import asyncio
 import base64
 import json
+import os
 import re
 import time
 import unicodedata
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
@@ -26,6 +28,12 @@ from .audio import (
     trocear_frames,
 )
 from .history import CallHistoryMetrics, ConversationAuditService
+from alchify.economics.service import (
+    CallEconomicsRecorder,
+    runtime_call_tracker,
+    runtime_snapshot,
+    stable_connection_id,
+)
 from .logger import close_call_logger, get_call_logger, obtener_log_crudo
 
 
@@ -97,6 +105,10 @@ class ControladorTelefoniaLive:
         self.historial = historial
         self.llamada_id = llamada_id
         self.call_sid = call_sid
+        self._economics_recorder: CallEconomicsRecorder | None = None
+        self._runtime_tracking_registered = False
+        self._runtime_allocation = None
+        self._economics_session_index = 0
         self._saludo_dinamico = Config.SALUDO_GRABACION if saludo_dinamico is None else saludo_dinamico
         self._stream_adjuntado = asyncio.Event()
         if not esperar_stream:
@@ -169,6 +181,10 @@ class ControladorTelefoniaLive:
             logger=logger,
             telefono_llamante=_telefono_llamante,
         )
+        if llamada_id is not None:
+            # El repositorio ya existe aquí, por lo que los mensajes generados
+            # por herramientas quedan vinculados al id de la llamada.
+            self._configurar_economia(llamada_id, call_sid)
         
         system_instruction = crear_system_prompt(carta_md, horario_md)
         _bloque_telefono = (
@@ -267,6 +283,45 @@ Flujo seguro de reservas:
         self._mark_nombre = f"assistant-fin-{stream_sid}"
         self._stream_adjuntado_en = time.monotonic()
         self._stream_adjuntado.set()
+
+    def _configurar_economia(self, llamada_id: int, call_sid: str | None = None) -> None:
+        """Activa la captura económica una vez existe la fila de llamada."""
+        self.llamada_id = int(llamada_id)
+        if call_sid:
+            self.call_sid = call_sid
+        self._economics_recorder = CallEconomicsRecorder(
+            call_id=self.llamada_id,
+            restaurant_id=Config.RESTAURANT_ID,
+            model=Config.GEMINI_LIVE_MODEL,
+            region=Config.GEMINI_LIVE_LOCATION,
+        )
+        try:
+            cpu = Decimal(os.getenv("ALCHIFY_CLOUD_RUN_CPU", "1"))
+            # Valores por defecto reflejan la configuración comprobada en
+            # producción: Alchi Burger 512 MiB; los otros servicios 1 GiB.
+            default_memory = "0.5" if Config.RESTAURANT_ID == "alchi-burger" else "1"
+            memory = Decimal(os.getenv("ALCHIFY_CLOUD_RUN_MEMORY_GIB", default_memory))
+            if cpu > 0 and memory > 0:
+                runtime_call_tracker.register(self.llamada_id, cpu=cpu, memory=memory)
+                self._runtime_tracking_registered = True
+        except (InvalidOperation, TypeError, ValueError):
+            self.log("[ECONOMIA] Configuración Cloud Run inválida; se omite atribución de runtime.")
+        try:
+            self.gestor.servicio.db.source_call_id = int(llamada_id)
+        except (AttributeError, TypeError, ValueError):
+            pass
+
+    async def _on_usage_metadata(self, message) -> None:
+        if self._economics_recorder is None:
+            return
+        try:
+            self._economics_recorder.record_usage_message(
+                message,
+                session_index=self._economics_session_index,
+            )
+        except Exception as error:
+            self.log(f"[ECONOMIA] No se pudo capturar usage_metadata: {type(error).__name__}")
+            self._economics_recorder.errors.append(type(error).__name__)
 
     def recibir_mulaw(self, datos_mulaw):
         if not self.activo or not datos_mulaw:
@@ -567,6 +622,7 @@ Flujo seguro de reservas:
             self._historial_estado = (
                 "completada" if self._cierre_confirmado else "abandonada"
             )
+        self._cerrar_tracking_economia()
         metrics = CallHistoryMetrics(
             saludo_inicial_s=self._latencia_saludo_inicial_s,
             turnos_s=tuple(self._latencias_turno_s),
@@ -582,9 +638,45 @@ Flujo seguro de reservas:
                 finalizada_en=self._finalizada_en,
                 transferida_a=self._transferida_a,
                 call_sid=self.call_sid,
+                economics_recorder=getattr(self, "_economics_recorder", None),
+                economics_runtime_snapshot=runtime_snapshot(
+                    service=os.getenv("K_SERVICE"),
+                    revision=os.getenv("K_REVISION"),
+                    cpu=os.getenv("ALCHIFY_CLOUD_RUN_CPU"),
+                    memory=os.getenv(
+                        "ALCHIFY_CLOUD_RUN_MEMORY_GIB",
+                        "0.5" if Config.RESTAURANT_ID == "alchi-burger" else "1",
+                    ),
+                    concurrency=(
+                        int(os.getenv("ALCHIFY_CLOUD_RUN_CONCURRENCY", "0"))
+                        if os.getenv("ALCHIFY_CLOUD_RUN_CONCURRENCY")
+                        else (80 if Config.RESTAURANT_ID == "alchi-burger" else 4)
+                    ),
+                ),
             )
         except Exception as error:
             self.log(f"[HISTORIAL] No se pudo cerrar la llamada: {error}")
+
+    def _cerrar_tracking_economia(self) -> None:
+        """Cierra la atribución local de Cloud Run sin afectar al cierre de voz."""
+
+        if not getattr(self, "_runtime_tracking_registered", False):
+            return
+        llamada_id = getattr(self, "llamada_id", None)
+        if llamada_id is None:
+            return
+        try:
+            self._runtime_allocation = runtime_call_tracker.unregister(llamada_id)
+            recorder = getattr(self, "_economics_recorder", None)
+            if recorder is not None:
+                recorder.runtime_allocation = {
+                    key: str(value) if isinstance(value, Decimal) else value
+                    for key, value in self._runtime_allocation.items()
+                }
+        except Exception as error:
+            self.log(f"[ECONOMIA] No se pudo cerrar el tracker Cloud Run: {type(error).__name__}")
+        finally:
+            self._runtime_tracking_registered = False
 
     async def _on_audio(self, pcm_24k):
         # En cuanto empieza la respuesta, cerrar la entrada y descartar tanto
@@ -861,7 +953,6 @@ Flujo seguro de reservas:
             if self._saludo_dinamico else
             "[LIVE] SALUDO_GRABACION=false. Usando saludo WAV pregrabado."
         )
-
         task_twilio = asyncio.create_task(self._enviar_audio_twilio())
         try:
             frames_saludo = [] if self._saludo_dinamico else cargar_saludo_mulaw(Config.LIVE_VOICE_NAME)
@@ -884,6 +975,13 @@ Flujo seguro de reservas:
             session_handle = None
             while self.activo:
                 try:
+                    self._economics_session_index = reconexiones
+                    economics_recorder = getattr(self, "_economics_recorder", None)
+                    if economics_recorder is not None:
+                        economics_recorder.start_session(
+                            reconexiones,
+                            stable_connection_id(economics_recorder.call_id, reconexiones),
+                        )
                     async with self.live.conectar(session_handle=session_handle) as session:
                         self._live_session = session
                         if not self.prewarm_ready_event.is_set():
@@ -941,6 +1039,7 @@ Flujo seguro de reservas:
                                 on_output_transcription=self._on_output_transcription,
                                 on_turn_complete=self._on_turn_complete,
                                 on_tool_response=self._on_tool_response,
+                                on_usage_metadata=self._on_usage_metadata,
                             )
                         )
                         try:
@@ -985,6 +1084,7 @@ Flujo seguro de reservas:
         finally:
             self._live_session = None
             self.detener()
+            self._cerrar_tracking_economia()
             task_twilio.cancel()
 
         self.log("[LIVE] Sesión finalizada.")
@@ -1061,8 +1161,7 @@ async def gestionar_media_live(
                     controlador = pending.controller
                     controlador.log = logger
                     controlador.historial = historial
-                    controlador.llamada_id = llamada_id
-                    controlador.call_sid = call_sid
+                    controlador._configurar_economia(llamada_id, call_sid) if llamada_id is not None else None
                     controlador.adjuntar_stream(ws, stream_sid, telefono)
                     tarea_ejecucion = pending.task
                     logger(

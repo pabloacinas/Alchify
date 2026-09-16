@@ -160,6 +160,11 @@ def db_engine():
         "billing_subscriptions",
         "billing_subscription_restaurants",
         "billing_usage_events",
+        "call_economics",
+        "call_cost_components",
+        "call_ai_usage_events",
+        "pricing_catalog",
+        "fx_rates",
         "alembic_version",
     }
     missing = expected - tables
@@ -183,7 +188,7 @@ def db_session(db_engine):
             text(
                 "TRUNCATE TABLE billing_usage_events, billing_subscription_restaurants, billing_subscriptions, billing_plan_components, billing_plans, "
                 "whatsapp_chat_sessions, message_deliveries, push_deliveries, push_subscriptions, push_settings, notification_reads, "
-                "notification_events, refresh_sessions, app_users, reservas_mesas, reservas, mesas, ubicaciones "
+                "notification_events, call_ai_usage_events, call_cost_components, call_economics, llamadas, refresh_sessions, app_users, reservas_mesas, reservas, mesas, ubicaciones "
                 "RESTART IDENTITY CASCADE"
             )
         )

@@ -138,8 +138,12 @@ class GeminiLiveSession:
         on_output_transcription=None,
         on_turn_complete=None,
         on_tool_response=None,
+        on_usage_metadata=None,
     ):
         """Procesa un mensaje del servidor respetando interrupciones y tool calls."""
+        usage_metadata = getattr(mensaje, "usage_metadata", None)
+        if usage_metadata is not None:
+            await _invocar(on_usage_metadata, mensaje)
         actividad = mensaje.voice_activity
         if actividad is not None:
             tipo_actividad = getattr(actividad.voice_activity_type, "value", actividad.voice_activity_type)
@@ -252,6 +256,7 @@ class GeminiLiveSession:
         on_output_transcription=None,
         on_turn_complete=None,
         on_tool_response=None,
+        on_usage_metadata=None,
     ):
         """Consume todos los turnos hasta que el SDK cierre la conexión."""
         while True:
@@ -268,6 +273,7 @@ class GeminiLiveSession:
                     on_output_transcription=on_output_transcription,
                     on_turn_complete=on_turn_complete,
                     on_tool_response=on_tool_response,
+                    on_usage_metadata=on_usage_metadata,
                 )
             if not recibio_mensaje:
                 return

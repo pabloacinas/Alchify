@@ -140,7 +140,7 @@ class Config:
     # Si no se declara, la duración autoritativa sigue siendo la configurada
     # para el restaurante en PostgreSQL.
     RESERVATION_DURATION_OVERRIDE_MINUTES = _reservation_duration_override_minutes()
-    EXPECTED_SCHEMA_REVISION = "3e4f5a6b7c81"
+    EXPECTED_SCHEMA_REVISION = "4f6a7b8c9d0e"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)

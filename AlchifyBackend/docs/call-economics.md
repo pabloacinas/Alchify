@@ -1,0 +1,86 @@
+# Economía auditable por llamada
+
+## Qué se registra
+
+Cada llamada finalizada mantiene un resumen en `call_economics`, las líneas
+económicas en `call_cost_components` y cada observación de consumo de Gemini
+Live en `call_ai_usage_events`. `call_cost_summary` facilita una consulta SQL
+por `CallSid`. Todos los importes son `NUMERIC`; el ledger conserva importe y
+moneda nativos además del importe convertido a EUR cuando existe cotización.
+
+El cierre de audio nunca espera a Twilio ni a Cloud Billing. La primera fase
+ guarda duración local, usage metadata bruto, modelo/región/revisión y una
+ atribución local de runtime. El endpoint privado
+ `POST /internal/v1/economia/reconciliar` procesa los precios eventuales con
+ backoff, fuera del WebSocket y del cierre de Twilio.
+
+## Componentes y exactitud
+
+* **Twilio Voice/Messaging (`provider_actual`)**: se lee `price`, `price_unit`
+  y `duration` del recurso REST una vez terminada la llamada. También se leen
+  legs hijos (transferencias) y mensajes de la outbox vinculados por
+  `notification_events.source_call_id`. Twilio puede tardar; el estado queda
+  `pending/partial` hasta que aparece el precio.
+* **Gemini Live (`usage_calculated`)**: el SDK instalado expone
+  `LiveServerMessage.usage_metadata`. Se conserva el payload completo y se
+  normalizan contadores de texto/audio/vídeo, caché, tools, thoughts y total.
+  Si el SDK entrega acumulados, se almacenan deltas para no facturar dos veces;
+  una reconexión es otra sesión y sus deltas se suman.
+* **Cloud Run (`allocated_estimate`)**: en cada instancia se mide tiempo de
+  proceso activo y se reparte cada intervalo entre las llamadas concurrentes.
+  Se aplican las tarifas versionadas de CPU/memoria de la región. No es un
+  coste directo exacto (Cloud Run factura instancia, no llamada); el snapshot
+  incluye servicio, revisión, región, CPU, memoria y concurrencia para
+  reconciliarlo con Monitoring/Billing.
+* Cloud SQL, Logging, Monitoring, Secret Manager, Storage y Artifact Registry
+  son compartidos/fijos para esta arquitectura y no se mezclan en
+  `total_call_cost`. Si se configura un componente variable adicional, se
+  añade como línea con su exactitud explícita.
+
+`total_call_cost` es voz + infraestructura asignada; no incluye mensajería.
+`interaction_total_cost` añade `linked_messaging_cost`.
+
+## Tarifas
+
+La migración siembra en `pricing_catalog` las tarifas publicadas vigentes al
+16-09-2026 para Gemini 2.5 Flash Live y Cloud Run request-based en
+`europe-southwest1`. Cada línea conserva URL, hash/version y fecha efectiva;
+no hay tarifas desperdigadas en el código. Para actualizar una tarifa se
+inserta una nueva fila con `effective_from` y fuente, sin editar datos
+históricos. La conversión USD→EUR se carga desde ECB mediante
+`refresh_fx_rate` en el reconciliador; si ECB no responde, se conservan los
+importes USD y el resumen permanece parcial.
+
+## Consultas y reconciliación
+
+```sql
+SELECT * FROM call_cost_summary WHERE call_sid = 'CA...';
+SELECT provider, SUM(reporting_amount)
+FROM call_cost_components
+WHERE calculated_at >= date_trunc('month', now())
+GROUP BY provider;
+```
+
+Programar cada 5 minutos (Cloud Scheduler, usando el mismo bearer de
+`INTERNAL_DISPATCH_SECRET` que ya usa el outbox):
+
+```text
+POST https://<service>/internal/v1/economia/reconciliar?limit=200
+Authorization: Bearer <INTERNAL_DISPATCH_SECRET>
+```
+
+También se puede ejecutar `python scripts/reconcile_call_economics.py --limit
+200` con las variables de entorno del servicio. No se rotan ni se trasladan
+credenciales: el despliegue sigue usando las variables existentes.
+
+## Backfill y limitaciones
+
+`python scripts/backfill_call_economics.py --limit 500` crea resúmenes usando
+solo fechas/duración de `llamadas` y después consulta Twilio. No inventa tokens
+de Vertex ni runtime histórico; esas llamadas quedan `partial` y muestran solo
+los componentes verificables. Usage metadata se captura desde mensajes futuros;
+Cloud Billing puede usarse después para comparar el agregado de la revisión,
+pero no ofrece una etiqueta fiable por llamada cuando hay concurrencia.
+
+Los estados son `pending`, `partial`, `provisional`, `final` y `error`; todos
+los fallos quedan en `last_error`/logs y son reintentables.
