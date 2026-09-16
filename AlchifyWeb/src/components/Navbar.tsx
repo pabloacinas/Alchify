@@ -168,15 +168,12 @@ export default function Navbar() {
         </nav>
 
         <div className="nav-actions">
-          <Link className="nav-download" href="/descargar" aria-label="Descargar Alchify para Android">
-            <Smartphone size={16} aria-hidden="true" /><span>Android</span>
+          <Link className="nav-download" href="/descargar" aria-label="Descargar la aplicación de Alchify para Android">
+            <Smartphone size={16} aria-hidden="true" /><span>Descargar app</span>
           </Link>
-          <a className="nav-login" href="https://app.alchify.co/login">
-            Acceder <ArrowUpRight size={14} />
+          <a className="nav-login" href="https://app.alchify.co/login" aria-label="Acceso a sala de Alchify">
+            Acceso a sala <ArrowUpRight size={14} />
           </a>
-          <Link className="button button-dark nav-contact" href="/#contacto">
-            Hablemos <ArrowUpRight size={16} />
-          </Link>
           <button
             className="nav-mobile-toggle"
             aria-expanded={mobile}
