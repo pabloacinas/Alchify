@@ -693,6 +693,10 @@ class CallEconomics(Base):
     allocated_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
     total_call_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
     interaction_total_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    # Importe neto/reconciliado opcional (por ejemplo, una exportación de
+    # Cloud Billing). El resumen operativo siempre conserva el bruto arriba.
+    reconciled_total_call_cost = Column(Numeric(24, 12), nullable=True)
+    reconciled_cost_per_minute = Column(Numeric(24, 12), nullable=True)
     cost_per_minute = Column(Numeric(24, 12), nullable=True)
     cost_basis = Column(String(32), nullable=False, server_default=text("'gross'"))
     status = Column(String(20), nullable=False, server_default=text("'pending'"))
@@ -743,6 +747,9 @@ class CallCostComponent(Base):
     native_currency = Column(String(3), nullable=True)
     reporting_amount = Column(Numeric(24, 12), nullable=True)
     reporting_currency = Column(String(3), nullable=True)
+    # Permite conservar en paralelo líneas brutas (tarifa publicada) y netas
+    # reconciliadas (facturación/credits), sin mezclar ambas en total_call_cost.
+    cost_basis = Column(String(16), nullable=False, server_default=text("'gross'"))
     pricing_version = Column(String(100), nullable=True)
     observed_at = Column(DateTime(timezone=True), nullable=True)
     calculated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -758,6 +765,7 @@ class CallCostComponent(Base):
         ),
         UniqueConstraint("restaurant_id", "idempotency_key", name="uq_call_cost_components_idempotency"),
         CheckConstraint("accuracy IN ('provider_actual', 'usage_calculated', 'allocated_estimate', 'billing_reconciled', 'unknown')", name="call_cost_components_accuracy_check"),
+        CheckConstraint("cost_basis IN ('gross', 'net')", name="call_cost_components_basis_check"),
         Index("ix_call_cost_components_call", "restaurant_id", "call_id"),
         Index("ix_call_cost_components_provider", "restaurant_id", "provider", "calculated_at"),
     )

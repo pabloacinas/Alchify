@@ -25,6 +25,8 @@ class CallEconomicsResponse(EconomicsModel):
     allocated_cost: Decimal
     total_call_cost: Decimal
     interaction_total_cost: Decimal
+    reconciled_total_call_cost: Decimal | None
+    reconciled_cost_per_minute: Decimal | None
     cost_per_minute: Decimal | None
     status: str
     cost_basis: str

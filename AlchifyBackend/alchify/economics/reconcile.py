@@ -115,6 +115,7 @@ def _add_twilio_component(session, *, summary, sid: str, call_resource, componen
         native_currency=currency,
         reporting_amount=(amount * fx if fx is not None else None),
         reporting_currency=REPORTING_CURRENCY,
+        cost_basis="gross",
         pricing_version="twilio-resource-price",
         observed_at=observed,
         raw_metadata={

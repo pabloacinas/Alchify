@@ -436,6 +436,7 @@ class EconomicsService:
                 native_currency=row.currency,
                 reporting_amount=(amount * fx if fx is not None else None),
                 reporting_currency=REPORTING_CURRENCY,
+                cost_basis="gross",
                 pricing_version=f"pricing_catalog:{row.id}",
                 observed_at=observed_at,
                 raw_metadata={"metric": metric, "model": recorder.model, "region": recorder.region, "source_url": row.source_url},
@@ -493,6 +494,7 @@ class EconomicsService:
                 native_currency=row.currency,
                 reporting_amount=(amount * fx if fx is not None else None),
                 reporting_currency=REPORTING_CURRENCY,
+                cost_basis="gross",
                 pricing_version=f"pricing_catalog:{row.id}",
                 observed_at=observed_at,
                 raw_metadata={"allocation": allocation, "concurrency_method": "equal_share_active_calls"},
@@ -508,10 +510,12 @@ class EconomicsService:
                 CallAIUsageEvent.restaurant_id == summary.restaurant_id,
             )
         ).scalar_one()
-        voice = sum((Decimal(str(row.reporting_amount or 0)) for row in rows if row.component_type == "voice"), Decimal("0"))
-        messaging = sum((Decimal(str(row.reporting_amount or 0)) for row in rows if row.component_type == "messaging"), Decimal("0"))
-        allocated = sum((Decimal(str(row.reporting_amount or 0)) for row in rows if row.accuracy in {"allocated_estimate", "billing_reconciled"} and row.component_type not in {"voice", "messaging"}), Decimal("0"))
-        missing = any(row.reporting_amount is None and row.accuracy != "unknown" for row in rows)
+        gross_rows = [row for row in rows if row.cost_basis == "gross"]
+        net_rows = [row for row in rows if row.cost_basis == "net"]
+        voice = sum((Decimal(str(row.reporting_amount or 0)) for row in gross_rows if row.component_type == "voice"), Decimal("0"))
+        messaging = sum((Decimal(str(row.reporting_amount or 0)) for row in gross_rows if row.component_type == "messaging"), Decimal("0"))
+        allocated = sum((Decimal(str(row.reporting_amount or 0)) for row in gross_rows if row.accuracy in {"allocated_estimate", "billing_reconciled"} and row.component_type not in {"voice", "messaging"}), Decimal("0"))
+        missing = any(row.reporting_amount is None and row.accuracy != "unknown" for row in gross_rows)
         summary.voice_direct_cost = _round_money(voice)
         summary.linked_messaging_cost = _round_money(messaging)
         summary.direct_cost = _round_money(voice + messaging)
@@ -520,6 +524,16 @@ class EconomicsService:
         summary.interaction_total_cost = _round_money(voice + messaging + allocated)
         duration = Decimal(str(summary.twilio_duration_seconds or summary.local_duration_seconds or 0))
         summary.cost_per_minute = _round_money(summary.total_call_cost / (duration / Decimal("60"))) if duration > 0 else None
+        if net_rows and all(row.reporting_amount is not None for row in net_rows):
+            reconciled_total = sum((Decimal(str(row.reporting_amount)) for row in net_rows), Decimal("0"))
+            summary.reconciled_total_call_cost = _round_money(reconciled_total)
+            summary.reconciled_cost_per_minute = (
+                _round_money(reconciled_total / (duration / Decimal("60")))
+                if duration > 0 else None
+            )
+        else:
+            summary.reconciled_total_call_cost = None
+            summary.reconciled_cost_per_minute = None
         # Sin usage_metadata no podemos afirmar que el consumo de Vertex sea
         # completo (caso habitual del backfill histórico); se conserva como
         # parcial aunque Twilio ya haya entregado su precio.

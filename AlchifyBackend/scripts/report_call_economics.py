@@ -31,6 +31,7 @@ def main() -> None:
                          WHERE c.call_id = s.call_id AND c.service = 'cloud-run'), 0) AS cloud_run_cost,
                linked_messaging_cost, direct_cost,
                allocated_cost, total_call_cost, interaction_total_cost,
+               reconciled_total_call_cost, reconciled_cost_per_minute,
                cost_per_minute, economics_status, calculated_at, reconciled_at,
                next_attempt_at, reconciliation_attempts, last_error
         FROM call_cost_summary s
