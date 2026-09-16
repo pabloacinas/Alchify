@@ -50,6 +50,7 @@ button {
 }
 .button {
   min-height: 46px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -189,6 +190,7 @@ button {
 }
 .nav-login {
   min-height: 44px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -211,6 +213,7 @@ button {
 }
 .nav-download {
   min-height: 44px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -232,6 +235,7 @@ button {
 }
 .nav-mobile-toggle {
   display: none;
+  border-radius: 10px;
 }
 .product-hero {
   background: #ff5a1f;
