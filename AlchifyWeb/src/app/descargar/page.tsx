@@ -80,19 +80,18 @@ export default function DownloadPage() {
                 <span>{formatSize(release.sizeBytes)}</span>
               </div>
             </div>
-            <div className="android-mark" aria-hidden="true">
-              <div className="android-mark-topline">
-                <span>ALCHIFY APP</span>
-                <span>ANDROID</span>
-              </div>
-              <div className="android-mark-logo">
-                <Image src="/LogoCircular.png" width={94} height={94} alt="" priority />
-              </div>
-              <div className="android-mark-copy">
-                <strong>Agenda, reservas<br />y mesas.</strong>
-                <span>Todo el servicio, en una sola vista.</span>
-              </div>
-            </div>
+            <figure className="android-app-preview">
+              <Image
+                className="android-app-screenshot"
+                src="/alchify-app-captura.webp"
+                width={720}
+                height={1279}
+                alt="Captura real de la aplicación Alchify en Android, con la agenda y las reservas de Alchi Burger."
+                priority
+                sizes="(max-width: 850px) 70vw, 360px"
+              />
+              <figcaption>Alchify App · agenda, reservas y mesas</figcaption>
+            </figure>
           </div>
         </section>
 
