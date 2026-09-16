@@ -61,17 +61,16 @@ WHERE calculated_at >= date_trunc('month', now())
 GROUP BY provider;
 ```
 
-Programar cada 5 minutos (Cloud Scheduler, usando el mismo bearer de
-`INTERNAL_DISPATCH_SECRET` que ya usa el outbox):
+En producción queda un Cloud Run Job `alchify-economics-reconcile` y un
+Cloud Scheduler `alchify-economics-reconcile-5m` que lo ejecuta cada cinco
+minutos. Así no se añade latencia al servicio de voz ni se expone un endpoint
+de reconciliación a Internet. Manualmente se puede ejecutar
+`python scripts/reconcile_call_economics.py --limit 200` con las mismas
+variables de entorno del servicio. No se rotan ni se trasladan credenciales:
+el despliegue sigue usando las variables existentes.
 
-```text
-POST https://<service>/internal/v1/economia/reconciliar?limit=200
-Authorization: Bearer <INTERNAL_DISPATCH_SECRET>
-```
-
-También se puede ejecutar `python scripts/reconcile_call_economics.py --limit
-200` con las variables de entorno del servicio. No se rotan ni se trasladan
-credenciales: el despliegue sigue usando las variables existentes.
+Para una comprobación operativa sin payloads sensibles está disponible
+`python scripts/report_call_economics.py --limit 10`.
 
 ## Backfill y limitaciones
 
@@ -82,5 +81,10 @@ los componentes verificables. Usage metadata se captura desde mensajes futuros;
 Cloud Billing puede usarse después para comparar el agregado de la revisión,
 pero no ofrece una etiqueta fiable por llamada cuando hay concurrencia.
 
-Los estados son `pending`, `partial`, `provisional`, `final` y `error`; todos
-los fallos quedan en `last_error`/logs y son reintentables.
+Si Twilio devuelve HTTP 404 para un SID antiguo (por cuenta distinta o recurso
+eliminado), se conserva la duración local y se marca `last_error =
+twilio_call_not_found`; no se reintenta indefinidamente ni se presenta un coste
+Twilio cero como si fuera real.
+
+Los estados son `pending`, `partial`, `provisional`, `final` y `error`; los
+fallos transitorios quedan en `last_error`/logs y son reintentables.

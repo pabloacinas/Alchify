@@ -32,8 +32,12 @@ def refresh_fx_rate(rate_date, *, base: str = "USD", quote: str = REPORTING_CURR
 
     if base == quote:
         return Decimal("1")
+    # Se pide una ventana corta: en fines de semana/festivos o cuando el reloj
+    # de la aplicación está por delante del último dato publicado, se usa la
+    # observación más reciente no posterior a ``rate_date``.
+    start_date = rate_date - timedelta(days=7)
     params = urllib.parse.urlencode({
-        "startPeriod": rate_date.isoformat(),
+        "startPeriod": start_date.isoformat(),
         "endPeriod": rate_date.isoformat(),
         "format": "csvdata",
     })
@@ -41,7 +45,13 @@ def refresh_fx_rate(rate_date, *, base: str = "USD", quote: str = REPORTING_CURR
     try:
         with urllib.request.urlopen(url, timeout=10) as response:
             rows = list(csv.DictReader(io.StringIO(response.read().decode("utf-8"))))
-        value = next((row.get("OBS_VALUE") for row in rows if row.get("OBS_VALUE")), None)
+        candidates = [
+            row for row in rows
+            if row.get("OBS_VALUE") and row.get("TIME_PERIOD")
+            and row.get("TIME_PERIOD") <= rate_date.isoformat()
+        ]
+        latest = max(candidates, key=lambda row: row.get("TIME_PERIOD", ""), default=None)
+        value = latest.get("OBS_VALUE") if latest else None
         rate = _decimal(value)
         if rate is None or rate <= 0:
             return None
@@ -194,6 +204,21 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             EconomicsService.recalculate_summary(session, summary)
             return "final" if priced else "pending"
         except Exception as error:
+            # Twilio devuelve 404 cuando el SID ya no existe en la cuenta
+            # configurada (por ejemplo, llamadas históricas de una cuenta
+            # anterior o registros eliminados). Reintentar indefinidamente no
+            # puede hacer aparecer un recurso inexistente; conservamos la
+            # duración local y dejamos el componente Twilio explícitamente
+            # desconocido para no presentarlo como un fallo transitorio.
+            status_code = getattr(error, "status", None)
+            if status_code == 404:
+                summary.status = "partial"
+                summary.last_error = "twilio_call_not_found"
+                summary.next_attempt_at = None
+                summary.calculated_at = datetime.now(timezone.utc)
+                EconomicsService.recalculate_summary(session, summary)
+                logger.warning("twilio_call_not_found call_id=%s sid=%s", call_id, llamada.call_sid)
+                return "pending"
             summary.status = "error"
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
             summary.last_error = type(error).__name__
