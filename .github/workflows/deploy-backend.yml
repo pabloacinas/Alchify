@@ -46,7 +46,7 @@ jobs:
       ARTIFACT_REPOSITORY: alchify
       BACKEND_IMAGE_NAME: alchify-backend
       MIGRATION_IMAGE_NAME: alchify-migrate
-      MIGRATION_JOB: alchify-migrate
+      MIGRATION_JOB: alchify-migrate-economics
 
     steps:
       - name: Checkout
