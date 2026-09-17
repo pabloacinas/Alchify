@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-07T13:25:00Z",
+  "generatedAt": "2026-09-17T09:21:14.6354639+02:00",
   "title": "Design System: Alchify 2026",
   "extensions": {
     "colorMeta": {
@@ -8,68 +8,165 @@
         "role": "primary",
         "displayName": "Alchify Orange",
         "canonical": "#ff5a1f",
-        "tonalRamp": ["#fff0ea", "#ffc9b5", "#ff8d62", "#ff5a1f", "#d83c08"]
+        "tonalRamp": ["#391004", "#681d08", "#982c0c", "#c94013", "#ff5a1f", "#ff8963", "#ffb79e", "#ffe4da"]
+      },
+      "alchify-orange-dark": {
+        "role": "primary",
+        "displayName": "Alchify Orange Dark",
+        "canonical": "#d83c08",
+        "tonalRamp": ["#351004", "#631b06", "#902706", "#b93208", "#d83c08", "#ed6b3f", "#f5a185", "#fbd7c9"]
       },
       "alchify-black": {
         "role": "neutral",
         "displayName": "Alchify Black",
         "canonical": "#11100f",
-        "tonalRamp": ["#f0efee", "#a6a3a0", "#5a5754", "#2c2a28", "#11100f"]
+        "tonalRamp": ["#11100f", "#292725", "#43403d", "#5e5a57", "#7b7672", "#aaa5a0", "#d7d2cd", "#f4f0eb"]
       },
       "alchify-paper": {
         "role": "neutral",
         "displayName": "Alchify Paper",
         "canonical": "#fffaf3",
-        "tonalRamp": ["#ffffff", "#fffaf3", "#f3ece3", "#ded5ca"]
+        "tonalRamp": ["#332f2a", "#58534d", "#7e7870", "#aaa298", "#d3cbc1", "#ebe3d9", "#fffaf3", "#ffffff"]
+      },
+      "alchify-white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#353331", "#5c5956", "#817d78", "#aaa59f", "#d1ccc5", "#ebe6df", "#f8f5ef", "#ffffff"]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display / Outfit",
-        "purpose": "Hero and major editorial headlines with deliberately composed line breaks."
+        "purpose": "Hero and maximum-hierarchy editorial headlines."
+      },
+      "headline": {
+        "displayName": "Headline / Outfit",
+        "purpose": "Compact section and card headings."
       },
       "body": {
         "displayName": "Body / Geist",
         "purpose": "Operational copy, forms, data and interactive controls."
+      },
+      "label": {
+        "displayName": "Label / Geist",
+        "purpose": "Uppercase editorial labels and compact metadata."
+      }
+    },
+    "roundedMeta": {
+      "editorial": {
+        "value": "0px",
+        "purpose": "Default geometry for public-facing cards, buttons, fields, tabs and badges."
       }
     },
     "shadows": [],
     "motion": [
       {
-        "name": "hero-entrance",
-        "value": "0.7s cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Subtle entrance only; never used as glow or floating-card motion."
+        "name": "interaction-standard",
+        "value": "0.2s ease",
+        "purpose": "Brief feedback for functional controls only."
       }
     ],
     "breakpoints": [
       {
+        "name": "compact",
+        "value": "600px",
+        "purpose": "Keep touch targets visible and reduce layout density deliberately."
+      },
+      {
         "name": "mobile",
-        "value": "<640px",
-        "purpose": "Design explicitly for compact vertical rhythm and avoid desktop sidebars simply stacking."
+        "value": "850px",
+        "purpose": "Change multi-column layouts into intentionally ordered mobile compositions."
       },
       {
         "name": "desktop",
-        "value": ">=1024px",
+        "value": "1024px",
         "purpose": "Use editorial split layouts and strong grid alignment."
       }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast action for the principal conversion path.",
+      "html": "<button class=\"ds-button-primary\">SOLICITAR PROPUESTA <span aria-hidden=\"true\">↗</span></button>",
+      "css": ".ds-button-primary { display:inline-flex; align-items:center; justify-content:center; gap:12px; min-height:46px; padding:16px 28px; border:1px solid #11100f; border-radius:0; background:#11100f; color:#ffffff; font:800 12px/1 Geist,system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; transition:background .2s,color .2s; } .ds-button-primary:hover { background:#ffffff; color:#11100f; } .ds-button-primary:focus-visible { outline:3px solid #d83c08; outline-offset:4px; }"
+    },
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "Brand-orange action for recommended paths and key calls to action.",
+      "html": "<button class=\"ds-button-accent\">PROBAR ALCHIFY <span aria-hidden=\"true\">↗</span></button>",
+      "css": ".ds-button-accent { display:inline-flex; align-items:center; justify-content:center; gap:12px; min-height:46px; padding:16px 28px; border:1px solid #ff5a1f; border-radius:0; background:#ff5a1f; color:#11100f; font:800 12px/1 Geist,system-ui,sans-serif; letter-spacing:.08em; text-transform:uppercase; transition:background .2s,color .2s,border-color .2s; } .ds-button-accent:hover { border-color:#11100f; background:#fffaf3; } .ds-button-accent:focus-visible { outline:3px solid #d83c08; outline-offset:4px; }"
+    },
+    {
+      "name": "Editorial Field",
+      "kind": "input",
+      "description": "Visible rule-led field for forms and operational controls.",
+      "html": "<label class=\"ds-field\">NOMBRE DEL RESTAURANTE<input placeholder=\"Alchi Burger\" /></label>",
+      "css": ".ds-field { display:grid; gap:8px; color:#11100f; font:800 10px/1.2 Geist,system-ui,sans-serif; letter-spacing:.12em; } .ds-field input { min-height:48px; padding:12px; border:1px solid #11100f; border-radius:0; background:#ffffff; color:#11100f; font:400 14px/1.4 Geist,system-ui,sans-serif; letter-spacing:normal; } .ds-field input:focus-visible { outline:3px solid #d83c08; outline-offset:3px; } .ds-field input::placeholder { color:#5e5a57; }"
+    },
+    {
+      "name": "Editorial Card",
+      "kind": "card",
+      "refersTo": "card-light",
+      "description": "Flat information surface separated by a visible rule instead of elevation.",
+      "html": "<article class=\"ds-card\"><span>ALCHIFY APP</span><h3>Reservas claras.</h3><p>Una superficie plana con jerarquía tipográfica y bordes visibles.</p></article>",
+      "css": ".ds-card { padding:24px; border:1px solid #11100f; border-radius:0; background:#fffaf3; color:#11100f; } .ds-card span { font:800 10px/1 Geist,system-ui,sans-serif; letter-spacing:.12em; } .ds-card h3 { margin:18px 0 10px; font:800 30px/.95 Outfit,system-ui,sans-serif; letter-spacing:-.045em; } .ds-card p { margin:0; font:400 14px/1.55 Geist,system-ui,sans-serif; }"
+    },
+    {
+      "name": "Dark Editorial Card",
+      "kind": "card",
+      "refersTo": "card-dark",
+      "description": "Dark structural surface that uses orange only as a signal.",
+      "html": "<article class=\"ds-card-dark\"><span>GESTIÓN ACTIVA</span><h3>Todo en orden.</h3><p>Contraste de bloque negro, blanco y naranja.</p></article>",
+      "css": ".ds-card-dark { padding:24px; border:1px solid #11100f; border-radius:0; background:#11100f; color:#ffffff; } .ds-card-dark span { color:#ff5a1f; font:800 10px/1 Geist,system-ui,sans-serif; letter-spacing:.12em; } .ds-card-dark h3 { margin:18px 0 10px; font:800 30px/.95 Outfit,system-ui,sans-serif; letter-spacing:-.045em; } .ds-card-dark p { margin:0; color:#fffaf3; font:400 14px/1.55 Geist,system-ui,sans-serif; }"
+    },
+    {
+      "name": "Navigation Link",
+      "kind": "nav",
+      "description": "Compact, high-contrast navigation item with an explicit hover surface.",
+      "html": "<a class=\"ds-nav-link\" href=\"#\">PLANES <span aria-hidden=\"true\">⌄</span></a>",
+      "css": ".ds-nav-link { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 15px; border-bottom:1px solid transparent; color:#11100f; font:650 12px/1 Geist,system-ui,sans-serif; text-decoration:none; } .ds-nav-link:hover { background:#fffaf3; border-color:#11100f; } .ds-nav-link:focus-visible { outline:3px solid #d83c08; outline-offset:3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Editorial de sala",
+    "overview": "Alchify debe sentirse como una marca de hostelería con criterio editorial, no como una landing genérica de SaaS. El lenguaje visual se construye con bloques de color contundentes, tipografía grande, reglas finas, jerarquía muy clara y geometría cuadrada. La referencia visual principal es la portada naranja actual: directa, gráfica, funcional y reconocible incluso sin ilustraciones.",
+    "keyCharacteristics": [
+      "naranja, papel y negro como única arquitectura cromática principal;",
+      "títulos Outfit muy pesados y compactos;",
+      "superficies planas con bordes visibles;",
+      "composición por bloques, no por tarjetas flotantes;",
+      "responsive diseñado explícitamente para móvil, no una versión apilada del escritorio."
     ],
     "rules": [
-      "Use only Alchify orange, black, paper and white as the principal palette.",
-      "Square geometry is the default: no pill cards or large decorative radii.",
-      "No gradients, glow, ambient blur, glassmorphism or decorative shadows.",
-      "Use borders, rules and block contrast to create hierarchy.",
-      "Do not restore the legacy Hospitality Acoustics amber/copper/obsidian direction.",
-      "Preserve voice, demo, reservation and application-access functionality during visual changes."
+      {
+        "name": "The Three-Color Rule",
+        "body": "No introducir ámbar, cobre, marrón, gris azulado, púrpura ni paletas tech.",
+        "section": "colors"
+      },
+      {
+        "name": "The Deliberate Line-Break Rule",
+        "body": "En titulares grandes, especialmente móvil, los saltos de línea se diseñan; no se dejan completamente al reflow cuando producen líneas huérfanas.",
+        "section": "typography"
+      }
     ],
     "dos": [
-      "Compose large mobile headlines deliberately.",
-      "Keep interactive surfaces dense and legible.",
-      "Prefer orange for active signals and black for structural emphasis."
+      "Do usar #ff5a1f, #11100f, #fffaf3 y blanco como sistema base.",
+      "Do diseñar cada breakpoint con intención, especialmente los bloques densos en móvil.",
+      "Do usar bordes, reglas y bloques de color para separar jerarquías.",
+      "Do preservar las funcionalidades existentes de voz, demo, reservas y acceso durante cambios visuales."
     ],
     "donts": [
-      "Do not add giant blurred circles behind content.",
-      "Do not introduce generic SaaS card grids unless the content genuinely needs them.",
-      "Do not use amber-500, copper or brown as substitute brand accents."
+      "Don't reintroducir la antigua dirección Hospitality Acoustics de ámbar/cobre/obsidiana.",
+      "Don't usar gradientes, blur ambiental, glows, glassmorphism o sombras grandes.",
+      "Don't usar rounded-full, rounded-3xl o píldoras como lenguaje general.",
+      "Don't añadir decoraciones circulares gigantes detrás de contenido.",
+      "Don't convertir la página en una colección de cards de SaaS genéricas."
     ]
   }
 }
