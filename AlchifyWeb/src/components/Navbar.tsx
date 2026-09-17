@@ -44,7 +44,7 @@ const groups = {
   Planes: [
     { name: "Basic", detail: "Atención automatizada", href: "/#plan-basic", icon: PhoneCall },
     { name: "Complete", detail: "Gestión completa de reservas", href: "/#plan-complete", icon: CalendarDays },
-    { name: "Integrated", detail: "Con tu software actual", href: "/#plan-integrated", icon: PlugZap },
+    { name: "Enterprise", detail: "Configuración e integraciones a medida", href: "/#plan-enterprise", icon: PlugZap },
   ],
 };
 

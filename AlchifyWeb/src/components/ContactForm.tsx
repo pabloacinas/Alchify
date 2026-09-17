@@ -275,7 +275,7 @@ export default function ContactForm() {
                       <option>Quiero que me recomendéis una configuración</option>
                       <option>Plan Basic</option>
                       <option>Plan Complete</option>
-                      <option>Plan Integrated</option>
+                      <option>Plan Enterprise</option>
                       <option>Automatizar un restaurante</option>
                       <option>Grupo de restauración</option>
                       <option>Integración con software existente</option>

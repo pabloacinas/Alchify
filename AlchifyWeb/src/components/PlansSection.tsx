@@ -1,8 +1,14 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   Building2,
   Check,
+  MessageCircle,
   Network,
+  Phone,
   PlugZap,
 } from "lucide-react";
 
@@ -36,6 +42,22 @@ const solutions = [
   },
 ] as const;
 
+const minuteExtensions = [
+  { amount: 0, price: 0 },
+  { amount: 100, price: 24.99 },
+  { amount: 200, price: 44.99 },
+  { amount: 500, price: 99.99 },
+  { amount: 1000, price: 179.99 },
+] as const;
+
+const whatsappExtensions = [
+  { amount: 0, price: 0 },
+  { amount: 100, price: 9.99 },
+  { amount: 200, price: 17.99 },
+  { amount: 500, price: 39.99 },
+  { amount: 1000, price: 69.99 },
+] as const;
+
 const plans = [
   {
     id: "plan-basic",
@@ -43,17 +65,26 @@ const plans = [
     kicker: "Atención automatizada",
     description:
       "Alchify atiende y recoge la solicitud. Tu equipo mantiene la decisión final desde una bandeja sencilla.",
+    basePrice: 49.99,
+    baseMinutes: 100,
+    baseWhatsapp: 50,
     features: [
+      "100 min/mes",
+      "50 confirmaciones y avisos por WhatsApp",
+      "1 número incluido",
       "Asistente de llamadas con IA",
-      "Consultas habituales del restaurante",
-      "Recogida de solicitudes de reserva",
-      "Modificaciones y cancelaciones según configuración",
+      "27 voces naturales",
+      "Respuestas sobre carta, horarios y restaurante",
+      "Recogida de nuevas reservas",
+      "Transferencia de llamadas al restaurante",
+      "Confirmaciones y avisos por WhatsApp",
+      "Configuración del agente de voz",
       "Acceso limitado a Alchify App",
-      "Aceptar o rechazar manualmente",
-      "Transferencia de llamadas",
-      "Notificaciones y mensajería según configuración",
+      "Bandeja de notificaciones",
+      "Aceptar o rechazar reservas manualmente",
+      "Soporte con prioridad mínima",
     ],
-    cta: "Conocer Basic",
+    cta: "Elegir Basic",
     recommended: false,
   },
   {
@@ -62,41 +93,145 @@ const plans = [
     kicker: "Automatización completa",
     description:
       "La reserva entra, Alchify comprueba la disponibilidad y la deja gestionada de principio a fin.",
+    basePrice: 99.99,
+    baseMinutes: 500,
+    baseWhatsapp: 150,
     features: [
-      "Todo lo incluido en Basic",
-      "Asistente de llamadas y WhatsApp",
-      "Alchify App completa",
-      "Disponibilidad en tiempo real",
-      "Gestión de zonas y mesas",
-      "Asignación automática",
-      "Modificaciones y cancelaciones",
-      "Confirmaciones y gestión centralizada",
+      "500 min/mes",
+      "150 confirmaciones y avisos por WhatsApp",
+      "2 números incluidos",
+      "Asistente de llamadas con IA",
+      "27 voces naturales",
+      "Respuestas sobre carta, horarios y restaurante",
+      "Recogida de nuevas reservas",
+      "Transferencia de llamadas al restaurante",
+      "Confirmaciones y avisos por WhatsApp",
+      "Configuración del agente de voz",
+      "Acceso completo a Alchify App",
+      "Bandeja de notificaciones",
+      "Aceptar o rechazar reservas manualmente: configurable",
+      "Comprobación de disponibilidad en tiempo real",
+      "Confirmación automática de reservas",
+      "Gestión de zonas",
+      "Gestión de mesas",
+      "Plano de mesas",
+      "Asignación automática de mesas",
+      "Modificación automática de reservas",
+      "Cancelación automática de reservas",
+      "Agenda completa de reservas",
+      "Automatización completa del proceso",
+      "Analítica y métricas",
+      "Multiestablecimiento",
+      "Soporte prioritario",
     ],
-    cta: "Probar Alchify",
+    cta: "Elegir Complete",
     recommended: true,
-  },
-  {
-    id: "plan-integrated",
-    name: "Integrated",
-    kicker: "Para tu sistema actual",
-    description:
-      "Añade la atención automatizada de Alchify sin renunciar al software que ya utiliza tu restaurante o grupo.",
-    features: [
-      "Asistente de llamadas",
-      "WhatsApp",
-      "Automatización de atención",
-      "Integración con el sistema existente",
-      "Reservas, cambios y cancelaciones integradas",
-      "Configuración personalizada",
-      "Posibilidad multiestablecimiento",
-      "Soporte de integración",
-    ],
-    cta: "Consultar integración",
-    recommended: false,
   },
 ] as const;
 
+const enterprise = {
+  id: "plan-enterprise",
+  name: "Enterprise",
+  kicker: "A medida",
+  description:
+    "Una configuración adaptada a grupos, integraciones y operativas con necesidades específicas.",
+  features: [
+    "Minutos personalizados",
+    "WhatsApp personalizado",
+    "Hasta 5 números incluidos",
+    "Todas las funciones de Complete",
+    "Aceptar o rechazar reservas manualmente: configurable",
+    "Analítica y métricas",
+    "Plano de mesas",
+    "Multiestablecimiento",
+    "Integración con software externo",
+    "Desarrollo de integraciones específicas",
+    "Configuración personalizada",
+    "Volúmenes personalizados",
+    "Soporte personalizado",
+  ],
+} as const;
+
+const formatMoney = (value: number) =>
+  new Intl.NumberFormat("es-ES", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+
+type PlanSelection = { minutes: number; whatsapp: number };
+
+function PlanConfigurator({
+  baseMinutes,
+  baseWhatsapp,
+  selection,
+  onChange,
+}: {
+  baseMinutes: number;
+  baseWhatsapp: number;
+  selection: PlanSelection;
+  onChange: (selection: PlanSelection) => void;
+}) {
+  const controls = [
+    {
+      id: "minutes" as const,
+      label: "Minutos mensuales",
+      value: baseMinutes + minuteExtensions[selection.minutes].amount,
+      extension: minuteExtensions[selection.minutes],
+      index: selection.minutes,
+      unit: "min",
+    },
+    {
+      id: "whatsapp" as const,
+      label: "Confirmaciones y avisos por WhatsApp",
+      value: baseWhatsapp + whatsappExtensions[selection.whatsapp].amount,
+      extension: whatsappExtensions[selection.whatsapp],
+      index: selection.whatsapp,
+      unit: "mensajes",
+    },
+  ];
+
+  return (
+    <div className="plan-config">
+      <p className="plan-config-title">Configura tu consumo</p>
+      {controls.map((control) => (
+        <label className="plan-range" key={control.id}>
+          <span className="plan-range-heading">
+            <span>{control.label}</span>
+            <strong>{control.value.toLocaleString("es-ES")}</strong>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={4}
+            step={1}
+            value={control.index}
+            aria-label={control.label}
+            aria-valuetext={`${control.value.toLocaleString("es-ES")} ${control.unit}`}
+            onChange={(event) => onChange({ ...selection, [control.id]: Number(event.target.value) })}
+            style={{ "--range-progress": `${control.index * 25}%` } as CSSProperties}
+          />
+          <span className="plan-range-meta">
+            <span>{control.index === 0 ? "Base" : `+${control.extension.amount.toLocaleString("es-ES")} ${control.unit}`}</span>
+            <span>{control.extension.price ? `+${formatMoney(control.extension.price)}/mes` : "Incluido"}</span>
+          </span>
+        </label>
+      ))}
+      <div className="plan-overage">
+        <span>Fuera del paquete</span>
+        <strong>0,40 €/min · 0,15 €/mensaje</strong>
+      </div>
+    </div>
+  );
+}
+
 export default function PlansSection() {
+  const [selections, setSelections] = useState<Record<"Basic" | "Complete", PlanSelection>>({
+    Basic: { minutes: 0, whatsapp: 0 },
+    Complete: { minutes: 0, whatsapp: 0 },
+  });
+
   return (
     <>
       <section id="soluciones" className="solutions-section use-cases-section">
@@ -129,43 +264,119 @@ export default function PlansSection() {
           <div className="section-heading plans-heading">
             <h2>Elige cuánto quieres <em>automatizar.</em></h2>
             <p>
-              Desde atender cada solicitud hasta gestionar automáticamente
-              disponibilidad, reservas y mesas. Te ayudamos a elegir la opción
-              adecuada sin publicar tarifas genéricas.
+              Tres planes claros y configurables. Ajusta el consumo de Basic o
+              Complete y consulta al momento su cuota mensual.
             </p>
           </div>
 
           <div className="plans-grid">
-            {plans.map((plan) => (
-              <article
-                id={plan.id}
-                key={plan.id}
-                className={plan.recommended ? "plan-card plan-featured" : "plan-card"}
-              >
-                {plan.recommended && <span className="plan-badge">Recomendado</span>}
-                <p className="eyebrow">{plan.kicker}</p>
-                <h3>{plan.name}</h3>
-                <p className="plan-description">{plan.description}</p>
-                <div className="plan-divider" />
-                <strong>Incluye</strong>
-                <ul>
-                  {plan.features.map((feature) => (
-                    <li key={feature}><Check size={16} /> <span>{feature}</span></li>
-                  ))}
-                </ul>
-                <a
-                  href="#contacto"
-                  className={plan.recommended ? "button button-orange" : "button plan-button"}
+            {plans.map((plan) => {
+              const selection = selections[plan.name];
+              const price = plan.basePrice + minuteExtensions[selection.minutes].price + whatsappExtensions[selection.whatsapp].price;
+
+              return (
+                <article
+                  id={plan.id}
+                  key={plan.id}
+                  className={plan.recommended ? "plan-card plan-featured" : "plan-card"}
                 >
-                  {plan.cta} <ArrowUpRight size={17} />
-                </a>
-              </article>
-            ))}
+                  {plan.recommended && <span className="plan-badge">Recomendado</span>}
+                  <p className="eyebrow">{plan.kicker}</p>
+                  <h3>{plan.name}</h3>
+                  <div className="plan-price" aria-live="polite">
+                    <strong>{formatMoney(price)}</strong><span>/mes</span>
+                  </div>
+                  <p className="plan-description">{plan.description}</p>
+                  <PlanConfigurator
+                    baseMinutes={plan.baseMinutes}
+                    baseWhatsapp={plan.baseWhatsapp}
+                    selection={selection}
+                    onChange={(nextSelection) => setSelections((current) => ({
+                      ...current,
+                      [plan.name]: nextSelection,
+                    }))}
+                  />
+                  <div className="plan-divider" />
+                  <strong>Incluye</strong>
+                  <ul>
+                    {plan.features.map((feature) => (
+                      <li key={feature}><Check size={16} aria-hidden="true" /> <span>{feature}</span></li>
+                    ))}
+                  </ul>
+                  <a
+                    href="#contacto"
+                    className={plan.recommended ? "button button-orange" : "button plan-button"}
+                  >
+                    {plan.cta} <ArrowUpRight size={17} />
+                  </a>
+                </article>
+              );
+            })}
+
+            <article id={enterprise.id} className="plan-card plan-enterprise">
+              <p className="eyebrow">{enterprise.kicker}</p>
+              <h3>{enterprise.name}</h3>
+              <div className="plan-price plan-price-custom"><strong>Precio personalizado</strong></div>
+              <p className="plan-description">{enterprise.description}</p>
+              <div className="plan-enterprise-callout">
+                Configuramos capacidad, integraciones y soporte según tu operativa.
+              </div>
+              <div className="plan-divider" />
+              <strong>Incluye</strong>
+              <ul>
+                {enterprise.features.map((feature) => (
+                  <li key={feature}><Check size={16} aria-hidden="true" /> <span>{feature}</span></li>
+                ))}
+              </ul>
+              <a href="#contacto" className="button plan-button">
+                Hablar con Alchify <ArrowUpRight size={17} />
+              </a>
+            </article>
           </div>
-          <p className="plans-note">
-            La configuración final depende de la operativa de cada restaurante.
-            Hablemos y te recomendamos la opción adecuada.
-          </p>
+
+          <div className="plan-extras">
+            <article className="phone-extra">
+              <Phone size={25} aria-hidden="true" />
+              <div>
+                <span className="eyebrow">Números adicionales</span>
+                <h3>+12,99 €/mes por número adicional</h3>
+                <p>
+                  Los números adicionales no añaden minutos extra: todos consumen
+                  de la bolsa de minutos contratada en el plan.
+                </p>
+              </div>
+            </article>
+
+            <div className="addons-heading">
+              <div>
+                <span className="eyebrow">Complementos</span>
+                <h3>Añade solo los canales que necesitas.</h3>
+              </div>
+              <p>Se contratan por separado y pueden combinarse con tu plan.</p>
+            </div>
+            <div className="addons-grid">
+              <article>
+                <MessageCircle size={24} aria-hidden="true" />
+                <div><h4>Chatbot de WhatsApp</h4><p>200 mensajes incluidos</p></div>
+                <strong>desde 29,99 €/mes</strong>
+              </article>
+              <article>
+                <Phone size={24} aria-hidden="true" />
+                <div><h4>SMS</h4><p>100 SMS incluidos</p></div>
+                <strong>desde 19,99 €/mes</strong>
+              </article>
+            </div>
+          </div>
+
+          <div className="plans-terms">
+            <strong>Condiciones</strong>
+            <ul>
+              <li>Los minutos y mensajes adicionales se facturan según la configuración contratada.</li>
+              <li>Los números adicionales tienen un coste de 12,99 €/mes por número.</li>
+              <li>Los números adicionales comparten la bolsa de minutos del plan.</li>
+              <li>El plan Enterprise puede incluir un coste de implantación, definido en función de la integración y necesidades del cliente.</li>
+            </ul>
+          </div>
         </div>
       </section>
     </>
