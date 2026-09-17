@@ -1,0 +1,125 @@
+"""Construcción del prompt específico del canal telefónico Live.
+
+Las reglas invariantes viven en ``core.prompts``. Este módulo añade únicamente
+capacidades y restricciones propias del canal de voz, evitando que el
+controlador de Twilio mantenga otra copia de la política conversacional.
+"""
+
+from __future__ import annotations
+
+from alchify.config import Config
+from alchify.core.prompts import crear_system_prompt, recordatorio_estilo_live
+
+
+def _caller_phone_context(caller_phone: str | None) -> str:
+    if caller_phone:
+        return (
+            "El cliente llama desde el teléfono real del sistema "
+            f"{caller_phone}. Úsalo automáticamente para la reserva y recítalo "
+            "en el resumen para que pueda verificarlo. Es un teléfono, nunca un DNI, "
+            "documento o identificación."
+        )
+    return (
+        "El número de origen no está disponible. Pide un teléfono de contacto "
+        "de nueve dígitos junto con el nombre antes de preparar la reserva."
+    )
+
+
+def _completion_channel_rule() -> str:
+    common_rule = (
+        "Una operación solo termina si la herramienta confirmar devuelve exito=true. "
+        "Si devuelve comprobante y canal, comunica de forma natural que el comprobante "
+        "le llegará por ese canal; no uses una locución fija, no afirmes que ya fue entregado "
+        "y no pronuncies el código de confirmación. Si no devuelve esos campos, confirma "
+        "únicamente la operación sin mencionar códigos, mensajes ni resguardos."
+    )
+    if not Config.WHATSAPP_CHATBOT_ENABLED:
+        return common_rule
+    return (
+        f"{common_rule} Si la herramienta confirma una reserva y devuelve comprobante con "
+        "canal=WhatsApp, explica que el comprobante le llegará por WhatsApp y que desde ese "
+        "mensaje podrá modificar o cancelar la reserva."
+    )
+
+
+def _service_mode_rule() -> str:
+    if Config.ALCHIFY_MODE != "basic":
+        return ""
+    delivery = (
+        "que recibirá la decisión posteriormente por el canal configurado."
+        if str(Config.MESSAGE_MODEL or "").lower() in {"sms", "whatsapp"}
+        else "que el restaurante debe revisarla; no prometas un mensaje posterior."
+    )
+    return (
+        "MODO BASIC: no compruebes ni prometas disponibilidad real. Si la solicitud "
+        f"queda pendiente, explica {delivery} No menciones código ni comprobante. "
+        "No puedes consultar, modificar ni cancelar reservas existentes."
+    )
+
+
+def _transfer_rule() -> str:
+    if not Config.TRANSFER_ENABLED:
+        return ""
+    return (
+        "Solo considera una transferencia tras una petición expresa de hablar con una "
+        "persona. Primero usa solicitar_confirmacion_transferencia, espera el siguiente "
+        "turno y solo transfiere ante una aceptación clara. No la ofrezcas ni la uses por "
+        "ruido, dificultad, falta de datos o iniciativa propia."
+    )
+
+
+def build_live_system_instruction(
+    *,
+    carta_md: str,
+    horario_md: str,
+    restaurant,
+    caller_phone: str | None,
+    dynamic_greeting: bool,
+) -> str:
+    """Compone una única instrucción para Gemini Live, ordenada por prioridad."""
+    greeting = (
+        "El cliente acaba de llamar: saluda de inmediato, de forma espontánea y cercana. "
+        "No vuelvas a saludar después."
+        if dynamic_greeting
+        else "La bienvenida ya fue reproducida. No vuelvas a saludar y haz una sola pregunta cada vez."
+    )
+    locations = " o ".join(location["nombre"] for location in restaurant.locations)
+    voice_rules = (
+        "FORMATO DE HORA OBLIGATORIO: TODAS las horas deben expresarse en formato "
+        "coloquial español de 12 horas. Nunca pronuncies ni muestres `HH:MM`, horas de "
+        "24 horas ni expresiones técnicas, incluidas horas que calcules a partir de una "
+        "petición relativa. Cuando exista `hora_para_voz`, usa exactamente ese texto; "
+        "para alternativas usa `alternativas_para_voz`. hora, hora_local y alternativas "
+        "son datos técnicos internos."
+    )
+    reservation_rules = (
+        "Para comprobar disponibilidad exige fecha, hora, comensales y una zona explícita "
+        "del cliente; pide solo el dato que falte y nunca completes valores. Si fecha y día "
+        "de la semana se contradicen, pide una única aclaración antes de consultar. Tras una "
+        "disponibilidad positiva, pide el nombre si falta, prepara la propuesta y presenta "
+        "una sola vez todos sus datos. Confirma, modifica o cancela únicamente después de "
+        "una aceptación clara en un turno posterior. Una corrección, una duda o una pregunta "
+        "no autorizan la operación."
+    )
+    direct_questions = (
+        "Responde directamente y brevemente a carta, horario, zonas o conversación general. "
+        "Para fecha, hora actual, hoy o mañana usa consultar_hora_actual. Para accesibilidad, "
+        "movilidad reducida, silla de ruedas o baños adaptados, solo confirma prestaciones que "
+        "aparezcan expresamente en el contexto. Si no aparecen, debe confirmarlas el equipo del "
+        "restaurante. Nunca las deduzcas por ser habituales u obligatorias."
+    )
+    sections = [
+        crear_system_prompt(carta_md, horario_md).strip(),
+        "[CANAL TELEFÓNICO LIVE]",
+        greeting,
+        f"Zonas reservables: {locations}.",
+        _caller_phone_context(caller_phone),
+        voice_rules,
+        reservation_rules,
+        direct_questions,
+        _completion_channel_rule(),
+        _service_mode_rule(),
+        _transfer_rule(),
+        recordatorio_estilo_live(),
+    ]
+    return "\n\n".join(section for section in sections if section)

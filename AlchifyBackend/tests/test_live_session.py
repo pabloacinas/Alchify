@@ -399,6 +399,342 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         texto_correctivo = session.send_realtime_input.await_args.kwargs["text"]
         self.assertIn("¿A nombre de quién", texto_correctivo)
 
+    async def test_turn_complete_sin_audio_no_reabre_el_microfono(self):
+        adaptador = GeminiLiveSession(None, "model", None)
+        turnos = []
+
+        await adaptador.procesar_mensaje(
+            AsyncMock(),
+            types.LiveServerMessage(
+                server_content=types.LiveServerContent(turn_complete=True),
+            ),
+            on_turn_complete=lambda: turnos.append("completo"),
+        )
+
+        self.assertEqual(turnos, [])
+
+    async def test_solo_una_respuesta_audible_por_turno_del_cliente(self):
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+        audios = []
+        turnos = []
+        contenido = lambda data: types.LiveServerMessage(
+            server_content=types.LiveServerContent(
+                model_turn=types.Content(parts=[types.Part(
+                    inline_data=types.Blob(data=data, mime_type="audio/pcm;rate=24000")
+                )])
+            )
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(
+                input_transcription=types.Transcription(text="miércoles 23", finished=True)
+            )),
+        )
+        await adaptador.procesar_mensaje(session, contenido(b"respuesta-1"), on_audio=audios.append)
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+            on_turn_complete=lambda: turnos.append(True),
+        )
+        await adaptador.procesar_mensaje(session, contenido(b"respuesta-duplicada"), on_audio=audios.append)
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+            on_turn_complete=lambda: turnos.append(True),
+        )
+
+        self.assertEqual(audios, [b"respuesta-1"])
+        self.assertEqual(turnos, [True])
+
+    async def test_nuevo_turno_final_habilita_otra_respuesta(self):
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+        audios = []
+
+        async def turno(texto, audio):
+            await adaptador.procesar_mensaje(
+                session,
+                types.LiveServerMessage(server_content=types.LiveServerContent(
+                    input_transcription=types.Transcription(text=texto, finished=True)
+                )),
+            )
+            await adaptador.procesar_mensaje(
+                session,
+                types.LiveServerMessage(server_content=types.LiveServerContent(
+                    model_turn=types.Content(parts=[types.Part(
+                        inline_data=types.Blob(data=audio, mime_type="audio/pcm;rate=24000")
+                    )])
+                )),
+                on_audio=audios.append,
+            )
+            await adaptador.procesar_mensaje(
+                session,
+                types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+            )
+
+        await turno("primer turno", b"uno")
+        await turno("segundo turno", b"dos")
+
+        self.assertEqual(audios, [b"uno", b"dos"])
+
+    async def test_transcripcion_de_respuesta_duplicada_tambien_se_descarta(self):
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+        salidas = []
+        audio = types.LiveServerMessage(server_content=types.LiveServerContent(
+            model_turn=types.Content(parts=[types.Part(
+                inline_data=types.Blob(data=b"audio", mime_type="audio/pcm;rate=24000")
+            )])
+        ))
+
+        await adaptador.procesar_mensaje(session, audio, on_audio=lambda _: None)
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(
+                output_transcription=types.Transcription(text="repetida", finished=True)
+            )),
+            on_output_transcription=lambda text, final: salidas.append((text, final)),
+        )
+
+        self.assertEqual(salidas, [])
+
+    async def test_varios_turnos_internos_de_herramienta_no_notifican_fin(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.side_effect = [
+            types.FunctionResponse(id="uno", name="comprobar_disponibilidad", response={"disponible": True}),
+            types.FunctionResponse(id="dos", name="comprobar_disponibilidad", response={"disponible": True}),
+        ]
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        session = AsyncMock()
+        turnos = []
+
+        for call_id in ("uno", "dos"):
+            await adaptador.procesar_mensaje(
+                session,
+                types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                    types.FunctionCall(id=call_id, name="comprobar_disponibilidad", args={})
+                ])),
+            )
+            await adaptador.procesar_mensaje(
+                session,
+                types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+                on_turn_complete=lambda: turnos.append(call_id),
+            )
+
+        self.assertEqual(turnos, [])
+        self.assertEqual(session.send_tool_response.await_count, 2)
+
+    async def test_function_calls_del_mismo_mensaje_se_responden_en_un_lote(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.side_effect = [
+            types.FunctionResponse(id="a", name="comprobar_disponibilidad", response={"disponible": True}),
+            types.FunctionResponse(id="b", name="comprobar_disponibilidad", response={"disponible": True}),
+            types.FunctionResponse(id="c", name="comprobar_disponibilidad", response={"disponible": True}),
+        ]
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        session = AsyncMock()
+        llamadas = [
+            types.FunctionCall(id=call_id, name="comprobar_disponibilidad", args={})
+            for call_id in ("a", "b", "c")
+        ]
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=llamadas)),
+        )
+
+        session.send_tool_response.assert_awaited_once()
+        respuestas = session.send_tool_response.await_args.kwargs["function_responses"]
+        self.assertEqual([respuesta.id for respuesta in respuestas], ["a", "b", "c"])
+
+    async def test_confirmacion_rechazada_genera_correccion_segura(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="rechazada",
+            name="confirmar_reserva",
+            response={"exito": False, "estado": "confirmacion_rechazada"},
+        )
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        session = AsyncMock()
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="rechazada", name="confirmar_reserva", args={})
+            ])),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+
+        correccion = session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("NO está confirmada", correccion)
+        self.assertIn("qué dato desea cambiar", correccion)
+
+    async def test_hora_ambigua_pide_elegir_sin_fingir_falta_de_disponibilidad(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="hora-ambigua",
+            name="comprobar_disponibilidad",
+            response={"estado": "datos_ambiguos", "datos_faltantes": ["hora"]},
+        )
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        session = AsyncMock()
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="hora-ambigua", name="comprobar_disponibilidad", args={})
+            ])),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+
+        correccion = session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("más de una opción", correccion)
+        self.assertIn("elija una sola", correccion)
+        self.assertIn("NO se ha comprobado", correccion)
+
+    async def test_audio_retenido_cuenta_como_unica_respuesta(self):
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+        audios = []
+        adaptador.retener_siguiente_respuesta_para_herramienta()
+        mensaje_audio = types.LiveServerMessage(server_content=types.LiveServerContent(
+            model_turn=types.Content(parts=[types.Part(
+                inline_data=types.Blob(data=b"retenido", mime_type="audio/pcm;rate=24000")
+            )])
+        ))
+
+        await adaptador.procesar_mensaje(session, mensaje_audio, on_audio=audios.append)
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+            on_audio=audios.append,
+        )
+        await adaptador.procesar_mensaje(session, mensaje_audio, on_audio=audios.append)
+
+        self.assertEqual(audios, [b"retenido"])
+
+    async def test_respuesta_interna_se_oye_aunque_no_haya_nuevo_audio_cliente(self):
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+        audios = []
+        mensaje_audio = lambda data: types.LiveServerMessage(server_content=types.LiveServerContent(
+            model_turn=types.Content(parts=[types.Part(
+                inline_data=types.Blob(data=data, mime_type="audio/pcm;rate=24000")
+            )])
+        ))
+
+        await adaptador.procesar_mensaje(session, mensaje_audio(b"normal"), on_audio=audios.append)
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+        adaptador.iniciar_respuesta_interna()
+        await adaptador.procesar_mensaje(session, mensaje_audio(b"timeout"), on_audio=audios.append)
+
+        self.assertEqual(audios, [b"normal", b"timeout"])
+
+    async def test_sustituye_una_respuesta_no_fiable_antes_de_emitir_audio(self):
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+        audios = []
+        mensaje_audio = lambda data: types.LiveServerMessage(server_content=types.LiveServerContent(
+            model_turn=types.Content(parts=[types.Part(
+                inline_data=types.Blob(data=data, mime_type="audio/pcm;rate=24000")
+            )])
+        ))
+        adaptador.sustituir_siguiente_respuesta(
+            "Di que el equipo del restaurante debe confirmarlo."
+        )
+
+        await adaptador.procesar_mensaje(
+            session, mensaje_audio(b"afirmacion-inventada"), on_audio=audios.append
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+        await adaptador.procesar_mensaje(
+            session, mensaje_audio(b"respuesta-segura"), on_audio=audios.append
+        )
+
+        self.assertEqual(audios, [b"respuesta-segura"])
+        instruccion = session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("equipo del restaurante", instruccion)
+
+    async def test_codigo_de_confirmacion_no_se_expone_al_modelo(self):
+        orchestrator = AsyncMock()
+        respuesta_completa = types.FunctionResponse(
+            id="confirmada",
+            name="confirmar_reserva",
+            response={
+                "exito": True,
+                "estado": "confirmada",
+                "codigo": "533082",
+                "reserva_id": 156,
+                "canal": "WhatsApp",
+            },
+        )
+        orchestrator.procesar_function_call.return_value = respuesta_completa
+        callback = AsyncMock()
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        llamada = types.FunctionCall(id="confirmada", name="confirmar_reserva", args={})
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[llamada])),
+            on_tool_response=callback,
+        )
+
+        visible = session.send_tool_response.await_args.kwargs["function_responses"]
+        self.assertNotIn("codigo", visible.response)
+        self.assertEqual(visible.response["reserva_id"], 156)
+        callback.assert_awaited_once_with(llamada, respuesta_completa)
+
+    async def test_nuevo_codigo_de_modificacion_tampoco_se_expone(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="modificada",
+            name="confirmar_modificacion",
+            response={"exito": True, "estado": "modificada", "nuevo_codigo": "654321"},
+        )
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="modificada", name="confirmar_modificacion", args={})
+            ])),
+        )
+
+        visible = session.send_tool_response.await_args.kwargs["function_responses"]
+        self.assertNotIn("nuevo_codigo", visible.response)
+        self.assertEqual(visible.response["estado"], "modificada")
+
+    async def test_codigo_se_conserva_internamente_si_la_herramienta_falla(self):
+        llamada = types.FunctionCall(id="fallida", name="confirmar_reserva", args={})
+        respuesta = types.FunctionResponse(
+            id="fallida",
+            name="confirmar_reserva",
+            response={"exito": False, "estado": "error", "codigo": "diagnostico"},
+        )
+
+        visible = GeminiLiveSession._respuesta_visible_para_modelo(llamada, respuesta)
+
+        self.assertIs(visible, respuesta)
+
 
 if __name__ == "__main__":
     unittest.main()

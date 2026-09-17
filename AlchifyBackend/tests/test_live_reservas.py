@@ -47,7 +47,9 @@ def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
     monkeypatch.setattr(Config, "MESSAGE_MODEL", "SMS")
     orchestrator = _orchestrator(repository, db_session)
     fecha = proximo_dia_abierto()
-    orchestrator.registrar_turno_cliente("Quiero una reserva en Comedor.")
+    orchestrator.registrar_turno_cliente(
+        "Quiero una reserva en Comedor a las 14:00 para 2 personas."
+    )
 
     with patch("alchify.messaging.service.enviar_comprobante_reserva_async") as envio:
         disponibilidad = asyncio.run(
@@ -112,6 +114,9 @@ def test_comprobar_disponibilidad_rechaza_dia_y_fecha_contradictorios(repository
     fecha = proximo_dia_abierto()
     dia_real = dia_semana(fecha)
     dia_incorrecto = next(dia for dia in _DIAS_SEMANA if dia != dia_real)
+    orchestrator.registrar_turno_cliente(
+        f"El {dia_incorrecto}, {fecha}, a las 14:00 para 2 personas en Comedor."
+    )
 
     resultado = asyncio.run(
         orchestrator.procesar(

@@ -11,7 +11,18 @@ from uuid import UUID
 from google.genai import types
 
 from alchify.voice.live.tools import ejecutar_herramienta_live
+from alchify.voice.live.evidence import (
+    classify_confirmation as _clasificar_confirmacion,
+    mentioned_hours as _menciones_horarias,
+    normalize_intent_text as _normalizar_texto_intencion,
+)
+from alchify.voice.live.tooling import (
+    CONFIRMATION_OPERATIONS,
+    CONFIRMATION_TOOLS,
+    RESERVATION_FLOW_TOOLS,
+)
 from alchify.reservations.service import ServicioReservasReal
+from alchify.restaurant.runtime import get_restaurant_config
 from alchify.reservations.validators import (
     normalizar_ubicacion,
     validar_nombre_titular,
@@ -222,6 +233,10 @@ class LiveTurnOrchestrator:
         self._ultimo_texto_cliente = ""
         self._ultimo_texto_asistente = ""
         self._personas_confirmadas_cliente = None
+        self._cliente_aporto_hora = False
+        self._hora_cliente_ambigua = False
+        self._ubicacion_confirmada_cliente = None
+        self._ubicacion_cliente_ambigua = False
         self._confirmacion_transferencia_pendiente = False
         self._turno_solicitud_transferencia = None
         self._flujo_reserva_activo = False
@@ -256,7 +271,7 @@ class LiveTurnOrchestrator:
         )
 
     def registrar_turno_cliente(self, texto):
-        """Registra el turno y conserva evidencia objetiva de los comensales."""
+        """Registra el turno y conserva evidencia de comensales, hora y zona."""
         self._numero_turno_cliente += 1
         self._ultimo_texto_cliente = str(texto or "")
         personas = _extraer_comensales_explicitos(
@@ -267,6 +282,26 @@ class LiveTurnOrchestrator:
             personas = _extraer_comensales_explicitos(self._ultimo_texto_asistente)
         if personas is not None:
             self._personas_confirmadas_cliente = personas
+        texto_evidencia = self._ultimo_texto_cliente
+        if _afirmacion_breve(texto_evidencia):
+            texto_evidencia = self._ultimo_texto_asistente
+        horas = _menciones_horarias(texto_evidencia)
+        if horas:
+            self._cliente_aporto_hora = True
+            self._hora_cliente_ambigua = len(horas) > 1
+        texto_normalizado = _normalizar_texto_intencion(texto_evidencia)
+        ubicaciones_mencionadas = []
+        for ubicacion in get_restaurant_config().locations:
+            nombre = _normalizar_texto_intencion(ubicacion["nombre"])
+            if re.search(rf"\b{re.escape(nombre)}\b", texto_normalizado):
+                ubicaciones_mencionadas.append(ubicacion["id"])
+        if ubicaciones_mencionadas:
+            self._ubicacion_cliente_ambigua = len(ubicaciones_mencionadas) > 1
+            self._ubicacion_confirmada_cliente = (
+                ubicaciones_mencionadas[0]
+                if len(ubicaciones_mencionadas) == 1
+                else None
+            )
 
     def registrar_turno_asistente(self, texto):
         """Marca que el modelo terminó una locución posterior a la propuesta."""
@@ -292,7 +327,7 @@ class LiveTurnOrchestrator:
         self.logger(f"[LIVE][RESERVA] {json.dumps(datos, ensure_ascii=False, sort_keys=True)}")
 
     def _db(self):
-        servicio = self.gestor.servicio
+        servicio = getattr(self.gestor, "servicio", self.gestor)
         return servicio if isinstance(servicio, ServicioReservasReal) else getattr(servicio, "db", servicio)
 
     @staticmethod
@@ -361,9 +396,9 @@ class LiveTurnOrchestrator:
 
     def _preparar_reserva(self, args):
         datos = self._normalizar_datos(args)
-        bloqueo_personas = self._validar_origen_comensales(datos.get("personas"))
-        if bloqueo_personas:
-            return bloqueo_personas
+        bloqueo_origen = self._validar_origen_disponibilidad(datos)
+        if bloqueo_origen:
+            return bloqueo_origen
         requeridos = ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
         faltantes = [campo for campo in requeridos if not str(datos.get(campo, "")).strip()]
         if faltantes:
@@ -401,6 +436,35 @@ class LiveTurnOrchestrator:
                 "estado": "datos_incompletos",
                 "reserva_valida": True,
                 "datos_faltantes": ["personas"],
+            }
+        return None
+
+    def _validar_origen_disponibilidad(self, argumentos):
+        bloqueo_personas = self._validar_origen_comensales(argumentos.get("personas"))
+        if bloqueo_personas:
+            return bloqueo_personas
+        if not self._cliente_aporto_hora:
+            return {"estado": "datos_incompletos", "datos_faltantes": ["hora"]}
+        if self._hora_cliente_ambigua:
+            return {
+                "estado": "datos_ambiguos",
+                "datos_faltantes": ["hora"],
+                "razon": "El cliente indicó más de una hora y debe elegir una.",
+            }
+        ubicacion = normalizar_ubicacion(argumentos.get("ubicacion"))
+        if self._ubicacion_cliente_ambigua:
+            return {
+                "estado": "datos_ambiguos",
+                "datos_faltantes": ["ubicacion"],
+                "razon": "El cliente indicó más de una zona y debe elegir una.",
+            }
+        if self._ubicacion_confirmada_cliente is None:
+            return {"estado": "datos_incompletos", "datos_faltantes": ["ubicacion"]}
+        if not ubicacion or ubicacion["id"] != self._ubicacion_confirmada_cliente:
+            return {
+                "estado": "datos_inconsistentes",
+                "datos_faltantes": ["ubicacion"],
+                "razon": "La zona no coincide con la elegida por el cliente.",
             }
         return None
 
@@ -496,9 +560,23 @@ class LiveTurnOrchestrator:
             return {"exito": False, "estado": "propuesta_expirada"}
         if not propuesta["presentada"] or self._numero_turno_cliente <= propuesta["creada_turno"]:
             return {"exito": False, "estado": "propuesta_no_presentada"}
-        # La semántica de la respuesta la resuelve Gemini al decidir invocar
-        # esta herramienta. El backend solo exige las garantías objetivas:
-        # propuesta real, resumen ya presentado y un turno posterior.
+        if self._numero_turno_cliente <= (propuesta.get("turno_presentado") or propuesta["creada_turno"]):
+            return {"exito": False, "estado": "propuesta_no_presentada"}
+        intencion = _clasificar_confirmacion(self._ultimo_texto_cliente)
+        if intencion != "afirmativa":
+            self._log_estado(
+                "confirmacion_rechazada_por_backend",
+                propuesta,
+                intencion=intencion,
+            )
+            return {
+                "exito": False,
+                "estado": (
+                    "confirmacion_rechazada"
+                    if intencion == "rechazada"
+                    else "confirmacion_ambigua"
+                ),
+            }
         self._log_estado("confirmacion_autorizada_por_herramienta", propuesta)
         if operacion in {"modificacion", "cancelacion"}:
             actual = self._db().obtener_reserva_por_codigo(propuesta["codigo"])
@@ -542,12 +620,7 @@ class LiveTurnOrchestrator:
         return resultado
 
     def _procesar_sincrono(self, nombre, argumentos):
-        herramientas_flujo = {
-            "comprobar_disponibilidad", "preparar_reserva", "confirmar_reserva",
-            "consultar_reserva", "preparar_modificacion", "confirmar_modificacion",
-            "preparar_cancelacion", "confirmar_cancelacion",
-        }
-        if nombre in herramientas_flujo:
+        if nombre in RESERVATION_FLOW_TOOLS:
             self._flujo_reserva_activo = True
         if nombre == "abandonar_gestion_reserva":
             if self._propuesta_pendiente_id:
@@ -561,33 +634,29 @@ class LiveTurnOrchestrator:
         if nombre == "preparar_reserva":
             return self._preparar_reserva(argumentos)
         if nombre == "comprobar_disponibilidad":
-            bloqueo_personas = self._validar_origen_comensales(argumentos.get("personas"))
-            if bloqueo_personas:
-                return bloqueo_personas
+            bloqueo_origen = self._validar_origen_disponibilidad(argumentos)
+            if bloqueo_origen:
+                return bloqueo_origen
         if nombre == "preparar_modificacion":
             return self._preparar_modificacion(argumentos)
         if nombre == "preparar_cancelacion":
             return self._preparar_cancelacion(argumentos)
-        confirmaciones = {
-            "confirmar_reserva": "reserva",
-            "confirmar_modificacion": "modificacion",
-            "confirmar_cancelacion": "cancelacion",
-        }
-        if nombre in confirmaciones:
-            return self._confirmar_propuesta(confirmaciones[nombre], argumentos)
+        if nombre in CONFIRMATION_OPERATIONS:
+            return self._confirmar_propuesta(CONFIRMATION_OPERATIONS[nombre], argumentos)
         resultado = ejecutar_herramienta_live(nombre, argumentos, self.gestor)
         return self._limpiar_resultado(resultado)
 
     def _clave_semantica(self, nombre, argumentos):
-        if nombre in {"confirmar_reserva", "confirmar_modificacion", "confirmar_cancelacion"}:
+        if nombre in CONFIRMATION_TOOLS:
             # Gemini puede repetir la misma function call con otro id o sin
             # proposal_id. Una respuesta del cliente autoriza como máximo una
             # ejecución por operación y turno.
             return self._numero_turno_cliente, nombre
         if nombre != "comprobar_disponibilidad":
             return None
-        payload = json.dumps(argumentos, ensure_ascii=False, sort_keys=True, default=str)
-        return self._numero_turno_cliente, nombre, payload
+        # Una frase autoriza como máximo una comprobación. Esto impide que el
+        # modelo barra combinaciones de horas y zonas dentro del mismo turno.
+        return self._numero_turno_cliente, nombre
 
     def _solicitar_confirmacion_transferencia(self):
         self._confirmacion_transferencia_pendiente = True

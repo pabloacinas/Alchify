@@ -3,6 +3,7 @@
 import inspect
 
 from .audio import crear_blob_pcm
+from .response_policy import correction_after_tool_failure, public_tool_payload
 
 
 async def _invocar(callback, *args):
@@ -36,72 +37,12 @@ class GeminiLiveSession:
         self._audio_retenido = []
         self._descartar_audio_hasta_fin_turno = False
         self._respuesta_correctiva_pendiente = None
+        self._turno_tuvo_audio_audible = False
+        self._respuesta_audible_completada = False
 
     @staticmethod
     def _correccion_herramienta_fallida(nombre, respuesta):
-        if not isinstance(respuesta, dict):
-            return None
-        estado = respuesta.get("estado")
-        faltantes = list(respuesta.get("datos_faltantes") or [])
-        etiquetas = {
-            "fecha": "la fecha", "hora": "la hora", "personas": "el número de personas",
-            "ubicacion": "la zona", "nombre": "el nombre", "telefono": "el teléfono",
-        }
-
-        if nombre == "comprobar_disponibilidad" and faltantes:
-            dato = etiquetas.get(faltantes[0], faltantes[0])
-            return (
-                "La disponibilidad NO se ha comprobado: faltan datos reales del cliente. "
-                "No digas que no hay sitio. Di exactamente: "
-                f"'Antes de comprobar la disponibilidad necesito {dato}. ¿Puedes indicármelo?'"
-            )
-
-        if nombre == "preparar_reserva" and estado != "propuesta_preparada":
-            if faltantes:
-                campo = faltantes[0]
-                preguntas = {
-                    "fecha": "¿Para qué fecha quieres reservar?",
-                    "hora": "¿A qué hora quieres reservar?",
-                    "personas": "¿Para cuántas personas sería?",
-                    "ubicacion": "¿En qué zona quieres reservar?",
-                    "nombre": "¿A nombre de quién hago la reserva?",
-                    "telefono": "¿Qué teléfono de contacto utilizamos?",
-                }
-                pregunta = preguntas.get(campo, f"¿Puedes indicarme {etiquetas.get(campo, campo)}?")
-                return (
-                    "No se ha creado ninguna propuesta y la reserva NO está confirmada. "
-                    f"Di exactamente: '{pregunta}'"
-                )
-            if respuesta.get("disponible") is False or estado == "sin_disponibilidad":
-                return (
-                    "No se ha creado ninguna propuesta. Di exactamente: "
-                    "'No hay disponibilidad para esos datos. ¿Quieres probar otra hora o zona?'"
-                )
-            return (
-                "No se ha creado ninguna propuesta y la reserva NO está confirmada. "
-                "Di exactamente: 'No he podido preparar la reserva. Voy a revisar los datos contigo.'"
-            )
-
-        if nombre not in {
-            "confirmar_reserva", "confirmar_modificacion", "confirmar_cancelacion",
-        } or respuesta.get("exito") is True:
-            return None
-        if estado == "confirmacion_ambigua":
-            return (
-                "El intento de confirmación fue rechazado porque la respuesta era ambigua. "
-                "La reserva NO está confirmada. Di exactamente: "
-                "'Perdona, necesito un sí o un no claro. ¿Confirmas la reserva?'"
-            )
-        if estado in {"propuesta_no_encontrada", "propuesta_no_presentada"}:
-            return (
-                "No existe una propuesta válida y la reserva NO está confirmada. "
-                "Di exactamente: 'La reserva todavía no está confirmada. Necesito "
-                "volver a preparar los datos antes de pedírtelo de nuevo.'"
-            )
-        return (
-            f"La confirmación falló con estado {estado or 'desconocido'} y la reserva NO está confirmada. "
-            "Di exactamente: 'No he podido confirmar la reserva. Voy a revisar los datos contigo.'"
-        )
+        return correction_after_tool_failure(nombre, respuesta)
 
     def retener_siguiente_respuesta_para_herramienta(self):
         """Evita una locución previa cuando un turno de reserva invoca tools.
@@ -112,6 +53,30 @@ class GeminiLiveSession:
         """
         self._retener_audio_hasta_herramienta = True
         self._audio_retenido.clear()
+
+    def iniciar_respuesta_interna(self):
+        """Abre una locución solicitada por el backend sin un nuevo audio cliente."""
+        self._turno_tuvo_audio_audible = False
+        self._respuesta_audible_completada = False
+
+    def sustituir_siguiente_respuesta(self, instruccion):
+        """Descarta una generación no fiable y solicita una locución segura."""
+        self._audio_retenido.clear()
+        self._retener_audio_hasta_herramienta = False
+        self._descartar_audio_hasta_fin_turno = True
+        self._respuesta_correctiva_pendiente = str(instruccion or "").strip() or None
+
+    @staticmethod
+    def _respuesta_visible_para_modelo(function_call, respuesta):
+        """Oculta secretos operativos que el modelo no necesita pronunciar."""
+        payload = public_tool_payload(function_call.name, respuesta.response)
+        if payload is not respuesta.response:
+            return type(respuesta)(
+                id=respuesta.id,
+                name=respuesta.name,
+                response=payload,
+            )
+        return respuesta
 
     def conectar(self, session_handle=None):
         """Abre una sesión nueva o reanuda la última sesión conocida."""
@@ -172,6 +137,9 @@ class GeminiLiveSession:
                 transcripcion = contenido.input_transcription
                 if transcripcion.text:
                     self._audio_authorized = not self.require_tool_before_audio
+                if transcripcion.finished and transcripcion.text:
+                    self._turno_tuvo_audio_audible = False
+                    self._respuesta_audible_completada = False
                 await _invocar(
                     on_input_transcription,
                     transcripcion.text or "",
@@ -180,7 +148,10 @@ class GeminiLiveSession:
 
             if contenido.output_transcription is not None:
                 transcripcion = contenido.output_transcription
-                if not self._descartar_audio_hasta_fin_turno:
+                if (
+                    not self._descartar_audio_hasta_fin_turno
+                    and not self._respuesta_audible_completada
+                ):
                     await _invocar(
                         on_output_transcription,
                         transcripcion.text or "",
@@ -195,11 +166,13 @@ class GeminiLiveSession:
                         and inline_data.data
                         and self._audio_authorized
                         and not self._descartar_audio_hasta_fin_turno
+                        and not self._respuesta_audible_completada
                     ):
                         if self._retener_audio_hasta_herramienta:
                             self._audio_retenido.append(inline_data.data)
                         else:
                             await _invocar(on_audio, inline_data.data)
+                            self._turno_tuvo_audio_audible = True
 
             if contenido.turn_complete:
                 if self._descartar_audio_hasta_fin_turno:
@@ -212,18 +185,28 @@ class GeminiLiveSession:
                     self._descartar_audio_hasta_fin_turno = False
                     self._respuesta_correctiva_pendiente = None
                     if correccion:
+                        self.iniciar_respuesta_interna()
                         await session.send_realtime_input(text=correccion)
                     return
                 if self._retener_audio_hasta_herramienta:
                     for audio in self._audio_retenido:
                         await _invocar(on_audio, audio)
+                        self._turno_tuvo_audio_audible = True
                     self._audio_retenido.clear()
                     self._retener_audio_hasta_herramienta = False
-                await _invocar(on_turn_complete)
+                # Un turn_complete sin audio pertenece normalmente a una
+                # function call interna y no debe reabrir el micrófono. Tras
+                # una locución, se ignoran generaciones adicionales hasta la
+                # siguiente transcripción final del cliente.
+                if self._turno_tuvo_audio_audible and not self._respuesta_audible_completada:
+                    self._respuesta_audible_completada = True
+                    self._turno_tuvo_audio_audible = False
+                    await _invocar(on_turn_complete)
 
         if mensaje.tool_call is not None:
             if self.orchestrator is None:
                 raise RuntimeError("La sesión recibió una tool call sin orquestador")
+            respuestas_modelo = []
             for function_call in mensaje.tool_call.function_calls or []:
                 # El modelo ya pudo haber generado audio antes de pedir la
                 # herramienta. En un turno protegido nunca debe llegar al
@@ -231,7 +214,9 @@ class GeminiLiveSession:
                 self._audio_retenido.clear()
                 self._retener_audio_hasta_herramienta = False
                 respuesta = await self.orchestrator.procesar_function_call(function_call)
-                await session.send_tool_response(function_responses=respuesta)
+                respuestas_modelo.append(
+                    self._respuesta_visible_para_modelo(function_call, respuesta)
+                )
                 correccion = self._correccion_herramienta_fallida(
                     function_call.name,
                     respuesta.response,
@@ -241,6 +226,14 @@ class GeminiLiveSession:
                     self._respuesta_correctiva_pendiente = correccion
                 self._audio_authorized = True
                 await _invocar(on_tool_response, function_call, respuesta)
+            if respuestas_modelo:
+                await session.send_tool_response(
+                    function_responses=(
+                        respuestas_modelo[0]
+                        if len(respuestas_modelo) == 1
+                        else respuestas_modelo
+                    )
+                )
 
         actualizacion = mensaje.session_resumption_update
         if actualizacion is not None and actualizacion.new_handle:

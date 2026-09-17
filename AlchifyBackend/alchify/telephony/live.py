@@ -6,18 +6,19 @@ import json
 import os
 import re
 import time
-import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
-from alchify.core.prompts import crear_system_prompt, recordatorio_estilo_live
-from alchify.reservations import GestorReservas
 from alchify.voice.live.client import crear_configuracion_live, obtener_cliente_live
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
+from alchify.voice.live.knowledge_policy import accessibility_correction
+from alchify.voice.live.prompt import build_live_system_instruction
+from alchify.voice.live.reservations import LiveReservationContext
 from alchify.voice.live.session import GeminiLiveSession
 from alchify.voice.live.tools import obtener_herramientas_live
+from alchify.voice.live.tooling import TERMINAL_RESERVATION_TOOLS
 from alchify.restaurant.runtime import get_restaurant_config
 
 from .audio import (
@@ -28,6 +29,7 @@ from .audio import (
     trocear_frames,
 )
 from .history import CallHistoryMetrics, ConversationAuditService
+from .live_state import AudioTurnState
 from alchify.economics.service import (
     CallEconomicsRecorder,
     runtime_call_tracker,
@@ -41,6 +43,11 @@ _FIN = object()
 _MARCA_FIN = object()
 _MARCA_REANUDAR_ESCUCHA = object()
 _CODIGOS_CIERRE_LIVE_RECUPERABLES = {1006, 1011, 1012, 1013, 1014}
+# Compatibilidad para consumidores y tests que importaban el guardrail desde
+# el controlador antes de que la política de conocimiento se extrajera.
+_correccion_accesibilidad_no_documentada = accessibility_correction
+
+
 _MAX_RECONEXIONES_LIVE = 1
 _ESPERA_RECONEXION_LIVE_S = 0.25
 
@@ -148,7 +155,7 @@ class ControladorTelefoniaLive:
         # Se habilita únicamente tras recibir el ``mark`` que confirma que el
         # último audio enviado ya se ha reproducido al cliente.
         self._escuchando_usuario = False
-        self._estado_audio = "PROCESSING"
+        self._estado_audio = AudioTurnState.PROCESSING
         self._frames_cliente_descartados = 0
         self._descarte_cliente_iniciado_en = None
         self._descarte_cliente_iniciado_utc = None
@@ -175,7 +182,10 @@ class ControladorTelefoniaLive:
         _tel_raw = str(telefono or "").strip()
         _tel_limpio = _tel_raw.replace("+34", "").replace("+", "").replace(" ", "").replace("-", "")
         _telefono_llamante = _tel_limpio if (_tel_limpio.isdigit() and len(_tel_limpio) >= 9) else None
-        self.gestor = GestorReservas(llm_client=cliente_texto)
+        # Gemini Live tiene su propio flujo estructurado; no debe arrastrar la
+        # máquina de estados textual de GestorReservas.
+        self.reservations = LiveReservationContext()
+        self.gestor = self.reservations  # alias temporal para handlers compatibles
         self.orchestrator = LiveTurnOrchestrator(
             gestor=self.gestor,
             logger=logger,
@@ -196,83 +206,13 @@ class ControladorTelefoniaLive:
                 region=Config.GEMINI_LIVE_LOCATION,
             )
         
-        system_instruction = crear_system_prompt(carta_md, horario_md)
-        _bloque_telefono = (
-            f"TELÉFONO DEL LLAMANTE (dato real del sistema telefónico): El cliente está llamando desde el número {_telefono_llamante}. "
-            f"ÚSALO AUTOMÁTICAMENTE para la reserva sin preguntarle por su teléfono. Sin embargo, en el paso final de confirmación, DEBES recitar este número en voz alta para que el cliente lo verifique. Este dato es exclusivamente un NÚMERO DE TELÉFONO: nunca lo llames DNI, documento, identificación ni número de identidad."
-            if _telefono_llamante
-            else
-            "TELÉFONO DEL LLAMANTE: El sistema no ha podido identificar el número de origen de esta llamada (figura como 'desconocido' o enmascarado). "
-            "Deberás pedirle explícitamente un número de teléfono de contacto (9 dígitos), además de su nombre."
+        system_instruction = build_live_system_instruction(
+            carta_md=carta_md,
+            horario_md=horario_md,
+            restaurant=self.restaurant,
+            caller_phone=_telefono_llamante,
+            dynamic_greeting=self._saludo_dinamico,
         )
-
-        _bloque_transferencia = (
-            """10. TRANSFERENCIA A UNA PERSONA REAL: Está ESTRICTAMENTE PROHIBIDO transferir porque no entiendas al cliente, porque la conversación sea difícil, por ruido, por falta de información o por iniciativa propia. Solo considera esta opción cuando el cliente pida expresamente hablar con una persona, camarero, encargado o humano. En ese caso, NO formules la pregunta por tu cuenta ni transfieras: llama primero a 'solicitar_confirmacion_transferencia' y formula únicamente el mensaje que devuelva. Espera el turno siguiente. Solo si ese turno es una afirmación clara, llama a 'transferir_a_camarero'. Si es negativo, ambiguo, ruido o cambia de asunto, no transfieras y continúa ayudando. No la ofrezcas proactivamente para reservas, consultas, modificaciones, cancelaciones, carta u horario."""
-            if Config.TRANSFER_ENABLED
-            else ""
-        )
-
-        _bloque_chatbot_whatsapp = (
-            "- Si la herramienta confirma una reserva y devuelve comprobante con canal=WhatsApp, "
-            "indica que el resguardo se ha enviado y añade exactamente que el cliente puede "
-            "modificar o cancelar su reserva directamente desde WhatsApp respondiendo a ese mensaje."
-            if Config.WHATSAPP_CHATBOT_ENABLED
-            else ""
-        )
-        _bloque_modo_servicio = (
-            "\n- MODO BASIC: no compruebes ni prometas disponibilidad real. "
-            "Cuando confirmar_reserva devuelva estado=pendiente, explica que la solicitud se ha enviado al restaurante, "
-            + (
-                "que todavía no está confirmada y que recibirá la decisión posteriormente por el canal configurado. "
-                if str(Config.MESSAGE_MODEL or '').lower() in {'sms', 'whatsapp'}
-                else "que todavía no está confirmada y que el restaurante debe revisarla. No prometas ningún mensaje posterior. "
-            )
-            + "No menciones código, comprobante ni mensaje programado en ese momento. "
-            "En este modo no puedes consultar, modificar ni cancelar reservas existentes; si lo solicitan, indica que debe gestionarlo el equipo del restaurante.\n"
-            if Config.ALCHIFY_MODE == "basic" else ""
-        )
-
-        instruccion_saludo = (
-            "El cliente acaba de llamar. Realiza tú el saludo inicial de forma espontánea, "
-            "natural y cercana, adaptándolo al restaurante y al momento del día. Empieza a "
-            "hablar de inmediato. Después continúa la conversación con naturalidad y no "
-            "vuelvas a saludar."
-            if self._saludo_dinamico else
-            "La bienvenida ya ha sido reproducida. No vuelvas a saludar; responde de forma breve, natural y con una sola pregunta cada vez."
-        )
-        instrucciones_agente = f"""{system_instruction}
-
-{instruccion_saludo}
-
-Contexto telefónico:
-- {_bloque_telefono}
-- FORMATO DE HORA OBLIGATORIO: al hablar al cliente, TODAS las horas deben expresarse en formato coloquial español de 12 horas. Nunca pronuncies ni muestres `HH:MM`, horas de 24 horas ni expresiones como «veintitrés cuarenta y cinco», «veinte treinta» o «catorce horas». Esta regla también se aplica a horas que calcules a partir de una petición relativa («dentro de 13 minutos»), a horarios del restaurante y a cualquier respuesta que no proceda de una herramienta. Di, por ejemplo, «las once y cuarenta y cinco de la noche», «las ocho y media de la noche», «las dos de la tarde» o «medianoche».
-- `hora` y `hora_local` son datos técnicos internos: está prohibido leerlos literalmente. Cuando exista `hora_para_voz`, usa exactamente ese texto; para alternativas usa `alternativas_para_voz` y no leas la lista técnica `alternativas`.
-- Las zonas reservables son: {' o '.join(ubicacion['nombre'] for ubicacion in self.restaurant.locations)}.
-
-Flujo seguro de reservas:
-- Antes de llamar a comprobar_disponibilidad debes conocer, a partir de la conversación, fecha, hora, número de comensales y zona. Si falta cualquiera, pregunta por ese dato y espera la respuesta: no llames todavía a la herramienta.
-- Coherencia temporal obligatoria: si el cliente expresa un día de la semana junto a un número de fecha, o mezcla referencias como «dentro de tres días» y «el viernes 22», verifica que todas señalan la misma fecha usando el reloj del sistema. Si hay cualquier contradicción, no elijas una fecha ni llames a comprobar_disponibilidad: pide una única aclaración, indicando las alternativas concretas. Al llamar a comprobar_disponibilidad, incluye siempre `dia_semana_indicado` y debe coincidir con la fecha ISO.
-- Está prohibido completar esos cuatro campos con valores supuestos, habituales o de ejemplo. Una comida de empresa no implica 10 personas, ninguna petición implica las 20:00 y la primera zona de la lista nunca es una zona predeterminada. Aunque el cliente diga «comprueba la disponibilidad», pregunta primero todo lo que falte.
-- Para preguntas de carta, horario, zonas o conversación general, responde directamente y de forma breve; no esperes una herramienta ni repitas la reserva.
-- Si el cliente pregunta por la fecha, la hora actual, hoy o mañana, llama siempre a consultar_hora_actual antes de responder. Nunca calcules la hora por tu cuenta ni uses una hora interna del modelo.
-- Cuando vayas a comprobar, preparar o confirmar una operación, llama primero a la herramienta y solo después habla. Si falta un dato, pregunta solo por ese dato y no supongas valores.
-- Después de comprobar disponibilidad, pide el nombre si aún no lo ha dicho el cliente. Nunca inventes ni uses marcadores como «Cliente», «Usuario», «Titular» o «Anónimo»: si no conoces el nombre, pregunta únicamente «¿A nombre de quién?», espera su respuesta y solo entonces usa preparar_reserva. El teléfono del llamante sí es un dato real del sistema y se usa automáticamente. Presenta una sola vez los datos estructurados: usa hora_para_voz y lee telefono_para_voz con sus pausas. Pregunta si todo es correcto.
-- Solo puedes presentar un resumen para confirmar si preparar_reserva devolvió exactamente estado=propuesta_preparada y su proposal_id. Si devuelve datos_pendientes_cliente, datos_incompletos, sin_disponibilidad o cualquier error, no inventes ni reutilices proposal_id: pregunta únicamente el dato indicado. Si confirmar_reserva devuelve propuesta_no_encontrada, no pidas otra confirmación; prepara una propuesta válida de nuevo.
-- Para modificar o cancelar, consulta la reserva y usa la herramienta preparar correspondiente. Presenta íntegramente la propuesta y espera un turno nuevo del cliente.
-- Solo ante una aceptación clara usa confirmar_reserva, confirmar_modificacion o confirmar_cancelacion con el proposal_id recibido. Una pregunta sobre carta, horario o zona no es una corrección: respóndela y conserva la propuesta. Ante una corrección real de los datos, prepara una propuesta nueva.
-- Si el cliente dice claramente que ya no quiere continuar la gestión, usa abandonar_gestion_reserva. No la uses ante silencio, ruido o una petición de repetición.
-- Las herramientas devuelven hechos y estados, no frases obligatorias: decide tú una respuesta corta y fiel a esos datos.
-- Si comprobar_disponibilidad devuelve estado=fecha_ambigua, no hables de cierre ni disponibilidad: pide al cliente que aclare la fecha usando `fecha_solicitada`, `dia_semana_indicado` y `dia_semana_calculado`. Si devuelve fecha_invalida, al mencionar el día usa exclusivamente `dia_semana_calculado`, nunca un día de la semana recordado de la conversación.
-- Una operación solo terminó si la herramienta confirmar correspondiente devuelve exito=true. Si devuelve `comprobante` y `canal`, indica únicamente que el comprobante quedó programado por ese canal y despídete. Si no devuelve esos campos, confirma únicamente que la operación se completó y despídete, sin mencionar mensajes ni resguardos.
-{_bloque_chatbot_whatsapp}
-{_bloque_modo_servicio}
-- Nunca llames teléfono a un DNI o documento. No afirmes que un mensaje fue entregado, solo que quedó programado.
-{_bloque_transferencia}
-{recordatorio_estilo_live()}
-"""
-
-        system_instruction = instrucciones_agente
         
         config = crear_configuracion_live(
             system_instruction,
@@ -344,7 +284,7 @@ Flujo seguro de reservas:
         if not self.activo or not datos_mulaw:
             return
         if not self._escuchando_usuario:
-            if getattr(self, "_estado_audio", "PROCESSING") == "PLAYING":
+            if getattr(self, "_estado_audio", AudioTurnState.PROCESSING) == AudioTurnState.PLAYING:
                 if getattr(self, "_descarte_cliente_iniciado_en", None) is None:
                     self._descarte_cliente_iniciado_en = time.monotonic()
                     self._descarte_cliente_iniciado_utc = datetime.now(timezone.utc)
@@ -373,7 +313,7 @@ Flujo seguro de reservas:
             except asyncio.QueueEmpty:
                 return
 
-    def _bloquear_escucha_usuario(self, estado="PROCESSING"):
+    def _bloquear_escucha_usuario(self, estado=AudioTurnState.PROCESSING):
         self._cancelar_temporizadores_escucha()
         self._escuchando_usuario = False
         self._estado_audio = estado
@@ -419,7 +359,8 @@ Flujo seguro de reservas:
         # Cualquier final que llegue después pertenece al turno que acabamos
         # de cerrar. No se vuelve a aceptar hasta que Gemini señale voz nueva.
         self._ignorar_transcripciones_hasta_nueva_voz = True
-        self._bloquear_escucha_usuario("PROCESSING")
+        self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
+        self.live.iniciar_respuesta_interna()
         await self._live_session.send_realtime_input(
             text=(
                 "El cliente no ha dado una respuesta comprensible. Di exactamente: "
@@ -484,7 +425,8 @@ Flujo seguro de reservas:
                 return
             self.log("[LIVE] Límite de intervención alcanzado; procesando lo entendido.")
             self._ignorar_transcripciones_hasta_nueva_voz = True
-            self._bloquear_escucha_usuario("PROCESSING")
+            self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
+            self.live.iniciar_respuesta_interna()
             await self._live_session.send_realtime_input(
                 text=(
                     "La intervención actual del cliente ha alcanzado el límite de tiempo. "
@@ -538,7 +480,7 @@ Flujo seguro de reservas:
         self._registrar_audio_cliente_descartado()
         self._vaciar_entrada()
         self._escuchando_usuario = True
-        self._estado_audio = "LISTENING"
+        self._estado_audio = AudioTurnState.LISTENING
         self._turno_escucha += 1
         self._voz_detectada_en_turno = False
         self._texto_detectado_en_turno = False
@@ -698,7 +640,7 @@ Flujo seguro de reservas:
     async def _on_audio(self, pcm_24k):
         # En cuanto empieza la respuesta, cerrar la entrada y descartar tanto
         # frames nuevos como cualquier resto pendiente del turno anterior.
-        self._bloquear_escucha_usuario("PLAYING")
+        self._bloquear_escucha_usuario(AudioTurnState.PLAYING)
         if not self._primer_audio_gemini_event.is_set():
             self._primer_audio_gemini_event.set()
             self.log(
@@ -790,9 +732,15 @@ Flujo seguro de reservas:
             # se hacía al llegar el primer audio de respuesta: durante esa
             # ventana podían colarse frames del siguiente comentario del
             # cliente y truncar la confirmación que empezaba a reproducirse.
-            self._bloquear_escucha_usuario("PROCESSING")
+            self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
             self._turno_iniciado_en = time.monotonic()
             self.orchestrator.registrar_turno_cliente(texto_limpio)
+            correccion_accesibilidad = accessibility_correction(
+                texto_limpio,
+                self.restaurant.specific_instructions,
+            )
+            if correccion_accesibilidad:
+                self.live.sustituir_siguiente_respuesta(correccion_accesibilidad)
             if self.orchestrator.debe_retener_audio_proximo_turno():
                 self.live.retener_siguiente_respuesta_para_herramienta()
             self.log(f"[LIVE] Usuario: {texto_limpio!r}")
@@ -849,7 +797,7 @@ Flujo seguro de reservas:
     async def _on_tool_response(self, function_call, function_response):
         resultado = function_response.response or {}
         self.log(f"[LIVE] Herramienta {function_call.name} ejecutada. Resultado: {resultado}")
-        self._estado_audio = "PROCESSING"
+        self._estado_audio = AudioTurnState.PROCESSING
         self._tool_response_at = time.monotonic()
 
         codigo = None
@@ -867,10 +815,7 @@ Flujo seguro de reservas:
                 str(codigo) if codigo else None,
             )
         
-        if function_call.name in (
-            "crear_reserva", "modificar_reserva", "cancelar_reserva",
-            "confirmar_reserva", "confirmar_modificacion", "confirmar_cancelacion",
-        ) and resultado.get("exito"):
+        if function_call.name in TERMINAL_RESERVATION_TOOLS and resultado.get("exito"):
             self._accion_final = "colgar"
             self._cuelgue_pendiente = True
             self._esperando_despedida = True
@@ -979,7 +924,7 @@ Flujo seguro de reservas:
                 for frame in frames_saludo:
                     self._encolar_frame(frame)
                 self._marcar_saludo_listo()
-                self._estado_audio = "PLAYING"
+                self._estado_audio = AudioTurnState.PLAYING
                 self._turno_audio_emitido = True
                 self._enviar_marca_reanudar_escucha()
                 # Esperar a que la cola de salida se vacíe para garantizar que Twilio reciba TODOS
@@ -1011,7 +956,8 @@ Flujo seguro de reservas:
                                 f"{time.monotonic() - self._prewarm_iniciado_en:.2f}s"
                             )
                         if reconexiones:
-                            self._bloquear_escucha_usuario("PROCESSING")
+                            self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
+                            self.live.iniciar_respuesta_interna()
                             self.log(
                                 "[LIVE] Sesión de Gemini Live recuperada; "
                                 "solicitando repetir la intervención interrumpida."
@@ -1037,6 +983,7 @@ Flujo seguro de reservas:
                             self.log("[LIVE] Sesión de Gemini Live conectada. Escuchando flujo de audio del usuario...")
                         else:
                             self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
+                            self.live.iniciar_respuesta_interna()
                             await session.send_realtime_input(
                                 text=(
                                     "El cliente acaba de llamar. Inicia ahora la conversación con "

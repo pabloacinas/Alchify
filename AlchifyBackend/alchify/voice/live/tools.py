@@ -15,6 +15,7 @@ from alchify.reservations.validators import (
     validar_personas as _validar_personas,
 )
 from alchify.restaurant.runtime import get_restaurant_config
+from alchify.voice.live.tooling import LiveToolName
 
 
 _WEEKDAY_NAMES = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
@@ -42,6 +43,11 @@ def _weekday_for_iso_date(fecha_iso: str) -> tuple[int, str] | None:
 
 def _locations():
     return get_restaurant_config().locations
+
+
+def _reservation_service(source):
+    """Acepta el contexto Live, el gestor legado o el servicio directamente."""
+    return getattr(source, "servicio", source)
 
 
 def consultar_hora_actual() -> dict:
@@ -125,12 +131,12 @@ def _obtener_herramientas_live(location_names):
     }
     declaraciones = [
         types.FunctionDeclaration(
-            name="consultar_hora_actual",
+            name=LiveToolName.CURRENT_TIME,
             description="Devuelve la fecha y hora actuales del restaurante. Úsala siempre que el cliente pregunte la hora, la fecha, hoy o mañana.",
             parameters_json_schema={"type": "object", "properties": {}},
         ),
         types.FunctionDeclaration(
-            name="comprobar_disponibilidad",
+            name=LiveToolName.CHECK_AVAILABILITY,
             description=(
                 "Comprueba mesas únicamente cuando fecha, hora, comensales y zona ya proceden "
                 "de la conversación. Si falta cualquiera, pregunta por él y no invoques esta "
@@ -141,17 +147,17 @@ def _obtener_herramientas_live(location_names):
             parameters_json_schema=disponibilidad_schema,
         ),
         types.FunctionDeclaration(
-            name="preparar_reserva",
+            name=LiveToolName.PREPARE_RESERVATION,
             description="Valida todos los datos y prepara un resumen estructurado. No crea la reserva.",
             parameters_json_schema=reserva_schema,
         ),
         types.FunctionDeclaration(
-            name="confirmar_reserva",
+            name=LiveToolName.CONFIRM_RESERVATION,
             description="Confirma la última propuesta presentada. Úsala sin argumentos en el turno posterior a una aceptación clara.",
             parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
-            name="consultar_reserva",
+            name=LiveToolName.LOOKUP_RESERVATION,
             description=(
                 "Busca reservas activas por código, nombre o teléfono. Puede combinar "
                 "nombre y teléfono para identificar con seguridad a una persona."
@@ -169,17 +175,17 @@ def _obtener_herramientas_live(location_names):
             },
         ),
         types.FunctionDeclaration(
-            name="preparar_modificacion",
+            name=LiveToolName.PREPARE_MODIFICATION,
             description="Prepara los cambios de una reserva y conserva los campos omitidos. No modifica nada.",
             parameters_json_schema=modificar_schema,
         ),
         types.FunctionDeclaration(
-            name="confirmar_modificacion",
+            name=LiveToolName.CONFIRM_MODIFICATION,
             description="Aplica la última modificación preparada, sin argumentos, tras la aceptación clara del cliente.",
             parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
-            name="preparar_cancelacion",
+            name=LiveToolName.PREPARE_CANCELLATION,
             description="Recupera y prepara el resumen de la reserva que se quiere cancelar. No cancela nada.",
             parameters_json_schema={
                 "type": "object",
@@ -188,12 +194,12 @@ def _obtener_herramientas_live(location_names):
             },
         ),
         types.FunctionDeclaration(
-            name="confirmar_cancelacion",
+            name=LiveToolName.CONFIRM_CANCELLATION,
             description="Cancela la última propuesta presentada, sin argumentos, tras la aceptación clara del cliente.",
             parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
-            name="abandonar_gestion_reserva",
+            name=LiveToolName.ABANDON_RESERVATION,
             description="Cierra la gestión pendiente solo si el cliente ha indicado claramente que ya no quiere continuarla.",
             parameters_json_schema={"type": "object", "properties": {}},
         ),
@@ -209,12 +215,12 @@ def _obtener_herramientas_live(location_names):
     if Config.TRANSFER_ENABLED:
         declaraciones.extend([
             types.FunctionDeclaration(
-                name="solicitar_confirmacion_transferencia",
+                name=LiveToolName.REQUEST_TRANSFER_CONFIRMATION,
                 description="Prepara la confirmación antes de transferir una petición expresa del cliente.",
                 parameters_json_schema={"type": "object", "properties": {}},
             ),
             types.FunctionDeclaration(
-                name="transferir_a_camarero",
+                name=LiveToolName.TRANSFER_TO_STAFF,
                 description="Transfiere solo después de usar solicitar_confirmacion_transferencia y recibir la aceptación en el turno siguiente.",
                 parameters_json_schema={
                     "type": "object",
@@ -228,15 +234,15 @@ def _obtener_herramientas_live(location_names):
         ])
     return [types.Tool(function_declarations=declaraciones)]
 
-def ejecutar_herramienta_live(nombre: str, args: dict, gestor) -> dict:
+def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> dict:
     """
-    Ejecuta la herramienta correspondiente utilizando el GestorReservas/ServicioReservas.
+    Ejecuta la herramienta sobre el contexto o servicio de reservas recibido.
     Devuelve un diccionario que será convertido a JSON para Gemini Live.
     """
     if nombre == "consultar_hora_actual":
         return consultar_hora_actual()
 
-    servicio = gestor.servicio
+    servicio = _reservation_service(reservation_source)
     # El servicio real es una fachada; los dobles de tests y adaptadores
     # antiguos pueden exponer el repositorio como ``.db``.
     db = servicio if isinstance(servicio, ServicioReservasReal) else getattr(servicio, "db", servicio)

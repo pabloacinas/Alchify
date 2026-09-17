@@ -3,12 +3,14 @@
 from .audio import crear_blob_pcm, iterar_frames_pcm, tamano_frame_pcm
 from .client import crear_configuracion_live, obtener_cliente_live
 from .orchestrator import LiveTurnOrchestrator
+from .reservations import LiveReservationContext
 from .session import GeminiLiveSession
 from .tools import obtener_herramientas_live
 
 __all__ = [
     "GeminiLiveSession",
     "LiveTurnOrchestrator",
+    "LiveReservationContext",
     "crear_blob_pcm",
     "crear_configuracion_live",
     "obtener_herramientas_live",

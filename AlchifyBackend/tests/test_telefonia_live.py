@@ -124,6 +124,9 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._transferida_a = None
         controlador._log_conversacion = []
         controlador.restaurant = MagicMock(assistant_name="Alchi")
+        # object.__new__ omite __init__, pero los métodos ejercitados esperan
+        # el adaptador Gemini Live que el constructor siempre configura.
+        controlador.live = MagicMock()
         controlador.activo = True
         controlador.log = MagicMock()
         return controlador

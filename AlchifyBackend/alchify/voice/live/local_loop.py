@@ -3,12 +3,12 @@
 import asyncio
 
 from alchify.config import Config
-from alchify.reservations import GestorReservas
 from alchify.voice.local_audio import MicrofonoStream, ReproductorPCM
 from alchify.restaurant.runtime import get_restaurant_config
 
 from .client import crear_configuracion_live, obtener_cliente_live
 from .orchestrator import LiveTurnOrchestrator
+from .reservations import LiveReservationContext
 from .session import GeminiLiveSession
 from .tools import obtener_herramientas_live
 
@@ -36,7 +36,7 @@ async def _ejecutar_bucle_live(
     procesar_turno,
     system_instruction,
 ):
-    gestor = GestorReservas(llm_client=cliente_texto)
+    reservation_context = LiveReservationContext()
     reproductor = ReproductorPCM(sample_rate=Config.LIVE_OUTPUT_SAMPLE_RATE)
     print(f"[Salida de audio: {reproductor.nombre_dispositivo}]", flush=True)
     
@@ -48,7 +48,7 @@ async def _ejecutar_bucle_live(
     )
     
     orchestrator = LiveTurnOrchestrator(
-        gestor=gestor,
+        gestor=reservation_context,
         logger=print
     )
     

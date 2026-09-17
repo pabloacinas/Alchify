@@ -3,6 +3,7 @@ from unittest.mock import MagicMock
 from alchify.config import Config
 from alchify.telephony import live as live_module
 from alchify.telephony.live import ControladorTelefoniaLive
+from alchify.core.prompts import crear_system_prompt
 
 
 def _crear_controlador(monkeypatch):
@@ -32,8 +33,10 @@ def test_despedida_anuncia_gestion_por_whatsapp_solo_con_chatbot(monkeypatch):
 
     instruction = _crear_controlador(monkeypatch)
 
-    assert "modificar o cancelar su reserva directamente desde WhatsApp" in instruction
+    assert "desde ese mensaje podrá modificar o cancelar la reserva" in instruction
     assert "comprobante con canal=WhatsApp" in instruction
+    assert "el comprobante le llegará por WhatsApp" in instruction
+    assert "no pronuncies el código de confirmación" in instruction
 
 
 def test_despedida_no_anuncia_chatbot_cuando_esta_desactivado(monkeypatch):
@@ -41,7 +44,80 @@ def test_despedida_no_anuncia_chatbot_cuando_esta_desactivado(monkeypatch):
 
     instruction = _crear_controlador(monkeypatch)
 
-    assert "modificar o cancelar su reserva directamente desde WhatsApp" not in instruction
+    assert "desde ese mensaje podrá modificar o cancelar la reserva" not in instruction
+
+
+def test_comprobante_se_comunica_en_futuro_y_sin_frase_fija(monkeypatch):
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "el comprobante le llegará por ese canal" in instruction
+    assert "no uses una locución fija" in instruction
+    assert "no afirmes que ya fue entregado" in instruction
+    assert "Te hemos enviado un comprobante" not in instruction
+
+
+def test_confirmacion_final_no_debe_pronunciar_codigo(monkeypatch):
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "no pronuncies el código de confirmación" in instruction
+    assert "sin mencionar códigos" in instruction
+
+
+def test_accesibilidad_sin_fuente_debe_escalar_al_equipo(monkeypatch):
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "movilidad reducida" in instruction
+    assert "solo confirma prestaciones que aparezcan expresamente" in instruction
+    assert "debe confirmarlas el equipo del restaurante" in instruction
+    assert "Nunca las deduzcas" in instruction
+
+
+def test_regla_de_accesibilidad_tambien_es_invariante_del_prompt_general():
+    instruction = crear_system_prompt()
+
+    assert "baños adaptados" in instruction
+    assert "exige también evidencia explícita" in instruction
+    assert "debe confirmarlo el equipo del restaurante" in instruction
+
+
+def test_barrera_de_accesibilidad_detecta_formulaciones_diversas():
+    instrucciones = (
+        "Si preguntan por accesibilidad o cualquier servicio que no aparezca, "
+        "indica que el equipo del restaurante debe confirmarlo."
+    )
+    consultas = (
+        "¿Tenéis acceso para silla de ruedas?",
+        "¿El local es accesible?",
+        "Voy con una persona con movilidad reducida",
+        "¿Hay baños adaptados?",
+        "Necesito acceso por discapacidad",
+    )
+
+    for consulta in consultas:
+        correccion = live_module._correccion_accesibilidad_no_documentada(
+            consulta, instrucciones
+        )
+        assert correccion is not None
+        assert "debe confirmarlo" in correccion
+
+
+def test_barrera_no_afecta_preguntas_ajenas_a_accesibilidad():
+    instrucciones = "El equipo del restaurante debe confirmarlo."
+
+    assert live_module._correccion_accesibilidad_no_documentada(
+        "¿Tenéis aparcamiento?", instrucciones
+    ) is None
+
+
+def test_barrera_respeta_un_hecho_de_accesibilidad_documentado():
+    instrucciones = (
+        "El local dispone de acceso para silla de ruedas. "
+        "Para cualquier otro servicio, el equipo del restaurante debe confirmarlo."
+    )
+
+    assert live_module._correccion_accesibilidad_no_documentada(
+        "¿Hay acceso para silla de ruedas?", instrucciones
+    ) is None
 
 
 def test_prompt_prohibe_formato_24_horas_tambien_fuera_de_herramientas(monkeypatch):

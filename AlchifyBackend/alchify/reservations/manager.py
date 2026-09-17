@@ -48,7 +48,6 @@ class GestorReservas:
         self.reserva_mc = None
         self.reservas_candidatas_mc = []
         self.nuevos_datos_mc = {"fecha": None, "hora": None, "personas": None}
-        self.nuevos_datos_mc = {"fecha": None, "hora": None, "personas": None}
 
     def es_hora_en_horario_cocina(self, hora_str):
         """
