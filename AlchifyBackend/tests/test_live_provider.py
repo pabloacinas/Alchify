@@ -82,7 +82,7 @@ def test_vertex_live_config_keeps_language_code(monkeypatch):
     config = live_client_module.crear_configuracion_live("Eres Alchi.")
 
     assert config.speech_config.language_code == Config.LIVE_LANGUAGE
-    assert config.realtime_input_config.automatic_activity_detection.disabled is None
+    assert config.realtime_input_config.automatic_activity_detection.disabled is True
 
 
 @pytest.mark.parametrize("provider,key,error", [

@@ -529,10 +529,7 @@ class ControladorTelefoniaLive:
         self._frames_audio_activo_consecutivos = 0
         self._frames_silencio_consecutivos = 0
         self._esperando_transcripcion_final = False
-        if (
-            Config.GEMINI_LIVE_PROVIDER == "gemini_api"
-            and self._live_session is not None
-        ):
+        if self._live_session is not None:
             self._entrada.put_nowait(AUDIO_STREAM_START)
         if self._live_session is not None:
             self._timeout_respuesta_task = asyncio.create_task(

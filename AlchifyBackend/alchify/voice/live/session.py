@@ -5,8 +5,6 @@ import logging
 
 from google.genai import types
 
-from alchify.config import Config
-
 from .audio import crear_blob_pcm
 from .response_policy import correction_after_tool_failure, public_tool_payload
 
@@ -102,20 +100,15 @@ class GeminiLiveSession:
         """Envía un iterador asíncrono de PCM16 a la sesión abierta."""
         async for pcm_bytes in fuente_audio:
             if pcm_bytes is AUDIO_STREAM_START:
-                if Config.GEMINI_LIVE_PROVIDER == "gemini_api":
-                    await session.send_realtime_input(
-                        activity_start=types.ActivityStart()
-                    )
-                    logger.info("[LIVE] activity_start enviado realmente a Gemini API.")
+                await session.send_realtime_input(
+                    activity_start=types.ActivityStart()
+                )
+                logger.info("[LIVE] activity_start enviado realmente a Gemini.")
             elif pcm_bytes is AUDIO_STREAM_END:
-                if Config.GEMINI_LIVE_PROVIDER == "vertex":
-                    await session.send_realtime_input(audio_stream_end=True)
-                    logger.info("[LIVE] audio_stream_end enviado realmente a Gemini.")
-                else:
-                    await session.send_realtime_input(
-                        activity_end=types.ActivityEnd()
-                    )
-                    logger.info("[LIVE] activity_end enviado realmente a Gemini API.")
+                await session.send_realtime_input(
+                    activity_end=types.ActivityEnd()
+                )
+                logger.info("[LIVE] activity_end enviado realmente a Gemini.")
             elif pcm_bytes:
                 await session.send_realtime_input(
                     audio=crear_blob_pcm(pcm_bytes, sample_rate),

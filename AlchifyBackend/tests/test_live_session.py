@@ -1,9 +1,8 @@
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from google.genai import types
 
-from alchify.config import Config
 from alchify.voice.live.session import (
     AUDIO_STREAM_END,
     AUDIO_STREAM_START,
@@ -66,19 +65,20 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(blob.mime_type, "audio/pcm;rate=16000")
         session.send_realtime_input.assert_awaited_once_with(audio=blob)
 
-    async def test_envia_fin_de_stream_de_audio(self):
+    async def test_envia_fin_de_actividad(self):
         async def fuente_audio():
             yield AUDIO_STREAM_END
 
         session = AsyncMock()
         adaptador = GeminiLiveSession(None, "model", None)
 
-        with patch.object(Config, "GEMINI_LIVE_PROVIDER", "vertex"):
-            await adaptador.enviar_audio(session, fuente_audio(), 16000)
+        await adaptador.enviar_audio(session, fuente_audio(), 16000)
 
-        session.send_realtime_input.assert_awaited_once_with(audio_stream_end=True)
+        llamada = session.send_realtime_input.await_args.kwargs
+        self.assertIsInstance(llamada["activity_end"], types.ActivityEnd)
+        self.assertNotIn("audio_stream_end", llamada)
 
-    async def test_gemini_api_envia_limites_de_actividad_explicitos(self):
+    async def test_envia_limites_de_actividad_explicitos(self):
         async def fuente_audio():
             yield AUDIO_STREAM_START
             yield AUDIO_STREAM_END
@@ -86,8 +86,7 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         session = AsyncMock()
         adaptador = GeminiLiveSession(None, "model", None)
 
-        with patch.object(Config, "GEMINI_LIVE_PROVIDER", "gemini_api"):
-            await adaptador.enviar_audio(session, fuente_audio(), 16000)
+        await adaptador.enviar_audio(session, fuente_audio(), 16000)
 
         self.assertEqual(session.send_realtime_input.await_count, 2)
         self.assertIsInstance(

@@ -62,17 +62,12 @@ def crear_configuracion_live(system_instruction, tools=None, session_handle=None
     if Config.GEMINI_LIVE_PROVIDER == "vertex":
         speech_config_args["language_code"] = Config.LIVE_LANGUAGE
 
-    if Config.GEMINI_LIVE_PROVIDER == "gemini_api":
-        automatic_activity_detection = types.AutomaticActivityDetection(
-            disabled=True,
-        )
-    else:
-        automatic_activity_detection = types.AutomaticActivityDetection(
-            start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW,
-            end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW,
-            silence_duration_ms=Config.LIVE_SILENCE_DURATION_MS,
-            prefix_padding_ms=200,
-        )
+    # Alchify ya delimita los turnos con su VAD telefónico. El control
+    # explícito evita que ``audio_stream_end`` cierre por completo las sesiones
+    # conversacionales tanto en Vertex como en Gemini Developer API.
+    automatic_activity_detection = types.AutomaticActivityDetection(
+        disabled=True,
+    )
 
     return types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO],

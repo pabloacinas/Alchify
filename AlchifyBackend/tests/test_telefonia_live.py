@@ -520,7 +520,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(controlador._timeout_respuesta_task is nueva_tarea)
 
-    async def test_gemini_api_encola_inicio_al_abrir_microfono(self):
+    async def test_encola_inicio_de_actividad_al_abrir_microfono(self):
         controlador = self.crear_controlador_parcial()
         controlador._live_session = object()
 
@@ -528,9 +528,9 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             corutina.close()
             return MagicMock()
 
-        with (
-            patch.object(Config, "GEMINI_LIVE_PROVIDER", "gemini_api"),
-            patch("alchify.telephony.live.asyncio.create_task", side_effect=crear_tarea),
+        with patch(
+            "alchify.telephony.live.asyncio.create_task",
+            side_effect=crear_tarea,
         ):
             controlador._habilitar_escucha_usuario()
 
