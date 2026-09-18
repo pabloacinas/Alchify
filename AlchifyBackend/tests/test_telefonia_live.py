@@ -10,12 +10,13 @@ from alchify.config import Config
 from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio, es_silencio_mulaw
 from alchify.telephony.live import (
     ControladorTelefoniaLive,
+    _FIN,
     _detalle_cierre_live,
     _es_cierre_live_recuperable,
     gestionar_media_live,
 )
 from alchify.telephony import logger as telefonia_logger
-from alchify.voice.live.session import AUDIO_STREAM_END
+from alchify.voice.live.session import AUDIO_STREAM_END, AUDIO_STREAM_START
 
 
 class TestTelefoniaLiveAudio(unittest.TestCase):
@@ -134,6 +135,35 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador.activo = True
         controlador.log = MagicMock()
         return controlador
+
+    async def test_fuente_audio_propaga_fin_aunque_escucha_este_cerrada(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = False
+        controlador._entrada.put_nowait(AUDIO_STREAM_END)
+
+        fuente = controlador._fuente_audio()
+
+        self.assertIs(await anext(fuente), AUDIO_STREAM_END)
+        await fuente.aclose()
+
+    async def test_fuente_audio_propaga_inicio_de_actividad(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = False
+        controlador._entrada.put_nowait(AUDIO_STREAM_START)
+
+        fuente = controlador._fuente_audio()
+
+        self.assertIs(await anext(fuente), AUDIO_STREAM_START)
+        await fuente.aclose()
+
+    async def test_fuente_audio_descarta_pcm_si_escucha_esta_cerrada(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = False
+        controlador._entrada.put_nowait(b"pcm")
+        controlador._entrada.put_nowait(_FIN)
+
+        with self.assertRaises(StopAsyncIteration):
+            await anext(controlador._fuente_audio())
 
     async def test_reconecta_una_vez_tras_cierre_1011(self):
         class CierreLive(RuntimeError):
@@ -394,6 +424,10 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         for _ in range(6):
             self.assertEqual(await controlador._entrada.get(), b"pcm")
         self.assertIs(await controlador._entrada.get(), AUDIO_STREAM_END)
+        self.assertIn(
+            "AUDIO_STREAM_END encolado para Gemini",
+            controlador.log.call_args.args[0],
+        )
 
     async def test_transcripcion_parcial_cancela_espera_sin_cerrar_turno(self):
         controlador = self.crear_controlador_parcial()
@@ -485,6 +519,22 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             controlador._habilitar_escucha_usuario()
 
         self.assertTrue(controlador._timeout_respuesta_task is nueva_tarea)
+
+    async def test_gemini_api_encola_inicio_al_abrir_microfono(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._live_session = object()
+
+        def crear_tarea(corutina):
+            corutina.close()
+            return MagicMock()
+
+        with (
+            patch.object(Config, "GEMINI_LIVE_PROVIDER", "gemini_api"),
+            patch("alchify.telephony.live.asyncio.create_task", side_effect=crear_tarea),
+        ):
+            controlador._habilitar_escucha_usuario()
+
+        self.assertIs(await controlador._entrada.get(), AUDIO_STREAM_START)
 
     async def test_accion_terminal_espera_audio_antes_del_mark(self):
         controlador = self.crear_controlador_parcial()

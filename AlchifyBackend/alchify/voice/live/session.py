@@ -3,6 +3,10 @@
 import inspect
 import logging
 
+from google.genai import types
+
+from alchify.config import Config
+
 from .audio import crear_blob_pcm
 from .response_policy import correction_after_tool_failure, public_tool_payload
 
@@ -10,6 +14,7 @@ from .response_policy import correction_after_tool_failure, public_tool_payload
 logger = logging.getLogger(__name__)
 
 
+AUDIO_STREAM_START = object()
 AUDIO_STREAM_END = object()
 
 
@@ -46,6 +51,8 @@ class GeminiLiveSession:
         self._respuesta_correctiva_pendiente = None
         self._turno_tuvo_audio_audible = False
         self._respuesta_audible_completada = False
+        self._transcripcion_entrada_pendiente = []
+        self._transcripcion_salida_pendiente = False
 
     @staticmethod
     def _correccion_herramienta_fallida(nombre, respuesta):
@@ -94,12 +101,39 @@ class GeminiLiveSession:
     async def enviar_audio(self, session, fuente_audio, sample_rate):
         """Envía un iterador asíncrono de PCM16 a la sesión abierta."""
         async for pcm_bytes in fuente_audio:
-            if pcm_bytes is AUDIO_STREAM_END:
-                await session.send_realtime_input(audio_stream_end=True)
+            if pcm_bytes is AUDIO_STREAM_START:
+                if Config.GEMINI_LIVE_PROVIDER == "gemini_api":
+                    await session.send_realtime_input(
+                        activity_start=types.ActivityStart()
+                    )
+                    logger.info("[LIVE] activity_start enviado realmente a Gemini API.")
+            elif pcm_bytes is AUDIO_STREAM_END:
+                if Config.GEMINI_LIVE_PROVIDER == "vertex":
+                    await session.send_realtime_input(audio_stream_end=True)
+                    logger.info("[LIVE] audio_stream_end enviado realmente a Gemini.")
+                else:
+                    await session.send_realtime_input(
+                        activity_end=types.ActivityEnd()
+                    )
+                    logger.info("[LIVE] activity_end enviado realmente a Gemini API.")
             elif pcm_bytes:
                 await session.send_realtime_input(
                     audio=crear_blob_pcm(pcm_bytes, sample_rate),
                 )
+
+    async def _finalizar_transcripcion_entrada(self, callback):
+        if not self._transcripcion_entrada_pendiente:
+            return
+        texto = "".join(self._transcripcion_entrada_pendiente).strip()
+        self._transcripcion_entrada_pendiente.clear()
+        if texto:
+            await _invocar(callback, texto, True)
+
+    async def _finalizar_transcripcion_salida(self, callback):
+        if not self._transcripcion_salida_pendiente:
+            return
+        self._transcripcion_salida_pendiente = False
+        await _invocar(callback, "", True)
 
     async def procesar_mensaje(
         self,
@@ -125,6 +159,7 @@ class GeminiLiveSession:
                 self._audio_authorized = not self.require_tool_before_audio
                 await _invocar(on_input_activity, "start")
             elif tipo_actividad == "ACTIVITY_END":
+                await self._finalizar_transcripcion_entrada(on_input_transcription)
                 await _invocar(on_input_activity, "end")
 
         senal_vad = mensaje.voice_activity_detection_signal
@@ -134,6 +169,7 @@ class GeminiLiveSession:
                 self._audio_authorized = not self.require_tool_before_audio
                 await _invocar(on_input_activity, "start")
             elif tipo_senal == "VAD_SIGNAL_TYPE_EOS":
+                await self._finalizar_transcripcion_entrada(on_input_transcription)
                 await _invocar(on_input_activity, "end")
 
         contenido = mensaje.server_content
@@ -146,28 +182,39 @@ class GeminiLiveSession:
                 transcripcion = contenido.input_transcription
                 if transcripcion.text:
                     self._audio_authorized = not self.require_tool_before_audio
-                if transcripcion.finished and transcripcion.text:
+                final = transcripcion.finished is True
+                if final and transcripcion.text:
                     self._turno_tuvo_audio_audible = False
                     self._respuesta_audible_completada = False
+                    self._transcripcion_entrada_pendiente.clear()
+                elif transcripcion.text:
+                    self._transcripcion_entrada_pendiente.append(transcripcion.text)
                 await _invocar(
                     on_input_transcription,
                     transcripcion.text or "",
-                    bool(transcripcion.finished),
+                    final,
                 )
 
             if contenido.output_transcription is not None:
+                await self._finalizar_transcripcion_entrada(on_input_transcription)
                 transcripcion = contenido.output_transcription
                 if (
                     not self._descartar_audio_hasta_fin_turno
                     and not self._respuesta_audible_completada
                 ):
+                    final = transcripcion.finished is True
+                    if final:
+                        self._transcripcion_salida_pendiente = False
+                    elif transcripcion.text:
+                        self._transcripcion_salida_pendiente = True
                     await _invocar(
                         on_output_transcription,
                         transcripcion.text or "",
-                        bool(transcripcion.finished),
+                        final,
                     )
 
             if contenido.model_turn is not None:
+                await self._finalizar_transcripcion_entrada(on_input_transcription)
                 for parte in contenido.model_turn.parts or []:
                     inline_data = parte.inline_data
                     if (
@@ -184,11 +231,13 @@ class GeminiLiveSession:
                             self._turno_tuvo_audio_audible = True
 
             if contenido.turn_complete:
+                await self._finalizar_transcripcion_entrada(on_input_transcription)
                 if self._descartar_audio_hasta_fin_turno:
                     # Una herramienta crítica rechazó la operación. Nada de
                     # ese turno llega al cliente; iniciamos otro con una
                     # respuesta segura basada en el estado real.
                     correccion = self._respuesta_correctiva_pendiente
+                    self._transcripcion_salida_pendiente = False
                     self._audio_retenido.clear()
                     self._retener_audio_hasta_herramienta = False
                     self._descartar_audio_hasta_fin_turno = False
@@ -197,6 +246,7 @@ class GeminiLiveSession:
                         self.iniciar_respuesta_interna()
                         await session.send_realtime_input(text=correccion)
                     return
+                await self._finalizar_transcripcion_salida(on_output_transcription)
                 if self._retener_audio_hasta_herramienta:
                     for audio in self._audio_retenido:
                         await _invocar(on_audio, audio)
@@ -213,6 +263,7 @@ class GeminiLiveSession:
                     await _invocar(on_turn_complete)
 
         if mensaje.tool_call is not None:
+            await self._finalizar_transcripcion_entrada(on_input_transcription)
             if self.orchestrator is None:
                 raise RuntimeError("La sesión recibió una tool call sin orquestador")
             respuestas_modelo = []

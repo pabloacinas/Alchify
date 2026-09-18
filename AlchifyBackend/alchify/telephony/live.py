@@ -20,7 +20,11 @@ from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 from alchify.voice.live.knowledge_policy import accessibility_correction
 from alchify.voice.live.prompt import build_live_system_instruction
 from alchify.voice.live.reservations import LiveReservationContext
-from alchify.voice.live.session import AUDIO_STREAM_END, GeminiLiveSession
+from alchify.voice.live.session import (
+    AUDIO_STREAM_END,
+    AUDIO_STREAM_START,
+    GeminiLiveSession,
+)
 from alchify.voice.live.tools import obtener_herramientas_live
 from alchify.voice.live.tooling import TERMINAL_RESERVATION_TOOLS
 from alchify.restaurant.runtime import get_restaurant_config
@@ -340,7 +344,7 @@ class ControladorTelefoniaLive:
             self._entrada.put_nowait(AUDIO_STREAM_END)
             self.log(
                 "[LIVE] Fin de intervención detectado por silencio de Twilio; "
-                "audio_stream_end enviado a Gemini."
+                "AUDIO_STREAM_END encolado para Gemini."
             )
 
     def _vaciar_entrada(self):
@@ -525,6 +529,11 @@ class ControladorTelefoniaLive:
         self._frames_audio_activo_consecutivos = 0
         self._frames_silencio_consecutivos = 0
         self._esperando_transcripcion_final = False
+        if (
+            Config.GEMINI_LIVE_PROVIDER == "gemini_api"
+            and self._live_session is not None
+        ):
+            self._entrada.put_nowait(AUDIO_STREAM_START)
         if self._live_session is not None:
             self._timeout_respuesta_task = asyncio.create_task(
                 self._reintentar_si_silencio(self._turno_escucha)
@@ -544,6 +553,9 @@ class ControladorTelefoniaLive:
             item = await self._entrada.get()
             if item is _FIN:
                 return
+            if item is AUDIO_STREAM_START or item is AUDIO_STREAM_END:
+                yield item
+                continue
             if not self._escuchando_usuario:
                 # Nunca reenviar audio que haya llegado mientras hablaba el asistente.
                 continue

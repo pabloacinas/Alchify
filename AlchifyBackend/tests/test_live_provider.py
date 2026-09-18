@@ -57,11 +57,7 @@ def test_live_gemini_api_uses_only_api_key(monkeypatch):
 
     live_client_module.obtener_cliente_live()
 
-    assert capture.calls[0]["api_key"] == "test-key"
-    assert "vertexai" not in capture.calls[0]
-    assert "project" not in capture.calls[0]
-    assert "location" not in capture.calls[0]
-    assert capture.calls[0]["http_options"].api_version == "v1beta"
+    assert capture.calls[0] == {"api_key": "test-key"}
     assert live_client_module.obtener_metadatos_economia_live() == (
         "gemini-api-live",
         "global",
@@ -76,6 +72,17 @@ def test_gemini_api_live_config_omits_vertex_transparent_resumption(monkeypatch)
 
     assert config.session_resumption.handle is None
     assert config.session_resumption.transparent is None
+    assert config.speech_config.language_code is None
+    assert config.realtime_input_config.automatic_activity_detection.disabled is True
+
+
+def test_vertex_live_config_keeps_language_code(monkeypatch):
+    monkeypatch.setattr(Config, "GEMINI_LIVE_PROVIDER", "vertex")
+
+    config = live_client_module.crear_configuracion_live("Eres Alchi.")
+
+    assert config.speech_config.language_code == Config.LIVE_LANGUAGE
+    assert config.realtime_input_config.automatic_activity_detection.disabled is None
 
 
 @pytest.mark.parametrize("provider,key,error", [

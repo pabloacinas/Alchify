@@ -1,9 +1,14 @@
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from google.genai import types
 
-from alchify.voice.live.session import AUDIO_STREAM_END, GeminiLiveSession
+from alchify.config import Config
+from alchify.voice.live.session import (
+    AUDIO_STREAM_END,
+    AUDIO_STREAM_START,
+    GeminiLiveSession,
+)
 
 
 class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
@@ -59,6 +64,7 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         blob = session.send_realtime_input.await_args.kwargs["audio"]
         self.assertEqual(blob.data, b"\0" * 640)
         self.assertEqual(blob.mime_type, "audio/pcm;rate=16000")
+        session.send_realtime_input.assert_awaited_once_with(audio=blob)
 
     async def test_envia_fin_de_stream_de_audio(self):
         async def fuente_audio():
@@ -67,9 +73,31 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         session = AsyncMock()
         adaptador = GeminiLiveSession(None, "model", None)
 
-        await adaptador.enviar_audio(session, fuente_audio(), 16000)
+        with patch.object(Config, "GEMINI_LIVE_PROVIDER", "vertex"):
+            await adaptador.enviar_audio(session, fuente_audio(), 16000)
 
         session.send_realtime_input.assert_awaited_once_with(audio_stream_end=True)
+
+    async def test_gemini_api_envia_limites_de_actividad_explicitos(self):
+        async def fuente_audio():
+            yield AUDIO_STREAM_START
+            yield AUDIO_STREAM_END
+
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None)
+
+        with patch.object(Config, "GEMINI_LIVE_PROVIDER", "gemini_api"):
+            await adaptador.enviar_audio(session, fuente_audio(), 16000)
+
+        self.assertEqual(session.send_realtime_input.await_count, 2)
+        self.assertIsInstance(
+            session.send_realtime_input.await_args_list[0].kwargs["activity_start"],
+            types.ActivityStart,
+        )
+        self.assertIsInstance(
+            session.send_realtime_input.await_args_list[1].kwargs["activity_end"],
+            types.ActivityEnd,
+        )
 
     async def test_responde_tool_call_correlacionada(self):
         orchestrator = AsyncMock()
@@ -155,6 +183,57 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(entrada, [("hola", True)])
         self.assertEqual(salida, [("buenas", False)])
+
+    async def test_finaliza_transcripciones_sin_finished_en_limites_del_turno(self):
+        entrada = []
+        salida = []
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+
+        for texto in ("Hola, ", "quiero reservar"):
+            await adaptador.procesar_mensaje(
+                session,
+                types.LiveServerMessage(
+                    server_content=types.LiveServerContent(
+                        input_transcription=types.Transcription(
+                            text=texto,
+                            finished=None,
+                        ),
+                    ),
+                ),
+                on_input_transcription=lambda text, final: entrada.append((text, final)),
+            )
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(
+                server_content=types.LiveServerContent(
+                    output_transcription=types.Transcription(
+                        text="Claro.",
+                        finished=None,
+                    ),
+                ),
+            ),
+            on_input_transcription=lambda text, final: entrada.append((text, final)),
+            on_output_transcription=lambda text, final: salida.append((text, final)),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(
+                server_content=types.LiveServerContent(turn_complete=True),
+            ),
+            on_output_transcription=lambda text, final: salida.append((text, final)),
+        )
+
+        self.assertEqual(
+            entrada,
+            [
+                ("Hola, ", False),
+                ("quiero reservar", False),
+                ("Hola, quiero reservar", True),
+            ],
+        )
+        self.assertEqual(salida, [("Claro.", False), ("", True)])
 
     async def test_publica_inicio_de_actividad_de_voz(self):
         actividad = []
