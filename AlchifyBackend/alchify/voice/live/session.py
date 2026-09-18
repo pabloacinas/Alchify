@@ -1,9 +1,13 @@
 """Adaptador asíncrono sobre una sesión del SDK de Gemini Live."""
 
 import inspect
+import logging
 
 from .audio import crear_blob_pcm
 from .response_policy import correction_after_tool_failure, public_tool_payload
+
+
+logger = logging.getLogger(__name__)
 
 
 async def _invocar(callback, *args):
@@ -227,12 +231,26 @@ class GeminiLiveSession:
                 self._audio_authorized = True
                 await _invocar(on_tool_response, function_call, respuesta)
             if respuestas_modelo:
+                nombres = ", ".join(
+                    str(respuesta.name or "desconocida")
+                    for respuesta in respuestas_modelo
+                )
+                logger.info(
+                    "[LIVE] Enviando tool_response a Gemini: herramientas=%s, cantidad=%d.",
+                    nombres,
+                    len(respuestas_modelo),
+                )
                 await session.send_tool_response(
                     function_responses=(
                         respuestas_modelo[0]
                         if len(respuestas_modelo) == 1
                         else respuestas_modelo
                     )
+                )
+                logger.info(
+                    "[LIVE] tool_response enviado a Gemini: herramientas=%s, cantidad=%d.",
+                    nombres,
+                    len(respuestas_modelo),
                 )
 
         actualizacion = mensaje.session_resumption_update
