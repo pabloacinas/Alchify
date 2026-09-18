@@ -1557,6 +1557,45 @@ def test_cliente_vertex_cerrado_se_recrea_y_reintenta_una_vez(monkeypatch):
     assert recovered_generate.call_count == 1
 
 
+def test_cliente_vertex_efimero_permanece_vivo_hasta_enviar_la_peticion(monkeypatch):
+    import weakref
+
+    result = SimpleNamespace(function_calls=[], text="Listo")
+
+    class Models:
+        def __init__(self, client):
+            self._client = weakref.ref(client)
+
+        def generate_content(self, **_kwargs):
+            client = self._client()
+            if client is None or client.closed:
+                raise RuntimeError("Cannot send a request, as the client has been closed.")
+            return result
+
+    class EphemeralClient:
+        def __init__(self):
+            self.closed = False
+            self.models = Models(self)
+
+        def __del__(self):
+            self.closed = True
+
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.agent.genai.Client", lambda **_kwargs: EphemeralClient()
+    )
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    agent = WhatsAppConversationAgent(service)
+
+    response, recovered = agent._generate_with_recovery(
+        contents=[], started=time.monotonic() - 1, message_sid="SM-ephemeral-client"
+    )
+
+    assert response is result
+    assert recovered is False
+
+
 def test_agente_fija_la_ultima_reserva_aunque_hubiera_otra_seleccionada():
     latest = _reservation(2, "393388")
     latest["nombre"] = "Maripaz"

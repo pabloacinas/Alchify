@@ -93,7 +93,12 @@ class WhatsAppConversationAgent:
             raise TimeoutError("whatsapp chatbot turn deadline exhausted")
         try:
             attempt_timeout_ms = min(self.VERTEX_TIMEOUT_MS, remaining_ms)
-            return self._vertex_client(timeout_ms=attempt_timeout_ms).models.generate_content(**request), False
+            # Conserva una referencia fuerte al cliente efímero durante la
+            # llamada. ``Client.__del__`` cierra httpx; encadenar
+            # ``_vertex_client(...).models.generate_content`` podía destruir
+            # el cliente antes de que Models enviase la solicitud.
+            client = self._vertex_client(timeout_ms=attempt_timeout_ms)
+            return client.models.generate_content(**request), False
         except Exception as error:
             status_code = self._provider_status_code(error)
             closed_client = self._closed_client_error(error) and not self._client_is_injected
@@ -115,7 +120,8 @@ class WhatsAppConversationAgent:
             retry_request = dict(request)
             # El cliente de recuperación sólo vive para este intento y tiene un
             # timeout menor que el margen reservado para persistir y responder.
-            return self._vertex_client(timeout_ms=retry_timeout_ms).models.generate_content(**retry_request), True
+            client = self._vertex_client(timeout_ms=retry_timeout_ms)
+            return client.models.generate_content(**retry_request), True
 
     @staticmethod
     def _declarations():
