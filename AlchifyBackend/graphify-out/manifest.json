@@ -1,0 +1,2696 @@
+{
+  "alchify/__init__.py": {
+    "mtime": 1786979148.0469532,
+    "seen": 1789723192.3562481,
+    "ast_hash": "5179b816d97e52a0edd5744bd53f62ab",
+    "semantic_hash": "5179b816d97e52a0edd5744bd53f62ab"
+  },
+  "alchify/api/__init__.py": {
+    "mtime": 1787043958.5730596,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c6e34facfd393dd55aeff3a3ecdc4c28",
+    "semantic_hash": "c6e34facfd393dd55aeff3a3ecdc4c28"
+  },
+  "alchify/api/dependencies.py": {
+    "mtime": 1788139083.6240792,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0a27c83dbf5a4290152be75fde181db8",
+    "semantic_hash": "0a27c83dbf5a4290152be75fde181db8"
+  },
+  "alchify/api/errors.py": {
+    "mtime": 1788204474.085668,
+    "seen": 1789723192.3562481,
+    "ast_hash": "ccf3cd4884c470e92f4164286a7cbfc2",
+    "semantic_hash": "ccf3cd4884c470e92f4164286a7cbfc2"
+  },
+  "alchify/api/router.py": {
+    "mtime": 1789573247.5805,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0a9af6ae9e74e6843a69afbc514b5ac4",
+    "semantic_hash": "0a9af6ae9e74e6843a69afbc514b5ac4"
+  },
+  "alchify/api/routers/__init__.py": {
+    "mtime": 1787043958.5792494,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0f7c606bddfed10142843192d14565e0",
+    "semantic_hash": "0f7c606bddfed10142843192d14565e0"
+  },
+  "alchify/api/routers/auth.py": {
+    "mtime": 1787177235.5142646,
+    "seen": 1789723192.3562481,
+    "ast_hash": "5575f3934699c99e7f0446bcf2ad4fd4",
+    "semantic_hash": "5575f3934699c99e7f0446bcf2ad4fd4"
+  },
+  "alchify/api/routers/billing.py": {
+    "mtime": 1788216322.2890365,
+    "seen": 1789723192.3562481,
+    "ast_hash": "1b0f429f0593687a0ff8655e4b99571d",
+    "semantic_hash": "1b0f429f0593687a0ff8655e4b99571d"
+  },
+  "alchify/api/routers/disponibilidad.py": {
+    "mtime": 1788139083.6270792,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d6d588a2aaa0fc9b3e36cab6c944cf2f",
+    "semantic_hash": "d6d588a2aaa0fc9b3e36cab6c944cf2f"
+  },
+  "alchify/api/routers/economics.py": {
+    "mtime": 1789577141.8833091,
+    "seen": 1789723192.3562481,
+    "ast_hash": "5f85c3b17923deb9d682759dccd89780",
+    "semantic_hash": "5f85c3b17923deb9d682759dccd89780"
+  },
+  "alchify/api/routers/internal.py": {
+    "mtime": 1789573247.5814998,
+    "seen": 1789723192.3562481,
+    "ast_hash": "be535e82ede77ec15428270a89d6aff6",
+    "semantic_hash": "be535e82ede77ec15428270a89d6aff6"
+  },
+  "alchify/api/routers/notifications.py": {
+    "mtime": 1789377291.2555387,
+    "seen": 1789723192.3562481,
+    "ast_hash": "27ece32aaa572c1a196e67ac33ddbd70",
+    "semantic_hash": "27ece32aaa572c1a196e67ac33ddbd70"
+  },
+  "alchify/api/routers/reservas.py": {
+    "mtime": 1788139083.6270792,
+    "seen": 1789723192.3562481,
+    "ast_hash": "285f18bce427c1196a086f65f049c223",
+    "semantic_hash": "285f18bce427c1196a086f65f049c223"
+  },
+  "alchify/api/routers/solicitudes.py": {
+    "mtime": 1788139083.6280787,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c161cc300a77bbc40de23e2b1452511d",
+    "semantic_hash": "c161cc300a77bbc40de23e2b1452511d"
+  },
+  "alchify/api/routers/ubicaciones.py": {
+    "mtime": 1788464622.0128915,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b7c1fee8b6def3af061f486489876932",
+    "semantic_hash": "b7c1fee8b6def3af061f486489876932"
+  },
+  "alchify/api/schemas/__init__.py": {
+    "mtime": 1787043958.5852225,
+    "seen": 1789723192.3562481,
+    "ast_hash": "67902805a6fe9cc30efd1f868ea9bb42",
+    "semantic_hash": "67902805a6fe9cc30efd1f868ea9bb42"
+  },
+  "alchify/api/schemas/auth.py": {
+    "mtime": 1788139083.630085,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c5e39a0d8af66e0119ba7e38bb2794c0",
+    "semantic_hash": "c5e39a0d8af66e0119ba7e38bb2794c0"
+  },
+  "alchify/api/schemas/billing.py": {
+    "mtime": 1788204474.0802019,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9792cd6f7800febbe56659a56a6702a9",
+    "semantic_hash": "9792cd6f7800febbe56659a56a6702a9"
+  },
+  "alchify/api/schemas/disponibilidad.py": {
+    "mtime": 1788094250.5058303,
+    "seen": 1789723192.3562481,
+    "ast_hash": "2f293ae675047d837cdcba815a0c40c4",
+    "semantic_hash": "2f293ae675047d837cdcba815a0c40c4"
+  },
+  "alchify/api/schemas/economics.py": {
+    "mtime": 1789577141.8843079,
+    "seen": 1789723192.3562481,
+    "ast_hash": "65b5715d9ec3c93f77ebb1dfcb9b0d44",
+    "semantic_hash": "65b5715d9ec3c93f77ebb1dfcb9b0d44"
+  },
+  "alchify/api/schemas/notifications.py": {
+    "mtime": 1789377291.243057,
+    "seen": 1789723192.3562481,
+    "ast_hash": "8ee28a91313cf80da1ccd868d13bfd50",
+    "semantic_hash": "8ee28a91313cf80da1ccd868d13bfd50"
+  },
+  "alchify/api/schemas/reservas.py": {
+    "mtime": 1788139083.6310856,
+    "seen": 1789723192.3562481,
+    "ast_hash": "068caecdb8140a63068c89e226a7c81f",
+    "semantic_hash": "068caecdb8140a63068c89e226a7c81f"
+  },
+  "alchify/api/schemas/solicitudes.py": {
+    "mtime": 1788139083.6320856,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d4ce30c9d191e06db77d1af7f58183eb",
+    "semantic_hash": "d4ce30c9d191e06db77d1af7f58183eb"
+  },
+  "alchify/api/schemas/ubicaciones.py": {
+    "mtime": 1788464622.0138912,
+    "seen": 1789723192.3562481,
+    "ast_hash": "a4f88dcb5a973fefac07db0704745dde",
+    "semantic_hash": "a4f88dcb5a973fefac07db0704745dde"
+  },
+  "alchify/auth/__init__.py": {
+    "mtime": 1787173861.8940659,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b4ab17574874fb95949c730d91642cfd",
+    "semantic_hash": "b4ab17574874fb95949c730d91642cfd"
+  },
+  "alchify/auth/security.py": {
+    "mtime": 1787598146.6912582,
+    "seen": 1789723192.3562481,
+    "ast_hash": "6429fa9745f03255e4c5fd915f55c76a",
+    "semantic_hash": "6429fa9745f03255e4c5fd915f55c76a"
+  },
+  "alchify/auth/service.py": {
+    "mtime": 1788139083.6330857,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b42edbbb13c50ebff15b7966cc529ddb",
+    "semantic_hash": "b42edbbb13c50ebff15b7966cc529ddb"
+  },
+  "alchify/billing/__init__.py": {
+    "mtime": 1788216322.2880373,
+    "seen": 1789723192.3562481,
+    "ast_hash": "173b28d5ad9cf7111ccae757e902b06f",
+    "semantic_hash": "173b28d5ad9cf7111ccae757e902b06f"
+  },
+  "alchify/billing/runtime.py": {
+    "mtime": 1788505568.2994034,
+    "seen": 1789723192.3562481,
+    "ast_hash": "08a73b17db98bd7df9606f8cb1c5408d",
+    "semantic_hash": "08a73b17db98bd7df9606f8cb1c5408d"
+  },
+  "alchify/billing/sample_data.py": {
+    "mtime": 1788305071.3347688,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c5b93c9a92c9d5d6bad9ac69148bb987",
+    "semantic_hash": "c5b93c9a92c9d5d6bad9ac69148bb987"
+  },
+  "alchify/billing/service.py": {
+    "mtime": 1788505536.2735505,
+    "seen": 1789723192.3562481,
+    "ast_hash": "30231141bd26e8136e1bdd75130510d3",
+    "semantic_hash": "30231141bd26e8136e1bdd75130510d3"
+  },
+  "alchify/config.py": {
+    "mtime": 1789579368.597535,
+    "seen": 1789723192.3562481,
+    "ast_hash": "cb0a5492014648fdb3005baf1e9045b8",
+    "semantic_hash": "cb0a5492014648fdb3005baf1e9045b8"
+  },
+  "alchify/core/__init__.py": {
+    "mtime": 1786979337.4728377,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9a4c57a6f8f5631448e4ee2514587013",
+    "semantic_hash": "9a4c57a6f8f5631448e4ee2514587013"
+  },
+  "alchify/core/chat.py": {
+    "mtime": 1787598675.0644588,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f0461dd52507eed4112eec64dfa3fbd6",
+    "semantic_hash": "f0461dd52507eed4112eec64dfa3fbd6"
+  },
+  "alchify/core/context.py": {
+    "mtime": 1787599307.9197254,
+    "seen": 1789723192.3562481,
+    "ast_hash": "fb3c3362abd6f4412b537ce266acec4c",
+    "semantic_hash": "fb3c3362abd6f4412b537ce266acec4c"
+  },
+  "alchify/core/prompts.py": {
+    "mtime": 1789668164.3734686,
+    "seen": 1789723192.3562481,
+    "ast_hash": "943faa0ecee08c2533d104da3157d876",
+    "semantic_hash": "943faa0ecee08c2533d104da3157d876"
+  },
+  "alchify/database/__init__.py": {
+    "mtime": 1787054556.4522717,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0ae5e0069c921be07c44817b6bbe603c",
+    "semantic_hash": "0ae5e0069c921be07c44817b6bbe603c"
+  },
+  "alchify/database/engine.py": {
+    "mtime": 1787606621.2451484,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f26bb987b2c55dc6baba96f21f1bc47e",
+    "semantic_hash": "f26bb987b2c55dc6baba96f21f1bc47e"
+  },
+  "alchify/database/models.py": {
+    "mtime": 1789577083.8386145,
+    "seen": 1789723192.3562481,
+    "ast_hash": "df5fa7dfadafb4c4c50a8fa15b13a947",
+    "semantic_hash": "df5fa7dfadafb4c4c50a8fa15b13a947"
+  },
+  "alchify/database/repository.py": {
+    "mtime": 1789573247.5854995,
+    "seen": 1789723192.3562481,
+    "ast_hash": "5139d2a330b1d5dbbbe2235ca2a78f90",
+    "semantic_hash": "5139d2a330b1d5dbbbe2235ca2a78f90"
+  },
+  "alchify/database/seed.py": {
+    "mtime": 1788204415.7667294,
+    "seen": 1789723192.3562481,
+    "ast_hash": "366f477429d93495c1dfd92bebc20ef2",
+    "semantic_hash": "366f477429d93495c1dfd92bebc20ef2"
+  },
+  "alchify/database/tenant.py": {
+    "mtime": 1787775097.8307464,
+    "seen": 1789723192.3562481,
+    "ast_hash": "bf76e24b5338868fd9f1f74eab6ddd38",
+    "semantic_hash": "bf76e24b5338868fd9f1f74eab6ddd38"
+  },
+  "alchify/economics/__init__.py": {
+    "mtime": 1789573247.5854995,
+    "seen": 1789723192.3562481,
+    "ast_hash": "ebc45abb0571d4469217f96645e1cc39",
+    "semantic_hash": "ebc45abb0571d4469217f96645e1cc39"
+  },
+  "alchify/economics/reconcile.py": {
+    "mtime": 1789579303.4919004,
+    "seen": 1789723192.3562481,
+    "ast_hash": "1ee390bfcbf75eca30d060dfc410feed",
+    "semantic_hash": "1ee390bfcbf75eca30d060dfc410feed"
+  },
+  "alchify/economics/service.py": {
+    "mtime": 1789579262.714323,
+    "seen": 1789723192.3562481,
+    "ast_hash": "18d1f32b1519a6b6d2259ae4e9196914",
+    "semantic_hash": "18d1f32b1519a6b6d2259ae4e9196914"
+  },
+  "alchify/llm/__init__.py": {
+    "mtime": 1786979148.0439494,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d6f2b0b9b11edf681934c693ada4e542",
+    "semantic_hash": "d6f2b0b9b11edf681934c693ada4e542"
+  },
+  "alchify/llm/chat.py": {
+    "mtime": 1786979148.0529523,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3832892ed07a7e39cab5f0789938a69f",
+    "semantic_hash": "3832892ed07a7e39cab5f0789938a69f"
+  },
+  "alchify/llm/client.py": {
+    "mtime": 1787314572.1554656,
+    "seen": 1789723192.3562481,
+    "ast_hash": "83bb88bf64769f856da7df4c354f7945",
+    "semantic_hash": "83bb88bf64769f856da7df4c354f7945"
+  },
+  "alchify/main.py": {
+    "mtime": 1787598675.065455,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d13f73802327b70ade1fc27a085b4c4d",
+    "semantic_hash": "d13f73802327b70ade1fc27a085b4c4d"
+  },
+  "alchify/messaging/__init__.py": {
+    "mtime": 1783265809.2938068,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "alchify/messaging/service.py": {
+    "mtime": 1788098721.1172588,
+    "seen": 1789723192.3562481,
+    "ast_hash": "82ec3223019186052a7ad9a35b5ba2da",
+    "semantic_hash": "82ec3223019186052a7ad9a35b5ba2da"
+  },
+  "alchify/messaging/sms.py": {
+    "mtime": 1788505536.264552,
+    "seen": 1789723192.3562481,
+    "ast_hash": "aaa214fc360e1d0f5f67601167388ab0",
+    "semantic_hash": "aaa214fc360e1d0f5f67601167388ab0"
+  },
+  "alchify/messaging/whatsapp.py": {
+    "mtime": 1788505536.2625535,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c1ace782d1a8c4c27d7289d34a4c99ef",
+    "semantic_hash": "c1ace782d1a8c4c27d7289d34a4c99ef"
+  },
+  "alchify/notifications/__init__.py": {
+    "mtime": 1787173861.903071,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3016c1a6f734756069358b0535ac1526",
+    "semantic_hash": "3016c1a6f734756069358b0535ac1526"
+  },
+  "alchify/notifications/push.py": {
+    "mtime": 1788139083.6380856,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3967a17e813957e3e154c49ffefc6168",
+    "semantic_hash": "3967a17e813957e3e154c49ffefc6168"
+  },
+  "alchify/notifications/service.py": {
+    "mtime": 1789377291.2494597,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9f45573938e414af36c6b8bdb0e6a545",
+    "semantic_hash": "9f45573938e414af36c6b8bdb0e6a545"
+  },
+  "alchify/reservations/__init__.py": {
+    "mtime": 1789573247.5884995,
+    "seen": 1789723192.3562481,
+    "ast_hash": "4d62cf6ce9253479cebf00a94250cadb",
+    "semantic_hash": "4d62cf6ce9253479cebf00a94250cadb"
+  },
+  "alchify/reservations/domain.py": {
+    "mtime": 1787173861.9060738,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e32e6d888814505f0e1ba7af986b1cc6",
+    "semantic_hash": "e32e6d888814505f0e1ba7af986b1cc6"
+  },
+  "alchify/reservations/management_service.py": {
+    "mtime": 1788508842.7479875,
+    "seen": 1789723192.3562481,
+    "ast_hash": "83f0188fa1dbae05381019998f3fecba",
+    "semantic_hash": "83f0188fa1dbae05381019998f3fecba"
+  },
+  "alchify/reservations/manager.py": {
+    "mtime": 1789676940.5933306,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3288477e734c11d78ecfdff56d947cfe",
+    "semantic_hash": "3288477e734c11d78ecfdff56d947cfe"
+  },
+  "alchify/reservations/normalization.py": {
+    "mtime": 1789163665.6557512,
+    "seen": 1789723192.3562481,
+    "ast_hash": "891ff36cf16274f3c196cc0137630854",
+    "semantic_hash": "891ff36cf16274f3c196cc0137630854"
+  },
+  "alchify/reservations/service.py": {
+    "mtime": 1789163665.656752,
+    "seen": 1789723192.3562481,
+    "ast_hash": "30ea109882efae49c823d257fb4fa7d1",
+    "semantic_hash": "30ea109882efae49c823d257fb4fa7d1"
+  },
+  "alchify/reservations/validators.py": {
+    "mtime": 1788470369.6419487,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c9eec465efdd2fb83b9b2aab761493e5",
+    "semantic_hash": "c9eec465efdd2fb83b9b2aab761493e5"
+  },
+  "alchify/restaurant/__init__.py": {
+    "mtime": 1787597847.7517016,
+    "seen": 1789723192.3562481,
+    "ast_hash": "89ae947153a7044eec4d844e14dc91d9",
+    "semantic_hash": "89ae947153a7044eec4d844e14dc91d9"
+  },
+  "alchify/restaurant/runtime.py": {
+    "mtime": 1788035123.069896,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f629c67b25df789fcb45ade51170b2f8",
+    "semantic_hash": "f629c67b25df789fcb45ade51170b2f8"
+  },
+  "alchify/restaurant/schedule.py": {
+    "mtime": 1787598402.0622933,
+    "seen": 1789723192.3562481,
+    "ast_hash": "5507a8c6eae05ad1e549286ef1e2d67d",
+    "semantic_hash": "5507a8c6eae05ad1e549286ef1e2d67d"
+  },
+  "alchify/telephony/__init__.py": {
+    "mtime": 1781981520.28148,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "alchify/telephony/audio.py": {
+    "mtime": 1787967265.253355,
+    "seen": 1789723192.3562481,
+    "ast_hash": "6f2414ad368bb3d37e355a41ab6892f7",
+    "semantic_hash": "6f2414ad368bb3d37e355a41ab6892f7"
+  },
+  "alchify/telephony/history.py": {
+    "mtime": 1789573247.589499,
+    "seen": 1789723192.3562481,
+    "ast_hash": "dfdf4b035331120871eabe88a8635896",
+    "semantic_hash": "dfdf4b035331120871eabe88a8635896"
+  },
+  "alchify/telephony/live.py": {
+    "mtime": 1789676929.8696477,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b1e46dce2bad4fb9b4deac7999d333b0",
+    "semantic_hash": "b1e46dce2bad4fb9b4deac7999d333b0"
+  },
+  "alchify/telephony/live_prewarmer.py": {
+    "mtime": 1789407773.7721057,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9e117626ec9fb44cf833d017daa2c413",
+    "semantic_hash": "9e117626ec9fb44cf833d017daa2c413"
+  },
+  "alchify/telephony/live_state.py": {
+    "mtime": 1789676841.0045042,
+    "seen": 1789723192.3562481,
+    "ast_hash": "abdd049e2640ec8d5fa0b4db34f76e2b",
+    "semantic_hash": "abdd049e2640ec8d5fa0b4db34f76e2b"
+  },
+  "alchify/telephony/logger.py": {
+    "mtime": 1787598702.2539334,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3043c4fb0f8ead1ffd3ac4eebabf2cd0",
+    "semantic_hash": "3043c4fb0f8ead1ffd3ac4eebabf2cd0"
+  },
+  "alchify/telephony/server.py": {
+    "mtime": 1789572954.1867287,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7a3256aeeafd84c3c58837ea546f8d47",
+    "semantic_hash": "7a3256aeeafd84c3c58837ea546f8d47"
+  },
+  "alchify/telephony/transfer.py": {
+    "mtime": 1787598721.5146794,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c81394d4bba3cc3c5d00866e4a8a06a5",
+    "semantic_hash": "c81394d4bba3cc3c5d00866e4a8a06a5"
+  },
+  "alchify/voice/__init__.py": {
+    "mtime": 1787598675.0674603,
+    "seen": 1789723192.3562481,
+    "ast_hash": "fa5733344d34592406bc3c862ad4fb5e",
+    "semantic_hash": "fa5733344d34592406bc3c862ad4fb5e"
+  },
+  "alchify/voice/live/__init__.py": {
+    "mtime": 1789676889.9205441,
+    "seen": 1789723192.3562481,
+    "ast_hash": "13a1aeb5be8ce6a50e24c0e607eeabce",
+    "semantic_hash": "13a1aeb5be8ce6a50e24c0e607eeabce"
+  },
+  "alchify/voice/live/audio.py": {
+    "mtime": 1785686512.9108293,
+    "seen": 1789723192.3562481,
+    "ast_hash": "316676caec3f19e96af048be86a7d003",
+    "semantic_hash": "316676caec3f19e96af048be86a7d003"
+  },
+  "alchify/voice/live/client.py": {
+    "mtime": 1787953548.176708,
+    "seen": 1789723192.3562481,
+    "ast_hash": "af75465091d0aa21bbcefba84582f9ac",
+    "semantic_hash": "af75465091d0aa21bbcefba84582f9ac"
+  },
+  "alchify/voice/live/evidence.py": {
+    "mtime": 1789678757.8383627,
+    "seen": 1789723192.3562481,
+    "ast_hash": "4278b2c60bc7487dff6c9521ddee6da7",
+    "semantic_hash": "4278b2c60bc7487dff6c9521ddee6da7"
+  },
+  "alchify/voice/live/knowledge_policy.py": {
+    "mtime": 1789676917.81699,
+    "seen": 1789723192.3562481,
+    "ast_hash": "62285b970713adce1e96cb32a9295d29",
+    "semantic_hash": "62285b970713adce1e96cb32a9295d29"
+  },
+  "alchify/voice/live/local_loop.py": {
+    "mtime": 1789676889.9184601,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e0762b7913633d963b837c6bfc5400e4",
+    "semantic_hash": "e0762b7913633d963b837c6bfc5400e4"
+  },
+  "alchify/voice/live/orchestrator.py": {
+    "mtime": 1789676877.288216,
+    "seen": 1789723192.3562481,
+    "ast_hash": "23a7bc58b2132a78613ac9a8f67e4f7a",
+    "semantic_hash": "23a7bc58b2132a78613ac9a8f67e4f7a"
+  },
+  "alchify/voice/live/prompt.py": {
+    "mtime": 1789678757.8393662,
+    "seen": 1789723192.3562481,
+    "ast_hash": "8a56754c6d82d02cf1d19b796d4ee23c",
+    "semantic_hash": "8a56754c6d82d02cf1d19b796d4ee23c"
+  },
+  "alchify/voice/live/reservations.py": {
+    "mtime": 1789676746.7395978,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b45486b0cfa4e75cc928d0533dfe6543",
+    "semantic_hash": "b45486b0cfa4e75cc928d0533dfe6543"
+  },
+  "alchify/voice/live/response_policy.py": {
+    "mtime": 1789676603.3923075,
+    "seen": 1789723192.3562481,
+    "ast_hash": "bf61eb2b9307d044535edd55581d2bda",
+    "semantic_hash": "bf61eb2b9307d044535edd55581d2bda"
+  },
+  "alchify/voice/live/session.py": {
+    "mtime": 1789676631.8670537,
+    "seen": 1789723192.3562481,
+    "ast_hash": "97c4762a2f4ec321341547a6aee97939",
+    "semantic_hash": "97c4762a2f4ec321341547a6aee97939"
+  },
+  "alchify/voice/live/tooling.py": {
+    "mtime": 1789676574.7353427,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e2a86ecc6862c56eaa0f270adba819bd",
+    "semantic_hash": "e2a86ecc6862c56eaa0f270adba819bd"
+  },
+  "alchify/voice/live/tools.py": {
+    "mtime": 1789676868.6085165,
+    "seen": 1789723192.3562481,
+    "ast_hash": "08e6977819a450553c5ce519a8337a8a",
+    "semantic_hash": "08e6977819a450553c5ce519a8337a8a"
+  },
+  "alchify/voice/local_audio.py": {
+    "mtime": 1786979148.0649533,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9126349c58cef2e0320a633c9c1c8456",
+    "semantic_hash": "9126349c58cef2e0320a633c9c1c8456"
+  },
+  "alchify/whatsapp_chatbot/__init__.py": {
+    "mtime": 1788380969.0920157,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7cf4257e5545d7747c88e9918aba472c",
+    "semantic_hash": "7cf4257e5545d7747c88e9918aba472c"
+  },
+  "alchify/whatsapp_chatbot/agent.py": {
+    "mtime": 1789579716.0511298,
+    "seen": 1789723192.3562481,
+    "ast_hash": "1ca12afbe7eab0dca6cdddd250a91d8c",
+    "semantic_hash": "1ca12afbe7eab0dca6cdddd250a91d8c"
+  },
+  "alchify/whatsapp_chatbot/contracts.py": {
+    "mtime": 1788990770.7359996,
+    "seen": 1789723192.3562481,
+    "ast_hash": "8acea237889c27e01cb320ee1cf2ecdc",
+    "semantic_hash": "8acea237889c27e01cb320ee1cf2ecdc"
+  },
+  "alchify/whatsapp_chatbot/conversation.py": {
+    "mtime": 1788990770.7379,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b2ae9af12c7cd5f79bc648b3271df0d8",
+    "semantic_hash": "b2ae9af12c7cd5f79bc648b3271df0d8"
+  },
+  "alchify/whatsapp_chatbot/interpreter.py": {
+    "mtime": 1788381279.0624094,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c2ca5bbc510bce9d0bece12c095aa4d0",
+    "semantic_hash": "c2ca5bbc510bce9d0bece12c095aa4d0"
+  },
+  "alchify/whatsapp_chatbot/reservation_flows.py": {
+    "mtime": 1788990770.7395978,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c617b5fbbeeb1416decebc5cceccf872",
+    "semantic_hash": "c617b5fbbeeb1416decebc5cceccf872"
+  },
+  "alchify/whatsapp_chatbot/selection.py": {
+    "mtime": 1788508908.3251565,
+    "seen": 1789723192.3562481,
+    "ast_hash": "cd25f42fe6f5035cb310ac32edd7b68c",
+    "semantic_hash": "cd25f42fe6f5035cb310ac32edd7b68c"
+  },
+  "alchify/whatsapp_chatbot/service.py": {
+    "mtime": 1789573247.4983106,
+    "seen": 1789723192.3562481,
+    "ast_hash": "8bced6b4e9a4becce2ac563300110391",
+    "semantic_hash": "8bced6b4e9a4becce2ac563300110391"
+  },
+  "alchify/whatsapp_chatbot/session_store.py": {
+    "mtime": 1788990770.7421944,
+    "seen": 1789723192.3562481,
+    "ast_hash": "ef5144e36d6db161bd3eff0317d82611",
+    "semantic_hash": "ef5144e36d6db161bd3eff0317d82611"
+  },
+  "alchify/whatsapp_chatbot/webhook.py": {
+    "mtime": 1789573247.4993083,
+    "seen": 1789723192.3562481,
+    "ast_hash": "92de2059daf04ff609fc974dc7c7bbfd",
+    "semantic_hash": "92de2059daf04ff609fc974dc7c7bbfd"
+  },
+  "alembic/env.py": {
+    "mtime": 1787322470.2273607,
+    "seen": 1789723192.3562481,
+    "ast_hash": "264b2a43562255c28fefb1fc168e7ce6",
+    "semantic_hash": "264b2a43562255c28fefb1fc168e7ce6"
+  },
+  "alembic/versions/0a1b2c3d4e5f_billing_plans_and_usage.py": {
+    "mtime": 1788204163.9408178,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b361d0428290f50f498ad51992e513db",
+    "semantic_hash": "b361d0428290f50f498ad51992e513db"
+  },
+  "alembic/versions/1b2c3d4e5f60_admin_panel.py": {
+    "mtime": 1788299479.3009753,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9a7c290b5628d756823ba2eb55129e18",
+    "semantic_hash": "9a7c290b5628d756823ba2eb55129e18"
+  },
+  "alembic/versions/2c0c4e9f6d1a_schema_defaults.py": {
+    "mtime": 1787039270.726256,
+    "seen": 1789723192.3562481,
+    "ast_hash": "610fcf214b8d25d39682407db883a374",
+    "semantic_hash": "610fcf214b8d25d39682407db883a374"
+  },
+  "alembic/versions/2d3e4f5a6b70_billing_membership_history.py": {
+    "mtime": 1788332325.987834,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0592985611ed3cf3ff39ad8f44ccbe12",
+    "semantic_hash": "0592985611ed3cf3ff39ad8f44ccbe12"
+  },
+  "alembic/versions/3e4f5a6b7c81_whatsapp_turn_revision.py": {
+    "mtime": 1788367080.7962172,
+    "seen": 1789723192.3562481,
+    "ast_hash": "dc9c022abaa2f5822d4098f18a27b67d",
+    "semantic_hash": "dc9c022abaa2f5822d4098f18a27b67d"
+  },
+  "alembic/versions/4f6a7b8c9d0e_call_economics.py": {
+    "mtime": 1789573247.592499,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c9f432cdd109813b2b872563b3d93a13",
+    "semantic_hash": "c9f432cdd109813b2b872563b3d93a13"
+  },
+  "alembic/versions/5a6b7c8d9e0f_economics_cost_basis.py": {
+    "mtime": 1789577107.5272975,
+    "seen": 1789723192.3562481,
+    "ast_hash": "a6485f421c3ab0cfd71bfe223044af44",
+    "semantic_hash": "a6485f421c3ab0cfd71bfe223044af44"
+  },
+  "alembic/versions/5f4e2c9a7b11_call_history.py": {
+    "mtime": 1787047604.522213,
+    "seen": 1789723192.3562481,
+    "ast_hash": "41ea7cf64753e508e89ce3771d5bb468",
+    "semantic_hash": "41ea7cf64753e508e89ce3771d5bb468"
+  },
+  "alembic/versions/6b7c8d9e0f1a_correct_ecb_fx_convention.py": {
+    "mtime": 1789579363.9921312,
+    "seen": 1789723192.3562481,
+    "ast_hash": "27792170e5467acdbf96d6e71b490f3a",
+    "semantic_hash": "27792170e5467acdbf96d6e71b490f3a"
+  },
+  "alembic/versions/7b8d1e4c9a20_call_history_reservation_fk.py": {
+    "mtime": 1787051097.70986,
+    "seen": 1789723192.3562481,
+    "ast_hash": "81e68f023820398102aeec87c75a8d40",
+    "semantic_hash": "81e68f023820398102aeec87c75a8d40"
+  },
+  "alembic/versions/8c2f6a1d4e30_reorder_calls_and_seconds.py": {
+    "mtime": 1787052688.260587,
+    "seen": 1789723192.3562481,
+    "ast_hash": "de122b34e74c2142584f5ce3c822eea4",
+    "semantic_hash": "de122b34e74c2142584f5ce3c822eea4"
+  },
+  "alembic/versions/90ef90e754b8_add_avatar_base64_to_appuser.py": {
+    "mtime": 1787177196.2979717,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e8386bc322ff511331a55e32587d5aac",
+    "semantic_hash": "e8386bc322ff511331a55e32587d5aac"
+  },
+  "alembic/versions/9d4e7f2a1b30_latency_precision_seconds.py": {
+    "mtime": 1787053562.1893167,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0fea15817d643e5354446bc0a1ec9004",
+    "semantic_hash": "0fea15817d643e5354446bc0a1ec9004"
+  },
+  "alembic/versions/a2b3c4d5e6f7_multi_restaurant.py": {
+    "mtime": 1787606621.2416377,
+    "seen": 1789723192.3562481,
+    "ast_hash": "332ae5356433befbcab6a42314946398",
+    "semantic_hash": "332ae5356433befbcab6a42314946398"
+  },
+  "alembic/versions/a6b5c4d3e2f1_call_raw_log.py": {
+    "mtime": 1787054597.0262804,
+    "seen": 1789723192.3562481,
+    "ast_hash": "4d722bbb181f883d71482db3bd8f8d13",
+    "semantic_hash": "4d722bbb181f883d71482db3bd8f8d13"
+  },
+  "alembic/versions/b3c4d5e6f7a8_disable_row_level_security.py": {
+    "mtime": 1787606621.2426364,
+    "seen": 1789723192.3562481,
+    "ast_hash": "6954db8d794be9339ff9a15e8e57a651",
+    "semantic_hash": "6954db8d794be9339ff9a15e8e57a651"
+  },
+  "alembic/versions/b7c6d5e4f3a2_call_real_log.py": {
+    "mtime": 1787055986.7144516,
+    "seen": 1789723192.3562481,
+    "ast_hash": "fdd4c2f6e7449464a2df4a6f9bebe1e1",
+    "semantic_hash": "fdd4c2f6e7449464a2df4a6f9bebe1e1"
+  },
+  "alembic/versions/bf9923567d6f_initial_postgresql.py": {
+    "mtime": 1787039270.726256,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7c8820d62fcbff3190a6573772ae71fe",
+    "semantic_hash": "7c8820d62fcbff3190a6573772ae71fe"
+  },
+  "alembic/versions/c1a2b3d4e5f6_app_authentication.py": {
+    "mtime": 1787173861.91659,
+    "seen": 1789723192.3562481,
+    "ast_hash": "adabaa717a76bcb85d820326d344a714",
+    "semantic_hash": "adabaa717a76bcb85d820326d344a714"
+  },
+  "alembic/versions/c4d5e6f7a8b9_message_outbox.py": {
+    "mtime": 1787775097.8347466,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c51515a15e03dd219e66cd24404d16e7",
+    "semantic_hash": "c51515a15e03dd219e66cd24404d16e7"
+  },
+  "alembic/versions/d2b3c4d5e6f7_reservation_lifecycle.py": {
+    "mtime": 1787173861.91659,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7831c98b15b82e65770b8cfcd1eef99b",
+    "semantic_hash": "7831c98b15b82e65770b8cfcd1eef99b"
+  },
+  "alembic/versions/d5e6f7a8b9c0_application_reservation_events.py": {
+    "mtime": 1788035152.383392,
+    "seen": 1789723192.3562481,
+    "ast_hash": "ab399953cc0e345631cf0661d332703f",
+    "semantic_hash": "ab399953cc0e345631cf0661d332703f"
+  },
+  "alembic/versions/e3c4d5e6f7a8_notifications.py": {
+    "mtime": 1787173861.9175885,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9a316083d06dc65b97a0e15406f275f9",
+    "semantic_hash": "9a316083d06dc65b97a0e15406f275f9"
+  },
+  "alembic/versions/e6f7a8b9c0d1_whatsapp_chatbot.py": {
+    "mtime": 1788103055.982952,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f589788bbe8b0b6c391b5be56ab465bd",
+    "semantic_hash": "f589788bbe8b0b6c391b5be56ab465bd"
+  },
+  "alembic/versions/f1a2b3c4d5e6_call_transfer.py": {
+    "mtime": 1787311149.5208292,
+    "seen": 1789723192.3562481,
+    "ast_hash": "19c546ffc54efbeded56369da91242b4",
+    "semantic_hash": "19c546ffc54efbeded56369da91242b4"
+  },
+  "alembic/versions/f7a8b9c0d1e2_basic_requests.py": {
+    "mtime": 1788139083.6455965,
+    "seen": 1789723192.3562481,
+    "ast_hash": "804eb6e564f012ca5e44755e6b42876a",
+    "semantic_hash": "804eb6e564f012ca5e44755e6b42876a"
+  },
+  "scripts/backfill_call_economics.py": {
+    "mtime": 1789573247.5944998,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7941de7cd659176325049c5f38d0b45a",
+    "semantic_hash": "7941de7cd659176325049c5f38d0b45a"
+  },
+  "scripts/bootstrap_restaurant.py": {
+    "mtime": 1787598628.4042773,
+    "seen": 1789723192.3562481,
+    "ast_hash": "eff690916791115f230da4c1fbcfbfb8",
+    "semantic_hash": "eff690916791115f230da4c1fbcfbfb8"
+  },
+  "scripts/generar_audios_demo_llamada.py": {
+    "mtime": 1789312152.6556296,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7eec08bde7a2cefd68ccd1150d6c8a22",
+    "semantic_hash": "7eec08bde7a2cefd68ccd1150d6c8a22"
+  },
+  "scripts/generar_saludos_caprichos.py": {
+    "mtime": 1788994115.177642,
+    "seen": 1789723192.3562481,
+    "ast_hash": "ccb5d4108bd7a2d2b6ca8dcfaf48fa05",
+    "semantic_hash": "ccb5d4108bd7a2d2b6ca8dcfaf48fa05"
+  },
+  "scripts/generate_vapid_keys.py": {
+    "mtime": 1787173861.9242232,
+    "seen": 1789723192.3562481,
+    "ast_hash": "5a92a7ea488c125313f19a3056876d46",
+    "semantic_hash": "5a92a7ea488c125313f19a3056876d46"
+  },
+  "scripts/reconcile_call_economics.py": {
+    "mtime": 1789573247.595501,
+    "seen": 1789723192.3562481,
+    "ast_hash": "dcb77a8dfa2ff47abe248065a7960beb",
+    "semantic_hash": "dcb77a8dfa2ff47abe248065a7960beb"
+  },
+  "scripts/report_call_economics.py": {
+    "mtime": 1789577146.7755249,
+    "seen": 1789723192.3562481,
+    "ast_hash": "103b20c08f08a8372e4741e08ae88f70",
+    "semantic_hash": "103b20c08f08a8372e4741e08ae88f70"
+  },
+  "scripts/restaurant.manifest.example.json": {
+    "mtime": 1787598628.4052465,
+    "seen": 1789723192.3562481,
+    "ast_hash": "1707b71b8e2010b5a5a97fa82b6a0e6a",
+    "semantic_hash": "1707b71b8e2010b5a5a97fa82b6a0e6a"
+  },
+  "scripts/run_local_tests.py": {
+    "mtime": 1787311149.525349,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d2f47c0ba2fbdcb149b5ff27eb2e2e79",
+    "semantic_hash": "d2f47c0ba2fbdcb149b5ff27eb2e2e79"
+  },
+  "tests/conftest.py": {
+    "mtime": 1789573247.596507,
+    "seen": 1789723192.3562481,
+    "ast_hash": "a161080c387db8cd265bec39796a3ee0",
+    "semantic_hash": "a161080c387db8cd265bec39796a3ee0"
+  },
+  "tests/test_api_gestion.py": {
+    "mtime": 1788470675.7044308,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0386ed62d08aea84c0affbf583351d34",
+    "semantic_hash": "0386ed62d08aea84c0affbf583351d34"
+  },
+  "tests/test_auth.py": {
+    "mtime": 1787173861.9292204,
+    "seen": 1789723192.3562481,
+    "ast_hash": "b6c29d3606ab998a5db537fb24f00230",
+    "semantic_hash": "b6c29d3606ab998a5db537fb24f00230"
+  },
+  "tests/test_basic_mode.py": {
+    "mtime": 1788510192.313812,
+    "seen": 1789723192.3562481,
+    "ast_hash": "49b6324825d9ffd2624f8dc9a266870d",
+    "semantic_hash": "49b6324825d9ffd2624f8dc9a266870d"
+  },
+  "tests/test_billing.py": {
+    "mtime": 1788505536.2775667,
+    "seen": 1789723192.3562481,
+    "ast_hash": "cd70fa09dd8d7a5a7237e02949f3d548",
+    "semantic_hash": "cd70fa09dd8d7a5a7237e02949f3d548"
+  },
+  "tests/test_billing_runtime.py": {
+    "mtime": 1788510432.856339,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3921c3113735365adf62b2904d5e16d4",
+    "semantic_hash": "3921c3113735365adf62b2904d5e16d4"
+  },
+  "tests/test_call_economics.py": {
+    "mtime": 1789579320.088498,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f2895965c0d622a6396b8f97a91bf3cc",
+    "semantic_hash": "f2895965c0d622a6396b8f97a91bf3cc"
+  },
+  "tests/test_call_economics_reconcile.py": {
+    "mtime": 1789579329.5096934,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7cc10496de340bcc4f760d3590f6f093",
+    "semantic_hash": "7cc10496de340bcc4f760d3590f6f093"
+  },
+  "tests/test_config_cloud.py": {
+    "mtime": 1788990770.743498,
+    "seen": 1789723192.3562481,
+    "ast_hash": "18da981f059b1ddd9ef00e86a7f65c42",
+    "semantic_hash": "18da981f059b1ddd9ef00e86a7f65c42"
+  },
+  "tests/test_horarios.py": {
+    "mtime": 1787039270.737258,
+    "seen": 1789723192.3562481,
+    "ast_hash": "91e88a4d4bcbe68faba32f5d99dc2e49",
+    "semantic_hash": "91e88a4d4bcbe68faba32f5d99dc2e49"
+  },
+  "tests/test_integracion.py": {
+    "mtime": 1788381332.3855329,
+    "seen": 1789723192.3562481,
+    "ast_hash": "38f079650132c242bba57430b1d1f06c",
+    "semantic_hash": "38f079650132c242bba57430b1d1f06c"
+  },
+  "tests/test_live_audio.py": {
+    "mtime": 1789582588.002948,
+    "seen": 1789723192.3562481,
+    "ast_hash": "4dde65e7e30d1e40d763e337a1cb8e5c",
+    "semantic_hash": "4dde65e7e30d1e40d763e337a1cb8e5c"
+  },
+  "tests/test_live_chatbot_prompt.py": {
+    "mtime": 1789668284.0084026,
+    "seen": 1789723192.3562481,
+    "ast_hash": "4d5ed4d915e6e9f665b01014600302fb",
+    "semantic_hash": "4d5ed4d915e6e9f665b01014600302fb"
+  },
+  "tests/test_live_exhaustive_real.py": {
+    "mtime": 1788510192.3158517,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f39482ab14c43bba8aed658afad19e21",
+    "semantic_hash": "f39482ab14c43bba8aed658afad19e21"
+  },
+  "tests/test_live_orchestrator.py": {
+    "mtime": 1789668091.1364856,
+    "seen": 1789723192.3562481,
+    "ast_hash": "ab39e79a67f170f67876ed1fb57b17c2",
+    "semantic_hash": "ab39e79a67f170f67876ed1fb57b17c2"
+  },
+  "tests/test_live_prewarmer.py": {
+    "mtime": 1789407999.8506358,
+    "seen": 1789723192.3562481,
+    "ast_hash": "cb4dadfb2ec6da26070f43816105a63c",
+    "semantic_hash": "cb4dadfb2ec6da26070f43816105a63c"
+  },
+  "tests/test_live_reservas.py": {
+    "mtime": 1789668015.9868877,
+    "seen": 1789723192.3562481,
+    "ast_hash": "673d372d4a1402af1c64d2b516a64179",
+    "semantic_hash": "673d372d4a1402af1c64d2b516a64179"
+  },
+  "tests/test_live_reservation_confirmation.py": {
+    "mtime": 1789163665.6607504,
+    "seen": 1789723192.3562481,
+    "ast_hash": "1156386de4e55f247aff2ce08d36cce0",
+    "semantic_hash": "1156386de4e55f247aff2ce08d36cce0"
+  },
+  "tests/test_live_session.py": {
+    "mtime": 1789668284.009403,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f99065cae7c0f2b6d16030a0692e6ef0",
+    "semantic_hash": "f99065cae7c0f2b6d16030a0692e6ef0"
+  },
+  "tests/test_live_transfer_tool.py": {
+    "mtime": 1787781512.2983277,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f3826216b9ba4f78116a09db03792eb1",
+    "semantic_hash": "f3826216b9ba4f78116a09db03792eb1"
+  },
+  "tests/test_messaging_fallback.py": {
+    "mtime": 1788098734.08268,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e8530736513365eeab4778fec238b28e",
+    "semantic_hash": "e8530736513365eeab4778fec238b28e"
+  },
+  "tests/test_multi_mesas.py": {
+    "mtime": 1787039270.7422624,
+    "seen": 1789723192.3562481,
+    "ast_hash": "d2d32d5a0f0e8beb55ea22d2bb4b7f68",
+    "semantic_hash": "d2d32d5a0f0e8beb55ea22d2bb4b7f68"
+  },
+  "tests/test_multirestaurant.py": {
+    "mtime": 1787606621.2471583,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7b77c3ff4eb783bf408df8dde5d282de",
+    "semantic_hash": "7b77c3ff4eb783bf408df8dde5d282de"
+  },
+  "tests/test_notifications.py": {
+    "mtime": 1788035260.1061785,
+    "seen": 1789723192.3562481,
+    "ast_hash": "113d4c03be5af4b1b4e5f3ac92ccd02d",
+    "semantic_hash": "113d4c03be5af4b1b4e5f3ac92ccd02d"
+  },
+  "tests/test_postgresql_migration.py": {
+    "mtime": 1788367779.1524205,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3ce880971858d08d0b7d77c469ea833e",
+    "semantic_hash": "3ce880971858d08d0b7d77c469ea833e"
+  },
+  "tests/test_reservas.py": {
+    "mtime": 1789163665.6617537,
+    "seen": 1789723192.3562481,
+    "ast_hash": "bcb53a5e7922253da49931702b9ef3bf",
+    "semantic_hash": "bcb53a5e7922253da49931702b9ef3bf"
+  },
+  "tests/test_reservation_search_normalization.py": {
+    "mtime": 1789163665.6617537,
+    "seen": 1789723192.3562481,
+    "ast_hash": "bdf01c1cc5b34b7109c4e38daa8fef00",
+    "semantic_hash": "bdf01c1cc5b34b7109c4e38daa8fef00"
+  },
+  "tests/test_restaurant_adaptation.py": {
+    "mtime": 1787956016.3060665,
+    "seen": 1789723192.3562481,
+    "ast_hash": "799d3f4cb5d654dd1648892ae0675c75",
+    "semantic_hash": "799d3f4cb5d654dd1648892ae0675c75"
+  },
+  "tests/test_restaurant_runtime.py": {
+    "mtime": 1787967117.3482974,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0ac3338c44197fca7e7d41a7e5ea1e35",
+    "semantic_hash": "0ac3338c44197fca7e7d41a7e5ea1e35"
+  },
+  "tests/test_schedule.py": {
+    "mtime": 1788035397.8484457,
+    "seen": 1789723192.3562481,
+    "ast_hash": "4025c27d2305198798cda2aa18025c49",
+    "semantic_hash": "4025c27d2305198798cda2aa18025c49"
+  },
+  "tests/test_sms_reservation_receipt.py": {
+    "mtime": 1787361585.2223659,
+    "seen": 1789723192.3562481,
+    "ast_hash": "ea72e13c4116c2c4b6c0b70c593b6ebe",
+    "semantic_hash": "ea72e13c4116c2c4b6c0b70c593b6ebe"
+  },
+  "tests/test_telefonia_live.py": {
+    "mtime": 1789671316.0260813,
+    "seen": 1789723192.3562481,
+    "ast_hash": "37348057792aed3801f7d212afbbf55d",
+    "semantic_hash": "37348057792aed3801f7d212afbbf55d"
+  },
+  "tests/test_telefonia_server_voice.py": {
+    "mtime": 1789407899.040577,
+    "seen": 1789723192.3562481,
+    "ast_hash": "835ec6ff7b05e507c3fca84fcfc49ce9",
+    "semantic_hash": "835ec6ff7b05e507c3fca84fcfc49ce9"
+  },
+  "tests/test_telefonia_transfer.py": {
+    "mtime": 1787311149.530364,
+    "seen": 1789723192.3562481,
+    "ast_hash": "6261e22f943c971b20f09e7de360f584",
+    "semantic_hash": "6261e22f943c971b20f09e7de360f584"
+  },
+  "tests/test_ubicaciones.py": {
+    "mtime": 1787039270.7462678,
+    "seen": 1789723192.3562481,
+    "ast_hash": "2558ba441fe91a5e7d31d951aef7b3ff",
+    "semantic_hash": "2558ba441fe91a5e7d31d951aef7b3ff"
+  },
+  "tests/test_validators_timezone.py": {
+    "mtime": 1787173861.9362137,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c8cb64860e2bbefa058d8983c24de054",
+    "semantic_hash": "c8cb64860e2bbefa058d8983c24de054"
+  },
+  "tests/test_whatsapp_chatbot.py": {
+    "mtime": 1789573247.501309,
+    "seen": 1789723192.3562481,
+    "ast_hash": "2deba844eb4a6f0788817f12a54fa517",
+    "semantic_hash": "2deba844eb4a6f0788817f12a54fa517"
+  },
+  "tests/test_whatsapp_chatbot_webhook.py": {
+    "mtime": 1788381143.2200952,
+    "seen": 1789723192.3562481,
+    "ast_hash": "8b77905b0d68fd664d70c52f1d4fd539",
+    "semantic_hash": "8b77905b0d68fd664d70c52f1d4fd539"
+  },
+  "tests/test_whatsapp_templates.py": {
+    "mtime": 1788105089.5758085,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e6f74d24adce74699930a23089fe6147",
+    "semantic_hash": "e6f74d24adce74699930a23089fe6147"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_achernar.wav": {
+    "mtime": 1788994500.18144,
+    "seen": 1789723192.3562481,
+    "ast_hash": "00e5e8736cf28642c98786e367a1d88f",
+    "semantic_hash": "00e5e8736cf28642c98786e367a1d88f"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_achird.wav": {
+    "mtime": 1788994450.176746,
+    "seen": 1789723192.3562481,
+    "ast_hash": "61ba777f44f64ca769fbbfe3ee3c7936",
+    "semantic_hash": "61ba777f44f64ca769fbbfe3ee3c7936"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_algenib.wav": {
+    "mtime": 1788994455.025234,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f24b24e070c4e2a52bb36528eb371dc4",
+    "semantic_hash": "f24b24e070c4e2a52bb36528eb371dc4"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_algieba.wav": {
+    "mtime": 1788994459.6930935,
+    "seen": 1789723192.3562481,
+    "ast_hash": "dd2dc2baeeeb3ff7a60742a53a6a8bcc",
+    "semantic_hash": "dd2dc2baeeeb3ff7a60742a53a6a8bcc"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_alnilam.wav": {
+    "mtime": 1788994464.0735478,
+    "seen": 1789723192.3562481,
+    "ast_hash": "20a4d654e3d1167457d1a3231737e3e1",
+    "semantic_hash": "20a4d654e3d1167457d1a3231737e3e1"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_aoede.wav": {
+    "mtime": 1788994504.8479977,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9aa5b198bee6ab072e9dd78d16903f02",
+    "semantic_hash": "9aa5b198bee6ab072e9dd78d16903f02"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_callirrhoe.wav": {
+    "mtime": 1788994509.234665,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7c7d26f0a6937a0b307df7d970a2274b",
+    "semantic_hash": "7c7d26f0a6937a0b307df7d970a2274b"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_charon.wav": {
+    "mtime": 1788994435.782275,
+    "seen": 1789723192.3562481,
+    "ast_hash": "7f0f452a7b4a1aa04a7545ae15799f4a",
+    "semantic_hash": "7f0f452a7b4a1aa04a7545ae15799f4a"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_despina.wav": {
+    "mtime": 1788994513.607574,
+    "seen": 1789723192.3562481,
+    "ast_hash": "3d38e8f9ade2b432d694dca02355987c",
+    "semantic_hash": "3d38e8f9ade2b432d694dca02355987c"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_erinome.wav": {
+    "mtime": 1788994518.143128,
+    "seen": 1789723192.3562481,
+    "ast_hash": "470684e81438c35b4279d85681e5ff81",
+    "semantic_hash": "470684e81438c35b4279d85681e5ff81"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_fenrir.wav": {
+    "mtime": 1788994445.434772,
+    "seen": 1789723192.3562481,
+    "ast_hash": "1d9cd03a5b355f121600504a2cedc66c",
+    "semantic_hash": "1d9cd03a5b355f121600504a2cedc66c"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_gacrux.wav": {
+    "mtime": 1788994522.7429032,
+    "seen": 1789723192.3562481,
+    "ast_hash": "a80dbded344df0420192ce1369ce1ac3",
+    "semantic_hash": "a80dbded344df0420192ce1369ce1ac3"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_kore.wav": {
+    "mtime": 1788994527.3061917,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e554aa5857d8ddf3f2485cc42a765244",
+    "semantic_hash": "e554aa5857d8ddf3f2485cc42a765244"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_laomedeia.wav": {
+    "mtime": 1788994531.8707519,
+    "seen": 1789723192.3562481,
+    "ast_hash": "98f1e133d6792e2cc97df97f01345cd8",
+    "semantic_hash": "98f1e133d6792e2cc97df97f01345cd8"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_leda.wav": {
+    "mtime": 1788994536.619274,
+    "seen": 1789723192.3562481,
+    "ast_hash": "823aee75e5b127cc6d53eedac3e7365e",
+    "semantic_hash": "823aee75e5b127cc6d53eedac3e7365e"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_orus.wav": {
+    "mtime": 1788994468.643495,
+    "seen": 1789723192.3562481,
+    "ast_hash": "81b1f39e6cbc947a44f0c20cae1c86c6",
+    "semantic_hash": "81b1f39e6cbc947a44f0c20cae1c86c6"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_puck.wav": {
+    "mtime": 1788994440.65602,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c6d354127b6581a34191603c9b71d459",
+    "semantic_hash": "c6d354127b6581a34191603c9b71d459"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_pulcherrima.wav": {
+    "mtime": 1788994541.2145858,
+    "seen": 1789723192.3562481,
+    "ast_hash": "5c9fa03fc88b87a26a2e2b2e7d81afea",
+    "semantic_hash": "5c9fa03fc88b87a26a2e2b2e7d81afea"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_rasalgethi.wav": {
+    "mtime": 1788994473.2409408,
+    "seen": 1789723192.3562481,
+    "ast_hash": "a9b9ac6d34b3b834d00d7d2e7c41db8d",
+    "semantic_hash": "a9b9ac6d34b3b834d00d7d2e7c41db8d"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_sadachbia.wav": {
+    "mtime": 1788994477.7344081,
+    "seen": 1789723192.3562481,
+    "ast_hash": "f5700a99d18089dfb68ed20c1f2d9097",
+    "semantic_hash": "f5700a99d18089dfb68ed20c1f2d9097"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_sadaltager.wav": {
+    "mtime": 1788994482.4617064,
+    "seen": 1789723192.3562481,
+    "ast_hash": "00b1e9b9324c103b055e0e48ba15ae9c",
+    "semantic_hash": "00b1e9b9324c103b055e0e48ba15ae9c"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_schedar.wav": {
+    "mtime": 1788994487.0973854,
+    "seen": 1789723192.3562481,
+    "ast_hash": "c0eeb96aa252e99f8f72f5e9c233324b",
+    "semantic_hash": "c0eeb96aa252e99f8f72f5e9c233324b"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_sulafat.wav": {
+    "mtime": 1788994545.6289332,
+    "seen": 1789723192.3562481,
+    "ast_hash": "73a8e6ba85b8f1e70f13bf2ad9594053",
+    "semantic_hash": "73a8e6ba85b8f1e70f13bf2ad9594053"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_umbriel.wav": {
+    "mtime": 1788994430.9577792,
+    "seen": 1789723192.3562481,
+    "ast_hash": "cf0bff5503d3ff17bd30ef74f3886987",
+    "semantic_hash": "cf0bff5503d3ff17bd30ef74f3886987"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_vindemiatrix.wav": {
+    "mtime": 1788994550.268615,
+    "seen": 1789723192.3562481,
+    "ast_hash": "9e010ffa0d56ed63da1a3656d3c09c8f",
+    "semantic_hash": "9e010ffa0d56ed63da1a3656d3c09c8f"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_zephyr.wav": {
+    "mtime": 1788994555.3549168,
+    "seen": 1789723192.3562481,
+    "ast_hash": "0175bdfb608b44daaa1bf652d4f45660",
+    "semantic_hash": "0175bdfb608b44daaa1bf652d4f45660"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_noches/greeting_zubenelgenubi.wav": {
+    "mtime": 1788994494.74136,
+    "seen": 1789723192.3562481,
+    "ast_hash": "447eafc62dcbfa8eac13bd8a01188c50",
+    "semantic_hash": "447eafc62dcbfa8eac13bd8a01188c50"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_achernar.wav": {
+    "mtime": 1788994368.4929812,
+    "seen": 1789723192.3562481,
+    "ast_hash": "bdf99a95548b52b5bbbddbfe5f054bb9",
+    "semantic_hash": "bdf99a95548b52b5bbbddbfe5f054bb9"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_achird.wav": {
+    "mtime": 1788994318.1764848,
+    "seen": 1789723192.3562481,
+    "ast_hash": "e0c58ad09cf04b3497f65c02816ac858",
+    "semantic_hash": "e0c58ad09cf04b3497f65c02816ac858"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_algenib.wav": {
+    "mtime": 1788994323.1488898,
+    "seen": 1789723192.357757,
+    "ast_hash": "e876dcf795e5010d6efd1215766dee86",
+    "semantic_hash": "e876dcf795e5010d6efd1215766dee86"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_algieba.wav": {
+    "mtime": 1788994327.8606873,
+    "seen": 1789723192.357757,
+    "ast_hash": "07f4455ca979b2a4da40c9fecc7ce332",
+    "semantic_hash": "07f4455ca979b2a4da40c9fecc7ce332"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_alnilam.wav": {
+    "mtime": 1788994332.8545306,
+    "seen": 1789723192.357757,
+    "ast_hash": "c58ba1d1df28e8439a61cdd7148dfb3c",
+    "semantic_hash": "c58ba1d1df28e8439a61cdd7148dfb3c"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_aoede.wav": {
+    "mtime": 1788994373.1434517,
+    "seen": 1789723192.357757,
+    "ast_hash": "6c161c5f9f832b0db66f6b97ad5a35e4",
+    "semantic_hash": "6c161c5f9f832b0db66f6b97ad5a35e4"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_callirrhoe.wav": {
+    "mtime": 1788994378.5351248,
+    "seen": 1789723192.357757,
+    "ast_hash": "b2e4ac369a40d5d03f3988b37bc2bffb",
+    "semantic_hash": "b2e4ac369a40d5d03f3988b37bc2bffb"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_charon.wav": {
+    "mtime": 1788994303.2655737,
+    "seen": 1789723192.357757,
+    "ast_hash": "4ba46df0bd57a91041562172fe621580",
+    "semantic_hash": "4ba46df0bd57a91041562172fe621580"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_despina.wav": {
+    "mtime": 1788994383.4170625,
+    "seen": 1789723192.357757,
+    "ast_hash": "6e7d48faaef169c03686b9db491c3207",
+    "semantic_hash": "6e7d48faaef169c03686b9db491c3207"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_erinome.wav": {
+    "mtime": 1788994388.6822414,
+    "seen": 1789723192.357757,
+    "ast_hash": "95e089e1814f4c71c476d352e43b1f9a",
+    "semantic_hash": "95e089e1814f4c71c476d352e43b1f9a"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_fenrir.wav": {
+    "mtime": 1788994312.613572,
+    "seen": 1789723192.357757,
+    "ast_hash": "b055cdca62d991986c1eec2e3d9eafc9",
+    "semantic_hash": "b055cdca62d991986c1eec2e3d9eafc9"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_gacrux.wav": {
+    "mtime": 1788994393.6751194,
+    "seen": 1789723192.357757,
+    "ast_hash": "bba11179de484b541af1d4640b9ba462",
+    "semantic_hash": "bba11179de484b541af1d4640b9ba462"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_kore.wav": {
+    "mtime": 1788994398.0766478,
+    "seen": 1789723192.357757,
+    "ast_hash": "0e98c3f1d94239d5263b0ba2f767882f",
+    "semantic_hash": "0e98c3f1d94239d5263b0ba2f767882f"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_laomedeia.wav": {
+    "mtime": 1788994402.7939258,
+    "seen": 1789723192.357757,
+    "ast_hash": "1ec1a938607d669e72b0d6b150d318b8",
+    "semantic_hash": "1ec1a938607d669e72b0d6b150d318b8"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_leda.wav": {
+    "mtime": 1788994407.674726,
+    "seen": 1789723192.357757,
+    "ast_hash": "9336e94a2ec09df2399e10d8742c6b0c",
+    "semantic_hash": "9336e94a2ec09df2399e10d8742c6b0c"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_orus.wav": {
+    "mtime": 1788994337.8516116,
+    "seen": 1789723192.357757,
+    "ast_hash": "f6264223f54c2d5091e45d83fc6cb248",
+    "semantic_hash": "f6264223f54c2d5091e45d83fc6cb248"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_puck.wav": {
+    "mtime": 1788994307.8892303,
+    "seen": 1789723192.357757,
+    "ast_hash": "5b6eb92bd0136ba91523dc5eff2bdc02",
+    "semantic_hash": "5b6eb92bd0136ba91523dc5eff2bdc02"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_pulcherrima.wav": {
+    "mtime": 1788994412.1916137,
+    "seen": 1789723192.357757,
+    "ast_hash": "abe8ff8ce0b629f7e6380c6778a7d79f",
+    "semantic_hash": "abe8ff8ce0b629f7e6380c6778a7d79f"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_rasalgethi.wav": {
+    "mtime": 1788994342.5134022,
+    "seen": 1789723192.357757,
+    "ast_hash": "6d9b7a310d187b436c29a950e579d438",
+    "semantic_hash": "6d9b7a310d187b436c29a950e579d438"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_sadachbia.wav": {
+    "mtime": 1788994347.5786035,
+    "seen": 1789723192.357757,
+    "ast_hash": "a647ba8291f5809cc5846c3edb302aa1",
+    "semantic_hash": "a647ba8291f5809cc5846c3edb302aa1"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_sadaltager.wav": {
+    "mtime": 1788994353.619713,
+    "seen": 1789723192.357757,
+    "ast_hash": "61ffab4438f1ad9da89e061a2de5cdfc",
+    "semantic_hash": "61ffab4438f1ad9da89e061a2de5cdfc"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_schedar.wav": {
+    "mtime": 1788994358.4015195,
+    "seen": 1789723192.357757,
+    "ast_hash": "054715a3f1a3adb623b3873985e22eb2",
+    "semantic_hash": "054715a3f1a3adb623b3873985e22eb2"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_sulafat.wav": {
+    "mtime": 1788994416.9722,
+    "seen": 1789723192.357757,
+    "ast_hash": "1de5b1c4860235d2f10d9a7d408f9690",
+    "semantic_hash": "1de5b1c4860235d2f10d9a7d408f9690"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_umbriel.wav": {
+    "mtime": 1788994298.7724123,
+    "seen": 1789723192.357757,
+    "ast_hash": "7b0cb27ac47cc8908683451146f8b421",
+    "semantic_hash": "7b0cb27ac47cc8908683451146f8b421"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_vindemiatrix.wav": {
+    "mtime": 1788994421.683411,
+    "seen": 1789723192.357757,
+    "ast_hash": "5ba299cda7c9c5d7e7158a70b3116869",
+    "semantic_hash": "5ba299cda7c9c5d7e7158a70b3116869"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_zephyr.wav": {
+    "mtime": 1788994426.2004304,
+    "seen": 1789723192.357757,
+    "ast_hash": "1605f655affb32d4e77a6649fbab63ee",
+    "semantic_hash": "1605f655affb32d4e77a6649fbab63ee"
+  },
+  "alchify-alchi-burger-assets/audio/buenas_tardes/greeting_zubenelgenubi.wav": {
+    "mtime": 1788994363.592624,
+    "seen": 1789723192.357757,
+    "ast_hash": "4545ce9b902c6bb7da684b8c8fec0e3d",
+    "semantic_hash": "4545ce9b902c6bb7da684b8c8fec0e3d"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_achernar.wav": {
+    "mtime": 1788994240.9810028,
+    "seen": 1789723192.357757,
+    "ast_hash": "3ed71b110e932c6adf25065b7a326900",
+    "semantic_hash": "3ed71b110e932c6adf25065b7a326900"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_achird.wav": {
+    "mtime": 1788994197.6122155,
+    "seen": 1789723192.357757,
+    "ast_hash": "16188ba4b491350717ff3853319f51d9",
+    "semantic_hash": "16188ba4b491350717ff3853319f51d9"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_algenib.wav": {
+    "mtime": 1788994201.9840734,
+    "seen": 1789723192.357757,
+    "ast_hash": "778a85d1db51e98cb3daf4237c473a46",
+    "semantic_hash": "778a85d1db51e98cb3daf4237c473a46"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_algieba.wav": {
+    "mtime": 1788994206.4099624,
+    "seen": 1789723192.357757,
+    "ast_hash": "cafb79ebe31c5dcf3afe509d1dc88f20",
+    "semantic_hash": "cafb79ebe31c5dcf3afe509d1dc88f20"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_alnilam.wav": {
+    "mtime": 1788994210.777016,
+    "seen": 1789723192.357757,
+    "ast_hash": "595cdfa0f8530357fc90e99240200624",
+    "semantic_hash": "595cdfa0f8530357fc90e99240200624"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_aoede.wav": {
+    "mtime": 1788994245.3290014,
+    "seen": 1789723192.357757,
+    "ast_hash": "f91db496c7b565f212998108794442f5",
+    "semantic_hash": "f91db496c7b565f212998108794442f5"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_callirrhoe.wav": {
+    "mtime": 1788994249.5890398,
+    "seen": 1789723192.357757,
+    "ast_hash": "c2bad606ab506ce486c3b2eb7f594ca0",
+    "semantic_hash": "c2bad606ab506ce486c3b2eb7f594ca0"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_charon.wav": {
+    "mtime": 1788994184.740173,
+    "seen": 1789723192.357757,
+    "ast_hash": "779fd7bd97f0313ed4bf9c33803e69f0",
+    "semantic_hash": "779fd7bd97f0313ed4bf9c33803e69f0"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_despina.wav": {
+    "mtime": 1788994254.0039241,
+    "seen": 1789723192.357757,
+    "ast_hash": "28f210306df0c570c361df47cfc906e9",
+    "semantic_hash": "28f210306df0c570c361df47cfc906e9"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_erinome.wav": {
+    "mtime": 1788994258.5990016,
+    "seen": 1789723192.357757,
+    "ast_hash": "cf56fbc486e709019dc46c2596f110e2",
+    "semantic_hash": "cf56fbc486e709019dc46c2596f110e2"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_fenrir.wav": {
+    "mtime": 1788994193.3750184,
+    "seen": 1789723192.357757,
+    "ast_hash": "3f3c708a9b78586b182ebaf967b9e33c",
+    "semantic_hash": "3f3c708a9b78586b182ebaf967b9e33c"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_gacrux.wav": {
+    "mtime": 1788994263.0853896,
+    "seen": 1789723192.357757,
+    "ast_hash": "be4006b7130f2a2cc867171f09586e68",
+    "semantic_hash": "be4006b7130f2a2cc867171f09586e68"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_kore.wav": {
+    "mtime": 1788994267.1975954,
+    "seen": 1789723192.357757,
+    "ast_hash": "f548cf41464208f89ca2431d61e510c3",
+    "semantic_hash": "f548cf41464208f89ca2431d61e510c3"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_laomedeia.wav": {
+    "mtime": 1788994271.5204742,
+    "seen": 1789723192.357757,
+    "ast_hash": "83440f6f07147efccf4f56897b56d97e",
+    "semantic_hash": "83440f6f07147efccf4f56897b56d97e"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_leda.wav": {
+    "mtime": 1788994275.6740594,
+    "seen": 1789723192.357757,
+    "ast_hash": "ff6a0aeaf59ca4611762593d0f006fff",
+    "semantic_hash": "ff6a0aeaf59ca4611762593d0f006fff"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_orus.wav": {
+    "mtime": 1788994215.058491,
+    "seen": 1789723192.357757,
+    "ast_hash": "e1725c93a5e018ae96512450e4d3c337",
+    "semantic_hash": "e1725c93a5e018ae96512450e4d3c337"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_puck.wav": {
+    "mtime": 1788994189.0988345,
+    "seen": 1789723192.357757,
+    "ast_hash": "d0c9383d311b217b7b92c29ec730b3ea",
+    "semantic_hash": "d0c9383d311b217b7b92c29ec730b3ea"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_pulcherrima.wav": {
+    "mtime": 1788994280.0646918,
+    "seen": 1789723192.357757,
+    "ast_hash": "f33c44544266fcf0879092cb6bf80ad1",
+    "semantic_hash": "f33c44544266fcf0879092cb6bf80ad1"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_rasalgethi.wav": {
+    "mtime": 1788994219.3067245,
+    "seen": 1789723192.357757,
+    "ast_hash": "2d5de462110e61a223b3ce67f481611c",
+    "semantic_hash": "2d5de462110e61a223b3ce67f481611c"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_sadachbia.wav": {
+    "mtime": 1788994223.771639,
+    "seen": 1789723192.357757,
+    "ast_hash": "e001145606b7fcd6cbb105a5a3b53c92",
+    "semantic_hash": "e001145606b7fcd6cbb105a5a3b53c92"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_sadaltager.wav": {
+    "mtime": 1788994227.949075,
+    "seen": 1789723192.357757,
+    "ast_hash": "c8e89fa214684da4126c3695062f2252",
+    "semantic_hash": "c8e89fa214684da4126c3695062f2252"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_schedar.wav": {
+    "mtime": 1788994232.3678648,
+    "seen": 1789723192.357757,
+    "ast_hash": "99e700b19657ac25cd4984c8605a458a",
+    "semantic_hash": "99e700b19657ac25cd4984c8605a458a"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_sulafat.wav": {
+    "mtime": 1788994284.467302,
+    "seen": 1789723192.357757,
+    "ast_hash": "0df6721f3a94193ee64ab517bb7535ac",
+    "semantic_hash": "0df6721f3a94193ee64ab517bb7535ac"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_umbriel.wav": {
+    "mtime": 1788994180.449298,
+    "seen": 1789723192.357757,
+    "ast_hash": "5c2b6a68281d97fa95439f95805fca4b",
+    "semantic_hash": "5c2b6a68281d97fa95439f95805fca4b"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_vindemiatrix.wav": {
+    "mtime": 1788994288.7733054,
+    "seen": 1789723192.357757,
+    "ast_hash": "acd7d231a28c1518a0081d39a60afbf9",
+    "semantic_hash": "acd7d231a28c1518a0081d39a60afbf9"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_zephyr.wav": {
+    "mtime": 1788994294.0102773,
+    "seen": 1789723192.357757,
+    "ast_hash": "24960952b28ab27a19657fcc546eadf9",
+    "semantic_hash": "24960952b28ab27a19657fcc546eadf9"
+  },
+  "alchify-alchi-burger-assets/audio/buenos_dias/greeting_zubenelgenubi.wav": {
+    "mtime": 1788994236.7347062,
+    "seen": 1789723192.357757,
+    "ast_hash": "9db065b2b3acba68c469d7295df621e5",
+    "semantic_hash": "9db065b2b3acba68c469d7295df621e5"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_achernar.wav": {
+    "mtime": 1788994876.0603118,
+    "seen": 1789723192.357757,
+    "ast_hash": "123ec272955ab8b42bbf47ef57012a92",
+    "semantic_hash": "123ec272955ab8b42bbf47ef57012a92"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_achird.wav": {
+    "mtime": 1788994827.8685822,
+    "seen": 1789723192.357757,
+    "ast_hash": "2080a5dfff1512a9f09ba16e6191166e",
+    "semantic_hash": "2080a5dfff1512a9f09ba16e6191166e"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_algenib.wav": {
+    "mtime": 1788994832.4305305,
+    "seen": 1789723192.357757,
+    "ast_hash": "59511b04fbb26aaefa7e13dbc3cbd7fd",
+    "semantic_hash": "59511b04fbb26aaefa7e13dbc3cbd7fd"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_algieba.wav": {
+    "mtime": 1788994837.0250645,
+    "seen": 1789723192.357757,
+    "ast_hash": "3a5e2b9e3ea2c48f264b56dac3e2d475",
+    "semantic_hash": "3a5e2b9e3ea2c48f264b56dac3e2d475"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_alnilam.wav": {
+    "mtime": 1788994842.527847,
+    "seen": 1789723192.357757,
+    "ast_hash": "e21be6417073d7e861f603c9a8c7de45",
+    "semantic_hash": "e21be6417073d7e861f603c9a8c7de45"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_aoede.wav": {
+    "mtime": 1788994880.5627713,
+    "seen": 1789723192.357757,
+    "ast_hash": "956df284e8dc886e33e58af6e256ee7d",
+    "semantic_hash": "956df284e8dc886e33e58af6e256ee7d"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_callirrhoe.wav": {
+    "mtime": 1788994885.217702,
+    "seen": 1789723192.357757,
+    "ast_hash": "a90fdc298437f856905bc15b8a831837",
+    "semantic_hash": "a90fdc298437f856905bc15b8a831837"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_charon.wav": {
+    "mtime": 1788994814.4742274,
+    "seen": 1789723192.357757,
+    "ast_hash": "3c545c94c24a5c1e78933d880517a639",
+    "semantic_hash": "3c545c94c24a5c1e78933d880517a639"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_despina.wav": {
+    "mtime": 1788994889.9056282,
+    "seen": 1789723192.357757,
+    "ast_hash": "4d26ef65c23545f656046675540a912e",
+    "semantic_hash": "4d26ef65c23545f656046675540a912e"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_erinome.wav": {
+    "mtime": 1788994894.5462306,
+    "seen": 1789723192.357757,
+    "ast_hash": "86302d3ac752e5e41a31dea73e21fa89",
+    "semantic_hash": "86302d3ac752e5e41a31dea73e21fa89"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_fenrir.wav": {
+    "mtime": 1788994823.3745995,
+    "seen": 1789723192.357757,
+    "ast_hash": "b57660fa0a6a00e83492e4409b183ccf",
+    "semantic_hash": "b57660fa0a6a00e83492e4409b183ccf"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_gacrux.wav": {
+    "mtime": 1788994899.4289489,
+    "seen": 1789723192.357757,
+    "ast_hash": "d1bc0064fad0d0a21c10f34f64af93a5",
+    "semantic_hash": "d1bc0064fad0d0a21c10f34f64af93a5"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_kore.wav": {
+    "mtime": 1788994903.984454,
+    "seen": 1789723192.357757,
+    "ast_hash": "625fc0a199e3b8d7409a307f38e7d7b0",
+    "semantic_hash": "625fc0a199e3b8d7409a307f38e7d7b0"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_laomedeia.wav": {
+    "mtime": 1788994908.663176,
+    "seen": 1789723192.357757,
+    "ast_hash": "1ceeca17421f13a0730369ee7ad020af",
+    "semantic_hash": "1ceeca17421f13a0730369ee7ad020af"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_leda.wav": {
+    "mtime": 1788994913.3235586,
+    "seen": 1789723192.357757,
+    "ast_hash": "48d087bf730f9b0c9179d56a0c49f331",
+    "semantic_hash": "48d087bf730f9b0c9179d56a0c49f331"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_orus.wav": {
+    "mtime": 1788994847.4744031,
+    "seen": 1789723192.357757,
+    "ast_hash": "4e9ff03a5f07902afdaf1b261693818e",
+    "semantic_hash": "4e9ff03a5f07902afdaf1b261693818e"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_puck.wav": {
+    "mtime": 1788994818.9081109,
+    "seen": 1789723192.357757,
+    "ast_hash": "ad4d51d46486b85a849ed91f9e7923a8",
+    "semantic_hash": "ad4d51d46486b85a849ed91f9e7923a8"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_pulcherrima.wav": {
+    "mtime": 1788994918.1711357,
+    "seen": 1789723192.357757,
+    "ast_hash": "e32ea4ef016b1adb4fca525c9b1f39c9",
+    "semantic_hash": "e32ea4ef016b1adb4fca525c9b1f39c9"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_rasalgethi.wav": {
+    "mtime": 1788994852.3700995,
+    "seen": 1789723192.357757,
+    "ast_hash": "2b9fcb53aa638c90e25977d7135ad044",
+    "semantic_hash": "2b9fcb53aa638c90e25977d7135ad044"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_sadachbia.wav": {
+    "mtime": 1788994857.609932,
+    "seen": 1789723192.357757,
+    "ast_hash": "6f93613dc9a0a1bc217ddf699d7cebab",
+    "semantic_hash": "6f93613dc9a0a1bc217ddf699d7cebab"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_sadaltager.wav": {
+    "mtime": 1788994862.2945056,
+    "seen": 1789723192.357757,
+    "ast_hash": "c3777b4c8bbafd51a1a646b82ce12fac",
+    "semantic_hash": "c3777b4c8bbafd51a1a646b82ce12fac"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_schedar.wav": {
+    "mtime": 1788994866.8960626,
+    "seen": 1789723192.357757,
+    "ast_hash": "c6faaf49e235823acc0b544eb366de2b",
+    "semantic_hash": "c6faaf49e235823acc0b544eb366de2b"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_sulafat.wav": {
+    "mtime": 1788994922.914718,
+    "seen": 1789723192.357757,
+    "ast_hash": "cfa9d796768b974250615e2c7746f1d5",
+    "semantic_hash": "cfa9d796768b974250615e2c7746f1d5"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_umbriel.wav": {
+    "mtime": 1788994809.882035,
+    "seen": 1789723192.357757,
+    "ast_hash": "1153f4fd4368ecb0a01d6ea32822e239",
+    "semantic_hash": "1153f4fd4368ecb0a01d6ea32822e239"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_vindemiatrix.wav": {
+    "mtime": 1788994927.6666782,
+    "seen": 1789723192.357757,
+    "ast_hash": "89c6758f0c27a7d2f8df763867946590",
+    "semantic_hash": "89c6758f0c27a7d2f8df763867946590"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_zephyr.wav": {
+    "mtime": 1788994932.5411675,
+    "seen": 1789723192.357757,
+    "ast_hash": "e1329bf670c184ec058ccb4a138d3b92",
+    "semantic_hash": "e1329bf670c184ec058ccb4a138d3b92"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_noches/greeting_zubenelgenubi.wav": {
+    "mtime": 1788994871.4594235,
+    "seen": 1789723192.357757,
+    "ast_hash": "3d1786e410ab3c7f1d991634c96a467f",
+    "semantic_hash": "3d1786e410ab3c7f1d991634c96a467f"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_achernar.wav": {
+    "mtime": 1788994747.5972087,
+    "seen": 1789723192.357757,
+    "ast_hash": "f21734719c5ed2a72e8c243c0c1ceccf",
+    "semantic_hash": "f21734719c5ed2a72e8c243c0c1ceccf"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_achird.wav": {
+    "mtime": 1788994702.043633,
+    "seen": 1789723192.357757,
+    "ast_hash": "e095796f689c2dc98c7bf0a6c4b7816c",
+    "semantic_hash": "e095796f689c2dc98c7bf0a6c4b7816c"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_algenib.wav": {
+    "mtime": 1788994706.371618,
+    "seen": 1789723192.357757,
+    "ast_hash": "99889070f941afca459fd4e467e9f7d5",
+    "semantic_hash": "99889070f941afca459fd4e467e9f7d5"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_algieba.wav": {
+    "mtime": 1788994710.8212183,
+    "seen": 1789723192.357757,
+    "ast_hash": "5d257e5f2b9c21474f585d91505f2413",
+    "semantic_hash": "5d257e5f2b9c21474f585d91505f2413"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_alnilam.wav": {
+    "mtime": 1788994715.2880402,
+    "seen": 1789723192.357757,
+    "ast_hash": "80a9cfac5b17db019ea1c48e929fa0ad",
+    "semantic_hash": "80a9cfac5b17db019ea1c48e929fa0ad"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_aoede.wav": {
+    "mtime": 1788994752.7565694,
+    "seen": 1789723192.357757,
+    "ast_hash": "b847de480faa3afb530374a544bf4ba6",
+    "semantic_hash": "b847de480faa3afb530374a544bf4ba6"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_callirrhoe.wav": {
+    "mtime": 1788994757.6716478,
+    "seen": 1789723192.357757,
+    "ast_hash": "72b85e814a44e55e964d9236125f0008",
+    "semantic_hash": "72b85e814a44e55e964d9236125f0008"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_charon.wav": {
+    "mtime": 1788994689.2678785,
+    "seen": 1789723192.357757,
+    "ast_hash": "30b2a19c6bb64ca12477ad11895c6352",
+    "semantic_hash": "30b2a19c6bb64ca12477ad11895c6352"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_despina.wav": {
+    "mtime": 1788994762.805023,
+    "seen": 1789723192.357757,
+    "ast_hash": "3267cc3264ba98d84329181189302249",
+    "semantic_hash": "3267cc3264ba98d84329181189302249"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_erinome.wav": {
+    "mtime": 1788994767.2291846,
+    "seen": 1789723192.357757,
+    "ast_hash": "f09c8777075348ee5862edf92a029fb5",
+    "semantic_hash": "f09c8777075348ee5862edf92a029fb5"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_fenrir.wav": {
+    "mtime": 1788994697.5934303,
+    "seen": 1789723192.357757,
+    "ast_hash": "34411a6d470130acb1586399a64abb24",
+    "semantic_hash": "34411a6d470130acb1586399a64abb24"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_gacrux.wav": {
+    "mtime": 1788994772.0237143,
+    "seen": 1789723192.357757,
+    "ast_hash": "7350469b274d25dd86c23d3a245156e2",
+    "semantic_hash": "7350469b274d25dd86c23d3a245156e2"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_kore.wav": {
+    "mtime": 1788994776.8770883,
+    "seen": 1789723192.357757,
+    "ast_hash": "b0ef3153599c91ef55f5292cdaa39c0c",
+    "semantic_hash": "b0ef3153599c91ef55f5292cdaa39c0c"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_laomedeia.wav": {
+    "mtime": 1788994781.557322,
+    "seen": 1789723192.357757,
+    "ast_hash": "7c51ea67b284be2f081cf02dd2508bda",
+    "semantic_hash": "7c51ea67b284be2f081cf02dd2508bda"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_leda.wav": {
+    "mtime": 1788994786.2022312,
+    "seen": 1789723192.357757,
+    "ast_hash": "421d6da27942bdda11e05a3eac9f75cc",
+    "semantic_hash": "421d6da27942bdda11e05a3eac9f75cc"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_orus.wav": {
+    "mtime": 1788994720.0553417,
+    "seen": 1789723192.357757,
+    "ast_hash": "8d47e299f18c512e45f7ffa787e032a0",
+    "semantic_hash": "8d47e299f18c512e45f7ffa787e032a0"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_puck.wav": {
+    "mtime": 1788994693.3484445,
+    "seen": 1789723192.357757,
+    "ast_hash": "da01bc1ba6e6effe1ce3100378e68a13",
+    "semantic_hash": "da01bc1ba6e6effe1ce3100378e68a13"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_pulcherrima.wav": {
+    "mtime": 1788994790.856739,
+    "seen": 1789723192.357757,
+    "ast_hash": "4b150b7b97c3155926595d6adfc4e5b4",
+    "semantic_hash": "4b150b7b97c3155926595d6adfc4e5b4"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_rasalgethi.wav": {
+    "mtime": 1788994724.6972778,
+    "seen": 1789723192.357757,
+    "ast_hash": "12590a8b791b20a93a88f9204e929b28",
+    "semantic_hash": "12590a8b791b20a93a88f9204e929b28"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_sadachbia.wav": {
+    "mtime": 1788994729.249949,
+    "seen": 1789723192.357757,
+    "ast_hash": "c5a226a827ad493a544d5e8e67d372d6",
+    "semantic_hash": "c5a226a827ad493a544d5e8e67d372d6"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_sadaltager.wav": {
+    "mtime": 1788994733.7141938,
+    "seen": 1789723192.357757,
+    "ast_hash": "09909e07f3880a76294a0cb4d0659798",
+    "semantic_hash": "09909e07f3880a76294a0cb4d0659798"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_schedar.wav": {
+    "mtime": 1788994738.20607,
+    "seen": 1789723192.357757,
+    "ast_hash": "80a32c8fc9e74e1722367a663666c4ca",
+    "semantic_hash": "80a32c8fc9e74e1722367a663666c4ca"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_sulafat.wav": {
+    "mtime": 1788994795.5267706,
+    "seen": 1789723192.357757,
+    "ast_hash": "1d58e918c9405cbe3d601700692b7fcd",
+    "semantic_hash": "1d58e918c9405cbe3d601700692b7fcd"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_umbriel.wav": {
+    "mtime": 1788994684.737912,
+    "seen": 1789723192.357757,
+    "ast_hash": "65d64c1bba8b473f4a44c9fe1064db08",
+    "semantic_hash": "65d64c1bba8b473f4a44c9fe1064db08"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_vindemiatrix.wav": {
+    "mtime": 1788994800.3398783,
+    "seen": 1789723192.357757,
+    "ast_hash": "f53a7e46a74bcd489a416ae92ee60bfc",
+    "semantic_hash": "f53a7e46a74bcd489a416ae92ee60bfc"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_zephyr.wav": {
+    "mtime": 1788994805.3396451,
+    "seen": 1789723192.357757,
+    "ast_hash": "c487516e732e20dfa8ff3c1584d2aa49",
+    "semantic_hash": "c487516e732e20dfa8ff3c1584d2aa49"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenas_tardes/greeting_zubenelgenubi.wav": {
+    "mtime": 1788994742.8506281,
+    "seen": 1789723192.357757,
+    "ast_hash": "14b508aa71274cb0bdd2f3378519c856",
+    "semantic_hash": "14b508aa71274cb0bdd2f3378519c856"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_achernar.wav": {
+    "mtime": 1788994625.734916,
+    "seen": 1789723192.357757,
+    "ast_hash": "19b73a25586dd0766783a8b75281f38c",
+    "semantic_hash": "19b73a25586dd0766783a8b75281f38c"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_achird.wav": {
+    "mtime": 1788994580.1562946,
+    "seen": 1789723192.357757,
+    "ast_hash": "3b20b2e98338a5a0cc19a5eee3e39e65",
+    "semantic_hash": "3b20b2e98338a5a0cc19a5eee3e39e65"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_algenib.wav": {
+    "mtime": 1788994584.6420052,
+    "seen": 1789723192.357757,
+    "ast_hash": "374b899275ccd3f7ca5b6b2ac0d8a9f6",
+    "semantic_hash": "374b899275ccd3f7ca5b6b2ac0d8a9f6"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_algieba.wav": {
+    "mtime": 1788994589.2092738,
+    "seen": 1789723192.357757,
+    "ast_hash": "1aaecdda99d4084d18e34cce725edf5e",
+    "semantic_hash": "1aaecdda99d4084d18e34cce725edf5e"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_alnilam.wav": {
+    "mtime": 1788994593.763338,
+    "seen": 1789723192.357757,
+    "ast_hash": "20ab298d62b42027f23d6e9eebd7adf6",
+    "semantic_hash": "20ab298d62b42027f23d6e9eebd7adf6"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_aoede.wav": {
+    "mtime": 1788994630.1410077,
+    "seen": 1789723192.357757,
+    "ast_hash": "d1587ca6664fcee15fd8d3aea088af44",
+    "semantic_hash": "d1587ca6664fcee15fd8d3aea088af44"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_callirrhoe.wav": {
+    "mtime": 1788994634.541635,
+    "seen": 1789723192.357757,
+    "ast_hash": "0e9adbde523170a16d3481b62f2702e2",
+    "semantic_hash": "0e9adbde523170a16d3481b62f2702e2"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_charon.wav": {
+    "mtime": 1788994566.7797685,
+    "seen": 1789723192.357757,
+    "ast_hash": "e5caa01887db618ce5d31c24c8a7ea38",
+    "semantic_hash": "e5caa01887db618ce5d31c24c8a7ea38"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_despina.wav": {
+    "mtime": 1788994639.0914972,
+    "seen": 1789723192.357757,
+    "ast_hash": "5da476052630f4b3e195673215202189",
+    "semantic_hash": "5da476052630f4b3e195673215202189"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_erinome.wav": {
+    "mtime": 1788994643.5712948,
+    "seen": 1789723192.357757,
+    "ast_hash": "135e427d238e78a8c5c7f7a9da0ee17f",
+    "semantic_hash": "135e427d238e78a8c5c7f7a9da0ee17f"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_fenrir.wav": {
+    "mtime": 1788994575.704334,
+    "seen": 1789723192.357757,
+    "ast_hash": "31311e5fff206019e9c8630848461e72",
+    "semantic_hash": "31311e5fff206019e9c8630848461e72"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_gacrux.wav": {
+    "mtime": 1788994648.2265594,
+    "seen": 1789723192.357757,
+    "ast_hash": "900ef10b437bff0b4308af3da64a52d9",
+    "semantic_hash": "900ef10b437bff0b4308af3da64a52d9"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_kore.wav": {
+    "mtime": 1788994652.7767973,
+    "seen": 1789723192.357757,
+    "ast_hash": "0a3e73aab0658dd2918a9ad606bc1249",
+    "semantic_hash": "0a3e73aab0658dd2918a9ad606bc1249"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_laomedeia.wav": {
+    "mtime": 1788994657.3590803,
+    "seen": 1789723192.357757,
+    "ast_hash": "567ed1d8d97f3f4a34831ac979fc3632",
+    "semantic_hash": "567ed1d8d97f3f4a34831ac979fc3632"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_leda.wav": {
+    "mtime": 1788994661.925711,
+    "seen": 1789723192.357757,
+    "ast_hash": "cdf81fdd09d8ac6cee6f71fe48ca0b84",
+    "semantic_hash": "cdf81fdd09d8ac6cee6f71fe48ca0b84"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_orus.wav": {
+    "mtime": 1788994598.2622511,
+    "seen": 1789723192.357757,
+    "ast_hash": "c6c9fb387354bd30340add54e164f438",
+    "semantic_hash": "c6c9fb387354bd30340add54e164f438"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_puck.wav": {
+    "mtime": 1788994571.1566727,
+    "seen": 1789723192.357757,
+    "ast_hash": "e81433ee1a2b9dbcb770ba799370361a",
+    "semantic_hash": "e81433ee1a2b9dbcb770ba799370361a"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_pulcherrima.wav": {
+    "mtime": 1788994666.9724486,
+    "seen": 1789723192.357757,
+    "ast_hash": "50d3b4a97faf6a376b9dfed2eed7ca06",
+    "semantic_hash": "50d3b4a97faf6a376b9dfed2eed7ca06"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_rasalgethi.wav": {
+    "mtime": 1788994602.7125125,
+    "seen": 1789723192.357757,
+    "ast_hash": "3684072c9942697ea85c3827bf5bf879",
+    "semantic_hash": "3684072c9942697ea85c3827bf5bf879"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_sadachbia.wav": {
+    "mtime": 1788994607.2171931,
+    "seen": 1789723192.357757,
+    "ast_hash": "30bd5e89954b9bc925c7bd0182cca7d1",
+    "semantic_hash": "30bd5e89954b9bc925c7bd0182cca7d1"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_sadaltager.wav": {
+    "mtime": 1788994611.908022,
+    "seen": 1789723192.357757,
+    "ast_hash": "e67909aa1b77ae28d2e3e503ace7ea3a",
+    "semantic_hash": "e67909aa1b77ae28d2e3e503ace7ea3a"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_schedar.wav": {
+    "mtime": 1788994616.4928641,
+    "seen": 1789723192.357757,
+    "ast_hash": "ff4a2564c25176c1d335f9028bc35731",
+    "semantic_hash": "ff4a2564c25176c1d335f9028bc35731"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_sulafat.wav": {
+    "mtime": 1788994671.322147,
+    "seen": 1789723192.357757,
+    "ast_hash": "83e7ea4c6b639a1ac6e47f0a27af1cef",
+    "semantic_hash": "83e7ea4c6b639a1ac6e47f0a27af1cef"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_umbriel.wav": {
+    "mtime": 1788994560.969592,
+    "seen": 1789723192.357757,
+    "ast_hash": "6a8493ef015b3e45abffed039fe98625",
+    "semantic_hash": "6a8493ef015b3e45abffed039fe98625"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_vindemiatrix.wav": {
+    "mtime": 1788994675.8298962,
+    "seen": 1789723192.357757,
+    "ast_hash": "f035bfbcddb06683ea41515158e5b110",
+    "semantic_hash": "f035bfbcddb06683ea41515158e5b110"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_zephyr.wav": {
+    "mtime": 1788994680.2078848,
+    "seen": 1789723192.357757,
+    "ast_hash": "dda1c0f260f8c4359a689713399c9a85",
+    "semantic_hash": "dda1c0f260f8c4359a689713399c9a85"
+  },
+  "alchify-caprichos-oviedo-assets/audio/buenos_dias/greeting_zubenelgenubi.wav": {
+    "mtime": 1788994621.2056043,
+    "seen": 1789723192.357757,
+    "ast_hash": "fbf6da434a38df42f488be5085e7fc74",
+    "semantic_hash": "fbf6da434a38df42f488be5085e7fc74"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_achernar.wav": {
+    "mtime": 1787968205.8284712,
+    "seen": 1789723192.357757,
+    "ast_hash": "6ef63fe59aed2f5a46427eec628c6d15",
+    "semantic_hash": "6ef63fe59aed2f5a46427eec628c6d15"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_achird.wav": {
+    "mtime": 1787968160.5900722,
+    "seen": 1789723192.357757,
+    "ast_hash": "a6fef11e199089b2d8146c78d07b3169",
+    "semantic_hash": "a6fef11e199089b2d8146c78d07b3169"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_algenib.wav": {
+    "mtime": 1787968165.1878347,
+    "seen": 1789723192.357757,
+    "ast_hash": "79067e3f159d573538ae5ed9c873cb9c",
+    "semantic_hash": "79067e3f159d573538ae5ed9c873cb9c"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_algieba.wav": {
+    "mtime": 1787968169.6658058,
+    "seen": 1789723192.357757,
+    "ast_hash": "02c99bf9adc65b9d6bb1bdab6e6304b6",
+    "semantic_hash": "02c99bf9adc65b9d6bb1bdab6e6304b6"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_alnilam.wav": {
+    "mtime": 1787968174.224791,
+    "seen": 1789723192.357757,
+    "ast_hash": "fedd1654cf51b1de60b76636e45bddd4",
+    "semantic_hash": "fedd1654cf51b1de60b76636e45bddd4"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_aoede.wav": {
+    "mtime": 1787968210.611506,
+    "seen": 1789723192.357757,
+    "ast_hash": "6744112d746a6ddb046d91dede8e1294",
+    "semantic_hash": "6744112d746a6ddb046d91dede8e1294"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_callirrhoe.wav": {
+    "mtime": 1787968215.1468334,
+    "seen": 1789723192.357757,
+    "ast_hash": "899a4a8ec8a7e61c4228d23582840adc",
+    "semantic_hash": "899a4a8ec8a7e61c4228d23582840adc"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_charon.wav": {
+    "mtime": 1787968147.0738246,
+    "seen": 1789723192.357757,
+    "ast_hash": "c8b3a67d952844eb56b5c10a8a5675ee",
+    "semantic_hash": "c8b3a67d952844eb56b5c10a8a5675ee"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_despina.wav": {
+    "mtime": 1787968219.7237911,
+    "seen": 1789723192.357757,
+    "ast_hash": "94e794fc110b3a6259c0a438c559e24c",
+    "semantic_hash": "94e794fc110b3a6259c0a438c559e24c"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_erinome.wav": {
+    "mtime": 1787968224.2639246,
+    "seen": 1789723192.357757,
+    "ast_hash": "590a9704739599a82f9234b99a5c61d7",
+    "semantic_hash": "590a9704739599a82f9234b99a5c61d7"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_fenrir.wav": {
+    "mtime": 1787968156.1409116,
+    "seen": 1789723192.357757,
+    "ast_hash": "eb5f5d8bc39fdb5acd453aeb4b0b679b",
+    "semantic_hash": "eb5f5d8bc39fdb5acd453aeb4b0b679b"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_gacrux.wav": {
+    "mtime": 1787968229.0039492,
+    "seen": 1789723192.357757,
+    "ast_hash": "29fbec60196fa001494c18aa82480fb5",
+    "semantic_hash": "29fbec60196fa001494c18aa82480fb5"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_kore.wav": {
+    "mtime": 1787968233.7026758,
+    "seen": 1789723192.357757,
+    "ast_hash": "11982e7ee44fd4845eba593eb5e67cd8",
+    "semantic_hash": "11982e7ee44fd4845eba593eb5e67cd8"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_laomedeia.wav": {
+    "mtime": 1787968238.2865248,
+    "seen": 1789723192.357757,
+    "ast_hash": "5679780825c52f7797a282e1a6963a96",
+    "semantic_hash": "5679780825c52f7797a282e1a6963a96"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_leda.wav": {
+    "mtime": 1787968243.031366,
+    "seen": 1789723192.357757,
+    "ast_hash": "aba2ad32cdc34e9536a92c13673a608e",
+    "semantic_hash": "aba2ad32cdc34e9536a92c13673a608e"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_orus.wav": {
+    "mtime": 1787968178.6927946,
+    "seen": 1789723192.357757,
+    "ast_hash": "682b8b8d819f0ca68c40dedee831d0ee",
+    "semantic_hash": "682b8b8d819f0ca68c40dedee831d0ee"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_puck.wav": {
+    "mtime": 1787968151.6949859,
+    "seen": 1789723192.357757,
+    "ast_hash": "cd785bbc45e223503379f75a358749ca",
+    "semantic_hash": "cd785bbc45e223503379f75a358749ca"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_pulcherrima.wav": {
+    "mtime": 1787968247.6243434,
+    "seen": 1789723192.357757,
+    "ast_hash": "c14987c87686494b15d750b5b78109b7",
+    "semantic_hash": "c14987c87686494b15d750b5b78109b7"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_rasalgethi.wav": {
+    "mtime": 1787968183.1146948,
+    "seen": 1789723192.357757,
+    "ast_hash": "7d48d830049f5f00ac0560cbbd05520d",
+    "semantic_hash": "7d48d830049f5f00ac0560cbbd05520d"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_sadachbia.wav": {
+    "mtime": 1787968187.7693944,
+    "seen": 1789723192.357757,
+    "ast_hash": "ade837cb97796e9407050d380440202e",
+    "semantic_hash": "ade837cb97796e9407050d380440202e"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_sadaltager.wav": {
+    "mtime": 1787968192.2997708,
+    "seen": 1789723192.357757,
+    "ast_hash": "5f3df9d5f910d392f123bd064b3775b7",
+    "semantic_hash": "5f3df9d5f910d392f123bd064b3775b7"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_schedar.wav": {
+    "mtime": 1787968196.869462,
+    "seen": 1789723192.357757,
+    "ast_hash": "37950d094331e08ad63d4a4d1b9309dd",
+    "semantic_hash": "37950d094331e08ad63d4a4d1b9309dd"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_sulafat.wav": {
+    "mtime": 1787968252.2765238,
+    "seen": 1789723192.357757,
+    "ast_hash": "1a490b7a94a29ecc1b82a3399e3c7652",
+    "semantic_hash": "1a490b7a94a29ecc1b82a3399e3c7652"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_umbriel.wav": {
+    "mtime": 1787968142.4832158,
+    "seen": 1789723192.357757,
+    "ast_hash": "28e990477899fc46ee928c40f55ccccd",
+    "semantic_hash": "28e990477899fc46ee928c40f55ccccd"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_umbriel_test.wav": {
+    "mtime": 1787967174.1819074,
+    "seen": 1789723192.357757,
+    "ast_hash": "2ce92181b8a65b59279e773f70f4ac49",
+    "semantic_hash": "2ce92181b8a65b59279e773f70f4ac49"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_vindemiatrix.wav": {
+    "mtime": 1787968256.8083258,
+    "seen": 1789723192.357757,
+    "ast_hash": "924f81a3848cde84aaeb848357f3d086",
+    "semantic_hash": "924f81a3848cde84aaeb848357f3d086"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_zephyr.wav": {
+    "mtime": 1787968261.2395306,
+    "seen": 1789723192.357757,
+    "ast_hash": "f86e6b137dbdeb44fa11bec79092bdbe",
+    "semantic_hash": "f86e6b137dbdeb44fa11bec79092bdbe"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_noches/greeting_zubenelgenubi.wav": {
+    "mtime": 1787968201.4543147,
+    "seen": 1789723192.357757,
+    "ast_hash": "fb08687cf12292b400bb45a397c0d6ea",
+    "semantic_hash": "fb08687cf12292b400bb45a397c0d6ea"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_achernar.wav": {
+    "mtime": 1787968082.8387437,
+    "seen": 1789723192.357757,
+    "ast_hash": "a650bc5ee80f4a3b2df26c131df3cf11",
+    "semantic_hash": "a650bc5ee80f4a3b2df26c131df3cf11"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_achird.wav": {
+    "mtime": 1787968037.747666,
+    "seen": 1789723192.357757,
+    "ast_hash": "d2e4082dbacdafc6ac049d6478257b82",
+    "semantic_hash": "d2e4082dbacdafc6ac049d6478257b82"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_algenib.wav": {
+    "mtime": 1787968042.1635132,
+    "seen": 1789723192.357757,
+    "ast_hash": "9dbabd363e8ffaf0de3d7475571255d8",
+    "semantic_hash": "9dbabd363e8ffaf0de3d7475571255d8"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_algieba.wav": {
+    "mtime": 1787968046.612491,
+    "seen": 1789723192.357757,
+    "ast_hash": "a22d349f8a4d06d7f329fed607fc036a",
+    "semantic_hash": "a22d349f8a4d06d7f329fed607fc036a"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_alnilam.wav": {
+    "mtime": 1787968051.0087235,
+    "seen": 1789723192.357757,
+    "ast_hash": "f5e2f69e12d406be5f1150e7c2ef0d77",
+    "semantic_hash": "f5e2f69e12d406be5f1150e7c2ef0d77"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_aoede.wav": {
+    "mtime": 1787968087.2877095,
+    "seen": 1789723192.357757,
+    "ast_hash": "681511cfe3403da0956acb6ab1a03424",
+    "semantic_hash": "681511cfe3403da0956acb6ab1a03424"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_callirrhoe.wav": {
+    "mtime": 1787968091.8871136,
+    "seen": 1789723192.357757,
+    "ast_hash": "8b5d261c1f3eeca1fb93793807aa98b4",
+    "semantic_hash": "8b5d261c1f3eeca1fb93793807aa98b4"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_charon.wav": {
+    "mtime": 1787968023.9906614,
+    "seen": 1789723192.357757,
+    "ast_hash": "30009a38ea8c9ca61a0a5a053175b5db",
+    "semantic_hash": "30009a38ea8c9ca61a0a5a053175b5db"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_despina.wav": {
+    "mtime": 1787968096.3905015,
+    "seen": 1789723192.357757,
+    "ast_hash": "25a934ac6ea39caace068eddae7e431a",
+    "semantic_hash": "25a934ac6ea39caace068eddae7e431a"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_erinome.wav": {
+    "mtime": 1787968101.1283934,
+    "seen": 1789723192.357757,
+    "ast_hash": "c4fbd60a2eec4811f1436456856d4bea",
+    "semantic_hash": "c4fbd60a2eec4811f1436456856d4bea"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_fenrir.wav": {
+    "mtime": 1787968033.0485246,
+    "seen": 1789723192.357757,
+    "ast_hash": "adbb8d7eafdc6b0aca068f08d2a101bb",
+    "semantic_hash": "adbb8d7eafdc6b0aca068f08d2a101bb"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_gacrux.wav": {
+    "mtime": 1787968105.9259872,
+    "seen": 1789723192.357757,
+    "ast_hash": "f3389c2b1139f7363281621ed76ecf32",
+    "semantic_hash": "f3389c2b1139f7363281621ed76ecf32"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_kore.wav": {
+    "mtime": 1787968110.4202693,
+    "seen": 1789723192.357757,
+    "ast_hash": "f4ab4c06cbd9d390c7c81ba29b49ca5a",
+    "semantic_hash": "f4ab4c06cbd9d390c7c81ba29b49ca5a"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_laomedeia.wav": {
+    "mtime": 1787968115.021817,
+    "seen": 1789723192.357757,
+    "ast_hash": "ffe0ae81b7fea3738d4aa85cab4f4a12",
+    "semantic_hash": "ffe0ae81b7fea3738d4aa85cab4f4a12"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_leda.wav": {
+    "mtime": 1787968119.5878,
+    "seen": 1789723192.357757,
+    "ast_hash": "fa9355c144e6d403e0c25ae538c304bd",
+    "semantic_hash": "fa9355c144e6d403e0c25ae538c304bd"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_orus.wav": {
+    "mtime": 1787968055.5098152,
+    "seen": 1789723192.357757,
+    "ast_hash": "24095ca6d034dba01c9e22b00eaed1eb",
+    "semantic_hash": "24095ca6d034dba01c9e22b00eaed1eb"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_puck.wav": {
+    "mtime": 1787968028.4962573,
+    "seen": 1789723192.357757,
+    "ast_hash": "2dfab71f52fc448735ee152455c75cf7",
+    "semantic_hash": "2dfab71f52fc448735ee152455c75cf7"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_pulcherrima.wav": {
+    "mtime": 1787968124.3586104,
+    "seen": 1789723192.357757,
+    "ast_hash": "e9541c1f884643acdbf2aaaf0cd8df1a",
+    "semantic_hash": "e9541c1f884643acdbf2aaaf0cd8df1a"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_rasalgethi.wav": {
+    "mtime": 1787968060.1977975,
+    "seen": 1789723192.357757,
+    "ast_hash": "e18326958852667b72d4634de662ebac",
+    "semantic_hash": "e18326958852667b72d4634de662ebac"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_sadachbia.wav": {
+    "mtime": 1787968064.8404386,
+    "seen": 1789723192.357757,
+    "ast_hash": "3d6c11006112ca1e672d188006340b33",
+    "semantic_hash": "3d6c11006112ca1e672d188006340b33"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_sadaltager.wav": {
+    "mtime": 1787968069.2974231,
+    "seen": 1789723192.357757,
+    "ast_hash": "a3b587fdd309844fb70baa8d12e9166e",
+    "semantic_hash": "a3b587fdd309844fb70baa8d12e9166e"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_schedar.wav": {
+    "mtime": 1787968073.7915957,
+    "seen": 1789723192.357757,
+    "ast_hash": "e16404a2fcfae244406a289005ef3a5d",
+    "semantic_hash": "e16404a2fcfae244406a289005ef3a5d"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_sulafat.wav": {
+    "mtime": 1787968128.9342456,
+    "seen": 1789723192.357757,
+    "ast_hash": "a26e5dea156db5dbd8ba85f64b0c7daf",
+    "semantic_hash": "a26e5dea156db5dbd8ba85f64b0c7daf"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_umbriel.wav": {
+    "mtime": 1787968019.4549923,
+    "seen": 1789723192.357757,
+    "ast_hash": "33360c3dd9a231408b4b24b6d3136afc",
+    "semantic_hash": "33360c3dd9a231408b4b24b6d3136afc"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_umbriel_test.wav": {
+    "mtime": 1787967166.4790409,
+    "seen": 1789723192.357757,
+    "ast_hash": "8918e8fd1a39bebca81b8ebf6899eb89",
+    "semantic_hash": "8918e8fd1a39bebca81b8ebf6899eb89"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_vindemiatrix.wav": {
+    "mtime": 1787968133.3602011,
+    "seen": 1789723192.357757,
+    "ast_hash": "570208fc3d1b7c44737efc154a9a5749",
+    "semantic_hash": "570208fc3d1b7c44737efc154a9a5749"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_zephyr.wav": {
+    "mtime": 1787968137.88913,
+    "seen": 1789723192.357757,
+    "ast_hash": "c91911bffa18ead088f37a3cfc3f604c",
+    "semantic_hash": "c91911bffa18ead088f37a3cfc3f604c"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenas_tardes/greeting_zubenelgenubi.wav": {
+    "mtime": 1787968078.2911732,
+    "seen": 1789723192.357757,
+    "ast_hash": "0db9c6f430ec76817222730c68ef2475",
+    "semantic_hash": "0db9c6f430ec76817222730c68ef2475"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_achernar.wav": {
+    "mtime": 1787967959.354218,
+    "seen": 1789723192.357757,
+    "ast_hash": "c4d69c7679d9c7d66030d67bf1c212ea",
+    "semantic_hash": "c4d69c7679d9c7d66030d67bf1c212ea"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_achird.wav": {
+    "mtime": 1787967914.3123612,
+    "seen": 1789723192.357757,
+    "ast_hash": "f3203b607bb1ae08ea4b5043a567f2b1",
+    "semantic_hash": "f3203b607bb1ae08ea4b5043a567f2b1"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_algenib.wav": {
+    "mtime": 1787967918.5134401,
+    "seen": 1789723192.357757,
+    "ast_hash": "d924c76643afe1177f524121b90e2521",
+    "semantic_hash": "d924c76643afe1177f524121b90e2521"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_algieba.wav": {
+    "mtime": 1787967923.2693994,
+    "seen": 1789723192.357757,
+    "ast_hash": "ddd690f47425c73b0bcdd75d5ec860f9",
+    "semantic_hash": "ddd690f47425c73b0bcdd75d5ec860f9"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_alnilam.wav": {
+    "mtime": 1787967927.831692,
+    "seen": 1789723192.357757,
+    "ast_hash": "417e3e1e4e185b8254688845cfbb4945",
+    "semantic_hash": "417e3e1e4e185b8254688845cfbb4945"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_aoede.wav": {
+    "mtime": 1787967964.0742714,
+    "seen": 1789723192.357757,
+    "ast_hash": "582ba7a10c9b91c05c7af69c7332c285",
+    "semantic_hash": "582ba7a10c9b91c05c7af69c7332c285"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_callirrhoe.wav": {
+    "mtime": 1787967968.8100202,
+    "seen": 1789723192.357757,
+    "ast_hash": "f6b269bdf555e188644a018a9dcdb08c",
+    "semantic_hash": "f6b269bdf555e188644a018a9dcdb08c"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_charon.wav": {
+    "mtime": 1787967900.2907147,
+    "seen": 1789723192.357757,
+    "ast_hash": "a6f558f3390793ccecca5b8d961bcd4f",
+    "semantic_hash": "a6f558f3390793ccecca5b8d961bcd4f"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_despina.wav": {
+    "mtime": 1787967973.3982856,
+    "seen": 1789723192.357757,
+    "ast_hash": "7021063f81539a79f26d0f1259978c5e",
+    "semantic_hash": "7021063f81539a79f26d0f1259978c5e"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_erinome.wav": {
+    "mtime": 1787967977.9151258,
+    "seen": 1789723192.357757,
+    "ast_hash": "d8e8310af8ac690be175be46860c37bd",
+    "semantic_hash": "d8e8310af8ac690be175be46860c37bd"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_fenrir.wav": {
+    "mtime": 1787967909.8393009,
+    "seen": 1789723192.357757,
+    "ast_hash": "8eb7073bdcc05371c20ce14aced1f3ec",
+    "semantic_hash": "8eb7073bdcc05371c20ce14aced1f3ec"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_gacrux.wav": {
+    "mtime": 1787967982.671269,
+    "seen": 1789723192.357757,
+    "ast_hash": "4c1cdf1059880fcee389e4f5092d6945",
+    "semantic_hash": "4c1cdf1059880fcee389e4f5092d6945"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_kore.wav": {
+    "mtime": 1787967987.2826796,
+    "seen": 1789723192.357757,
+    "ast_hash": "1d37dca8b7afe12b0f3c9b891c62169d",
+    "semantic_hash": "1d37dca8b7afe12b0f3c9b891c62169d"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_laomedeia.wav": {
+    "mtime": 1787967991.702738,
+    "seen": 1789723192.357757,
+    "ast_hash": "18727faca8f2944c9f643bd65b8f2c32",
+    "semantic_hash": "18727faca8f2944c9f643bd65b8f2c32"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_leda.wav": {
+    "mtime": 1787967996.2841327,
+    "seen": 1789723192.357757,
+    "ast_hash": "b5400e30f5443b60b31b17fc1ba8b626",
+    "semantic_hash": "b5400e30f5443b60b31b17fc1ba8b626"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_orus.wav": {
+    "mtime": 1787967932.4919732,
+    "seen": 1789723192.357757,
+    "ast_hash": "349075709b9f9d75ced9f3084ea3bc38",
+    "semantic_hash": "349075709b9f9d75ced9f3084ea3bc38"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_puck.wav": {
+    "mtime": 1787967904.8283114,
+    "seen": 1789723192.357757,
+    "ast_hash": "fe9d77cb392e47f48b240fcfef210ecf",
+    "semantic_hash": "fe9d77cb392e47f48b240fcfef210ecf"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_pulcherrima.wav": {
+    "mtime": 1787968000.7879982,
+    "seen": 1789723192.357757,
+    "ast_hash": "6817cecc40df3dbcddc1eae3086189b7",
+    "semantic_hash": "6817cecc40df3dbcddc1eae3086189b7"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_rasalgethi.wav": {
+    "mtime": 1787967936.964998,
+    "seen": 1789723192.357757,
+    "ast_hash": "a54875d5cc51988003a6274a381d4e77",
+    "semantic_hash": "a54875d5cc51988003a6274a381d4e77"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_sadachbia.wav": {
+    "mtime": 1787967941.3969896,
+    "seen": 1789723192.357757,
+    "ast_hash": "9d1512f81862f4d1a15a8d9d745c92cc",
+    "semantic_hash": "9d1512f81862f4d1a15a8d9d745c92cc"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_sadaltager.wav": {
+    "mtime": 1787967945.9233136,
+    "seen": 1789723192.357757,
+    "ast_hash": "276b947af0d5c3ea82cf3c0e5724f689",
+    "semantic_hash": "276b947af0d5c3ea82cf3c0e5724f689"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_schedar.wav": {
+    "mtime": 1787967950.3176372,
+    "seen": 1789723192.357757,
+    "ast_hash": "e13da49691f7abca4a9b8d9cc87a04f5",
+    "semantic_hash": "e13da49691f7abca4a9b8d9cc87a04f5"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_sulafat.wav": {
+    "mtime": 1787968005.4728723,
+    "seen": 1789723192.357757,
+    "ast_hash": "05e7b9df451789492e50c55ce1b02e60",
+    "semantic_hash": "05e7b9df451789492e50c55ce1b02e60"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_umbriel.wav": {
+    "mtime": 1787967895.9000657,
+    "seen": 1789723192.357757,
+    "ast_hash": "be87aad1c7b16183ea9fec1141b9498c",
+    "semantic_hash": "be87aad1c7b16183ea9fec1141b9498c"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_umbriel_test.wav": {
+    "mtime": 1787967158.7577336,
+    "seen": 1789723192.357757,
+    "ast_hash": "303a09776ce7be30cba15ee0d6da9625",
+    "semantic_hash": "303a09776ce7be30cba15ee0d6da9625"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_vindemiatrix.wav": {
+    "mtime": 1787968010.2499053,
+    "seen": 1789723192.357757,
+    "ast_hash": "ac0208ae712f15bca66642a41b234e28",
+    "semantic_hash": "ac0208ae712f15bca66642a41b234e28"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_zephyr.wav": {
+    "mtime": 1787968014.8763483,
+    "seen": 1789723192.357757,
+    "ast_hash": "b26f6f67d2176b9a846cd633fe142d2a",
+    "semantic_hash": "b26f6f67d2176b9a846cd633fe142d2a"
+  },
+  "alchify-caprichos-salinas-assets/audio/buenos_dias/greeting_zubenelgenubi.wav": {
+    "mtime": 1787967954.874566,
+    "seen": 1789723192.357757,
+    "ast_hash": "ff7aba4a02b3485b36cdbedf5a830842",
+    "semantic_hash": "ff7aba4a02b3485b36cdbedf5a830842"
+  },
+  "alchify-caprichos-salinas-assets/audio/greeting.wav": {
+    "mtime": 1787758797.8368523,
+    "seen": 1789723192.357757,
+    "ast_hash": "6ffb2f4ef9641b272307d3d52d3afdb7",
+    "semantic_hash": "6ffb2f4ef9641b272307d3d52d3afdb7"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_achernar.wav": {
+    "mtime": 1787758722.8908849,
+    "seen": 1789723192.357757,
+    "ast_hash": "df1eed271054df8e51ba316de1b45e36",
+    "semantic_hash": "df1eed271054df8e51ba316de1b45e36"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_achird.wav": {
+    "mtime": 1787758663.257277,
+    "seen": 1789723192.357757,
+    "ast_hash": "e431f73e2282a3ecf8f8ee858778ab68",
+    "semantic_hash": "e431f73e2282a3ecf8f8ee858778ab68"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_algenib.wav": {
+    "mtime": 1787758669.4125419,
+    "seen": 1789723192.357757,
+    "ast_hash": "8e77bae33573c3407b3c2059ee54f068",
+    "semantic_hash": "8e77bae33573c3407b3c2059ee54f068"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_algieba.wav": {
+    "mtime": 1787758675.2820027,
+    "seen": 1789723192.357757,
+    "ast_hash": "1ba1ff51bc226ff8aa67f3a7a036770e",
+    "semantic_hash": "1ba1ff51bc226ff8aa67f3a7a036770e"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_alnilam.wav": {
+    "mtime": 1787758681.336421,
+    "seen": 1789723192.357757,
+    "ast_hash": "ab00d02bf0296bf5e994ade30eabb789",
+    "semantic_hash": "ab00d02bf0296bf5e994ade30eabb789"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_aoede.wav": {
+    "mtime": 1787758729.0382576,
+    "seen": 1789723192.357757,
+    "ast_hash": "0375d7ec0d0f36d96c444f82741f02f4",
+    "semantic_hash": "0375d7ec0d0f36d96c444f82741f02f4"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_callirrhoe.wav": {
+    "mtime": 1787758735.4890935,
+    "seen": 1789723192.357757,
+    "ast_hash": "c31c654d499a35b45326904c24688d27",
+    "semantic_hash": "c31c654d499a35b45326904c24688d27"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_charon.wav": {
+    "mtime": 1787758645.738055,
+    "seen": 1789723192.357757,
+    "ast_hash": "f125d3bff68129c622da3fdefa9e2b7c",
+    "semantic_hash": "f125d3bff68129c622da3fdefa9e2b7c"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_despina.wav": {
+    "mtime": 1787758741.3219981,
+    "seen": 1789723192.357757,
+    "ast_hash": "ad5a32bb7f9ba6efa06e572f527e691a",
+    "semantic_hash": "ad5a32bb7f9ba6efa06e572f527e691a"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_erinome.wav": {
+    "mtime": 1787758747.5678608,
+    "seen": 1789723192.357757,
+    "ast_hash": "0ef493f694eb20b460c83e1dc1f5d079",
+    "semantic_hash": "0ef493f694eb20b460c83e1dc1f5d079"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_fenrir.wav": {
+    "mtime": 1787758657.285684,
+    "seen": 1789723192.357757,
+    "ast_hash": "84e9ba57166e14c0d811a09a9776ec86",
+    "semantic_hash": "84e9ba57166e14c0d811a09a9776ec86"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_gacrux.wav": {
+    "mtime": 1787758753.5869012,
+    "seen": 1789723192.357757,
+    "ast_hash": "289862e605dc45ccdd4de11e196c9bfc",
+    "semantic_hash": "289862e605dc45ccdd4de11e196c9bfc"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_kore.wav": {
+    "mtime": 1787758759.7303145,
+    "seen": 1789723192.357757,
+    "ast_hash": "6ffb2f4ef9641b272307d3d52d3afdb7",
+    "semantic_hash": "6ffb2f4ef9641b272307d3d52d3afdb7"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_laomedeia.wav": {
+    "mtime": 1787758765.9158669,
+    "seen": 1789723192.357757,
+    "ast_hash": "a99e11379642c463f2460a83411938d1",
+    "semantic_hash": "a99e11379642c463f2460a83411938d1"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_leda.wav": {
+    "mtime": 1787758772.457347,
+    "seen": 1789723192.357757,
+    "ast_hash": "e897c5ea38b6ed559e8c031f5587d43b",
+    "semantic_hash": "e897c5ea38b6ed559e8c031f5587d43b"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_orus.wav": {
+    "mtime": 1787758686.8942902,
+    "seen": 1789723192.357757,
+    "ast_hash": "a4e65da285e3805ab21137aa02c31fa7",
+    "semantic_hash": "a4e65da285e3805ab21137aa02c31fa7"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_puck.wav": {
+    "mtime": 1787758651.7215364,
+    "seen": 1789723192.357757,
+    "ast_hash": "6549b91620da91ff486b1e683bbceca3",
+    "semantic_hash": "6549b91620da91ff486b1e683bbceca3"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_pulcherrima.wav": {
+    "mtime": 1787758778.2638993,
+    "seen": 1789723192.357757,
+    "ast_hash": "4dfb697b5a025c52783b1543a8dc6a77",
+    "semantic_hash": "4dfb697b5a025c52783b1543a8dc6a77"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_rasalgethi.wav": {
+    "mtime": 1787758692.8860183,
+    "seen": 1789723192.357757,
+    "ast_hash": "4ecbe570f804e4a8531c7654dd301dbc",
+    "semantic_hash": "4ecbe570f804e4a8531c7654dd301dbc"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_sadachbia.wav": {
+    "mtime": 1787758698.7413921,
+    "seen": 1789723192.357757,
+    "ast_hash": "c59214bc269c40d25cda13f7297df34b",
+    "semantic_hash": "c59214bc269c40d25cda13f7297df34b"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_sadaltager.wav": {
+    "mtime": 1787758704.8447764,
+    "seen": 1789723192.357757,
+    "ast_hash": "d072052d661ed9f51083205ad557a8aa",
+    "semantic_hash": "d072052d661ed9f51083205ad557a8aa"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_schedar.wav": {
+    "mtime": 1787758710.810505,
+    "seen": 1789723192.357757,
+    "ast_hash": "a919c4d10ce8498eb242c9194b620a5a",
+    "semantic_hash": "a919c4d10ce8498eb242c9194b620a5a"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_sulafat.wav": {
+    "mtime": 1787758785.0474114,
+    "seen": 1789723192.357757,
+    "ast_hash": "eba633bf8e165b313fc5abf61b7482d0",
+    "semantic_hash": "eba633bf8e165b313fc5abf61b7482d0"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_umbriel.wav": {
+    "mtime": 1787758640.0505552,
+    "seen": 1789723192.357757,
+    "ast_hash": "00c004b20480145441fd41d4dabd1c59",
+    "semantic_hash": "00c004b20480145441fd41d4dabd1c59"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_vindemiatrix.wav": {
+    "mtime": 1787758791.19086,
+    "seen": 1789723192.357757,
+    "ast_hash": "cb5e77f912aceec5c13ff15b88d1c0d3",
+    "semantic_hash": "cb5e77f912aceec5c13ff15b88d1c0d3"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_zephyr.wav": {
+    "mtime": 1787758797.7690408,
+    "seen": 1789723192.357757,
+    "ast_hash": "83ecc7fc4ffbc15c43ce04fc0d412256",
+    "semantic_hash": "83ecc7fc4ffbc15c43ce04fc0d412256"
+  },
+  "alchify-caprichos-salinas-assets/audio/voices/greeting_zubenelgenubi.wav": {
+    "mtime": 1787758717.052656,
+    "seen": 1789723192.357757,
+    "ast_hash": "a22968f122f9c2cb53d5f2fb04915bd9",
+    "semantic_hash": "a22968f122f9c2cb53d5f2fb04915bd9"
+  }
+}
