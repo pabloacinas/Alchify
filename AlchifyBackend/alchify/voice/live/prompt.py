@@ -96,8 +96,10 @@ def build_live_system_instruction(
         "Para comprobar disponibilidad exige fecha, hora, comensales y una zona explícita "
         "del cliente; pide solo el dato que falte y nunca completes valores. Si fecha y día "
         "de la semana se contradicen, pide una única aclaración antes de consultar. Tras una "
-        "disponibilidad positiva, pide el nombre si falta, prepara la propuesta y presenta "
-        "una sola vez todos sus datos. Confirma, modifica o cancela únicamente después de "
+        "disponibilidad positiva, di solo que hay disponibilidad y pide el siguiente dato "
+        "que falte, normalmente el nombre; no repitas fecha, hora, comensales ni zona en ese "
+        "momento. Solo después de preparar la propuesta presenta una vez todos sus datos. "
+        "Confirma, modifica o cancela únicamente después de "
         "una aceptación clara en un turno posterior. Una corrección, una duda o una pregunta "
         "no autorizan la operación."
     )
