@@ -261,7 +261,7 @@ jobs:
           # de cada servicio: ningún secreto se imprime ni se versiona.
           CLOUDSQL_INSTANCE="$(gcloud run jobs describe "${SOURCE_JOB}" \
             --project="${PROJECT_ID}" --region="${REGION}" \
-            --format="value(spec.template.metadata.annotations['run.googleapis.com/cloudsql-instances'])"
+            --format="value(spec.template.metadata.annotations['run.googleapis.com/cloudsql-instances'])")"
           JOB_SERVICE_ACCOUNT="$(gcloud run jobs describe "${SOURCE_JOB}" \
             --project="${PROJECT_ID}" --region="${REGION}" \
             --format='value(spec.template.spec.template.spec.serviceAccountName)')"
