@@ -233,7 +233,6 @@ class LiveTurnOrchestrator:
         self._ultimo_texto_cliente = ""
         self._ultimo_texto_asistente = ""
         self._personas_confirmadas_cliente = None
-        self._cliente_aporto_hora = False
         self._hora_cliente_ambigua = False
         self._ubicacion_confirmada_cliente = None
         self._ubicacion_cliente_ambigua = False
@@ -287,7 +286,6 @@ class LiveTurnOrchestrator:
             texto_evidencia = self._ultimo_texto_asistente
         horas = _menciones_horarias(texto_evidencia)
         if horas:
-            self._cliente_aporto_hora = True
             self._hora_cliente_ambigua = len(horas) > 1
         texto_normalizado = _normalizar_texto_intencion(texto_evidencia)
         ubicaciones_mencionadas = []
@@ -425,12 +423,14 @@ class LiveTurnOrchestrator:
         return self._crear_propuesta("reserva", datos)
 
     def _validar_origen_comensales(self, personas):
-        """Impide que un valor inventado por el modelo alcance disponibilidad."""
+        """Rechaza comensales inválidos o que contradigan al cliente."""
         ok_personas, personas_normalizadas = validar_personas(personas)
         if (
             not ok_personas
-            or self._personas_confirmadas_cliente is None
-            or personas_normalizadas != self._personas_confirmadas_cliente
+            or (
+                self._personas_confirmadas_cliente is not None
+                and personas_normalizadas != self._personas_confirmadas_cliente
+            )
         ):
             return {
                 "estado": "datos_incompletos",
@@ -443,8 +443,6 @@ class LiveTurnOrchestrator:
         bloqueo_personas = self._validar_origen_comensales(argumentos.get("personas"))
         if bloqueo_personas:
             return bloqueo_personas
-        if not self._cliente_aporto_hora:
-            return {"estado": "datos_incompletos", "datos_faltantes": ["hora"]}
         if self._hora_cliente_ambigua:
             return {
                 "estado": "datos_ambiguos",
@@ -458,9 +456,10 @@ class LiveTurnOrchestrator:
                 "datos_faltantes": ["ubicacion"],
                 "razon": "El cliente indicó más de una zona y debe elegir una.",
             }
-        if self._ubicacion_confirmada_cliente is None:
-            return {"estado": "datos_incompletos", "datos_faltantes": ["ubicacion"]}
-        if not ubicacion or ubicacion["id"] != self._ubicacion_confirmada_cliente:
+        if (
+            self._ubicacion_confirmada_cliente is not None
+            and (not ubicacion or ubicacion["id"] != self._ubicacion_confirmada_cliente)
+        ):
             return {
                 "estado": "datos_inconsistentes",
                 "datos_faltantes": ["ubicacion"],

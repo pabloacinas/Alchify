@@ -39,6 +39,11 @@ def classify_confirmation(text: str) -> str:
     }
     if normalized in clear_acceptances:
         return "afirmativa"
+    # La transcripción Live puede repetir una confirmación breve en varios
+    # fragmentos ("sí, sí") o concatenarlos ("sísí"). Sigue siendo el mismo
+    # consentimiento explícito, no una respuesta nueva ni ambigua.
+    if normalized.replace(" ", "") in {"sisi", "sisisi"}:
+        return "afirmativa"
     if re.fullmatch(r"(?:si\s+)?(?:todo\s+)?(?:correcto|bien)(?:\s+amigo)?", normalized):
         return "afirmativa"
     return "ambigua"
