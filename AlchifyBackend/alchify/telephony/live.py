@@ -20,7 +20,7 @@ from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 from alchify.voice.live.knowledge_policy import accessibility_correction
 from alchify.voice.live.prompt import build_live_system_instruction
 from alchify.voice.live.reservations import LiveReservationContext
-from alchify.voice.live.session import GeminiLiveSession
+from alchify.voice.live.session import AUDIO_STREAM_END, GeminiLiveSession
 from alchify.voice.live.tools import obtener_herramientas_live
 from alchify.voice.live.tooling import TERMINAL_RESERVATION_TOOLS
 from alchify.restaurant.runtime import get_restaurant_config
@@ -179,6 +179,8 @@ class ControladorTelefoniaLive:
         self._voz_detectada_en_turno = False
         self._texto_detectado_en_turno = False
         self._frames_audio_activo_consecutivos = 0
+        self._frames_silencio_consecutivos = 0
+        self._esperando_transcripcion_final = False
         self._ignorar_transcripciones_hasta_nueva_voz = False
         self._live_session = None
 
@@ -300,8 +302,9 @@ class ControladorTelefoniaLive:
                 self._descarte_cliente_ultimo_utc = datetime.now(timezone.utc)
                 self._frames_cliente_descartados = getattr(self, "_frames_cliente_descartados", 0) + 1
             return
+        silencio = es_silencio_mulaw(datos_mulaw)
         if not self._voz_detectada_en_turno:
-            if es_silencio_mulaw(datos_mulaw):
+            if silencio:
                 self._frames_audio_activo_consecutivos = 0
             else:
                 self._frames_audio_activo_consecutivos += 1
@@ -309,9 +312,36 @@ class ControladorTelefoniaLive:
                 # cancelan la espera mucho antes que el VAD remoto.
                 if self._frames_audio_activo_consecutivos >= 3:
                     self._iniciar_actividad_audio_cliente("audio de Twilio")
+        elif silencio:
+            self._frames_silencio_consecutivos += 1
+        else:
+            self._frames_silencio_consecutivos = 0
         pcm_16k = self._codec_entrada.convertir(datos_mulaw)
         if pcm_16k:
             self._entrada.put_nowait(pcm_16k)
+        frames_fin = max(
+            1,
+            (
+                Config.LIVE_SILENCE_DURATION_MS
+                + Config.LIVE_INPUT_CHUNK_MS
+                - 1
+            ) // Config.LIVE_INPUT_CHUNK_MS,
+        )
+        if (
+            self._voz_detectada_en_turno
+            and self._frames_silencio_consecutivos >= frames_fin
+            and self._escuchando_usuario
+        ):
+            self._escuchando_usuario = False
+            self._estado_audio = AudioTurnState.PROCESSING
+            self._esperando_transcripcion_final = True
+            self._cancelar_temporizadores_escucha()
+            self.live.iniciar_respuesta_interna()
+            self._entrada.put_nowait(AUDIO_STREAM_END)
+            self.log(
+                "[LIVE] Fin de intervención detectado por silencio de Twilio; "
+                "audio_stream_end enviado a Gemini."
+            )
 
     def _vaciar_entrada(self):
         """Descarta audio recibido fuera de la ventana de escucha."""
@@ -493,6 +523,8 @@ class ControladorTelefoniaLive:
         self._voz_detectada_en_turno = False
         self._texto_detectado_en_turno = False
         self._frames_audio_activo_consecutivos = 0
+        self._frames_silencio_consecutivos = 0
+        self._esperando_transcripcion_final = False
         if self._live_session is not None:
             self._timeout_respuesta_task = asyncio.create_task(
                 self._reintentar_si_silencio(self._turno_escucha)
@@ -716,7 +748,10 @@ class ControladorTelefoniaLive:
 
     async def _on_input_transcription(self, texto, final):
         texto_limpio = texto.strip()
-        if not texto_limpio or not self._escuchando_usuario:
+        if not texto_limpio or (
+            not self._escuchando_usuario
+            and not self._esperando_transcripcion_final
+        ):
             return
         if self._ignorar_transcripciones_hasta_nueva_voz:
             self.log("[LIVE] Transcripción tardía de un turno cerrado descartada.")
@@ -736,6 +771,7 @@ class ControladorTelefoniaLive:
         self._cancelar_tarea_escucha("_timeout_audio_incomprensible_task")
 
         if final:
+            self._esperando_transcripcion_final = False
             # Cierra el turno en cuanto Gemini reconoce la frase final. Antes
             # se hacía al llegar el primer audio de respuesta: durante esa
             # ventana podían colarse frames del siguiente comentario del

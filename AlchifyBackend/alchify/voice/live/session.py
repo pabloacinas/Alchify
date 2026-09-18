@@ -10,6 +10,9 @@ from .response_policy import correction_after_tool_failure, public_tool_payload
 logger = logging.getLogger(__name__)
 
 
+AUDIO_STREAM_END = object()
+
+
 async def _invocar(callback, *args):
     if callback is None:
         return None
@@ -91,7 +94,9 @@ class GeminiLiveSession:
     async def enviar_audio(self, session, fuente_audio, sample_rate):
         """Envía un iterador asíncrono de PCM16 a la sesión abierta."""
         async for pcm_bytes in fuente_audio:
-            if pcm_bytes:
+            if pcm_bytes is AUDIO_STREAM_END:
+                await session.send_realtime_input(audio_stream_end=True)
+            elif pcm_bytes:
                 await session.send_realtime_input(
                     audio=crear_blob_pcm(pcm_bytes, sample_rate),
                 )

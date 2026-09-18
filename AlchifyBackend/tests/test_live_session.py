@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from google.genai import types
 
-from alchify.voice.live.session import GeminiLiveSession
+from alchify.voice.live.session import AUDIO_STREAM_END, GeminiLiveSession
 
 
 class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
@@ -59,6 +59,17 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         blob = session.send_realtime_input.await_args.kwargs["audio"]
         self.assertEqual(blob.data, b"\0" * 640)
         self.assertEqual(blob.mime_type, "audio/pcm;rate=16000")
+
+    async def test_envia_fin_de_stream_de_audio(self):
+        async def fuente_audio():
+            yield AUDIO_STREAM_END
+
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None)
+
+        await adaptador.enviar_audio(session, fuente_audio(), 16000)
+
+        session.send_realtime_input.assert_awaited_once_with(audio_stream_end=True)
 
     async def test_responde_tool_call_correlacionada(self):
         orchestrator = AsyncMock()

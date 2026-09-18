@@ -6,6 +6,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from alchify.config import Config
 from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio, es_silencio_mulaw
 from alchify.telephony.live import (
     ControladorTelefoniaLive,
@@ -14,6 +15,7 @@ from alchify.telephony.live import (
     gestionar_media_live,
 )
 from alchify.telephony import logger as telefonia_logger
+from alchify.voice.live.session import AUDIO_STREAM_END
 
 
 class TestTelefoniaLiveAudio(unittest.TestCase):
@@ -104,6 +106,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._voz_detectada_en_turno = False
         controlador._texto_detectado_en_turno = False
         controlador._frames_audio_activo_consecutivos = 0
+        controlador._frames_silencio_consecutivos = 0
+        controlador._esperando_transcripcion_final = False
         controlador._ignorar_transcripciones_hasta_nueva_voz = False
         controlador._live_session = None
         controlador._inicio_llamada = 0
@@ -372,6 +376,24 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         timeout_respuesta.cancel.assert_not_called()
         self.assertFalse(controlador._voz_detectada_en_turno)
+
+    async def test_silencio_tras_hablar_finaliza_audio_sin_esperar_limite(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador._live_session = AsyncMock()
+
+        with (
+            patch("alchify.telephony.live.es_silencio_mulaw", side_effect=[False] * 3 + [True] * 3),
+            patch.object(Config, "LIVE_SILENCE_DURATION_MS", 60),
+        ):
+            for _ in range(6):
+                controlador.recibir_mulaw(b"audio")
+
+        self.assertFalse(controlador._escuchando_usuario)
+        self.assertTrue(controlador._esperando_transcripcion_final)
+        for _ in range(6):
+            self.assertEqual(await controlador._entrada.get(), b"pcm")
+        self.assertIs(await controlador._entrada.get(), AUDIO_STREAM_END)
 
     async def test_transcripcion_parcial_cancela_espera_sin_cerrar_turno(self):
         controlador = self.crear_controlador_parcial()
