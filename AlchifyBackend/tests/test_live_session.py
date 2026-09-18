@@ -234,6 +234,40 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(salida, [("Claro.", False), ("", True)])
 
+    async def test_no_duplica_hipotesis_acumulativas_de_transcripcion(self):
+        entrada = []
+        adaptador = GeminiLiveSession(None, "model", None)
+        session = AsyncMock()
+
+        for texto in ("cuarenta", "cuarenta y cinco", "cuarenta y cinco personas"):
+            await adaptador.procesar_mensaje(
+                session,
+                types.LiveServerMessage(
+                    server_content=types.LiveServerContent(
+                        input_transcription=types.Transcription(
+                            text=texto,
+                            finished=None,
+                        ),
+                    ),
+                ),
+                on_input_transcription=lambda text, final: entrada.append((text, final)),
+            )
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(
+                server_content=types.LiveServerContent(
+                    output_transcription=types.Transcription(
+                        text="De acuerdo.",
+                        finished=None,
+                    ),
+                ),
+            ),
+            on_input_transcription=lambda text, final: entrada.append((text, final)),
+        )
+
+        self.assertEqual(entrada[-1], ("cuarenta y cinco personas", True))
+
     async def test_publica_inicio_de_actividad_de_voz(self):
         actividad = []
         adaptador = GeminiLiveSession(None, "model", None)

@@ -122,6 +122,30 @@ class GeminiLiveSession:
         if texto:
             await _invocar(callback, texto, True)
 
+    def _acumular_transcripcion_entrada(self, fragmento):
+        """Une deltas y revisiones acumulativas sin duplicar palabras."""
+        nuevo = str(fragmento or "")
+        if not nuevo:
+            return
+        actual = "".join(self._transcripcion_entrada_pendiente)
+        if not actual:
+            fusionado = nuevo
+        elif nuevo.startswith(actual):
+            fusionado = nuevo
+        elif actual.startswith(nuevo) or actual.endswith(nuevo):
+            fusionado = actual
+        else:
+            solape = next(
+                (
+                    longitud
+                    for longitud in range(min(len(actual), len(nuevo)), 0, -1)
+                    if actual.endswith(nuevo[:longitud])
+                ),
+                0,
+            )
+            fusionado = actual + nuevo[solape:]
+        self._transcripcion_entrada_pendiente[:] = [fusionado]
+
     async def _finalizar_transcripcion_salida(self, callback):
         if not self._transcripcion_salida_pendiente:
             return
@@ -181,7 +205,7 @@ class GeminiLiveSession:
                     self._respuesta_audible_completada = False
                     self._transcripcion_entrada_pendiente.clear()
                 elif transcripcion.text:
-                    self._transcripcion_entrada_pendiente.append(transcripcion.text)
+                    self._acumular_transcripcion_entrada(transcripcion.text)
                 await _invocar(
                     on_input_transcription,
                     transcripcion.text or "",
