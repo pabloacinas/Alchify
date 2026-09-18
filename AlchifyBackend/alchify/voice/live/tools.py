@@ -132,7 +132,14 @@ def _obtener_herramientas_live(location_names):
     declaraciones = [
         types.FunctionDeclaration(
             name=LiveToolName.CURRENT_TIME,
-            description="Devuelve la fecha y hora actuales del restaurante. Úsala siempre que el cliente pregunte la hora, la fecha, hoy o mañana.",
+            description=(
+                "Devuelve la fecha y hora actuales del restaurante. Úsala solo si el cliente "
+                "pregunta expresamente por la fecha, el día o la hora actuales, o para convertir "
+                "una referencia temporal explícita como hoy o mañana en una fecha de reserva. "
+                "Al resolver una fecha relativa, el resultado es interno: no anuncies la hora, "
+                "la fecha ni el día actuales. No la invoques ante ruido, audio dudoso, muletillas, "
+                "asentimientos o pausas."
+            ),
             parameters_json_schema={"type": "object", "properties": {}},
         ),
         types.FunctionDeclaration(

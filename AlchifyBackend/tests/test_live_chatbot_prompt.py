@@ -135,3 +135,22 @@ def test_disponibilidad_positiva_no_repite_los_datos_de_reserva(monkeypatch):
     assert "di solo que hay disponibilidad" in instruction
     assert "no repitas fecha, hora, comensales ni zona" in instruction
     assert "Solo después de preparar la propuesta presenta una vez todos sus datos" in instruction
+
+
+def test_saludo_dinamico_es_de_un_solo_uso(monkeypatch):
+    monkeypatch.setattr(Config, "SALUDO_GRABACION", True)
+
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "solo puede emitirse una vez" in instruction
+    assert "aunque el cliente diga «hola» o «buenas», no vuelvas a saludar" in instruction
+    assert "El cliente acaba de llamar: saluda de inmediato" not in instruction
+
+
+def test_hora_actual_no_se_usa_ante_audio_dudoso_ni_se_anuncia_al_resolver_fechas(monkeypatch):
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "únicamente si el cliente pregunta expresamente" in instruction
+    assert "usa el resultado internamente" in instruction
+    assert "no anuncies la hora, la fecha ni el día actuales" in instruction
+    assert "ruido, audio dudoso, muletillas, asentimientos o pausas" in instruction

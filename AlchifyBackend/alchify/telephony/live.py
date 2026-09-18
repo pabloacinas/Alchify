@@ -1042,7 +1042,8 @@ class ControladorTelefoniaLive:
                                     "El cliente acaba de llamar. Inicia ahora la conversación con "
                                     "un saludo breve, espontáneo y natural, adecuado al restaurante "
                                     "y al momento del día. Improvisa el saludo: no leas ni reproduzcas "
-                                    "una frase prefijada."
+                                    "una frase prefijada. Este es el único saludo de la llamada; "
+                                    "en los turnos posteriores no vuelvas a saludar."
                                 )
                             )
 

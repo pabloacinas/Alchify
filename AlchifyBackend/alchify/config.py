@@ -184,7 +184,7 @@ class Config:
     LIVE_INPUT_CHUNK_MS = 20
     # Fin de turno rápido para telefonía; sigue siendo configurable por si una
     # instalación necesita tolerar pausas más largas.
-    LIVE_SILENCE_DURATION_MS = _integer("LIVE_SILENCE_DURATION_MS", 700)
+    LIVE_SILENCE_DURATION_MS = _integer("LIVE_SILENCE_DURATION_MS", 1000)
     # Tras abrir el micrófono después de una locución, reintenta si el cliente
     # no ha empezado a hablar en este tiempo.
     LIVE_RESPONSE_TIMEOUT_SECONDS = _integer("LIVE_RESPONSE_TIMEOUT_SECONDS", 7)

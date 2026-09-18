@@ -52,6 +52,10 @@ class TestLiveAudio(unittest.TestCase):
         self.assertIn("abandonar_gestion_reserva", por_nombre)
         self.assertNotIn("crear_reserva", por_nombre)
         self.assertIn("consultar_hora_actual", por_nombre)
+        descripcion_hora = por_nombre["consultar_hora_actual"].description
+        self.assertIn("pregunta expresamente", descripcion_hora)
+        self.assertIn("resultado es interno", descripcion_hora)
+        self.assertIn("audio dudoso", descripcion_hora)
         schema = por_nombre["confirmar_reserva"].parameters_json_schema
         self.assertEqual(schema["properties"], {})
         self.assertNotIn("required", schema)

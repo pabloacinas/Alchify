@@ -78,8 +78,11 @@ def build_live_system_instruction(
 ) -> str:
     """Compone una única instrucción para Gemini Live, ordenada por prioridad."""
     greeting = (
-        "El cliente acaba de llamar: saluda de inmediato, de forma espontánea y cercana. "
-        "No vuelvas a saludar después."
+        "El saludo inicial se solicita mediante una instrucción técnica independiente y "
+        "solo puede emitirse una vez. Después de esa primera respuesta, considera la "
+        "bienvenida completada: aunque el cliente diga «hola» o «buenas», no vuelvas a "
+        "saludar ni a dar la bienvenida; reconoce brevemente su mensaje y atiende directamente "
+        "lo que necesite."
         if dynamic_greeting
         else "La bienvenida ya fue reproducida. No vuelvas a saludar y haz una sola pregunta cada vez."
     )
@@ -105,7 +108,12 @@ def build_live_system_instruction(
     )
     direct_questions = (
         "Responde directamente y brevemente a carta, horario, zonas o conversación general. "
-        "Para fecha, hora actual, hoy o mañana usa consultar_hora_actual. Para accesibilidad, "
+        "Usa consultar_hora_actual únicamente si el cliente pregunta expresamente por la fecha, "
+        "el día o la hora actuales, o si necesitas convertir una referencia temporal explícita "
+        "como «hoy» o «mañana» en una fecha para gestionar una reserva. En este segundo caso, "
+        "usa el resultado internamente y no anuncies la hora, la fecha ni el día actuales. Nunca "
+        "uses esa herramienta ante ruido, audio dudoso, muletillas, asentimientos o pausas; pide "
+        "que repita si no has entendido. Para accesibilidad, "
         "movilidad reducida, silla de ruedas o baños adaptados, solo confirma prestaciones que "
         "aparezcan expresamente en el contexto. Si no aparecen, debe confirmarlas el equipo del "
         "restaurante. Nunca las deduzcas por ser habituales u obligatorias."
