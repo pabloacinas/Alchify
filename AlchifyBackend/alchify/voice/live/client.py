@@ -43,6 +43,13 @@ def crear_configuracion_live(system_instruction, tools=None, session_handle=None
     """Construye la configuración base speech-to-speech de una sesión Live."""
     if not system_instruction or not system_instruction.strip():
         raise ValueError("system_instruction no puede estar vacío")
+    Config.validate_live_provider()
+
+    # ``transparent`` es una extensión de Vertex AI. Gemini Developer API
+    # admite reanudar sesiones mediante el handle, pero rechaza ese campo.
+    session_resumption_args = {"handle": session_handle}
+    if Config.GEMINI_LIVE_PROVIDER == "vertex":
+        session_resumption_args["transparent"] = True
 
     return types.LiveConnectConfig(
         response_modalities=[types.Modality.AUDIO],
@@ -68,8 +75,5 @@ def crear_configuracion_live(system_instruction, tools=None, session_handle=None
         tools=tools or None,
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
-        session_resumption=types.SessionResumptionConfig(
-            handle=session_handle,
-            transparent=True,
-        ),
+        session_resumption=types.SessionResumptionConfig(**session_resumption_args),
     )

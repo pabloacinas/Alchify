@@ -68,6 +68,16 @@ def test_live_gemini_api_uses_only_api_key(monkeypatch):
     )
 
 
+def test_gemini_api_live_config_omits_vertex_transparent_resumption(monkeypatch):
+    monkeypatch.setattr(Config, "GEMINI_LIVE_PROVIDER", "gemini_api")
+    monkeypatch.setattr(Config, "GEMINI_API_KEY", "test-key")
+
+    config = live_client_module.crear_configuracion_live("Eres Alchi.")
+
+    assert config.session_resumption.handle is None
+    assert config.session_resumption.transparent is None
+
+
 @pytest.mark.parametrize("provider,key,error", [
     ("unknown", "", "GEMINI_LIVE_PROVIDER"),
     ("gemini_api", "", "GEMINI_API_KEY"),
