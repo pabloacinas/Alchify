@@ -8,7 +8,7 @@ plantilla para PowerShell y deben completarse con los identificadores reales.
 - Cloud Run Service: FastAPI, Twilio Voice/Media Streams y API administrativa.
 - Cloud Run Job: Alembic y seed, ejecutado antes de publicar una imagen nueva.
 - Cloud SQL PostgreSQL 16: persistencia operativa.
-- Secret Manager: contraseñas, tokens y claves privadas.
+- Variables de entorno de Cloud Run: contraseñas, tokens y claves privadas.
 - Cuenta de servicio: ADC para Vertex AI, sin archivos JSON en Cloud Run.
 
 El modelo de texto predeterminado es `gemini-3.5-flash-lite`. El modelo Live se
@@ -112,22 +112,13 @@ La aplicación construye la conexión por el socket
 
 `DATABASE_URL` sigue teniendo prioridad para desarrollo local y compatibilidad.
 
-## 5. Secret Manager
+## 5. Credenciales como variables de entorno
 
-Crear desde la consola para no dejar valores en el historial de PowerShell:
-
-- `alchify-db-password`
-- `alchify-app-jwt-secret`
-- `alchify-internal-dispatch-secret`
-- `alchify-twilio-auth-token`
-- `alchify-initial-app-password`
-- `alchify-transfer-phone-number`, si se activa la transferencia
-- `alchify-vapid-private-key`, si se activa Web Push
-- `alchify-expo-access-token`, si Expo exige token
-
-Las referencias de variables de entorno deben fijar una versión numérica. Para
-rotar un secreto: crear una versión, desplegar una revisión referenciándola,
-verificar y después deshabilitar la versión anterior.
+Este proyecto no utiliza Secret Manager. Las contraseñas, tokens y claves se
+configuran directamente como variables de entorno de cada revisión de Cloud
+Run. No se incluyen sus valores en archivos versionados, documentación ni logs.
+Al rotar una credencial, actualizar la variable de entorno en una nueva revisión
+y verificarla antes de retirar la credencial anterior del proveedor externo.
 
 ## 6. Variables normales del servicio
 
@@ -150,6 +141,7 @@ GEMINI_TEXT_LOCATION=eu
 GEMINI_LIVE_LOCATION=europe-southwest1
 GEMINI_TEXT_MODEL=gemini-3.5-flash-lite
 GEMINI_LIVE_MODEL=gemini-live-2.5-flash-native-audio
+GEMINI_LIVE_PROVIDER=vertex
 GEMINI_LIVE_LANGUAGE=es-ES
 GEMINI_LIVE_VOICE=Umbriel
 
@@ -209,8 +201,7 @@ gcloud run jobs deploy $MigrationJob `
   --region=$Region `
   --service-account=$MigrationSa `
   --set-cloudsql-instances=$ConnectionName `
-  --set-env-vars="DB_NAME=alchify,DB_USER=alchify,INSTANCE_CONNECTION_NAME=$ConnectionName,INITIAL_APP_USERNAME=alchiburger" `
-  --set-secrets="DB_PASSWORD=alchify-db-password:VERSION,INITIAL_APP_PASSWORD=alchify-initial-app-password:VERSION" `
+  --set-env-vars="DB_NAME=alchify,DB_USER=alchify,INSTANCE_CONNECTION_NAME=$ConnectionName,INITIAL_APP_USERNAME=alchiburger,DB_PASSWORD=VALOR_CONFIGURADO_FUERA_DEL_REPO,INITIAL_APP_PASSWORD=VALOR_CONFIGURADO_FUERA_DEL_REPO" `
   --tasks=1 `
   --parallelism=1 `
   --max-retries=0 `
@@ -243,19 +234,21 @@ gcloud run deploy $Service `
   --no-use-http2
 ```
 
-Referencias de secretos del servicio:
+Credenciales configuradas como variables de entorno del servicio:
 
 ```text
-DB_PASSWORD=alchify-db-password:VERSION
-APP_JWT_SECRET=alchify-app-jwt-secret:VERSION
-INTERNAL_DISPATCH_SECRET=alchify-internal-dispatch-secret:VERSION
-TWILIO_AUTH_TOKEN=alchify-twilio-auth-token:VERSION
-TWILIO_TRANSFER_PHONE_NUMBER=alchify-transfer-phone-number:VERSION
-VAPID_PRIVATE_KEY=alchify-vapid-private-key:VERSION
-EXPO_ACCESS_TOKEN=alchify-expo-access-token:VERSION
+DB_PASSWORD=VALOR_CONFIGURADO_FUERA_DEL_REPO
+APP_JWT_SECRET=VALOR_CONFIGURADO_FUERA_DEL_REPO
+INTERNAL_DISPATCH_SECRET=VALOR_CONFIGURADO_FUERA_DEL_REPO
+TWILIO_AUTH_TOKEN=VALOR_CONFIGURADO_FUERA_DEL_REPO
+TWILIO_TRANSFER_PHONE_NUMBER=VALOR_CONFIGURADO_FUERA_DEL_REPO
+VAPID_PRIVATE_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO
+EXPO_ACCESS_TOKEN=VALOR_CONFIGURADO_FUERA_DEL_REPO
+# Sólo si GEMINI_LIVE_PROVIDER=gemini_api:
+GEMINI_API_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO
 ```
 
-Omitir los secretos de funciones no utilizadas. La validación de producción
+Omitir las variables de funciones no utilizadas. La validación de producción
 impide arrancar con JWT/dispatcher locales, cookies inseguras, firmas Twilio
 desactivadas o credenciales obligatorias ausentes.
 
@@ -315,12 +308,26 @@ gcloud run services update $Service `
   --update-env-vars="GEMINI_LIVE_VOICE=Umbriel,MESSAGE_CHANNEL=whatsapp"
 ```
 
-Para cambiar un secreto, crear una nueva versión y actualizar la referencia:
+Para probar Gemini Developer API con un modelo Live más reciente, define
+`GEMINI_API_KEY` como variable de entorno de la revisión y actualiza:
 
 ```powershell
 gcloud run services update $Service `
   --region=$Region `
-  --update-secrets="TWILIO_AUTH_TOKEN=alchify-twilio-auth-token:NUEVA_VERSION"
+  --update-env-vars="GEMINI_LIVE_PROVIDER=gemini_api,GEMINI_LIVE_MODEL=gemini-3.8-live,GEMINI_API_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO"
+```
+
+La clave no debe figurar en manifiestos ni logs. Para
+volver a Vertex AI, publica otra revisión con
+`GEMINI_LIVE_PROVIDER=vertex,GEMINI_LIVE_MODEL=gemini-live-2.5-flash-native-audio`;
+puedes retirar después la variable `GEMINI_API_KEY` si deja de utilizarse.
+
+Para cambiar una credencial, actualizar la variable de entorno en una nueva revisión:
+
+```powershell
+gcloud run services update $Service `
+  --region=$Region `
+  --update-env-vars="TWILIO_AUTH_TOKEN=VALOR_CONFIGURADO_FUERA_DEL_REPO"
 ```
 
 Cada cambio crea una revisión de Cloud Run, pero no reconstruye la imagen.

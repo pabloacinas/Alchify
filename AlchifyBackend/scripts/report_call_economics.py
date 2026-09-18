@@ -26,7 +26,7 @@ def main() -> None:
                voice_direct_cost,
                COALESCE((SELECT SUM(reporting_amount) FROM call_cost_components c
                          WHERE c.call_id = s.call_id AND c.provider = 'google'
-                           AND c.service = 'vertex-ai-live'), 0) AS vertex_cost,
+                           AND c.service IN ('vertex-ai-live', 'gemini-api-live')), 0) AS gemini_live_cost,
                COALESCE((SELECT SUM(reporting_amount) FROM call_cost_components c
                          WHERE c.call_id = s.call_id AND c.service = 'cloud-run'), 0) AS cloud_run_cost,
                linked_messaging_cost, direct_cost,

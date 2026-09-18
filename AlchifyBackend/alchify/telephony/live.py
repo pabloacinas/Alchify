@@ -11,7 +11,11 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
-from alchify.voice.live.client import crear_configuracion_live, obtener_cliente_live
+from alchify.voice.live.client import (
+    crear_configuracion_live,
+    obtener_cliente_live,
+    obtener_metadatos_economia_live,
+)
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 from alchify.voice.live.knowledge_policy import accessibility_correction
 from alchify.voice.live.prompt import build_live_system_instruction
@@ -199,11 +203,13 @@ class ControladorTelefoniaLive:
             # El prewarm puede generar el saludo y su usage_metadata antes de
             # que Twilio abra /media. No perder ese consumo: se vincula al id
             # de llamada real desde ``_configurar_economia`` al recibir start.
+            economics_service, economics_region = obtener_metadatos_economia_live()
             self._economics_recorder = CallEconomicsRecorder(
                 call_id=None,
                 restaurant_id=Config.RESTAURANT_ID,
                 model=Config.GEMINI_LIVE_MODEL,
-                region=Config.GEMINI_LIVE_LOCATION,
+                region=economics_region,
+                service=economics_service,
             )
         
         system_instruction = build_live_system_instruction(
@@ -243,11 +249,13 @@ class ControladorTelefoniaLive:
             self.call_sid = call_sid
         recorder = self._economics_recorder
         if recorder is None:
+            economics_service, economics_region = obtener_metadatos_economia_live()
             recorder = CallEconomicsRecorder(
                 call_id=self.llamada_id,
                 restaurant_id=Config.RESTAURANT_ID,
                 model=Config.GEMINI_LIVE_MODEL,
-                region=Config.GEMINI_LIVE_LOCATION,
+                region=economics_region,
+                service=economics_service,
             )
             self._economics_recorder = recorder
         else:

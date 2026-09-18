@@ -174,7 +174,15 @@ class CallEconomicsRecorder:
     en logs para que el backfill pueda reintentarlo.
     """
 
-    def __init__(self, *, call_id: int | None, restaurant_id: str, model: str, region: str):
+    def __init__(
+        self,
+        *,
+        call_id: int | None,
+        restaurant_id: str,
+        model: str,
+        region: str,
+        service: str = "vertex-ai-live",
+    ):
         # Un prewarm de Gemini empieza durante /voice, antes de que /media
         # cree la fila ``llamadas``. Conservamos su usage_metadata en memoria
         # y lo vinculamos al id real cuando llega Media Stream.
@@ -182,6 +190,7 @@ class CallEconomicsRecorder:
         self.restaurant_id = restaurant_id
         self.model = model
         self.region = region
+        self.service = service
         self.sessions: dict[int, UsageSession] = {}
         self._event_sequence = 0
         self.errors: list[str] = []
@@ -256,6 +265,7 @@ class CallEconomicsRecorder:
             "restaurant_id": self.restaurant_id,
             "model": self.model,
             "region": self.region,
+            "service": self.service,
             "sessions": [
                 {
                     "session_index": session.session_index,
@@ -385,10 +395,10 @@ class EconomicsService:
                 summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0)
                 if recorder is not None:
                     self._persist_usage(session, recorder, finalizada_en)
-                    unpriced_metrics = self._persist_vertex_components(session, summary, recorder, finalizada_en)
+                    unpriced_metrics = self._persist_gemini_components(session, summary, recorder, finalizada_en)
                     self._persist_cloud_run_components(session, summary, recorder, finalizada_en)
                     audit_metadata["usage_pricing_complete"] = recorder.pricing_complete and not unpriced_metrics
-                    audit_metadata["unpriced_vertex_metrics"] = sorted(unpriced_metrics)
+                    audit_metadata["unpriced_gemini_metrics"] = sorted(unpriced_metrics)
                 else:
                     audit_metadata["usage_pricing_complete"] = False
                 summary.audit_metadata = audit_metadata
@@ -433,7 +443,7 @@ class EconomicsService:
                     raw_usage=raw,
                 ))
 
-    def _persist_vertex_components(self, session, summary: CallEconomics, recorder: CallEconomicsRecorder, observed_at: datetime) -> set[str]:
+    def _persist_gemini_components(self, session, summary: CallEconomics, recorder: CallEconomicsRecorder, observed_at: datetime) -> set[str]:
         totals = {key: 0 for key in ("input_text_tokens", "output_text_tokens", "input_audio_tokens", "output_audio_tokens", "input_video_tokens", "output_video_tokens", "cached_tokens", "tool_use_prompt_tokens", "thoughts_tokens")}
         for usage_session in recorder.sessions.values():
             for event in usage_session.events:
@@ -452,12 +462,12 @@ class EconomicsService:
             quantity = Decimal(totals[key])
             if quantity <= 0:
                 continue
-            row = _pricing_row(session, provider="google", service="vertex-ai-live", model=recorder.model, region=recorder.region, metric=metric, at=observed_at)
+            row = _pricing_row(session, provider="google", service=recorder.service, model=recorder.model, region=recorder.region, metric=metric, at=observed_at)
             if row is None:
                 unpriced_metrics.add(metric)
                 continue
             amount = (quantity / Decimal("1000000")) * Decimal(str(row.unit_rate))
-            idem = f"vertex:{recorder.call_id}:{metric}:{observed_at.date()}:{row.id}"
+            idem = f"{recorder.service}:{recorder.call_id}:{metric}:{observed_at.date()}:{row.id}"
             existing = session.execute(select(CallCostComponent.id).where(CallCostComponent.restaurant_id == summary.restaurant_id, CallCostComponent.idempotency_key == idem)).scalar_one_or_none()
             if existing is not None:
                 continue
@@ -467,7 +477,7 @@ class EconomicsService:
                 restaurant_id=summary.restaurant_id,
                 component_type="voice",
                 provider="google",
-                service="vertex-ai-live",
+                service=recorder.service,
                 source_reference=f"call_ai_usage:{summary.call_id}",
                 accuracy="usage_calculated",
                 quantity=quantity,
@@ -480,7 +490,7 @@ class EconomicsService:
                 cost_basis="gross",
                 pricing_version=f"pricing_catalog:{row.id}",
                 observed_at=observed_at,
-                raw_metadata={"metric": metric, "model": recorder.model, "region": recorder.region, "source_url": row.source_url},
+                raw_metadata={"metric": metric, "model": recorder.model, "region": recorder.region, "service": recorder.service, "source_url": row.source_url},
                 idempotency_key=idem,
             ))
         return unpriced_metrics

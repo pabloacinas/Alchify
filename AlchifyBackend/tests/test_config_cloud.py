@@ -15,6 +15,7 @@ def test_modelos_por_defecto_separan_texto_y_live():
     assert DEFAULT_GEMINI_TEXT_LOCATION == "eu"
     assert Config.GEMINI_WHATSAPP_LOCATION == "eu"
     assert Config.GEMINI_WHATSAPP_MODEL == "gemini-3.5-flash"
+    assert Config.GEMINI_LIVE_PROVIDER == "vertex"
     assert Config.WHATSAPP_RATE_LIMIT == 50
     assert Config.WHATSAPP_RATE_WINDOW_MINUTES == 60
 

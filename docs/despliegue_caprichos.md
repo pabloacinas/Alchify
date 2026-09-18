@@ -181,6 +181,7 @@ $CommonEnv = @(
     "GEMINI_LIVE_LOCATION=europe-southwest1"
     "GEMINI_TEXT_MODEL=gemini-3.5-flash-lite"
     "GEMINI_LIVE_MODEL=gemini-live-2.5-flash-native-audio"
+    "GEMINI_LIVE_PROVIDER=vertex"
     "GEMINI_LIVE_LANGUAGE=es-ES"
     "GEMINI_LIVE_VOICE=Kore"
     "MESSAGE_CHANNEL=sms",
@@ -199,14 +200,19 @@ $CommonEnv = @(
     "VAPID_PUBLIC_KEY=$VapidPublicKey"
 ) -join ","
 
-$SharedSecrets = @(
-    "DB_PASSWORD=alchify-db-password:latest"
-    "APP_JWT_SECRET=alchify-app-jwt-secret:latest"
-    "INTERNAL_DISPATCH_SECRET=alchify-internal-dispatch-secret:latest"
-    "TWILIO_AUTH_TOKEN=alchify-twilio-auth-token:latest"
-    "VAPID_PRIVATE_KEY=alchify-vapid-private-key:latest"
+$CredentialEnv = @(
+    "DB_PASSWORD=$DbPassword"
+    "APP_JWT_SECRET=$AppJwtSecret"
+    "INTERNAL_DISPATCH_SECRET=$InternalDispatchSecret"
+    "TWILIO_AUTH_TOKEN=$TwilioAuthToken"
+    "VAPID_PRIVATE_KEY=$VapidPrivateKey"
 ) -join ","
 ```
+
+Para probar Gemini Developer API, publicar una revisión específica con
+`GEMINI_LIVE_PROVIDER=gemini_api`, el modelo elegido y el secreto adicional
+`GEMINI_API_KEY=$GeminiApiKey`. La clave se configura como variable de entorno,
+no como secreto gestionado.
 
 Despliega Oviedo:
 
@@ -216,8 +222,7 @@ gcloud run deploy $OviedoService `
   --region=$Region `
   --service-account=$RuntimeServiceAccount `
   --set-cloudsql-instances=$ConnectionName `
-  --set-env-vars="$CommonEnv,RESTAURANT_ID=caprichos-oviedo,RESTAURANT_ASSETS_BUCKET=$OviedoBucket,TWILIO_SMS_FROM_NUMBER=$OviedoTwilioNumber,TWILIO_TRANSFER_PHONE_NUMBER=+34984183686" `
-  --set-secrets=$SharedSecrets `
+  --set-env-vars="$CommonEnv,$CredentialEnv,RESTAURANT_ID=caprichos-oviedo,RESTAURANT_ASSETS_BUCKET=$OviedoBucket,TWILIO_SMS_FROM_NUMBER=$OviedoTwilioNumber,TWILIO_TRANSFER_PHONE_NUMBER=+34984183686" `
   --port=8080 `
   --cpu=1 `
   --memory=1Gi `
@@ -237,8 +242,7 @@ gcloud run deploy $SalinasService `
   --region=$Region `
   --service-account=$RuntimeServiceAccount `
   --set-cloudsql-instances=$ConnectionName `
-  --set-env-vars="$CommonEnv,RESTAURANT_ID=caprichos-salinas,RESTAURANT_ASSETS_BUCKET=$SalinasBucket,TWILIO_SMS_FROM_NUMBER=$SalinasTwilioNumber,TWILIO_TRANSFER_PHONE_NUMBER=+34985926153" `
-  --set-secrets=$SharedSecrets `
+  --set-env-vars="$CommonEnv,$CredentialEnv,RESTAURANT_ID=caprichos-salinas,RESTAURANT_ASSETS_BUCKET=$SalinasBucket,TWILIO_SMS_FROM_NUMBER=$SalinasTwilioNumber,TWILIO_TRANSFER_PHONE_NUMBER=+34985926153" `
   --port=8080 `
   --cpu=1 `
   --memory=1Gi `
@@ -250,7 +254,7 @@ gcloud run deploy $SalinasService `
   --allow-unauthenticated
 ```
 
-Cloud Run admite directamente estas configuraciones mediante `--set-env-vars`, `--service-account`, `--set-cloudsql-instances` y `--set-secrets`. [Referencia de despliegue](https://docs.cloud.google.com/sdk/gcloud/reference/run/deploy), [secretos en Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/secrets).
+Cloud Run admite directamente estas configuraciones mediante `--set-env-vars`, `--service-account` y `--set-cloudsql-instances`. [Referencia de despliegue](https://docs.cloud.google.com/sdk/gcloud/reference/run/deploy).
 
 ## 6. Configurar el host público propio
 

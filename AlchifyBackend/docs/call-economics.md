@@ -49,22 +49,26 @@ bruto publicado que se conserva con `cost_basis = 'gross'`.
 
 ## Tarifas
 
-La migración siembra en `pricing_catalog` las tarifas publicadas vigentes al
-16-09-2026 para Gemini 2.5 Flash Live y Cloud Run request-based en
-`europe-southwest1`. Cada línea conserva URL, hash/version y fecha efectiva;
-no hay tarifas desperdigadas en el código. Para actualizar una tarifa se
-inserta una nueva fila con `effective_from` y fuente, sin editar datos
-históricos. La conversión USD→EUR se carga desde ECB mediante
+La migración siembra en `pricing_catalog` las tarifas publicadas vigentes para
+Vertex Gemini 2.5 Flash Live, Gemini Developer API `gemini-3.8-live` y Cloud
+Run request-based en `europe-southwest1`. Las llamadas se etiquetan como
+`vertex-ai-live` o `gemini-api-live`; las segundas usan el ámbito `global`.
+Cada línea conserva URL, hash/version y fecha efectiva; no hay tarifas
+desperdigadas en el código. Para actualizar una tarifa se inserta una nueva
+fila con `effective_from` y fuente, sin editar datos históricos. La conversión USD→EUR se carga desde ECB mediante
 `refresh_fx_rate` en el reconciliador; ECB publica USD por EUR, por lo que el
 ledger almacena explícitamente su inversa (EUR por USD). Si ECB no responde,
 se conservan los importes USD y el resumen permanece parcial; un lote posterior
 rellena EUR sin volver a ejecutar la llamada.
 
-La tabla oficial de Gemini 2.5 Flash Live publica tarifas separadas para texto,
-audio y audio de salida; no publica una tarifa de *cached input* para Live. Por
-eso se guardan `cached_tokens` y `cache_tokens_details` para auditoría, pero no
-se cobra dos veces ese contexto. Fuente: [Vertex AI Generative AI
-pricing](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing).
+Las tablas oficiales de Vertex y Gemini Developer API publican tarifas
+separadas por modalidad. Los modelos sin una fila vigente en el catálogo no se
+valoran con la tarifa de otro proveedor o modelo: permanecen `partial` hasta
+que se añada su precio versionado. `cached_tokens` y
+`cache_tokens_details` se conservan para auditoría, pero no se cobran dos veces
+si el catálogo no publica una tarifa específica. Fuentes: [Vertex AI Generative
+AI pricing](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing)
+y [Gemini Developer API pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
 ## Consultas y reconciliación
 
@@ -94,7 +98,7 @@ Para una comprobación operativa sin payloads sensibles está disponible
 
 `python scripts/backfill_call_economics.py --limit 500` crea resúmenes usando
 solo fechas/duración de `llamadas` y después consulta Twilio. No inventa tokens
-de Vertex ni runtime histórico; esas llamadas quedan `partial` y muestran solo
+de Gemini ni runtime histórico; esas llamadas quedan `partial` y muestran solo
 los componentes verificables. Usage metadata se captura desde mensajes futuros;
 Cloud Billing puede usarse después para comparar el agregado de la revisión,
 pero no ofrece una etiqueta fiable por llamada cuando hay concurrencia.

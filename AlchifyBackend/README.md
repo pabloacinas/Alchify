@@ -8,8 +8,7 @@ mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
 
 - PostgreSQL: restaurantes, mensajes, horarios, ubicaciones, mesas y manifiesto de recursos.
 - Cloud Storage: prompt, instrucciones, documentos PDF/Markdown/texto y saludo WAV.
-- Secret Manager: credenciales de PostgreSQL, JWT, Twilio, push y secretos internos.
-- Cloud Run: identidad del restaurante, bucket y configuración técnica no sensible.
+- Cloud Run: identidad del restaurante, bucket, configuración técnica y credenciales mediante variables de entorno.
 
 El runtime carga una instantánea completa al arrancar. Si falta una dependencia
 obligatoria, `/health/ready` no queda disponible. Los cambios se activan

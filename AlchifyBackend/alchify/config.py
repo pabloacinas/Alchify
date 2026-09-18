@@ -124,6 +124,10 @@ class Config:
         "GEMINI_LIVE_MODEL",
         DEFAULT_GEMINI_LIVE_MODEL,
     )
+    # Vertex AI sigue siendo el camino operativo predeterminado. Gemini API
+    # permite probar modelos Live publicados antes o fuera de Vertex.
+    GEMINI_LIVE_PROVIDER = _setting("GEMINI_LIVE_PROVIDER", "vertex").lower()
+    GEMINI_API_KEY = _setting("GEMINI_API_KEY")
     # Personalidad opcional para demostraciones del asistente de voz.
     ALCHI_ASTURIAN_MODE = _boolean("ALCHI_ASTURIAN_MODE", False)
     GEMINI_MODEL = GEMINI_TEXT_MODEL
@@ -140,7 +144,7 @@ class Config:
     # Si no se declara, la duración autoritativa sigue siendo la configurada
     # para el restaurante en PostgreSQL.
     RESERVATION_DURATION_OVERRIDE_MINUTES = _reservation_duration_override_minutes()
-    EXPECTED_SCHEMA_REVISION = "6b7c8d9e0f1a"
+    EXPECTED_SCHEMA_REVISION = "c8d9e0f1a2b3"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -242,12 +246,25 @@ class Config:
     TELEFONIA_PORT = _integer("TELEFONIA_PORT", 5050)
 
     @classmethod
+    def validate_live_provider(cls) -> None:
+        """Valida el proveedor Live antes de crear una conexión WebSocket."""
+        if cls.GEMINI_LIVE_PROVIDER not in {"vertex", "gemini_api"}:
+            raise RuntimeError(
+                "GEMINI_LIVE_PROVIDER debe ser 'vertex' o 'gemini_api'."
+            )
+        if cls.GEMINI_LIVE_PROVIDER == "gemini_api" and not cls.GEMINI_API_KEY:
+            raise RuntimeError(
+                "GEMINI_API_KEY es obligatoria cuando GEMINI_LIVE_PROVIDER=gemini_api."
+            )
+
+    @classmethod
     def validate_runtime(cls) -> None:
         """Impide publicar una revisión productiva con valores locales o incompletos."""
         if cls.ALCHIFY_MODE not in {"basic", "complete", "integrated"}:
             raise RuntimeError("ALCHIFY_MODE debe ser 'basic', 'complete' o 'integrated'.")
         if cls.ALCHIFY_MODE == "integrated":
             raise RuntimeError("ALCHIFY_MODE=integrated todavía no está implementado.")
+        cls.validate_live_provider()
         if cls.APP_ENV != "production":
             return
 

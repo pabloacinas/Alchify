@@ -9,18 +9,33 @@ from alchify.config import Config
 _cliente_live = None
 
 
+def obtener_metadatos_economia_live() -> tuple[str, str]:
+    """Devuelve el servicio y ámbito de precios del proveedor Live activo."""
+    Config.validate_live_provider()
+    if Config.GEMINI_LIVE_PROVIDER == "gemini_api":
+        return "gemini-api-live", "global"
+    return "vertex-ai-live", Config.GEMINI_LIVE_LOCATION
+
+
 def obtener_cliente_live():
-    """Crea o devuelve el cliente Live para Vertex AI Gemini Live."""
+    """Crea o devuelve el cliente Live del proveedor configurado."""
     global _cliente_live
     if _cliente_live is None:
-        if not Config.GCP_PROJECT_ID:
-            raise RuntimeError("GCP_PROJECT_ID es obligatorio para usar Gemini Live")
-        _cliente_live = genai.Client(
-            vertexai=True,
-            project=Config.GCP_PROJECT_ID,
-            location=Config.GEMINI_LIVE_LOCATION,
-            http_options=types.HttpOptions(api_version="v1beta1"),
-        )
+        Config.validate_live_provider()
+        if Config.GEMINI_LIVE_PROVIDER == "gemini_api":
+            _cliente_live = genai.Client(
+                api_key=Config.GEMINI_API_KEY,
+                http_options=types.HttpOptions(api_version="v1beta"),
+            )
+        else:
+            if not Config.GCP_PROJECT_ID:
+                raise RuntimeError("GCP_PROJECT_ID es obligatorio para usar Gemini Live con Vertex AI")
+            _cliente_live = genai.Client(
+                vertexai=True,
+                project=Config.GCP_PROJECT_ID,
+                location=Config.GEMINI_LIVE_LOCATION,
+                http_options=types.HttpOptions(api_version="v1beta1"),
+            )
     return _cliente_live
 
 
