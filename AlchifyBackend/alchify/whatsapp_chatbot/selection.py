@@ -150,12 +150,35 @@ class SelectionMixin:
                 candidates = [item for item in candidates if str(item.get("hora")) == f"{hour:02d}:{minute}"]
             return candidates[0] if len(candidates) == 1 else None
 
+        if re.search(r"\b(?:última|ultima|más reciente|mas reciente)\b", text):
+            return reservations[0] if reservations else None
         selected = self._selected_owned(reservations, state)
         if selected:
             return selected
-        if re.search(r"\b(?:última|ultima|más reciente|mas reciente)\b", text):
-            return reservations[0] if reservations else None
         return reservations[0] if len(reservations) == 1 else None
+
+    def _pin_explicit_reservation_reference(self, phone: str, state: dict, body: str) -> dict | None:
+        """Fija una referencia explícita a la reserva más reciente."""
+        text = re.sub(r"[^a-záéíóúüñ0-9 ]", "", str(body or "").casefold()).strip()
+        short_references = {
+            "la última", "la ultima", "última", "ultima",
+            "la más reciente", "la mas reciente", "más reciente", "mas reciente",
+        }
+        mentions_latest_reservation = re.search(
+            r"\b(?:última|ultima)\s+reserva\b|\breserva\s+(?:más|mas)\s+reciente\b",
+            text,
+        )
+        if text not in short_references and not mentions_latest_reservation:
+            return None
+        reservations = self._owned_reservations(phone)
+        reservation = self._resolve_reservation(reservations, None, state, body)
+        if reservation:
+            self._remember_selected(
+                state,
+                reservation,
+                source=self._selection_source(reservations, None, body, {}),
+            )
+        return reservation
 
     @staticmethod
     def _selection_source(reservations: list[dict], code: str | None, body: str, state: dict) -> str:
@@ -164,10 +187,10 @@ class SelectionMixin:
         text = str(body or "").casefold()
         if re.search(r"\b(?:primera|primero|segunda|segundo|tercera|tercero|cuarta|cuarto)\b|\b[1-9](?:ª|º|a|o)\b", text):
             return "user_choice"
-        if state.get("selected_reservation"):
-            return "last_notification" if state.get("notified_at") else "pinned_flow"
         if re.search(r"\b(?:última|ultima|más reciente|mas reciente)\b", text):
             return "most_recent"
+        if state.get("selected_reservation"):
+            return "last_notification" if state.get("notified_at") else "pinned_flow"
         return "single_active" if len(reservations) == 1 else "ambiguous"
 
     def _active_reservations_summary(self, reservations: list[dict]) -> str:

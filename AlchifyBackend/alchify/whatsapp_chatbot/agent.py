@@ -76,6 +76,11 @@ class WhatsAppConversationAgent:
                 continue
         return None
 
+    @staticmethod
+    def _closed_client_error(error: Exception) -> bool:
+        message = str(error).casefold()
+        return "client has been closed" in message or "client is closed" in message
+
     def _generate_with_recovery(self, *, contents, started: float, message_sid: str) -> tuple[object, bool]:
         """Reintenta una sola vez fallos transitorios sin agotar el webhook."""
         request = dict(
@@ -91,13 +96,21 @@ class WhatsAppConversationAgent:
             return self._vertex_client(timeout_ms=attempt_timeout_ms).models.generate_content(**request), False
         except Exception as error:
             status_code = self._provider_status_code(error)
+            closed_client = self._closed_client_error(error) and not self._client_is_injected
             remaining_ms = int((self.TURN_BUDGET_SECONDS - (time.monotonic() - started)) * 1000)
             retry_timeout_ms = min(self.RETRY_TIMEOUT_MS, remaining_ms)
-            if status_code not in self.TRANSIENT_STATUS_CODES or retry_timeout_ms < self.MIN_RETRY_TIMEOUT_MS:
+            if (
+                not closed_client
+                and status_code not in self.TRANSIENT_STATUS_CODES
+            ) or retry_timeout_ms < self.MIN_RETRY_TIMEOUT_MS:
                 raise
+            if closed_client:
+                self._client = None
             logger.warning(
-                "whatsapp_chatbot_agent_retry sid_suffix=%s status_code=%s remaining_ms=%d retry_timeout_ms=%d",
-                message_sid[-6:] if message_sid else "none", status_code, remaining_ms, retry_timeout_ms,
+                "whatsapp_chatbot_agent_retry sid_suffix=%s reason=%s status_code=%s remaining_ms=%d retry_timeout_ms=%d",
+                message_sid[-6:] if message_sid else "none",
+                "closed_client" if closed_client else "transient_status",
+                status_code, remaining_ms, retry_timeout_ms,
             )
             retry_request = dict(request)
             # El cliente de recuperación sólo vive para este intento y tiene un
@@ -241,6 +254,8 @@ o corrige cualquier dato (zona, hora, personas, fecha, etc.), prepara una nueva
 propuesta y jamás confirmes la anterior en ese mismo turno, aunque incluya
 palabras de aceptación. Para gestionar una reserva existente, lista y
 selecciona sólo una reserva que la herramienta haya devuelto.
+Si el estado público ya contiene una reserva seleccionada, úsala directamente:
+no vuelvas a pedir nombre, fecha ni código para identificarla.
 
 Una intención nueva sustituye a la propuesta pendiente. Por ejemplo, si el
 cliente rechaza una cancelación y a la vez pide modificar esa reserva, prepara
@@ -259,6 +274,7 @@ Mensaje: {body}
             return "¡Hola! ¿En qué puedo ayudarte?", "greeting"
 
         started = time.monotonic()
+        self.service._pin_explicit_reservation_reference(phone, state, body)
         state_before_turn = deepcopy(state)
         instruction = self._instruction(body, state, history)
         contents = [types.Content(role="user", parts=[types.Part(text=instruction)])]

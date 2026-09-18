@@ -1528,6 +1528,60 @@ def test_504_de_vertex_se_clasifica_como_timeout():
     assert generate.call_count == 2
 
 
+def test_cliente_vertex_cerrado_se_recrea_y_reintenta_una_vez(monkeypatch):
+    closed_generate = MagicMock(
+        side_effect=RuntimeError("Cannot send a request, as the client has been closed.")
+    )
+    recovered_generate = MagicMock(
+        return_value=SimpleNamespace(function_calls=[], text="¿Qué reserva quieres cancelar?")
+    )
+    clients = iter((
+        SimpleNamespace(models=SimpleNamespace(generate_content=closed_generate)),
+        SimpleNamespace(models=SimpleNamespace(generate_content=recovered_generate)),
+    ))
+    monkeypatch.setattr(
+        "alchify.whatsapp_chatbot.agent.genai.Client", lambda **_kwargs: next(clients)
+    )
+    service = WhatsAppChatbotService(
+        FakeReservations([]), interpreter=lambda *_: _interpretation("unknown")
+    )
+    agent = WhatsAppConversationAgent(service)
+
+    response, intent = agent.run(
+        body="Quiero cancelar una reserva", phone="600111222", state={}, history=[]
+    )
+
+    assert response == "¿Qué reserva quieres cancelar?"
+    assert intent == "conversation"
+    assert closed_generate.call_count == 1
+    assert recovered_generate.call_count == 1
+
+
+def test_agente_fija_la_ultima_reserva_aunque_hubiera_otra_seleccionada():
+    latest = _reservation(2, "393388")
+    latest["nombre"] = "Maripaz"
+    previous = _reservation(1, "574436")
+    reservations = FakeReservations([latest, previous])
+    service = WhatsAppChatbotService(
+        reservations, interpreter=lambda *_: _interpretation("unknown")
+    )
+    state = {"_turn_index": 2}
+    service._remember_selected(state, previous, source="pinned_flow")
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=MagicMock(
+        return_value=SimpleNamespace(function_calls=[], text="Voy a cancelar la más reciente.")
+    )))
+
+    response, intent = WhatsAppConversationAgent(service, client=client).run(
+        body="La última", phone="600111222", state=state,
+        history=[{"role": "user", "content": "Quiero cancelarla"}],
+    )
+
+    assert response == "Voy a cancelar la más reciente."
+    assert intent == "conversation"
+    assert state["selected_reservation"]["code"] == "393388"
+    assert state["selection_source"] == "most_recent"
+
+
 def test_limite_de_rondas_se_registra_y_restaura_el_estado():
     call = SimpleNamespace(name="listar_reservas_activas", args={})
     model_content = SimpleNamespace(role="model", parts=[])
