@@ -49,7 +49,7 @@ export async function loginAction(_previous: { error?: string }, formData: FormD
   } catch (error) {
     return { error: errorMessage(error) };
   }
-  redirect('/dashboard');
+  redirect('/inicio');
 }
 
 export async function logoutAction() { await clearSession(); redirect('/login'); }
