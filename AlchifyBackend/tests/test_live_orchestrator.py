@@ -462,70 +462,20 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         )
         return propuesta, datos
 
-    async def test_no_es_correcto_jamas_confirma(self):
+    async def test_confirmacion_natural_no_depende_de_una_formula_literal(self):
         propuesta, _ = await self._propuesta_lista_para_confirmar()
-        self.orchestrator.registrar_turno_cliente("No es correcto")
+        self.orchestrator.registrar_turno_cliente("Me parece perfecto, hagámoslo así")
 
-        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"exito": True, "estado": "confirmada"},
+        ) as ejecutar:
             resultado = await self.orchestrator.procesar(
-                "confirmacion-negativa", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]}
+                "confirmacion-natural", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]}
             )
 
-        self.assertEqual(resultado["estado"], "confirmacion_rechazada")
-        self.assertFalse(resultado["exito"])
-        ejecutar.assert_not_called()
-
-    async def test_variantes_negativas_y_correcciones_no_mutan(self):
-        frases = (
-            "No", "Incorrecto", "Está mal", "Hay un error", "Te has equivocado",
-            "Sí, pero cambia la hora", "Vale, mejor en terraza",
-            "Quiero modificar el nombre", "Correcto no es", "En vez de comedor, terraza",
-        )
-        for indice, frase in enumerate(frases):
-            with self.subTest(frase=frase):
-                orchestrator = LiveTurnOrchestrator(gestor=self.gestor)
-                propuesta, _ = await self._propuesta_lista_para_confirmar(orchestrator=orchestrator)
-                orchestrator.registrar_turno_cliente(frase)
-                with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
-                    resultado = await orchestrator.procesar(
-                        f"negativa-{indice}", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]}
-                    )
-                self.assertEqual(resultado["estado"], "confirmacion_rechazada")
-                ejecutar.assert_not_called()
-
-    async def test_respuestas_dudosas_no_confirman(self):
-        frases = ("Creo que sí", "Puede ser", "Supongo", "¿Qué teléfono has dicho?", "Bueno...")
-        for indice, frase in enumerate(frases):
-            with self.subTest(frase=frase):
-                orchestrator = LiveTurnOrchestrator(gestor=self.gestor)
-                propuesta, _ = await self._propuesta_lista_para_confirmar(orchestrator=orchestrator)
-                orchestrator.registrar_turno_cliente(frase)
-                with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
-                    resultado = await orchestrator.procesar(
-                        f"ambigua-{indice}", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]}
-                    )
-                self.assertEqual(resultado["estado"], "confirmacion_ambigua")
-                ejecutar.assert_not_called()
-
-    async def test_aceptaciones_claras_siguen_confirmando(self):
-        frases = (
-            "Sí", "Sí, sí", "Correcto", "De acuerdo", "Confirmo", "Todo correcto",
-            "Adelante", "No hay problema", "Por supuesto", "OK",
-        )
-        for indice, frase in enumerate(frases):
-            with self.subTest(frase=frase):
-                orchestrator = LiveTurnOrchestrator(gestor=self.gestor)
-                propuesta, _ = await self._propuesta_lista_para_confirmar(orchestrator=orchestrator)
-                orchestrator.registrar_turno_cliente(frase)
-                with patch(
-                    "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
-                    return_value={"exito": True, "estado": "confirmada"},
-                ) as ejecutar:
-                    resultado = await orchestrator.procesar(
-                        f"afirmativa-{indice}", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]}
-                    )
-                self.assertEqual(resultado["estado"], "confirmada")
-                ejecutar.assert_called_once()
+        self.assertEqual(resultado["estado"], "confirmada")
+        ejecutar.assert_called_once()
 
     async def test_no_confirma_en_el_mismo_turno_en_que_se_presenta(self):
         propuesta, _ = await self._propuesta_lista_para_confirmar()
@@ -538,79 +488,6 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(resultado["estado"], "propuesta_no_presentada")
         ejecutar.assert_not_called()
 
-    async def test_una_negativa_no_consume_la_propuesta(self):
-        propuesta, _ = await self._propuesta_lista_para_confirmar()
-        self.orchestrator.registrar_turno_cliente("No, la hora está mal")
-        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live"):
-            await self.orchestrator.procesar(
-                "rechazo", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]}
-            )
-
-        self.assertEqual(
-            self.orchestrator._propuestas[propuesta["proposal_id"]]["estado"],
-            "pendiente",
-        )
-
-    async def test_negativa_tambien_bloquea_modificacion(self):
-        propuesta = self.orchestrator._crear_propuesta(
-            "modificacion",
-            {
-                "fecha": "2026-08-28", "hora": "21:00", "personas": 2,
-                "ubicacion": "Comedor", "ubicacion_id": "1",
-                "nombre": "María", "telefono": "684633443",
-            },
-            reserva_id=7,
-            codigo="ABC123",
-        )
-        self.orchestrator.registrar_turno_asistente("Estos son los cambios. ¿Los confirmas?")
-        self.orchestrator.registrar_turno_cliente("No, prefiero dejarla como estaba")
-
-        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
-            resultado = await self.orchestrator.procesar(
-                "rechazar-modificacion",
-                "confirmar_modificacion",
-                {"proposal_id": propuesta["proposal_id"]},
-            )
-
-        self.assertEqual(resultado["estado"], "confirmacion_rechazada")
-        ejecutar.assert_not_called()
-
-    async def test_negativa_tambien_bloquea_cancelacion(self):
-        propuesta = self.orchestrator._crear_propuesta(
-            "cancelacion",
-            {
-                "fecha": "2026-08-28", "hora": "21:00", "personas": 2,
-                "ubicacion": "Comedor", "ubicacion_id": "1",
-                "nombre": "María", "telefono": "684633443",
-            },
-            reserva_id=7,
-            codigo="ABC123",
-        )
-        self.orchestrator.registrar_turno_asistente("¿Confirmas la cancelación?")
-        self.orchestrator.registrar_turno_cliente("No canceles nada")
-
-        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
-            resultado = await self.orchestrator.procesar(
-                "rechazar-cancelacion",
-                "confirmar_cancelacion",
-                {"proposal_id": propuesta["proposal_id"]},
-            )
-
-        self.assertEqual(resultado["estado"], "confirmacion_rechazada")
-        ejecutar.assert_not_called()
-
-    async def test_un_si_anterior_no_autoriza_una_respuesta_ambigua_posterior(self):
-        self.orchestrator.registrar_turno_cliente("Sí")
-        propuesta, _ = await self._propuesta_lista_para_confirmar()
-        self.orchestrator.registrar_turno_cliente("Eh, espera un momento")
-
-        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
-            resultado = await self.orchestrator.procesar(
-                "afirmacion-obsoleta", "confirmar_reserva", {"proposal_id": propuesta["proposal_id"]}
-            )
-
-        self.assertEqual(resultado["estado"], "confirmacion_ambigua")
-        ejecutar.assert_not_called()
 
     async def test_disponibilidad_exige_zona_dicha_por_cliente(self):
         self.orchestrator.registrar_turno_cliente("El viernes a las nueve para dos personas")

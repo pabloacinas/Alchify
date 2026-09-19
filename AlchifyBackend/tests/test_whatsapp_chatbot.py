@@ -359,7 +359,7 @@ def test_creacion_completa_exige_confirmacion_y_usa_el_telefono_remitente(monkey
     assert state["mode"] == "confirm_create"
     assert reservations.create_calls == []
 
-    response, intent = service._process("Sí", "whatsapp:+34600111222", state, [])
+    response, intent = service._process("Sí", "whatsapp:+34600111222", state, [], _interpretation("confirm"))
 
     assert intent == "confirm"
     assert "Código de reserva: NEW123" in response
@@ -579,19 +579,22 @@ def test_export_real_recorrido_multiturno_con_interrupciones(monkeypatch):
         _interpretation("create"),
         _interpretation("unknown", date="2026-09-05", time="22:30"),
         _interpretation("unknown", people=8),
-        _interpretation("unknown", name="Julio"),
-        _interpretation("faq", answer="La terraza está al aire libre."),
-        _interpretation("unknown", location="Terraza"),
-        _interpretation("modify", reservation_code="767436"),
-        _interpretation("faq", answer="Abrimos hasta las 23:00."),
-        _interpretation("modify", people=10),
-        _interpretation("unknown"),
-        _interpretation("consult", reservation_code="767436"),
-        _interpretation("consult"),
-        _interpretation("create"),
-        _interpretation("modify", reservation_code="076562"),
-        _interpretation("cancel"),
-    ])
+            _interpretation("unknown", name="Julio"),
+            _interpretation("faq", answer="La terraza está al aire libre."),
+            _interpretation("unknown", location="Terraza"),
+            _interpretation("confirm"),
+            _interpretation("modify", reservation_code="767436"),
+            _interpretation("faq", answer="Abrimos hasta las 23:00."),
+            _interpretation("modify", people=10),
+            _interpretation("unknown"),
+            _interpretation("reject"),
+            _interpretation("consult", reservation_code="767436"),
+            _interpretation("consult"),
+            _interpretation("create"),
+            _interpretation("modify", reservation_code="076562"),
+            _interpretation("cancel"),
+            _interpretation("reject"),
+        ])
     service = WhatsAppChatbotService(reservations, interpreter=lambda *_: next(interpretations))
     monkeypatch.setattr("alchify.whatsapp_chatbot.reservation_flows.validar_fecha_live", lambda date: (True, date))
     monkeypatch.setattr("alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live", lambda date, time: (True, time))
@@ -891,7 +894,7 @@ def test_rechazar_la_creacion_descarta_la_propuesta(monkeypatch):
     state = {}
     service._process("Quiero reservar", "600111222", state, [])
 
-    response, intent = service._process("No", "600111222", state, [])
+    response, intent = service._process("No", "600111222", state, [], _interpretation("reject"))
 
     assert intent == "reject"
     assert "no crearé" in response
@@ -914,7 +917,7 @@ def test_cambio_de_disponibilidad_no_crea_y_conserva_los_datos(monkeypatch):
     state = {}
     service._process("Quiero reservar", "600111222", state, [])
 
-    response, _ = service._process("Sí", "600111222", state, [])
+    response, _ = service._process("Sí", "600111222", state, [], _interpretation("confirm"))
 
     assert "no he creado la reserva" in response
     assert "22:30" in response
@@ -999,7 +1002,7 @@ def test_modificacion_exige_confirmacion_posterior(monkeypatch):
     assert state["mode"] == "confirm_modify"
     assert reservations.modify_calls == []
 
-    confirmed, intent = service._process("Sí", "600111222", state, [])
+    confirmed, intent = service._process("Sí", "600111222", state, [], _interpretation("confirm"))
 
     assert intent == "confirm"
     assert "NEW456" in confirmed
@@ -1023,7 +1026,7 @@ def test_cancelacion_natural_exige_confirmacion_y_conserva_version():
     assert "¿Confirmas?" in proposal
     assert reservations.cancel_calls == []
 
-    response, _ = service._process("confirmo", "600111222", state, [])
+    response, _ = service._process("confirmo", "600111222", state, [], _interpretation("confirm"))
 
     assert "cancelada correctamente" in response
     args, kwargs = reservations.cancel_calls[0]
@@ -1064,7 +1067,7 @@ def test_rechazar_propuesta_no_modifica_la_reserva(monkeypatch):
     state = {}
     service._process("Cámbiala a las diez", "600111222", state, [])
 
-    response, intent = service._process("No", "600111222", state, [])
+    response, intent = service._process("No", "600111222", state, [], _interpretation("reject"))
 
     assert intent == "reject"
     assert "no haré ningún cambio" in response

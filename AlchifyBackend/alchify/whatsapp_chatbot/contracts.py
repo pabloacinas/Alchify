@@ -135,16 +135,6 @@ def _codigo_cancelacion_rapida(texto: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _affirmative(texto: str) -> bool:
-    normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
-    return normalized in {"si", "sí", "vale", "ok", "confirmo", "confirmar", "de acuerdo", "correcto", "adelante"}
-
-
-def _negative(texto: str) -> bool:
-    normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
-    return normalized in {"no", "olvidalo", "olvídalo", "atrás", "atras"}
-
-
 def _greeting(texto: str) -> bool:
     normalized = " ".join(re.sub(r"[^a-záéíóúüñ ]", " ", texto.casefold()).split())
     return normalized in {"hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"}

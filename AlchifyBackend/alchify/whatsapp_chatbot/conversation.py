@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from alchify.config import Config
-from .contracts import _affirmative, _codigo_cancelacion_rapida, _codigo_en, _greeting, _negative, normalizar_hora, normalizar_interpretacion
+from .contracts import _codigo_cancelacion_rapida, _codigo_en, _greeting, normalizar_hora, normalizar_interpretacion
 
 class ConversationMixin:
     @staticmethod
@@ -67,17 +67,7 @@ class ConversationMixin:
                 "¡Hola! Puedo ayudarte a crear, consultar, modificar o cancelar una reserva, "
                 "y también responder preguntas sobre el local. ¿Qué necesitas?"
             ), "greeting"
-        if mode == "collect_create" and _negative(body):
-            self._clear_flow(state)
-            return "De acuerdo, no crearé ninguna reserva.", "reject"
         if mode in {"confirm_create", "confirm_modify", "confirm_cancel"}:
-            if _affirmative(body):
-                return self._confirm_pending(state, phone), "confirm"
-            if _negative(body):
-                self._clear_flow(state)
-                if mode == "confirm_create":
-                    return "De acuerdo, no crearé ninguna reserva.", "reject"
-                return "De acuerdo, no haré ningún cambio en tu reserva.", "reject"
             reservations = self._owned_reservations(phone)
             if self._asks_about_pending_reservation(body) and mode != "confirm_create":
                 reservation = self._select_owned(reservations, None, state.get("reservation_id"))

@@ -105,9 +105,10 @@ def build_live_system_instruction(
         "disponibilidad positiva, di solo que hay disponibilidad y pide el siguiente dato "
         "que falte, normalmente el nombre; no repitas fecha, hora, comensales ni zona en ese "
         "momento. Solo después de preparar la propuesta presenta una vez todos sus datos. "
-        "Confirma, modifica o cancela únicamente después de "
-        "una aceptación clara en un turno posterior. Una corrección, una duda o una pregunta "
-        "no autorizan la operación."
+        "Confirma, modifica o cancela únicamente después de una aceptación en un turno "
+        "posterior. Interpreta esa aceptación por el sentido completo de lo que diga el cliente: "
+        "no exijas una palabra, fórmula ni respuesta literal. Si corrige un dato, plantea una duda "
+        "o hace una pregunta, prepara o explica lo necesario en vez de confirmar."
     )
     direct_questions = (
         "Responde directamente y brevemente a carta, horario, zonas o conversación general. "

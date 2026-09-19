@@ -258,7 +258,9 @@ expresamente.
 Una propuesta exige confirmación en un mensaje posterior. Si el mensaje aporta
 o corrige cualquier dato (zona, hora, personas, fecha, etc.), prepara una nueva
 propuesta y jamás confirmes la anterior en ese mismo turno, aunque incluya
-palabras de aceptación. Para gestionar una reserva existente, lista y
+palabras de aceptación. Interpreta la aceptación o el rechazo por el sentido
+completo del mensaje: no exijas una palabra, fórmula ni respuesta literal.
+Para gestionar una reserva existente, lista y
 selecciona sólo una reserva que la herramienta haya devuelto.
 Si el estado público ya contiene una reserva seleccionada, úsala directamente:
 no vuelvas a pedir nombre, fecha ni código para identificarla.

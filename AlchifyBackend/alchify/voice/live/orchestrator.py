@@ -13,7 +13,6 @@ from google.genai import types
 from alchify.voice.live.tools import ejecutar_herramienta_live
 from alchify.assistant_policy import bloqueo_grupo_grande, grupo_supera_limite_asistente
 from alchify.voice.live.evidence import (
-    classify_confirmation as _clasificar_confirmacion,
     mentioned_hours as _menciones_horarias,
     normalize_intent_text as _normalizar_texto_intencion,
 )
@@ -645,21 +644,13 @@ class LiveTurnOrchestrator:
             return {"exito": False, "estado": "propuesta_no_presentada"}
         if self._numero_turno_cliente <= (propuesta.get("turno_presentado") or propuesta["creada_turno"]):
             return {"exito": False, "estado": "propuesta_no_presentada"}
-        intencion = _clasificar_confirmacion(self._ultimo_texto_cliente)
-        if intencion != "afirmativa":
-            self._log_estado(
-                "confirmacion_rechazada_por_backend",
-                propuesta,
-                intencion=intencion,
-            )
-            return {
-                "exito": False,
-                "estado": (
-                    "confirmacion_rechazada"
-                    if intencion == "rechazada"
-                    else "confirmacion_ambigua"
-                ),
-            }
+        # Gemini decide semánticamente si el último turno acepta o rechaza la
+        # propuesta y sólo debe invocar esta herramienta cuando la acepta.
+        # No convertimos esa decisión en una lista de frases: en voz, una
+        # aceptación natural puede adoptar muchas formas y la transcripción
+        # tampoco siempre preserva las mismas palabras. Las barreras que sí
+        # pertenecen al backend (propuesta existente, presentada y un turno
+        # posterior) siguen siendo obligatorias justo arriba.
         self._log_estado("confirmacion_autorizada_por_herramienta", propuesta)
         if operacion in {"modificacion", "cancelacion"}:
             actual = self._db().obtener_reserva_por_codigo(propuesta["codigo"])

@@ -10,7 +10,7 @@ from google.genai.types import GenerateContentConfig, HttpOptions, ThinkingConfi
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt
 from alchify.restaurant.runtime import get_restaurant_config
-from .contracts import INTERPRETATION_SCHEMA, MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS, SESSION_TTL, _affirmative, _codigo_cancelacion_rapida, _greeting, _interpretation_empty, _negative, _parse_interpretation, normalizar_interpretacion
+from .contracts import INTERPRETATION_SCHEMA, MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS, SESSION_TTL, _codigo_cancelacion_rapida, _greeting, _interpretation_empty, _parse_interpretation, normalizar_interpretacion
 
 logger = logging.getLogger(__name__)
 _vertex_client = None
@@ -47,6 +47,9 @@ explícitamente, fecha ISO YYYY-MM-DD, hora HH:MM, personas, ubicación, observa
 propongas un teléfono: el backend usa de forma segura el número remitente. Para preguntas sobre el
 local, responde de forma breve usando exclusivamente el contexto anterior. No afirmes que una
 reserva se ha creado, modificado o cancelado: el backend lo hará tras una confirmación independiente.
+Cuando haya una propuesta pendiente, interpreta `confirm` o `reject` por el sentido completo
+del mensaje, no por una palabra o fórmula literal. Una corrección, duda o pregunta no confirma
+la propuesta; una aceptación natural sí puede hacerlo aunque no diga «sí».
 La intención explícita del mensaje actual prevalece sobre el estado anterior. Marca intent_explicit=true sólo
 cuando el cliente expresa en este turno una acción nueva; una cifra o un dato aislado que completa la pregunta
 anterior no es una intención explícita. Si un número puede ser razonablemente hora o personas, no lo asignes:
@@ -100,7 +103,5 @@ Mensaje del cliente: {body}
         """Evita red para comandos cuyo significado ya es determinista."""
         mode = str(state.get("mode") or "idle")
         if _codigo_cancelacion_rapida(body) or (mode == "idle" and _greeting(body)):
-            return _interpretation_empty()
-        if mode.startswith("confirm_") and (_affirmative(body) or _negative(body)):
             return _interpretation_empty()
         return self._interpreter(body, state, history)
