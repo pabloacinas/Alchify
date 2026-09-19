@@ -38,6 +38,33 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(primera, segunda)
         ejecutar.assert_called_once()
 
+    def test_reconoce_comensales_en_peticion_natural_y_correccion_breve(self):
+        self.orchestrator.registrar_turno_cliente(
+            "Quiero reservar para 12 mañana a las dos en terraza"
+        )
+        self.assertEqual(self.orchestrator._personas_confirmadas_cliente, 12)
+        self.orchestrator.registrar_turno_asistente("¿Y cuántas personas serían en total?")
+        self.orchestrator.registrar_turno_cliente("12, te he dicho")
+        self.assertEqual(self.orchestrator._personas_confirmadas_cliente, 12)
+
+    async def test_aclaracion_de_noche_convierte_hora_de_doce_horas(self):
+        self.orchestrator.registrar_turno_cliente(
+            "Quiero reservar mañana a las 9 para dos personas en terraza"
+        )
+        self.orchestrator.registrar_turno_asistente("¿A las nueve de la mañana o de la noche?")
+        self.orchestrator.registrar_turno_cliente("De la noche")
+        argumentos = {"fecha": "2026-08-28", "hora": "09:00", "personas": 2, "ubicacion": "Terraza"}
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"disponible": True},
+        ) as ejecutar:
+            await self.orchestrator.procesar("nueve-noche", "comprobar_disponibilidad", argumentos)
+        self.assertEqual(ejecutar.call_args.args[1]["hora"], "21:00")
+
+    def test_primer_turno_de_reserva_retiene_audio_aunque_aun_no_haya_propuesta(self):
+        self.orchestrator.registrar_turno_cliente("Quiero reservar una mesa para mañana")
+        self.assertTrue(self.orchestrator.debe_retener_audio_proximo_turno())
+
     async def test_disponibilidad_devuelve_hora_solicitada_para_voz(self):
         self._datos_cliente()
         args = {"fecha": "2026-08-28", "hora": "20:30", "personas": 2, "ubicacion": "Comedor"}

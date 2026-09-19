@@ -183,6 +183,33 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entrada, [("hola", True)])
         self.assertEqual(salida, [("buenas", False)])
 
+    async def test_descarta_hora_tecnica_y_pide_regenerar_antes_de_audio(self):
+        session = AsyncMock()
+        audio_recibido = []
+        adaptador = GeminiLiveSession(
+            None,
+            "model",
+            None,
+            output_correction=lambda texto: "Reformula sin HH:MM" if "20:30" in texto else None,
+        )
+        contenido_audio = types.Content(parts=[types.Part(
+            inline_data=types.Blob(data=b"audio", mime_type="audio/pcm;rate=24000")
+        )])
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(
+                output_transcription=types.Transcription(text="A las 20:30", finished=False),
+                model_turn=contenido_audio,
+            )),
+            on_audio=audio_recibido.append,
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+        self.assertEqual(audio_recibido, [])
+        session.send_realtime_input.assert_awaited_once_with(text="Reformula sin HH:MM")
+
     async def test_finaliza_transcripciones_sin_finished_en_limites_del_turno(self):
         entrada = []
         salida = []

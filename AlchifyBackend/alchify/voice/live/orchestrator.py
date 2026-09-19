@@ -84,7 +84,7 @@ def _extraer_comensales_explicitos(texto, *, respuesta_a_pregunta=False):
     patrones = (
         rf"\b({_PATRON_NUMERO_COMENSALES})\s*(?:personas?|comensales?)\b",
         rf"\b(?:somos|seremos|ser[ií]amos|iremos|vamos(?:\s+a\s+ser)?)\s+({_PATRON_NUMERO_COMENSALES})\b",
-        rf"\b(?:mesa|reserva)\s+para\s+({_PATRON_NUMERO_COMENSALES})\b",
+        rf"\b(?:mesa|reserva(?:r)?)\s+para\s+({_PATRON_NUMERO_COMENSALES})\b",
     )
     for patron in patrones:
         coincidencia = re.search(patron, frase, re.IGNORECASE)
@@ -93,8 +93,8 @@ def _extraer_comensales_explicitos(texto, *, respuesta_a_pregunta=False):
     if re.search(r"\b(?:yo\s+solo|solo\s+yo|para\s+m[ií]\s+solo)\b", frase, re.IGNORECASE):
         return 1
     if respuesta_a_pregunta:
-        coincidencia = re.fullmatch(
-            rf"\s*(?:para\s+)?({_PATRON_NUMERO_COMENSALES})[.!]?\s*",
+        coincidencia = re.match(
+            rf"\s*(?:para\s+)?({_PATRON_NUMERO_COMENSALES})\b",
             frase,
             re.IGNORECASE,
         )
@@ -235,6 +235,7 @@ class LiveTurnOrchestrator:
         self._ultimo_texto_asistente = ""
         self._personas_confirmadas_cliente = None
         self._hora_cliente_ambigua = False
+        self._meridiem_cliente = None
         self._ubicacion_confirmada_cliente = None
         self._ubicacion_cliente_ambigua = False
         self._confirmacion_transferencia_pendiente = False
@@ -270,19 +271,21 @@ class LiveTurnOrchestrator:
         return self._flujo_reserva_activo
 
     def debe_retener_audio_proximo_turno(self):
-        """Protege cualquier respuesta a una propuesta ya presentada.
+        """Retiene audio de reserva hasta conocer el resultado estructurado.
 
         Si el modelo intenta confirmar pese a que la respuesta sea ambigua, el
         audio previo a la herramienta tampoco debe llegar al cliente.
         """
-        if not self._propuesta_pendiente_id:
-            return False
-        propuesta = self._propuestas.get(self._propuesta_pendiente_id)
-        return bool(
-            propuesta
-            and propuesta["estado"] == "pendiente"
-            and propuesta["presentada"]
-        )
+        propuesta_pendiente = self._propuestas.get(self._propuesta_pendiente_id)
+        if propuesta_pendiente and propuesta_pendiente["estado"] == "pendiente":
+            return True
+        if self._flujo_reserva_activo:
+            return True
+        return bool(re.search(
+            r"\b(?:reserv(?:a|ar)|mesa|disponibilidad|cancelar|modificar\s+reserva)\b",
+            self._ultimo_texto_cliente,
+            re.IGNORECASE,
+        ))
 
     def registrar_turno_cliente(self, texto):
         """Registra el turno y conserva evidencia de comensales, hora y zona."""
@@ -296,6 +299,11 @@ class LiveTurnOrchestrator:
             personas = _extraer_comensales_explicitos(self._ultimo_texto_asistente)
         if personas is not None:
             self._personas_confirmadas_cliente = personas
+        texto_meridiem = _normalizar_texto_intencion(self._ultimo_texto_cliente)
+        if re.search(r"\b(?:de|por) la noche\b|\bpor la tarde\b", texto_meridiem):
+            self._meridiem_cliente = "pm"
+        elif re.search(r"\b(?:de|por) la manana\b", texto_meridiem):
+            self._meridiem_cliente = "am"
         texto_evidencia = self._ultimo_texto_cliente
         if _afirmacion_breve(texto_evidencia):
             texto_evidencia = self._ultimo_texto_asistente
@@ -315,6 +323,22 @@ class LiveTurnOrchestrator:
                 if len(ubicaciones_mencionadas) == 1
                 else None
             )
+
+    def _ajustar_hora_por_meridiem(self, argumentos):
+        """Convierte una hora de 12 h solo tras aclaración explícita del cliente."""
+        if self._meridiem_cliente not in {"am", "pm"}:
+            return dict(argumentos)
+        ajustados = dict(argumentos)
+        coincidencia = re.fullmatch(r"(0?\d|1[0-2]):([0-5]\d)", str(ajustados.get("hora") or ""))
+        if not coincidencia:
+            return ajustados
+        horas, minutos = (int(valor) for valor in coincidencia.groups())
+        if self._meridiem_cliente == "pm" and horas < 12:
+            horas += 12
+        elif self._meridiem_cliente == "am" and horas == 12:
+            horas = 0
+        ajustados["hora"] = f"{horas:02d}:{minutos:02d}"
+        return ajustados
 
     def registrar_turno_asistente(self, texto):
         """Marca que el modelo terminó una locución posterior a la propuesta."""
@@ -353,6 +377,7 @@ class LiveTurnOrchestrator:
         }
 
     def _normalizar_datos(self, args, *, base=None):
+        args = self._ajustar_hora_por_meridiem(args)
         datos = dict(base or {})
         for campo in ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono"):
             if args.get(campo) is not None and str(args.get(campo)).strip():
@@ -695,6 +720,7 @@ class LiveTurnOrchestrator:
         if nombre == "preparar_reserva":
             return self._preparar_reserva(argumentos)
         if nombre == "comprobar_disponibilidad":
+            argumentos = self._ajustar_hora_por_meridiem(argumentos)
             bloqueo_origen = self._validar_origen_disponibilidad(argumentos)
             if bloqueo_origen:
                 return bloqueo_origen

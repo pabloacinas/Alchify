@@ -237,15 +237,26 @@ class ControladorTelefoniaLive:
             config,
             orchestrator=self.orchestrator,
             require_tool_before_audio=False,
-            should_suppress_output=self._es_saludo_repetido,
+            output_correction=self._correccion_salida_insegura,
         )
 
-    def _es_saludo_repetido(self, texto: str) -> bool:
-        """Evita una segunda bienvenida emitida tras el primer turno cliente."""
-        if not self._cliente_ha_hablado:
-            return False
+    def _correccion_salida_insegura(self, texto: str) -> str | None:
+        """Bloquea una bienvenida repetida o una hora técnica antes de Twilio."""
         inicio = re.sub(r"[^a-záéíóúüñ]+", " ", str(texto).casefold()).strip()
-        return bool(re.match(r"^(?:hola|buenas|bienvenido|encantad[oa]|qué tal)", inicio))
+        if self._cliente_ha_hablado and re.match(
+            r"^(?:hola|buenas|bienvenido|encantad[oa]|qué tal)", inicio
+        ):
+            return (
+                "El cliente ya ha recibido el saludo inicial. No vuelvas a saludar; "
+                "responde directamente a su última petición con una frase breve."
+            )
+        if re.search(r"\b(?:[01]\d|2[0-3]):[0-5]\d\b", str(texto)):
+            return (
+                "No pronuncies horas en formato numérico ni de 24 horas. Repite la respuesta "
+                "usando exclusivamente horas coloquiales en español, por ejemplo «las nueve de "
+                "la noche», y conserva el resto de la información."
+            )
+        return None
 
     def adjuntar_stream(self, ws, stream_sid, telefono=None):
         """Entrega a Twilio la misma sesión Live preparada durante el ringing."""

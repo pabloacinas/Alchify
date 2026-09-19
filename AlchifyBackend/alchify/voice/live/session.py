@@ -35,7 +35,7 @@ class GeminiLiveSession:
         config,
         orchestrator=None,
         require_tool_before_audio=False,
-        should_suppress_output=None,
+        output_correction=None,
     ):
         self.cliente = cliente
         self.model = model
@@ -43,7 +43,7 @@ class GeminiLiveSession:
         self.orchestrator = orchestrator
         self.session_handle = None
         self.require_tool_before_audio = require_tool_before_audio
-        self.should_suppress_output = should_suppress_output
+        self.output_correction = output_correction
         self._audio_authorized = not require_tool_before_audio
         self._retener_audio_hasta_herramienta = False
         self._audio_retenido = []
@@ -217,15 +217,13 @@ class GeminiLiveSession:
             if contenido.output_transcription is not None:
                 await self._finalizar_transcripcion_entrada(on_input_transcription)
                 transcripcion = contenido.output_transcription
-                if (
-                    transcripcion.text
-                    and self.should_suppress_output is not None
-                    and self.should_suppress_output(transcripcion.text)
-                ):
-                    self.sustituir_siguiente_respuesta(
-                        "El cliente ya ha recibido el saludo inicial. No vuelvas a saludar; "
-                        "responde directamente a su última petición con una frase breve."
-                    )
+                correccion_salida = (
+                    self.output_correction(transcripcion.text)
+                    if transcripcion.text and self.output_correction is not None
+                    else None
+                )
+                if correccion_salida:
+                    self.sustituir_siguiente_respuesta(correccion_salida)
                 if (
                     not self._descartar_audio_hasta_fin_turno
                     and not self._respuesta_audible_completada
