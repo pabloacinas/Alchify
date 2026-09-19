@@ -159,6 +159,7 @@ class ControladorTelefoniaLive:
         self._silencio_final_pendiente = []
         self._frames_audio_final_enviados = 0
         self._saludo_completado = False
+        self._cliente_ha_hablado = False
         # La entrada de Twilio nunca se acumula mientras el asistente habla.
         # Se habilita únicamente tras recibir el ``mark`` que confirma que el
         # último audio enviado ya se ha reproducido al cliente.
@@ -236,7 +237,15 @@ class ControladorTelefoniaLive:
             config,
             orchestrator=self.orchestrator,
             require_tool_before_audio=False,
+            should_suppress_output=self._es_saludo_repetido,
         )
+
+    def _es_saludo_repetido(self, texto: str) -> bool:
+        """Evita una segunda bienvenida emitida tras el primer turno cliente."""
+        if not self._cliente_ha_hablado:
+            return False
+        inicio = re.sub(r"[^a-záéíóúüñ]+", " ", str(texto).casefold()).strip()
+        return bool(re.match(r"^(?:hola|buenas|bienvenido|encantad[oa]|qué tal)", inicio))
 
     def adjuntar_stream(self, ws, stream_sid, telefono=None):
         """Entrega a Twilio la misma sesión Live preparada durante el ringing."""
@@ -244,6 +253,9 @@ class ControladorTelefoniaLive:
         self.stream_sid = stream_sid
         if telefono:
             self.telefono = telefono
+            # La sesión puede haberse precalentado antes de que Twilio aporte
+            # ``From``. El orquestador es la fuente de verdad para reservar.
+            self.orchestrator.actualizar_telefono_llamante(telefono)
         self._mark_nombre = f"assistant-fin-{stream_sid}"
         self._stream_adjuntado_en = time.monotonic()
         self._stream_adjuntado.set()
@@ -780,6 +792,7 @@ class ControladorTelefoniaLive:
         self._cancelar_tarea_escucha("_timeout_audio_incomprensible_task")
 
         if final:
+            self._cliente_ha_hablado = True
             self._esperando_transcripcion_final = False
             # Cierra el turno en cuanto Gemini reconoce la frase final. Antes
             # se hacía al llegar el primer audio de respuesta: durante esa

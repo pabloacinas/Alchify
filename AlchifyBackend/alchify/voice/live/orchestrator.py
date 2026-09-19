@@ -11,6 +11,7 @@ from uuid import UUID
 from google.genai import types
 
 from alchify.voice.live.tools import ejecutar_herramienta_live
+from alchify.assistant_policy import bloqueo_grupo_grande, grupo_supera_limite_asistente
 from alchify.voice.live.evidence import (
     classify_confirmation as _clasificar_confirmacion,
     mentioned_hours as _menciones_horarias,
@@ -245,6 +246,20 @@ class LiveTurnOrchestrator:
         if telefono.startswith("34") and len(telefono) == 11:
             telefono = telefono[2:]
         self._telefono_llamante = telefono if len(telefono) == 9 else None
+        self._telefono_contacto = self._telefono_llamante
+        self._telefono_origen = "llamante" if self._telefono_llamante else None
+
+    def actualizar_telefono_llamante(self, telefono_llamante):
+        """Reconciliación tardía para sesiones precalentadas antes de /media."""
+        telefono = re.sub(r"\D", "", str(telefono_llamante or ""))
+        if telefono.startswith("34") and len(telefono) == 11:
+            telefono = telefono[2:]
+        if len(telefono) != 9:
+            return
+        self._telefono_llamante = telefono
+        if self._telefono_origen in {None, "llamante"}:
+            self._telefono_contacto = telefono
+            self._telefono_origen = "llamante"
 
     @property
     def reserva_activa(self):
@@ -359,11 +374,16 @@ class LiveTurnOrchestrator:
         expira = datetime.now(timezone.utc) + timedelta(minutes=5)
         datos_publicos = {
             campo: datos.get(campo)
-            for campo in ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
+            for campo in ("fecha", "hora", "personas", "ubicacion", "nombre")
             if datos.get(campo) is not None
         }
-        if datos_publicos.get("telefono"):
-            datos_publicos["telefono_para_voz"] = _telefono_para_voz(datos_publicos["telefono"])
+        if datos.get("telefono"):
+            datos_publicos["telefono_capturado"] = True
+            datos_publicos["telefono_origen"] = self._telefono_origen or "cliente"
+            # El identificador de llamada es privado: solo un número dictado
+            # expresamente por el cliente puede volver a verbalizarse.
+            if self._telefono_origen == "cliente":
+                datos_publicos["telefono_para_voz"] = _telefono_para_voz(datos["telefono"])
         if datos_publicos.get("hora"):
             datos_publicos["hora_para_voz"] = _hora_para_voz(datos_publicos["hora"])
         propuesta = {
@@ -397,6 +417,31 @@ class LiveTurnOrchestrator:
         bloqueo_origen = self._validar_origen_disponibilidad(datos)
         if bloqueo_origen:
             return bloqueo_origen
+        if grupo_supera_limite_asistente(datos.get("personas")):
+            return bloqueo_grupo_grande(incluir_transferencia=True)
+        telefono_explicito = datos.get("telefono")
+        telefono_explicito_normalizado = re.sub(r"\D", "", str(telefono_explicito or ""))
+        if telefono_explicito_normalizado.startswith("34") and len(telefono_explicito_normalizado) == 11:
+            telefono_explicito_normalizado = telefono_explicito_normalizado[2:]
+        # Con caller ID, un valor de herramienta no basta para sustituirlo:
+        # debe aparecer literalmente en el turno del cliente. Esto impide que
+        # un número alucinado reemplace al identificador de llamada.
+        if (
+            self._telefono_llamante
+            and telefono_explicito_normalizado
+            and telefono_explicito_normalizado != self._telefono_llamante
+            and telefono_explicito_normalizado not in re.sub(r"\D", "", self._ultimo_texto_cliente)
+        ):
+            datos.pop("telefono", None)
+            telefono_explicito = None
+        if telefono_explicito:
+            # El contrato de la herramienta exige que este valor proceda de
+            # un número dictado expresamente, nunca de una inferencia.
+            pass
+        elif self._telefono_llamante:
+            datos["telefono"] = self._telefono_contacto or self._telefono_llamante
+        elif self._telefono_contacto:
+            datos["telefono"] = self._telefono_contacto
         requeridos = ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
         faltantes = [campo for campo in requeridos if not str(datos.get(campo, "")).strip()]
         if faltantes:
@@ -405,14 +450,18 @@ class LiveTurnOrchestrator:
         if not nombre_valido:
             return {"estado": "datos_incompletos", "datos_faltantes": ["nombre"]}
         datos["nombre"] = nombre
-        if self._telefono_llamante:
-            datos["telefono"] = self._telefono_llamante
         telefono = re.sub(r"\D", "", str(datos["telefono"]))
         if telefono.startswith("34") and len(telefono) == 11:
             telefono = telefono[2:]
         if len(telefono) != 9:
             return {"estado": "telefono_invalido", "campo": "telefono"}
         datos["telefono"] = telefono
+        if args.get("telefono") and telefono != self._telefono_llamante:
+            self._telefono_contacto = telefono
+            self._telefono_origen = "cliente"
+        elif self._telefono_llamante:
+            self._telefono_contacto = self._telefono_llamante
+            self._telefono_origen = "llamante"
         disponibilidad = self._limpiar_resultado(ejecutar_herramienta_live(
             "comprobar_disponibilidad",
             {campo: datos[campo] for campo in ("fecha", "hora", "personas", "ubicacion")},
@@ -427,6 +476,7 @@ class LiveTurnOrchestrator:
         ok_personas, personas_normalizadas = validar_personas(personas)
         if (
             not ok_personas
+            or self._personas_confirmadas_cliente is None
             or (
                 self._personas_confirmadas_cliente is not None
                 and personas_normalizadas != self._personas_confirmadas_cliente
@@ -450,6 +500,12 @@ class LiveTurnOrchestrator:
                 "razon": "El cliente indicó más de una hora y debe elegir una.",
             }
         ubicacion = normalizar_ubicacion(argumentos.get("ubicacion"))
+        if self._ubicacion_confirmada_cliente is None and not self._ubicacion_cliente_ambigua:
+            return {
+                "estado": "datos_incompletos",
+                "reserva_valida": True,
+                "datos_faltantes": ["ubicacion"],
+            }
         if self._ubicacion_cliente_ambigua:
             return {
                 "estado": "datos_ambiguos",
@@ -489,6 +545,8 @@ class LiveTurnOrchestrator:
             return {"estado": "datos_invalidos", "campo": "fecha_hora", "razon": hora}
         datos["personas"] = personas
         datos["hora"] = hora
+        if grupo_supera_limite_asistente(personas):
+            return bloqueo_grupo_grande(incluir_transferencia=True)
         mesas = self._db().encontrar_combinacion_mesas_disponibles(
             datos["fecha"], datos["hora"], personas,
             exclude_reserva_id=reserva["id"], ubicacion_id=datos.get("ubicacion_id"),
@@ -590,6 +648,10 @@ class LiveTurnOrchestrator:
                 self._log_estado("propuesta_invalidada_reserva_cambiada", propuesta)
                 return {"exito": False, "estado": "reserva_cambiada"}
         datos = propuesta["datos"]
+        if operacion in {"reserva", "modificacion"} and grupo_supera_limite_asistente(datos.get("personas")):
+            propuesta["estado"] = "invalidada"
+            self._propuesta_pendiente_id = None
+            return {"exito": False, **bloqueo_grupo_grande(incluir_transferencia=True)}
         if operacion == "reserva":
             nombre_herramienta = "crear_reserva"
             argumentos = {**datos, "ubicacion": datos.get("ubicacion_id") or datos.get("ubicacion")}
@@ -636,6 +698,8 @@ class LiveTurnOrchestrator:
             bloqueo_origen = self._validar_origen_disponibilidad(argumentos)
             if bloqueo_origen:
                 return bloqueo_origen
+            if grupo_supera_limite_asistente(argumentos.get("personas")):
+                return bloqueo_grupo_grande(incluir_transferencia=True)
         if nombre == "preparar_modificacion":
             return self._preparar_modificacion(argumentos)
         if nombre == "preparar_cancelacion":
@@ -653,9 +717,12 @@ class LiveTurnOrchestrator:
             return self._numero_turno_cliente, nombre
         if nombre != "comprobar_disponibilidad":
             return None
-        # Una frase autoriza como máximo una comprobación. Esto impide que el
-        # modelo barra combinaciones de horas y zonas dentro del mismo turno.
-        return self._numero_turno_cliente, nombre
+        # Solo se deduplican reintentos semánticamente idénticos. No mezclar
+        # zonas/horas distintas: hacerlo convirtió el comedor en terraza en la
+        # llamada 234.
+        campos = ("fecha", "hora", "personas", "ubicacion", "dia_semana_indicado")
+        normalizados = tuple(str(argumentos.get(campo) or "").strip().casefold() for campo in campos)
+        return self._numero_turno_cliente, nombre, normalizados
 
     def _solicitar_confirmacion_transferencia(self):
         self._confirmacion_transferencia_pendiente = True

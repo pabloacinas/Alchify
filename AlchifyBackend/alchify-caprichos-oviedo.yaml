@@ -99,6 +99,8 @@ spec:
           value: '1'
         - name: MAX_PARTY_SIZE
           value: '40'
+        - name: ASSISTANT_MAX_PARTY_SIZE
+          value: '20'
         - name: AUTH_ACCESS_MINUTES
           value: '15'
         - name: AUTH_REFRESH_HOURS

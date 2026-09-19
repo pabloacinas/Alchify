@@ -110,7 +110,7 @@ def _obtener_herramientas_live(location_names):
         "properties": {
             **disponibilidad_schema["properties"],
             "nombre": {"type": "string", "description": "Nombre real dicho expresamente por el cliente; nunca uses Cliente, Usuario ni un valor inventado"},
-            "telefono": {"type": "string", "description": "Teléfono real de nueve dígitos"},
+            "telefono": {"type": "string", "description": "Solo si el cliente dicta explícitamente un teléfono alternativo; omitir para usar automáticamente el número desde el que llama"},
             "observaciones": {"type": "string", "description": "Petición adicional expresada por el cliente, si existe; nunca inventarla"},
         },
     }

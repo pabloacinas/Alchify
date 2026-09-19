@@ -257,7 +257,14 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live", return_value={"disponible": True}):
             resultado = await self.orchestrator.procesar("telefono-sistema", "preparar_reserva", datos)
 
-        self.assertEqual(resultado["datos"]["telefono"], "684633443")
+        self.assertNotIn("telefono", resultado["datos"])
+        self.assertEqual(resultado["datos"]["telefono_origen"], "llamante")
+
+    def test_telefono_llamante_tardio_actualiza_contexto_precalentado(self):
+        self.orchestrator.actualizar_telefono_llamante("+34 684 633 443")
+        self.assertEqual(self.orchestrator._telefono_llamante, "684633443")
+        self.assertEqual(self.orchestrator._telefono_contacto, "684633443")
+        self.assertEqual(self.orchestrator._telefono_origen, "llamante")
 
     async def test_preparar_acepta_telefono_interpretado_si_no_hay_caller_id(self):
         self.orchestrator.registrar_turno_cliente("A nombre de María, el viernes a las nueve para dos personas en comedor")
@@ -268,9 +275,10 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             resultado = await self.orchestrator.procesar("telefono-inventado", "preparar_reserva", datos)
 
         self.assertEqual(resultado["estado"], "propuesta_preparada")
-        self.assertEqual(resultado["datos"]["telefono"], "684633443")
+        self.assertNotIn("telefono", resultado["datos"])
+        self.assertEqual(resultado["datos"]["telefono_origen"], "cliente")
 
-    async def test_disponibilidad_acepta_comensales_validos_si_falta_transcripcion(self):
+    async def test_disponibilidad_rechaza_comensales_no_dichos_por_cliente(self):
         self.orchestrator.registrar_turno_cliente("Para hoy a las tres y media")
         argumentos = {"fecha": "2026-08-29", "hora": "15:30", "personas": 1, "ubicacion": "Terraza"}
 
@@ -280,8 +288,9 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         ) as ejecutar:
             resultado = await self.orchestrator.procesar("disponibilidad-inventada", "comprobar_disponibilidad", argumentos)
 
-        self.assertTrue(resultado["disponible"])
-        ejecutar.assert_called_once()
+        self.assertEqual(resultado["estado"], "datos_incompletos")
+        self.assertEqual(resultado["datos_faltantes"], ["personas"])
+        ejecutar.assert_not_called()
 
     async def test_disponibilidad_rechaza_un_comensal_si_cliente_dijo_dos(self):
         self.orchestrator.registrar_turno_cliente("Somos dos, para hoy a las tres y media")
@@ -292,6 +301,17 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(resultado["estado"], "datos_incompletos")
         self.assertEqual(resultado["datos_faltantes"], ["personas"])
+        ejecutar.assert_not_called()
+
+    async def test_grupo_grande_se_bloquea_antes_de_consultar_mesas(self):
+        self.orchestrator.registrar_turno_cliente(
+            "Somos 20 personas el viernes a las nueve en terraza"
+        )
+        argumentos = {"fecha": "2026-08-28", "hora": "21:00", "personas": 20, "ubicacion": "Terraza"}
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
+            resultado = await self.orchestrator.procesar("grupo-grande", "comprobar_disponibilidad", argumentos)
+        self.assertEqual(resultado["estado"], "grupo_supera_limite")
+        self.assertFalse(resultado["consulta_realizada"])
         ejecutar.assert_not_called()
 
     async def test_respuesta_breve_a_pregunta_de_comensales_habilita_disponibilidad(self):
@@ -306,7 +326,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(resultado["disponible"])
         ejecutar.assert_called_once()
 
-    async def test_preparar_reserva_acepta_comensales_validos_si_falta_transcripcion(self):
+    async def test_preparar_reserva_exige_comensales_dichos_por_cliente(self):
         self.orchestrator.registrar_turno_cliente("A nombre de María, el viernes a las nueve en comedor")
         datos = {"fecha": "2026-08-28", "hora": "21:00", "personas": 1,
                  "ubicacion": "Comedor", "nombre": "María", "telefono": "684633443"}
@@ -317,8 +337,9 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         ) as ejecutar:
             resultado = await self.orchestrator.procesar("preparar-sin-personas", "preparar_reserva", datos)
 
-        self.assertEqual(resultado["estado"], "propuesta_preparada")
-        ejecutar.assert_called_once()
+        self.assertEqual(resultado["estado"], "datos_incompletos")
+        self.assertEqual(resultado["datos_faltantes"], ["personas"])
+        ejecutar.assert_not_called()
 
     async def test_confirmacion_de_datos_por_cliente_habilita_disponibilidad(self):
         self.orchestrator.registrar_turno_asistente(
@@ -551,7 +572,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(resultado["estado"], "confirmacion_ambigua")
         ejecutar.assert_not_called()
 
-    async def test_disponibilidad_acepta_zona_valida_si_falta_transcripcion(self):
+    async def test_disponibilidad_exige_zona_dicha_por_cliente(self):
         self.orchestrator.registrar_turno_cliente("El viernes a las nueve para dos personas")
         argumentos = {
             "fecha": "2026-08-28", "hora": "21:00", "personas": 2, "ubicacion": "Comedor",
@@ -563,8 +584,9 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         ) as ejecutar:
             resultado = await self.orchestrator.procesar("zona-inventada", "comprobar_disponibilidad", argumentos)
 
-        self.assertTrue(resultado["disponible"])
-        ejecutar.assert_called_once()
+        self.assertEqual(resultado["estado"], "datos_incompletos")
+        self.assertEqual(resultado["datos_faltantes"], ["ubicacion"])
+        ejecutar.assert_not_called()
 
     async def test_disponibilidad_rechaza_zona_distinta_de_la_elegida(self):
         self.orchestrator.registrar_turno_cliente("El viernes a las nueve para dos personas en terraza")
@@ -651,13 +673,11 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(resultado["disponible"])
         ejecutar.assert_called_once()
 
-    async def test_fan_out_de_horas_y_zonas_solo_consulta_una_vez(self):
+    async def test_consultas_distintas_no_reutilizan_resultado_de_disponibilidad(self):
         self._datos_cliente()
         combinaciones = (
             {"fecha": "2026-08-28", "hora": "20:30", "personas": 2, "ubicacion": "Comedor"},
             {"fecha": "2026-08-28", "hora": "21:00", "personas": 2, "ubicacion": "Comedor"},
-            {"fecha": "2026-08-28", "hora": "20:30", "personas": 2, "ubicacion": "Terraza"},
-            {"fecha": "2026-08-28", "hora": "21:00", "personas": 2, "ubicacion": "Terraza"},
         )
         with patch(
             "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
@@ -668,8 +688,17 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
                 for indice, args in enumerate(combinaciones)
             ]
 
-        self.assertEqual(resultados, [resultados[0]] * 4)
-        ejecutar.assert_called_once()
+        self.assertEqual(ejecutar.call_count, 2)
+        self.assertEqual([item["hora_para_voz"] for item in resultados], [
+            "las ocho y media de la noche", "las nueve de la noche",
+        ])
+        self.assertNotEqual(
+            self.orchestrator._clave_semantica("comprobar_disponibilidad", combinaciones[0]),
+            self.orchestrator._clave_semantica(
+                "comprobar_disponibilidad",
+                {**combinaciones[0], "ubicacion": "Terraza"},
+            ),
+        )
 
     async def test_un_nuevo_turno_permite_otra_comprobacion(self):
         self._datos_cliente()
@@ -686,7 +715,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(ejecutar.call_count, 2)
 
-    async def test_preparar_reserva_acepta_zona_valida_si_falta_transcripcion(self):
+    async def test_preparar_reserva_exige_zona_dicha_por_cliente(self):
         self.orchestrator.registrar_turno_cliente("El viernes a las nueve para dos personas")
         datos = {
             "fecha": "2026-08-28", "hora": "21:00", "personas": 2,
@@ -698,5 +727,6 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         ) as ejecutar:
             resultado = await self.orchestrator.procesar("preparar-zona-falsa", "preparar_reserva", datos)
 
-        self.assertEqual(resultado["estado"], "propuesta_preparada")
-        ejecutar.assert_called_once()
+        self.assertEqual(resultado["estado"], "datos_incompletos")
+        self.assertEqual(resultado["datos_faltantes"], ["ubicacion"])
+        ejecutar.assert_not_called()

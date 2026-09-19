@@ -3,12 +3,20 @@ from __future__ import annotations
 import secrets
 from datetime import datetime, timezone
 from alchify.config import Config
+from alchify.assistant_policy import grupo_supera_limite_asistente
 from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.validators import normalizar_ubicacion, validar_fecha_hora_live, validar_fecha_live, validar_nombre_titular, validar_personas
 from alchify.restaurant.runtime import get_restaurant_config
 from .contracts import MAX_RESPONSE_LENGTH, PROPOSAL_TTL, _iso, _normalizar_telefono, normalizar_hora
 
 class ReservationFlowsMixin:
+    @staticmethod
+    def _large_group_message() -> str:
+        """No inventar canales de contacto ausentes de la documentación."""
+        return (
+            "Para grupos de ese tamaño no puedo gestionar la reserva automáticamente. "
+            "Contacta directamente con el restaurante para que puedan ayudarte."
+        )
     def _prepare_cancel(self, reservation: dict, state: dict) -> str:
         self._clear_flow(state)
         state.update({
@@ -71,6 +79,8 @@ class ReservationFlowsMixin:
         ok_people, people = validar_personas(changes.get("personas", reservation["personas"]))
         if not ok_people:
             return str(people)
+        if grupo_supera_limite_asistente(people):
+            return self._large_group_message()
         ok_datetime, validated_time = self._validate_datetime(fecha, hora, interpretation.get("time_meridiem"))
         if not ok_datetime:
             return self._validation_message(validated_time)
@@ -218,6 +228,10 @@ class ReservationFlowsMixin:
             return str(people_or_error)
         people = people_or_error
         data["personas"] = people
+        if grupo_supera_limite_asistente(people):
+            # Conserva los datos en collect_create para poder retomar el
+            # proceso cuando el cliente reduzca el tamaño del grupo.
+            return self._large_group_message()
 
         ok_name, name = validar_nombre_titular(data.get("nombre"))
         if not ok_name:
@@ -327,6 +341,9 @@ class ReservationFlowsMixin:
             if not (ok_name and ok_people and ok_datetime and location):
                 state.clear()
                 return "Los datos de la propuesta ya no son válidos. Indícame de nuevo los datos para reservar."
+            if grupo_supera_limite_asistente(people):
+                state.clear()
+                return self._large_group_message()
 
             result = self.reservations.crear_reserva_confirmada(
                 proposal["fecha"],
@@ -393,6 +410,9 @@ class ReservationFlowsMixin:
             return "No he podido cancelar la reserva. Llámanos para que podamos ayudarte."
 
         proposal = dict(state.get("proposal") or {})
+        if grupo_supera_limite_asistente(proposal.get("personas")):
+            state.clear()
+            return self._large_group_message()
         result = self.reservations.modificar_reserva_confirmada(
             reservation["id"],
             proposal.get("fecha"),

@@ -43,6 +43,19 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     missing = list(payload.get("datos_faltantes") or [])
     name = tool_name(name)
 
+    if status == "grupo_supera_limite":
+        if payload.get("transferencia_disponible"):
+            return (
+                "No se ha comprobado disponibilidad ni creado una reserva. Di exactamente: "
+                "'Para grupos de ese tamaño no puedo gestionar la reserva automáticamente. "
+                "Te recomiendo hablar con el restaurante. ¿Quieres que te pase con el equipo?'"
+            )
+        return (
+            "No se ha comprobado disponibilidad ni creado una reserva. Di exactamente: "
+            "'Para grupos de ese tamaño no puedo gestionar la reserva automáticamente. "
+            "Te recomiendo contactar directamente con el restaurante.'"
+        )
+
     if name == LiveToolName.CHECK_AVAILABILITY and status == "datos_ambiguos" and missing:
         field = _FIELD_LABELS.get(missing[0], missing[0])
         return (
@@ -107,6 +120,18 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
 
 def public_tool_payload(name: str, payload: Any) -> Any:
     """Oculta secretos operativos que Gemini no necesita verbalizar."""
+    if (
+        tool_name(name) == LiveToolName.CHECK_AVAILABILITY
+        and isinstance(payload, dict)
+        and payload.get("disponible") is True
+    ):
+        # El modelo ya conoce los datos que aportó el cliente; devolverlos de
+        # nuevo favorece recapitulaciones largas tras una respuesta positiva.
+        return {
+            "estado": payload.get("estado", "disponible"),
+            "disponible": True,
+            "siguiente_paso": "di solo que hay disponibilidad y pide el siguiente dato pendiente",
+        }
     if (
         tool_name(name) in CONFIRMATION_TOOLS
         and isinstance(payload, dict)

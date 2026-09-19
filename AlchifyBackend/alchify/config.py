@@ -47,6 +47,27 @@ def _integer(name: str, default: int) -> int:
         raise ValueError(f"{name} debe ser un entero válido.") from error
 
 
+def _assistant_max_party_size() -> int:
+    """Límite comercial exclusivo de asistentes, conservando el 0 como opt-out.
+
+    ``_setting`` trata una cadena vacía como ausente, pero aquí una variable
+    declarada vacía tiene significado operativo: desactivar esta política.
+    """
+    raw = os.getenv("ASSISTANT_MAX_PARTY_SIZE")
+    if raw is None:
+        return 20
+    raw = raw.strip()
+    if not raw or raw == "0":
+        return 0
+    try:
+        value = int(raw)
+    except ValueError as error:
+        raise ValueError("ASSISTANT_MAX_PARTY_SIZE debe ser un entero válido.") from error
+    if value < 0:
+        raise ValueError("ASSISTANT_MAX_PARTY_SIZE no puede ser negativo.")
+    return value
+
+
 def _boolean(name: str, default: bool) -> bool:
     raw = _setting(name, "true" if default else "false").lower()
     if raw in {"1", "true", "yes", "on"}:
@@ -226,6 +247,9 @@ class Config:
     WHATSAPP_RATE_LIMIT = _integer("WHATSAPP_RATE_LIMIT", 50)
     WHATSAPP_RATE_WINDOW_MINUTES = _integer("WHATSAPP_RATE_WINDOW_MINUTES", 60)
     WHATSAPP_DEFAULT_COUNTRY_CODE = _setting("WHATSAPP_DEFAULT_COUNTRY_CODE", "+34")
+    # Política comercial de los asistentes de voz y WhatsApp. No sustituye
+    # ``restaurantes.max_party_size``, que sigue rigiendo panel y API.
+    ASSISTANT_MAX_PARTY_SIZE = _assistant_max_party_size()
     DEBUG_RESERVAS = _boolean("DEBUG_RESERVAS", APP_ENV != "production")
     LOG_CALL_CONTENT = _boolean("LOG_CALL_CONTENT", APP_ENV != "production")
     # Flujo seguro de propuestas/confirmaciones para Gemini Live. Se activa

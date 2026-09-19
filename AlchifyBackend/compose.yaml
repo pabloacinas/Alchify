@@ -73,6 +73,8 @@ services:
       WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-true}
       WHATSAPP_CHATBOT_ENABLED: ${WHATSAPP_CHATBOT_ENABLED:-false}
       WHATSAPP_DEFAULT_COUNTRY_CODE: ${WHATSAPP_DEFAULT_COUNTRY_CODE:-+34}
+      # Sin ':' para conservar el vacío como desactivación explícita.
+      ASSISTANT_MAX_PARTY_SIZE: ${ASSISTANT_MAX_PARTY_SIZE-20}
       DEBUG_RESERVAS: ${DEBUG_RESERVAS:-true}
       LOG_CALL_CONTENT: ${LOG_CALL_CONTENT:-true}
       APP_JWT_SECRET: ${APP_JWT_SECRET:-alchify-local-jwt-secret-change-me}

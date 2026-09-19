@@ -9,6 +9,24 @@ from alchify.config import (
 )
 
 
+def test_assistant_max_party_size_defaults_and_opt_out(monkeypatch):
+    monkeypatch.delenv("ASSISTANT_MAX_PARTY_SIZE", raising=False)
+    assert config_module._assistant_max_party_size() == 20
+    monkeypatch.setenv("ASSISTANT_MAX_PARTY_SIZE", "")
+    assert config_module._assistant_max_party_size() == 0
+    monkeypatch.setenv("ASSISTANT_MAX_PARTY_SIZE", "0")
+    assert config_module._assistant_max_party_size() == 0
+    monkeypatch.setenv("ASSISTANT_MAX_PARTY_SIZE", "19")
+    assert config_module._assistant_max_party_size() == 19
+
+
+def test_assistant_max_party_size_rejects_invalid_values(monkeypatch):
+    for value in ("-1", "veinte"):
+        monkeypatch.setenv("ASSISTANT_MAX_PARTY_SIZE", value)
+        with pytest.raises(ValueError):
+            config_module._assistant_max_party_size()
+
+
 def test_modelos_por_defecto_separan_texto_y_live():
     assert DEFAULT_GEMINI_TEXT_MODEL == "gemini-3.5-flash-lite"
     assert DEFAULT_GEMINI_LIVE_MODEL == "gemini-live-2.5-flash-native-audio"

@@ -369,6 +369,27 @@ def test_creacion_completa_exige_confirmacion_y_usa_el_telefono_remitente(monkey
     assert state == {}
 
 
+def test_whatsapp_grupo_grande_no_consulta_mesas_y_puede_retomarse(monkeypatch):
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(
+        reservations,
+        interpreter=lambda *_: _interpretation(
+            "create", name="Ana García", date="2026-09-05", time="22:00",
+            people=20, location="Terraza",
+        ),
+    )
+    monkeypatch.setattr("alchify.whatsapp_chatbot.reservation_flows.validar_fecha_live", lambda date: (True, date))
+    monkeypatch.setattr("alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live", lambda date, time: (True, time))
+    state = {}
+
+    response, _ = service._process("Reserva para 20", "whatsapp:+34600111222", state, [])
+
+    assert "contacta directamente" in response.lower()
+    assert reservations.availability_calls == []
+    assert state["mode"] == "collect_create"
+    assert state["data"]["personas"] == 20
+
+
 def test_creacion_recopila_datos_en_varios_turnos(monkeypatch):
     reservations = FakeReservations([])
     interpretations = iter([

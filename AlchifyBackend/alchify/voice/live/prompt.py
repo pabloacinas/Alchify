@@ -14,10 +14,11 @@ from alchify.core.prompts import crear_system_prompt, recordatorio_estilo_live
 def _caller_phone_context(caller_phone: str | None) -> str:
     if caller_phone:
         return (
-            "El cliente llama desde el teléfono real del sistema "
-            f"{caller_phone}. Úsalo automáticamente para la reserva y recítalo "
-            "en el resumen para que pueda verificarlo. Es un teléfono, nunca un DNI, "
-            "documento o identificación."
+            "El sistema ya ha capturado el teléfono real desde el que llama el cliente. "
+            "Úsalo automáticamente para la reserva; nunca muestres ni recites sus dígitos. "
+            "En el resumen di solo «He apuntado el número desde el que llamas». Si el cliente "
+            "dicta expresamente otro teléfono, úsalo como sustituto, valídalo y ese sí puedes "
+            "repetirlo para comprobarlo."
         )
     return (
         "El número de origen no está disponible. Pide un teléfono de contacto "
@@ -64,7 +65,9 @@ def _transfer_rule() -> str:
         "Solo considera una transferencia tras una petición expresa de hablar con una "
         "persona. Primero usa solicitar_confirmacion_transferencia, espera el siguiente "
         "turno y solo transfiere ante una aceptación clara. No la ofrezcas ni la uses por "
-        "ruido, dificultad, falta de datos o iniciativa propia."
+        "ruido, dificultad, falta de datos o iniciativa propia. Excepción: si la herramienta "
+        "indica grupo_supera_limite, puedes ofrecerla para que el cliente contacte con el restaurante, "
+        "manteniendo el mismo consentimiento en dos pasos."
     )
 
 
@@ -108,9 +111,14 @@ def build_live_system_instruction(
     )
     direct_questions = (
         "Responde directamente y brevemente a carta, horario, zonas o conversación general. "
+        "Por defecto aporta solo información nueva y una pregunta concreta. Usa como máximo una "
+        "cortesía breve; no recapitules datos ya confirmados, no repitas la misma idea ni añadas "
+        "cierres genéricos mientras la gestión siga abierta. "
         "Usa consultar_hora_actual únicamente si el cliente pregunta expresamente por la fecha, "
         "el día o la hora actuales, o si necesitas convertir una referencia temporal explícita "
-        "como «hoy» o «mañana» en una fecha para gestionar una reserva. En este segundo caso, "
+        "como «hoy» o «mañana» en una fecha para gestionar una reserva. Nunca ofrezcas una hora "
+        "anterior a la actual ni una franja ya cerrada; si hoy ya no es viable, pide un día futuro. "
+        "En este segundo caso, "
         "usa el resultado internamente y no anuncies la hora, la fecha ni el día actuales. Nunca "
         "uses esa herramienta ante ruido, audio dudoso, muletillas, asentimientos o pausas; pide "
         "que repita si no has entendido. Para accesibilidad, "

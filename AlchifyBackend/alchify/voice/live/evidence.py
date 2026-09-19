@@ -36,6 +36,7 @@ def classify_confirmation(text: str) -> str:
         "claro", "por supuesto", "ok", "si claro", "si correcto",
         "si correcta", "si exacto", "si perfecto", "si confirmo", "si adelante",
         "si de acuerdo", "si por supuesto",
+        "si es correcto", "si es correcta", "si esta correcto", "si esta correcta",
     }
     if normalized in clear_acceptances:
         return "afirmativa"
