@@ -451,34 +451,43 @@ export async function getRestaurantActivity(id: string) {
 }
 
 export async function getIncidents(restaurantId?: string, type?: string, severity?: string) {
-  const s = restaurantId ? `AND l.restaurant_id = '${restaurantId.replace(/'/g, "''")}'` : '';
+  const params: unknown[] = [];
+  if (restaurantId) params.push(restaurantId);
+
+  const restFilter = restaurantId
+    ? 'AND alias_rest.restaurant_id = $1'
+    : '';
 
   const unionParts: string[] = [];
 
   if (!type || type === 'call_error') {
-    unionParts.push(`SELECT 'call_error' AS type, 'error' AS severity, l.id AS entity_id, l.restaurant_id, r.name AS restaurant_name, l.iniciada_en AS occurred_at, 'Llamada con error' AS summary, NULL AS details, 'llamada' AS link_type, l.id AS link_id FROM llamadas l JOIN restaurantes r ON r.id = l.restaurant_id WHERE l.estado = 'error' ${s}`);
+    unionParts.push(`SELECT 'call_error' AS type, 'error' AS severity, l.id AS entity_id, l.restaurant_id, r.name AS restaurant_name, l.iniciada_en AS occurred_at, 'Llamada con error' AS summary, NULL AS details, 'llamada' AS link_type, l.id AS link_id FROM llamadas l JOIN restaurantes r ON r.id = l.restaurant_id ${restFilter.replace('alias_rest', 'l')} WHERE l.estado = 'error'`);
   }
   if (!type || type === 'call_stuck') {
-    unionParts.push(`SELECT 'call_stuck' AS type, 'warning' AS severity, l.id AS entity_id, l.restaurant_id, r.name AS restaurant_name, l.iniciada_en AS occurred_at, 'Llamada atascada (>30 min en curso)' AS summary, NULL AS details, 'llamada' AS link_type, l.id AS link_id FROM llamadas l JOIN restaurantes r ON r.id = l.restaurant_id WHERE l.estado = 'en_curso' AND l.iniciada_en < NOW() - INTERVAL '30 minutes' ${s}`);
+    unionParts.push(`SELECT 'call_stuck' AS type, 'warning' AS severity, l.id AS entity_id, l.restaurant_id, r.name AS restaurant_name, l.iniciada_en AS occurred_at, 'Llamada atascada (>30 min en curso)' AS summary, NULL AS details, 'llamada' AS link_type, l.id AS link_id FROM llamadas l JOIN restaurantes r ON r.id = l.restaurant_id ${restFilter.replace('alias_rest', 'l')} WHERE l.estado = 'en_curso' AND l.iniciada_en < NOW() - INTERVAL '30 minutes'`);
   }
   if (!type || type === 'economics_error') {
-    unionParts.push(`SELECT 'economics_error' AS type, 'error' AS severity, ce.call_id AS entity_id, ce.restaurant_id, r.name AS restaurant_name, ce.created_at AS occurred_at, COALESCE(ce.last_error, 'Error en costes') AS summary, ce.last_error AS details, 'llamada' AS link_type, ce.call_id AS link_id FROM call_economics ce JOIN restaurantes r ON r.id = ce.restaurant_id WHERE ce.status = 'error' AND ce.last_error IS NOT NULL ${s.replace('l.', 'ce.')}`);
+    unionParts.push(`SELECT 'economics_error' AS type, 'error' AS severity, ce.call_id AS entity_id, ce.restaurant_id, r.name AS restaurant_name, ce.created_at AS occurred_at, COALESCE(ce.last_error, 'Error en costes') AS summary, ce.last_error AS details, 'llamada' AS link_type, ce.call_id AS link_id FROM call_economics ce JOIN restaurantes r ON r.id = ce.restaurant_id ${restFilter.replace('alias_rest', 'ce')} WHERE ce.status = 'error' AND ce.last_error IS NOT NULL`);
   }
   if (!type || type === 'message_dead') {
-    unionParts.push(`SELECT 'message_dead' AS type, 'error' AS severity, md.id AS entity_id, md.restaurant_id, r.name AS restaurant_name, md.created_at AS occurred_at, 'Mensaje ' || md.channel || ' fallido permanentemente' AS summary, md.last_error AS details, 'message_delivery' AS link_type, md.id AS link_id FROM message_deliveries md JOIN restaurantes r ON r.id = md.restaurant_id WHERE md.status = 'dead' ${s.replace('l.', 'md.')}`);
+    unionParts.push(`SELECT 'message_dead' AS type, 'error' AS severity, md.id AS entity_id, md.restaurant_id, r.name AS restaurant_name, md.created_at AS occurred_at, 'Mensaje ' || md.channel || ' fallido permanentemente' AS summary, md.last_error AS details, 'message_delivery' AS link_type, md.id AS link_id FROM message_deliveries md JOIN restaurantes r ON r.id = md.restaurant_id ${restFilter.replace('alias_rest', 'md')} WHERE md.status = 'dead'`);
   }
   if (!type || type === 'message_retry') {
-    unionParts.push(`SELECT 'message_retry' AS type, 'warning' AS severity, md.id AS entity_id, md.restaurant_id, r.name AS restaurant_name, md.created_at AS occurred_at, 'Mensaje ' || md.channel || ' en reintento' AS summary, NULL AS details, 'message_delivery' AS link_type, md.id AS link_id FROM message_deliveries md JOIN restaurantes r ON r.id = md.restaurant_id WHERE md.status = 'retry' ${s.replace('l.', 'md.')}`);
+    unionParts.push(`SELECT 'message_retry' AS type, 'warning' AS severity, md.id AS entity_id, md.restaurant_id, r.name AS restaurant_name, md.created_at AS occurred_at, 'Mensaje ' || md.channel || ' en reintento' AS summary, NULL AS details, 'message_delivery' AS link_type, md.id AS link_id FROM message_deliveries md JOIN restaurantes r ON r.id = md.restaurant_id ${restFilter.replace('alias_rest', 'md')} WHERE md.status = 'retry'`);
   }
   if (!type || type === 'push_dead') {
-    unionParts.push(`SELECT 'push_dead' AS type, 'error' AS severity, pd.id AS entity_id, pd.restaurant_id, r.name AS restaurant_name, pd.created_at AS occurred_at, 'Notificación push fallida permanentemente' AS summary, pd.last_error AS details, 'push_delivery' AS link_type, pd.id AS link_id FROM push_deliveries pd JOIN restaurantes r ON r.id = pd.restaurant_id WHERE pd.status = 'dead' ${s.replace('l.', 'pd.')}`);
+    unionParts.push(`SELECT 'push_dead' AS type, 'error' AS severity, pd.id AS entity_id, pd.restaurant_id, r.name AS restaurant_name, pd.created_at AS occurred_at, 'Notificación push fallida permanentemente' AS summary, pd.last_error AS details, 'push_delivery' AS link_type, pd.id AS link_id FROM push_deliveries pd JOIN restaurantes r ON r.id = pd.restaurant_id ${restFilter.replace('alias_rest', 'pd')} WHERE pd.status = 'dead'`);
   }
 
   if (!unionParts.length) return [];
 
   const sql = unionParts.join(' UNION ALL ') + ' ORDER BY occurred_at DESC LIMIT 200';
-  const rows = await query<Record<string, unknown>>(sql);
-  return rows.map((row) => ({
+  const rows = await query<Record<string, unknown>>(sql, params);
+  const filtered = severity
+    ? rows.filter((row) => String(row.severity) === severity)
+    : rows;
+
+  return filtered.map((row) => ({
     type: String(row.type), severity: String(row.severity) as 'error' | 'warning',
     entity_id: String(row.entity_id), restaurant_id: String(row.restaurant_id),
     restaurant_name: String(row.restaurant_name), occurred_at: new Date(String(row.occurred_at)).toISOString(),

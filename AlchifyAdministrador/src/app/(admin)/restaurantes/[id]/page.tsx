@@ -53,7 +53,7 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
               <div className="detail-item"><label>Contacto</label><span>{detail.contact_email}</span></div>
               <div className="detail-item"><label>Duración reserva</label><span>{detail.reservation_duration_minutes} min</span></div>
               <div className="detail-item"><label>Máx. comensales</label><span>{detail.max_party_size}</span></div>
-              <div className="detail-item"><label>Teléfono</label><span>{detail.contact_email}</span></div>
+              <div className="detail-item"><label>Email</label><span>{detail.contact_email}</span></div>
             </div>
           </section>
         </>
@@ -133,6 +133,24 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
                     <span style={{ fontFamily: 'var(--mono)', fontSize: 12, wordBreak: 'break-all' }}>{String(res.object_path)}</span>
                     <span>{res.enabled ? 'Activo' : 'Inactivo'}{res.required ? ' · Requerido' : ''}</span>
                     <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--muted)' }}>{res.sha256 ? String(res.sha256).slice(0, 12) : '—'}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {detail.exceptions && (detail.exceptions as Array<Record<string, unknown>>).length > 0 && (
+            <section className="section">
+              <div className="section-head"><div><h2>Excepciones de horario</h2></div></div>
+              <div className="rule-table">
+                <div className="table-row table-head"><span>Fecha</span><span>Tipo</span><span>Cerrado</span><span>Inicio</span><span>Fin</span></div>
+                {(detail.exceptions as Array<Record<string, unknown>>).map((ex: Record<string, unknown>) => (
+                  <div className="table-row" key={String(ex.id)}>
+                    <span>{String(ex.service_date)}</span>
+                    <span>{PERIOD_TYPE[String(ex.period_type)] ?? String(ex.period_type)}</span>
+                    <span>{ex.closed ? 'Sí' : 'No'}</span>
+                    <span>{ex.start_time ? String(ex.start_time).slice(0, 5) : '—'}</span>
+                    <span>{ex.end_time ? String(ex.end_time).slice(0, 5) : '—'}</span>
                   </div>
                 ))}
               </div>

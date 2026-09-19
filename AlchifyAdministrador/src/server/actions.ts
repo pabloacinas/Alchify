@@ -95,7 +95,7 @@ export async function savePlanAction(formData: FormData) {
         await audit(client, session, old ? 'component.updated' : 'component.created', 'billing_plan_component', `${planId}:${component.code}`, old, component);
       }
     });
-    revalidatePath('/dashboard'); revalidatePath('/planes'); revalidatePath(`/planes/${planId}`);
+    revalidatePath('/inicio'); revalidatePath('/planes'); revalidatePath(`/planes/${planId}`);
     return { ok: true, id: planId };
   } catch (error) { return { error: errorMessage(error) }; }
 }
@@ -147,7 +147,7 @@ export async function deletePlanAction(formData: FormData) {
       await client.query('DELETE FROM billing_plan_components WHERE plan_id = $1', [id]);
       await client.query('DELETE FROM billing_plans WHERE id = $1', [id]);
     });
-    revalidatePath('/dashboard'); revalidatePath('/planes'); revalidatePath('/consumo');
+    revalidatePath('/inicio'); revalidatePath('/planes'); revalidatePath('/consumo');
     return { ok: true };
   } catch (error) { return { error: errorMessage(error) }; }
 }
@@ -186,7 +186,7 @@ export async function saveSubscriptionAction(formData: FormData) {
       await audit(client, session, existing.rows[0] ? 'subscription.updated' : 'subscription.created', 'billing_subscription', String(id), existing.rows[0] ?? null, payload, { members_before: beforeMembers.rows, members_after: payload.restaurant_ids });
       return { id, updatedAt };
     });
-    revalidatePath('/dashboard'); revalidatePath('/planes');
+    revalidatePath('/inicio'); revalidatePath('/planes');
     return { ok: true, id: result.id, updatedAt: result.updatedAt };
   } catch (error) { return { error: errorMessage(error) }; }
 }
@@ -210,7 +210,7 @@ export async function saveUsageEventAction(formData: FormData) {
       await audit(client, session, old.rows[0] ? 'usage.updated' : 'usage.created', 'billing_usage_event', String(id), old.rows[0] ?? null, payload);
       return id;
     });
-    revalidatePath('/dashboard'); revalidatePath('/consumo');
+    revalidatePath('/inicio'); revalidatePath('/consumo');
     return { ok: true, id: result };
   } catch (error) { return { error: errorMessage(error) }; }
 }
@@ -228,7 +228,7 @@ export async function deleteUsageEventAction(formData: FormData) {
       await audit(client, session, 'usage.deleted', 'billing_usage_event', String(id), old.rows[0], null);
       await client.query('DELETE FROM billing_usage_events WHERE id = $1', [id]);
     });
-    revalidatePath('/dashboard'); revalidatePath('/consumo');
+    revalidatePath('/inicio'); revalidatePath('/consumo');
     return { ok: true };
   } catch (error) { return { error: errorMessage(error) }; }
 }

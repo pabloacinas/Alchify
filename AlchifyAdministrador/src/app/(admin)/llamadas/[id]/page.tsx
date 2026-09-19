@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Copy, Terminal, MessageSquare, BarChart3, DollarSign, Link2 } from 'lucide-react';
+import { Terminal, MessageSquare, BarChart3, DollarSign, Link2 } from 'lucide-react';
 import { getCallDetail, getCallEconomics, getCallCostComponents, getCallAIUsageEvents, getCallRelated } from '@/server/data';
-import { formatMoney, formatDateTime, formatDuration, formatPhone } from '@/lib/formatters';
+import { formatMoney, formatDateTime, formatDuration } from '@/lib/formatters';
 import { CALL_STATUS, CALL_ECONOMICS_STATUS, COST_BASIS, ACCURACY, RESERVA_ESTADO } from '@/lib/constants';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { CopyDiagnosticoButton, CopyLogButton } from '@/components/call-actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,14 +58,6 @@ export default async function LlamadaPage({ params }: { params: Promise<{ id: st
   ]);
   if (!call) notFound();
 
-  const tabs = [
-    { value: 'conversacion', label: 'Conversación', icon: MessageSquare },
-    { value: 'log', label: 'Log técnico', icon: Terminal },
-    { value: 'metricas', label: 'Métricas', icon: BarChart3 },
-    { value: 'costes', label: 'Costes', icon: DollarSign },
-    { value: 'relacionado', label: 'Relacionado', icon: Link2 },
-  ];
-
   const diagnostico = buildDiagnostico(call, economics, componentes, call.log_real, call.log_crudo);
 
   return (
@@ -75,41 +68,18 @@ export default async function LlamadaPage({ params }: { params: Promise<{ id: st
           <p className="lede">{call.restaurant_name} · {call.telefono} · <StatusBadge variant={estatusColor(call.estado)} label={CALL_STATUS[call.estado] ?? call.estado} /></p>
         </div>
         <div className="topbar-actions">
-          <button className="button button-quiet button-small" onClick={() => { navigator.clipboard.writeText(diagnostico); }}>
-            <Copy size={14} /> Copiar diagnóstico
-          </button>
+          <CopyDiagnosticoButton text={diagnostico} />
           <Link className="button button-quiet button-small" href="/llamadas">← Volver</Link>
         </div>
       </div>
 
-      <CallTabs call={call} economics={economics} componentes={componentes} aiUsage={aiUsage} related={related} />
-    </div>
-  );
-}
-
-function CallTabs({
-  call, economics, componentes, aiUsage, related,
-}: {
-  call: NonNullable<Awaited<ReturnType<typeof getCallDetail>>>;
-  economics: Record<string, unknown> | null;
-  componentes: Record<string, unknown>[];
-  aiUsage: Record<string, unknown>[];
-  related: Awaited<ReturnType<typeof getCallRelated>>;
-}) {
-  return (
-    <>
+      {/* Tabs */}
       <nav className="tab-bar" aria-label="Secciones">
-        {[
-          { value: 'conversacion', label: 'Conversación' },
-          { value: 'log', label: 'Log técnico' },
-          { value: 'metricas', label: 'Métricas' },
-          { value: 'costes', label: 'Costes' },
-          { value: 'relacionado', label: 'Relacionado' },
-        ].map((t) => (
-          <a key={t.value} href={`#${t.value}`} className="tab" onClick={(e) => { e.preventDefault(); document.getElementById(t.value)?.scrollIntoView({ behavior: 'smooth' }); }}>
-            {t.label}
-          </a>
-        ))}
+        <a href="#conversacion" className="tab">Conversación</a>
+        <a href="#log" className="tab">Log técnico</a>
+        <a href="#metricas" className="tab">Métricas</a>
+        <a href="#costes" className="tab">Costes</a>
+        <a href="#relacionado" className="tab">Relacionado</a>
       </nav>
 
       {/* Conversación */}
@@ -126,9 +96,7 @@ function CallTabs({
       <section id="log" className="section">
         <div className="section-head">
           <div><h2>Log técnico</h2></div>
-          <button className="button button-quiet button-small" onClick={() => { call.log_real && navigator.clipboard.writeText(call.log_real); }}>
-            <Copy size={14} /> Copiar log
-          </button>
+          <CopyLogButton text={call.log_real ?? ''} />
         </div>
         {call.log_real ? (
           <div className="log-viewer" dangerouslySetInnerHTML={{ __html: highlightLog(call.log_real) }} />
@@ -230,7 +198,7 @@ function CallTabs({
           )}
         </div>
       </section>
-    </>
+    </div>
   );
 }
 

@@ -45,18 +45,19 @@ export default async function LlamadasPage({ searchParams }: { searchParams: Pro
       <form className="filter-bar" method="GET">
         <div className="filter-item">
           <label htmlFor="filter-restaurant">Restaurante</label>
-          <select id="filter-restaurant" name="restaurant" defaultValue={restaurant ?? ''} onChange={(e) => { const p = paramBuilder({ restaurant: e.target.value, offset: '' }); window.location.href = `/llamadas?${p}`; }}>
+          <select id="filter-restaurant" name="restaurant" defaultValue={restaurant ?? ''}>
             <option value="">Todos</option>
             {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </div>
         <div className="filter-item">
           <label htmlFor="filter-estado">Estado</label>
-          <select id="filter-estado" name="estado" defaultValue={estado ?? ''} onChange={(e) => { const p = paramBuilder({ estado: e.target.value, offset: '' }); window.location.href = `/llamadas?${p}`; }}>
+          <select id="filter-estado" name="estado" defaultValue={estado ?? ''}>
             <option value="">Todos</option>
             {CALL_STATUS_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
           </select>
         </div>
+        <button className="button button-quiet button-small" type="submit">Filtrar</button>
       </form>
 
       <div className="rule-table">
