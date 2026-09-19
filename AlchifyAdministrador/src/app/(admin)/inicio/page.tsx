@@ -35,7 +35,7 @@ export default async function InicioPage() {
           </div>
           <div className="panel" style={{ padding: 0 }}>
             {incidents.slice(0, 10).map((inc, i) => (
-              <div className="incident-row" key={`${inc.type}-${inc.entity_id}-${i}`}>
+              <div className="incident-row" key={`${inc.type}-${inc.entityId}-${i}`}>
                 <div className={`incident-severity incident-severity-${inc.severity}`}>
                   <StatusBadge variant={severityColor(inc.severity)} label={inc.severity === 'error' ? 'Error' : 'Aviso'} />
                 </div>
@@ -44,7 +44,7 @@ export default async function InicioPage() {
                   <span className="meta" style={{ display: 'block' }}>{inc.restaurantName} · {formatDateTime(inc.occurredAt)}</span>
                   <span style={{ fontSize: 13, color: 'var(--muted)' }}>{inc.summary}</span>
                 </div>
-                <Link href={inc.type.startsWith('call') ? `/llamadas/${inc.entity_id}` : `/restaurantes/${inc.restaurantId}`} className="button button-quiet button-small">Ver</Link>
+                <Link href={inc.type.startsWith('call') ? `/llamadas/${inc.entityId}` : `/restaurantes/${inc.restaurantId}`} className="button button-quiet button-small">Ver</Link>
               </div>
             ))}
           </div>
