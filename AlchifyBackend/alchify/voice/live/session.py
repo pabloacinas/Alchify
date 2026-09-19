@@ -293,6 +293,11 @@ class GeminiLiveSession:
             if self.orchestrator is None:
                 raise RuntimeError("La sesión recibió una tool call sin orquestador")
             respuestas_modelo = []
+            # En un turno de reserva protegido, la locución posterior al
+            # resultado también se retiene hasta ``turn_complete``. Gemini
+            # puede encadenar tools; reproducir entre ellas dejaba frases a
+            # medias cuando llegaba la siguiente comprobación.
+            retener_respuesta_posterior = self._retener_audio_hasta_herramienta
             for function_call in mensaje.tool_call.function_calls or []:
                 # El modelo ya pudo haber generado audio antes de pedir la
                 # herramienta. En un turno protegido nunca debe llegar al
@@ -334,6 +339,8 @@ class GeminiLiveSession:
                     nombres,
                     len(respuestas_modelo),
                 )
+                if retener_respuesta_posterior and not self._descartar_audio_hasta_fin_turno:
+                    self._retener_audio_hasta_herramienta = True
 
         actualizacion = mensaje.session_resumption_update
         if actualizacion is not None and actualizacion.new_handle:

@@ -413,6 +413,12 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
             types.LiveServerMessage(server_content=types.LiveServerContent(model_turn=contenido_audio)),
             on_audio=audio_recibido.append,
         )
+        self.assertEqual(audio_recibido, [])
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+            on_audio=audio_recibido.append,
+        )
         self.assertEqual(audio_recibido, [b"audio"])
 
     async def test_descarta_confirmacion_falsa_si_herramienta_falla(self):

@@ -38,6 +38,19 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(primera, segunda)
         ejecutar.assert_called_once()
 
+    async def test_rechaza_varias_comprobaciones_de_disponibilidad_en_un_turno(self):
+        self._datos_cliente()
+        primera = {"fecha": "2026-08-28", "hora": "21:00", "personas": 2, "ubicacion": "Comedor"}
+        segunda = {**primera, "hora": "21:30"}
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"disponible": True},
+        ) as ejecutar:
+            await self.orchestrator.procesar("primera-hora", "comprobar_disponibilidad", primera)
+            resultado = await self.orchestrator.procesar("segunda-hora", "comprobar_disponibilidad", segunda)
+        self.assertEqual(resultado["estado"], "datos_ambiguos")
+        ejecutar.assert_called_once()
+
     def test_reconoce_comensales_en_peticion_natural_y_correccion_breve(self):
         self.orchestrator.registrar_turno_cliente(
             "Quiero reservar para 12 mañana a las dos en terraza"
@@ -715,10 +728,9 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
                 for indice, args in enumerate(combinaciones)
             ]
 
-        self.assertEqual(ejecutar.call_count, 2)
-        self.assertEqual([item["hora_para_voz"] for item in resultados], [
-            "las ocho y media de la noche", "las nueve de la noche",
-        ])
+        self.assertEqual(ejecutar.call_count, 1)
+        self.assertEqual(resultados[0]["hora_para_voz"], "las ocho y media de la noche")
+        self.assertEqual(resultados[1]["estado"], "datos_ambiguos")
         self.assertNotEqual(
             self.orchestrator._clave_semantica("comprobar_disponibilidad", combinaciones[0]),
             self.orchestrator._clave_semantica(

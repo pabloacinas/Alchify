@@ -231,6 +231,7 @@ class LiveTurnOrchestrator:
         self._cache_lock = asyncio.Lock()
         self._turno_lock = asyncio.Lock()
         self._numero_turno_cliente = 0
+        self._turno_disponibilidad_consultado = None
         self._ultimo_texto_cliente = ""
         self._ultimo_texto_asistente = ""
         self._personas_confirmadas_cliente = None
@@ -724,6 +725,16 @@ class LiveTurnOrchestrator:
             bloqueo_origen = self._validar_origen_disponibilidad(argumentos)
             if bloqueo_origen:
                 return bloqueo_origen
+            if self._turno_disponibilidad_consultado == self._numero_turno_cliente:
+                return {
+                    "estado": "datos_ambiguos",
+                    "datos_faltantes": ["hora"],
+                    "razon": (
+                        "Solo se puede comprobar una hora concreta por turno; "
+                        "el cliente debe elegir una única hora antes de otra consulta."
+                    ),
+                }
+            self._turno_disponibilidad_consultado = self._numero_turno_cliente
             if grupo_supera_limite_asistente(argumentos.get("personas")):
                 return bloqueo_grupo_grande(incluir_transferencia=True)
         if nombre == "preparar_modificacion":
