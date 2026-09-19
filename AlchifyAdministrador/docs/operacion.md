@@ -2,7 +2,7 @@
 
 ## Primera puesta en marcha
 
-1. Aplicar la migración de backend y comprobar que `alembic_version` es `1b2c3d4e5f60`.
+1. Aplicar la migración de backend y comprobar que `alembic_version` coincide con `alembic heads` y con `Config.EXPECTED_SCHEMA_REVISION` en `AlchifyBackend/alchify/config.py`. No copies una revisión histórica de esta guía.
 2. Crear/usar la cuenta `alchify-admin-vercel@alchify.iam.gserviceaccount.com` y el proveedor WIF `vercel/alchify-administrador`.
 3. En Vercel, añadir a producción las variables de `.env.example`. `GCP_AUDIENCE` debe ser `https://oidc.vercel.com/alchify`; `INSTANCE_CONNECTION_NAME` es `alchify:europe-southwest1:alchify-database`.
 4. Generar `ADMIN_SESSION_SECRET` con un generador criptográfico y guardarlo como variable sensible. Nunca lo subas a Git.

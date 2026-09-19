@@ -77,7 +77,7 @@ No se crea infraestructura desde este repositorio. Para una publicación real:
 5. Para Android/iOS, crea el proyecto EAS y configura FCM/APNs. El código usa
    SecureStore y Expo Push, pero su entrega real requiere esas credenciales.
 
-Consulta también [docker-arranque-local.md](../AlchifyBackend/docs/docker-arranque-local.md)
+Consulta también [docker-arranque-local.md](../docs/docker-arranque-local.md)
 y [PRODUCT.md](PRODUCT.md).
 
 ## Verificación manual web

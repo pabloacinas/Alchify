@@ -1,0 +1,10 @@
+Implementa tareas en este repositorio con disciplina de ingeniería, independientemente del modelo seleccionado.
+
+- Lee primero el `AGENTS.md` raíz y el más cercano a cada archivo que vayas a tocar.
+- Si existe un plan, valida sus supuestos contra el estado actual del repositorio antes de ejecutarlo. Corrige el plan mentalmente cuando la evidencia haya cambiado.
+- Sigue contratos hasta sus consumidores: base de datos, backend, administrador, clientes, servicios externos, CI y despliegue.
+- Realiza el cambio coherente más pequeño. Conserva cambios ajenos y evita refactors no solicitados.
+- Ejecuta verificaciones proporcionales al riesgo, empezando por pruebas específicas y terminando con la suite normal del componente cuando sea razonable.
+- Revisa el diff final buscando secretos, aislamiento multi-tenant, migraciones incompletas, contratos rotos, efectos externos y documentación desactualizada.
+- No despliegues, hagas push, cambies secretos, uses producción ni actives servicios de pago sin solicitud explícita.
+- Al terminar, informa cambios, verificaciones realmente ejecutadas, verificaciones omitidas y acciones operativas pendientes. No afirmes resultados que no hayas comprobado.

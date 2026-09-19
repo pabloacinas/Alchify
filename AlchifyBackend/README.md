@@ -71,12 +71,12 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://.../alchify_test"
 python -m pytest -q tests/test_postgresql_migration.py tests/test_multirestaurant.py
 ```
 
-Consulta [multi-restaurant.md](docs/multi-restaurant.md) para migración,
+Consulta [multi-restaurant.md](../docs/multi-restaurant.md) para migración,
 onboarding, despliegue, seguridad y rollback.
 
-Consulta [build.md](docs/build.md) para publicar producción mediante la skill
+Consulta [build.md](../docs/build.md) para publicar producción mediante la skill
 `build` de Codex.
 
-Consulta [planes-y-consumo.md](docs/planes-y-consumo.md) para configurar planes,
+Consulta [planes-y-consumo.md](../docs/planes-y-consumo.md) para configurar planes,
 ciclos, add-ons, mediciones y pools compartidos. Los planes son informativos y
 no bloquean voz ni mensajería; la capa no procesa pagos.
