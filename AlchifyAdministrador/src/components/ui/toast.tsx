@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { X } from 'lucide-react';
 
 type ToastType = 'success' | 'error' | 'info';
@@ -17,10 +17,17 @@ export function ToastContainer() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const remove = useCallback((id: number) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
 
-  addToastFn = useCallback((t: ToastItem) => {
+  const addToast = useCallback((t: ToastItem) => {
     setToasts((prev) => [...prev, t]);
     setTimeout(() => remove(t.id), 4000);
   }, [remove]);
+
+  useEffect(() => {
+    addToastFn = addToast;
+    return () => {
+      if (addToastFn === addToast) addToastFn = null;
+    };
+  }, [addToast]);
 
   return (
     <div className="toast-container" aria-live="polite">

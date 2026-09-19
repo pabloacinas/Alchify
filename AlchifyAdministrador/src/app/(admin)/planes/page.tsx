@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { PageHeader } from '@/components/ui/page-header';
 import { getDashboard } from '@/server/data';
 
@@ -13,12 +14,12 @@ export default async function PlansPage() {
       <div className="section" style={{ marginTop: 0 }}>
         <div className="section-head">
           <div><h2>Planes configurados</h2><p>Un plan puede estar asociado a varias suscripciones o pools.</p></div>
-          <a className="button button-primary" href="/planes/nuevo">Crear plan</a>
+          <Link className="button button-primary" href="/planes/nuevo">Crear plan</Link>
         </div>
         <div className="rule-table">
           <div className="table-row table-head"><span>Plan</span><span>Suscripciones</span><span>Cuota fija</span><span>Estado</span></div>
           {plans.map((plan) => (
-            <a className="table-row" href={`/planes/${plan.id}`} key={plan.id}>
+            <Link className="table-row" href={`/planes/${plan.id}`} key={plan.id}>
               <span className="entity">
                 <span className="entity-mark">{plan.name.slice(0, 1)}</span>
                 <span className="entity-copy"><strong>{plan.name}</strong><span>{plan.id}</span></span>
@@ -26,7 +27,7 @@ export default async function PlansPage() {
               <span>{plan.subscription_count} suscripciones · {plan.restaurant_count} restaurantes</span>
               <span className="price">{money(plan.monthly_fixed)} / mes</span>
               <span className={`status ${plan.active ? '' : 'off'}`}>{plan.active ? 'Activo' : 'Inactivo'}</span>
-            </a>
+            </Link>
           ))}
           {!plans.length ? <div className="empty">Todavía no hay planes.</div> : null}
         </div>

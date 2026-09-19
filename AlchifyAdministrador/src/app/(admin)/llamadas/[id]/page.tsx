@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Terminal, MessageSquare, BarChart3, DollarSign, Link2 } from 'lucide-react';
 import { getCallDetail, getCallEconomics, getCallCostComponents, getCallAIUsageEvents, getCallRelated } from '@/server/data';
 import { formatMoney, formatDateTime, formatDuration } from '@/lib/formatters';
 import { CALL_STATUS, CALL_ECONOMICS_STATUS, COST_BASIS, ACCURACY, RESERVA_ESTADO } from '@/lib/constants';

@@ -3,6 +3,12 @@ import { formatMoney, formatNumber } from '@/lib/formatters';
 
 export const dynamic = 'force-dynamic';
 
+function dateDaysAgo(days: number) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
 export default async function CostesPage({ searchParams }: { searchParams: Promise<{ restaurant?: string; since?: string }> }) {
   const sp = await searchParams;
   const restaurant = sp.restaurant;
@@ -32,9 +38,9 @@ export default async function CostesPage({ searchParams }: { searchParams: Promi
           <label htmlFor="filter-since">Periodo</label>
           <select id="filter-since" name="since" defaultValue={sp.since ?? ''}>
             <option value="">Últimos 30 días</option>
-            <option value={new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)}>Última semana</option>
-            <option value={new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10)}>Últimos 3 meses</option>
-            <option value={new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10)}>Último año</option>
+            <option value={dateDaysAgo(7)}>Última semana</option>
+            <option value={dateDaysAgo(90)}>Últimos 3 meses</option>
+            <option value={dateDaysAgo(365)}>Último año</option>
           </select>
         </div>
         <button className="button button-quiet button-small" type="submit">Filtrar</button>

@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { Store, Phone, DollarSign, Settings, CreditCard, AlertTriangle, FileText } from 'lucide-react';
+import { Store, Phone, DollarSign, Settings, CreditCard, FileText } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { getNeedAttention, getTodaySummary, getRestaurantListSummary } from '@/server/data';
 import { formatMoney, formatDateTime, formatDuration } from '@/lib/formatters';
-import { CALL_STATUS, INCIDENT_LABEL } from '@/lib/constants';
+import { INCIDENT_LABEL } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 

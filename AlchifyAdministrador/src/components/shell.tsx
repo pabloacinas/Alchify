@@ -1,27 +1,27 @@
 import Link from 'next/link';
-import {
-  LayoutDashboard, Store, Phone, DollarSign, AlertTriangle, Settings,
-  CreditCard, FileText, ClipboardList, User, LogOut,
-} from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { NavLink } from '@/components/nav-link';
+import type { NavIconName } from '@/components/nav-link';
 import { logoutAction } from '@/server/actions';
 import { requireSession } from '@/server/auth';
 
+type NavItem = { href: string; label: string; icon: NavIconName };
+
 const mainLinks = [
-  { href: '/inicio', label: 'Inicio', icon: LayoutDashboard },
-  { href: '/restaurantes', label: 'Restaurantes', icon: Store },
-  { href: '/llamadas', label: 'Llamadas', icon: Phone },
-  { href: '/costes', label: 'Costes', icon: DollarSign },
-  { href: '/incidencias', label: 'Incidencias', icon: AlertTriangle },
-  { href: '/configuracion', label: 'Configuración', icon: Settings },
-] as const;
+  { href: '/inicio', label: 'Inicio', icon: 'layoutDashboard' },
+  { href: '/restaurantes', label: 'Restaurantes', icon: 'store' },
+  { href: '/llamadas', label: 'Llamadas', icon: 'phone' },
+  { href: '/costes', label: 'Costes', icon: 'dollarSign' },
+  { href: '/incidencias', label: 'Incidencias', icon: 'alertTriangle' },
+  { href: '/configuracion', label: 'Configuración', icon: 'settings' },
+] satisfies readonly NavItem[];
 
 const secondaryLinks = [
-  { href: '/pagos', label: 'Pagos', icon: CreditCard },
-  { href: '/planes', label: 'Planes', icon: FileText },
-  { href: '/auditoria', label: 'Auditoría', icon: ClipboardList },
-  { href: '/cuenta', label: 'Cuenta', icon: User },
-] as const;
+  { href: '/pagos', label: 'Pagos', icon: 'creditCard' },
+  { href: '/planes', label: 'Planes', icon: 'fileText' },
+  { href: '/auditoria', label: 'Auditoría', icon: 'clipboardList' },
+  { href: '/cuenta', label: 'Cuenta', icon: 'user' },
+] satisfies readonly NavItem[];
 
 export async function AdminShell({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
