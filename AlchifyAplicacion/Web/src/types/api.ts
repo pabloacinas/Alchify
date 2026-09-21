@@ -177,3 +177,54 @@ export type BillingConsumption = {
     usage: Record<string, number>;
   }[];
 };
+
+export type AnalyticsPeriod = 'hoy' | 'semana' | 'mes';
+
+export type AnalyticsResponse = {
+  periodo: AnalyticsPeriod;
+  offset: number;
+  timezone: string;
+  desde: string;
+  hasta: string;
+  etiqueta: string;
+  actividad: {
+    reservas_recibidas: number;
+    personas_recibidas: number;
+    cancelaciones: number;
+    modificaciones: number;
+    reservas_alchify: number;
+    canales: { origen: string; reservas: number; personas: number }[];
+  };
+  comparacion: {
+    reservas_recibidas: number | null;
+    personas_recibidas: number | null;
+    cancelaciones: number | null;
+    llamadas: number | null;
+    reservas_alchify: number | null;
+  };
+  servicio: {
+    reservas_programadas: number;
+    personas_programadas: number;
+    tamano_medio_grupo: number;
+    clientes_distintos: number;
+    clientes_recurrentes: number;
+    dia_punta: { fecha: string; reservas: number; personas: number } | null;
+    hora_punta: { hora: string; reservas: number; personas: number } | null;
+    evolucion: { clave: string; etiqueta: string; reservas: number; personas: number }[];
+    zonas: { ubicacion_id: string; nombre: string; reservas: number; personas: number }[];
+  };
+  llamadas: {
+    total: number;
+    total_anterior: number;
+    minutos_atendidos: number;
+    duracion_media_segundos: number;
+    reservas_creadas: number;
+    modificaciones: number;
+    cancelaciones: number;
+    transferidas: number;
+    fuera_de_horario: number;
+    conversion_reserva: number;
+    estados: { estado: string; total: number }[];
+  };
+  insights: string[];
+};

@@ -188,6 +188,10 @@ export const api = {
   },
   billingPlan() { return request<BillingPlan>('/api/v1/cuenta/plan'); },
   billingConsumption() { return request<BillingConsumption>('/api/v1/cuenta/consumo'); },
+  analytics(periodo: import('@/types/api').AnalyticsPeriod, offset = 0) {
+    const params = new URLSearchParams({ periodo, offset: String(offset) });
+    return request<import('@/types/api').AnalyticsResponse>(`/api/v1/analitica?${params}`);
+  },
   updateAvatar(avatar_base64: string | null) {
     return request<void>('/api/v1/auth/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatar_base64 }) });
   },

@@ -21,6 +21,7 @@ import { useAuth } from '@/auth/auth-context';
 const completeNavItems = [
   { href: '/agenda', label: 'Agenda', icon: 'calendar-month-outline' as const, activeIcon: 'calendar-month' as const },
   { href: '/mesas', label: 'Mesas', icon: 'table-chair' as const, activeIcon: 'table-furniture' as const },
+  { href: '/analitica', label: 'Analítica', icon: 'chart-box-outline' as const, activeIcon: 'chart-box' as const },
   { href: '/notificaciones', label: 'Avisos', icon: 'bell-outline' as const, activeIcon: 'bell' as const },
 ] as const;
 
