@@ -241,7 +241,14 @@ class ControladorTelefoniaLive:
         )
 
     def _correccion_salida_insegura(self, texto: str) -> str | None:
-        """Bloquea una bienvenida repetida o una hora técnica antes de Twilio."""
+        """Bloquea únicamente una bienvenida repetida tras el saludo inicial.
+
+        Las horas técnicas no se regeneran aquí: en streaming, el audio puede
+        haber empezado a llegar a Twilio antes de que aparezca la transcripción
+        ``HH:MM`` y una regeneración provocaría una frase cortada y repetida.
+        El formato hablado se fuerza mediante el prompt y los payloads públicos
+        de las herramientas Live.
+        """
         inicio = re.sub(r"[^a-záéíóúüñ]+", " ", str(texto).casefold()).strip()
         if self._cliente_ha_hablado and re.match(
             r"^(?:hola|buenas|bienvenido|encantad[oa]|qué tal)", inicio
@@ -249,12 +256,6 @@ class ControladorTelefoniaLive:
             return (
                 "El cliente ya ha recibido el saludo inicial. No vuelvas a saludar; "
                 "responde directamente a su última petición con una frase breve."
-            )
-        if re.search(r"\b(?:[01]\d|2[0-3]):[0-5]\d\b", str(texto)):
-            return (
-                "No pronuncies horas en formato numérico ni de 24 horas. Repite la respuesta "
-                "usando exclusivamente horas coloquiales en español, por ejemplo «las nueve de "
-                "la noche», y conserva el resto de la información."
             )
         return None
 

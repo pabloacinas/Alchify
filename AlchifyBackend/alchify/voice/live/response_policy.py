@@ -30,6 +30,40 @@ _SECRET_CONFIRMATION_FIELDS = frozenset({
 })
 
 
+def _voice_safe_payload(value: Any) -> Any:
+    """Oculta horas técnicas cuando ya existe su equivalente para voz.
+
+    Los valores HH:MM siguen existiendo en el orquestador y en las llamadas a
+    herramientas. Esta transformación afecta únicamente al payload que Gemini
+    recibe como resultado de una tool, reduciendo la tentación de verbalizar el
+    formato técnico sin añadir latencia ni regenerar audio.
+    """
+    if isinstance(value, list):
+        cleaned = [_voice_safe_payload(item) for item in value]
+        return value if all(a is b for a, b in zip(cleaned, value)) else cleaned
+    if not isinstance(value, dict):
+        return value
+
+    result = {}
+    changed = False
+    for key, item in value.items():
+        cleaned = _voice_safe_payload(item)
+        result[key] = cleaned
+        changed = changed or cleaned is not item
+    if result.get("hora_para_voz"):
+        if "hora" in result:
+            result.pop("hora")
+            changed = True
+        if "hora_local" in result:
+            result.pop("hora_local")
+            changed = True
+    if result.get("alternativas_para_voz"):
+        if "alternativas" in result:
+            result.pop("alternativas")
+            changed = True
+    return result if changed else value
+
+
 def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     """Devuelve la instrucción correctiva solo para un resultado estructurado.
 
@@ -137,9 +171,9 @@ def public_tool_payload(name: str, payload: Any) -> Any:
         and isinstance(payload, dict)
         and payload.get("exito") is True
     ):
-        return {
+        return _voice_safe_payload({
             key: value
             for key, value in payload.items()
             if key not in _SECRET_CONFIRMATION_FIELDS
-        }
-    return payload
+        })
+    return _voice_safe_payload(payload)

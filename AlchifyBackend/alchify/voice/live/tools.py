@@ -90,7 +90,11 @@ def _obtener_herramientas_live(location_names):
             "hora": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Hora HH:MM obtenida de la conversación; nunca inferir una hora típica",
+                "description": (
+                    "Hora técnica HH:MM obtenida de la conversación, solo para ejecutar la herramienta. "
+                    "Nunca inferir una hora típica y nunca verbalizar este valor al cliente; para hablar "
+                    "usa siempre hora_para_voz o una expresión natural equivalente."
+                ),
             },
             "personas": {
                 "type": "integer",
@@ -119,7 +123,13 @@ def _obtener_herramientas_live(location_names):
         "properties": {
             "codigo": {"type": "string", "description": "Código actual de la reserva"},
             "fecha": {"type": "string", "description": "Nueva fecha YYYY-MM-DD; omitir si no cambia"},
-            "hora": {"type": "string", "description": "Nueva hora HH:MM; omitir si no cambia"},
+            "hora": {
+                "type": "string",
+                "description": (
+                    "Nueva hora técnica HH:MM, solo para ejecutar la herramienta; omitir si no cambia. "
+                    "Nunca verbalizar este valor al cliente."
+                ),
+            },
             "personas": {"type": "integer", "description": "Nuevo número; omitir si no cambia"},
             "ubicacion": {"type": "string", "description": f"Nueva zona ({location_names}); omitir si no cambia"},
         },

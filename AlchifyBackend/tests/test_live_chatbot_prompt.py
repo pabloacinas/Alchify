@@ -126,7 +126,10 @@ def test_prompt_prohibe_formato_24_horas_tambien_fuera_de_herramientas(monkeypat
     assert "TODAS las horas deben expresarse en formato coloquial español de 12 horas" in instruction
     assert "horas que calcules a partir de una petición relativa" in instruction
     assert "Nunca pronuncies ni muestres `HH:MM`" in instruction
-    assert "Cuando exista `hora_para_voz`, usa exactamente ese texto" in instruction
+    assert "exclusivamente datos técnicos para argumentos de herramientas" in instruction
+    assert "`hora_para_voz`, usa exclusivamente ese texto" in instruction
+    assert "`alternativas_para_voz`, usa exclusivamente esas expresiones" in instruction
+    assert "21:00 «las nueve de la noche»" in instruction
 
 
 def test_disponibilidad_positiva_no_repite_los_datos_de_reserva(monkeypatch):
