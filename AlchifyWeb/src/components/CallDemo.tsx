@@ -12,13 +12,7 @@ import {
 } from "lucide-react";
 import { callScenarios } from "@/lib/call-scenarios";
 
-const voices = [
-  "Umbriel", "Charon", "Puck", "Fenrir", "Achird", "Algenib", "Algieba",
-  "Alnilam", "Orus", "Rasalgethi", "Sadachbia", "Sadaltager", "Schedar",
-  "Zubenelgenubi", "Achernar", "Aoede", "Callirrhoe", "Despina", "Erinome",
-  "Gacrux", "Kore", "Laomedeia", "Leda", "Pulcherrima", "Sulafat",
-  "Vindemiatrix", "Zephyr",
-] as const;
+const DEMO_VOICE = "Kore";
 
 const stageLabels = [
   "Recibe la petición",
@@ -29,7 +23,6 @@ const stageLabels = [
 
 export default function CallDemo() {
   const [scenarioId, setScenarioId] = useState("crear");
-  const [voice, setVoice] = useState<(typeof voices)[number]>("Leda");
   const [step, setStep] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
@@ -38,11 +31,11 @@ export default function CallDemo() {
   const current = scenario.steps[Math.max(0, step)];
   const done = step === scenario.steps.length - 1 && !playing;
 
-  function sourceFor(index: number, selectedVoice = voice) {
+  function sourceFor(index: number) {
     const line = scenario.steps[index];
     const filename =
       line.speaker === "Alchi"
-        ? `${selectedVoice.toLowerCase()}_${line.audioNumber}.wav`
+        ? `${DEMO_VOICE.toLowerCase()}_${line.audioNumber}.wav`
         : `cliente_${line.audioNumber}.wav`;
     return `/demo/${scenario.audioDirectory}/${filename}`;
   }
@@ -125,27 +118,10 @@ export default function CallDemo() {
         ))}
       </div>
 
-      <div className="call-voice-picker">
-        <label htmlFor={`call-demo-voice-${scenarioId}`}>Voz de Alchi</label>
-        <select
-          id={`call-demo-voice-${scenarioId}`}
-          value={voice}
-          onChange={(event) => {
-            setVoice(event.target.value as (typeof voices)[number]);
-            reset();
-          }}
-        >
-          {voices.map((item) => (
-            <option key={item} value={item}>{item}</option>
-          ))}
-        </select>
-        <span>La conversación completa se reproduce con la voz elegida.</span>
-      </div>
-
       <div className="call-stage">
         <div className="call-conversation">
           <div className="call-topline">
-            <span><PhoneCall size={16} /> Alchi Burger · Voz {voice}</span>
+            <span><PhoneCall size={16} /> Alchi Burger · Voz {DEMO_VOICE}</span>
             <span className="eyebrow">Llamada de ejemplo</span>
           </div>
           <h3>{scenario.title}</h3>
@@ -164,7 +140,7 @@ export default function CallDemo() {
             </span>
             <p>
               {step < 0
-                ? "Elige una voz, pulsa reproducir y escucha la llamada completa."
+                ? "Pulsa reproducir y escucha la llamada completa."
                 : current.text}
             </p>
           </div>
