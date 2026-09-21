@@ -1,8 +1,8 @@
 """Genera el audio de la demo de llamadas de Alchi Burger.
 
-La demo web sirve los WAV desde ``AlchifyWeb/public/demo``. Tanto Alchi como
-el cliente se sintetizan con Kore usando direcciones distintas para evitar el
-antiguo lote de cientos de variantes por voz.
+La demo web sirve los WAV desde ``AlchifyWeb/public/demo``. Alchi se sintetiza
+con Kore usando el perfil conversacional del cliente y el cliente se sintetiza
+con Umbriel, evitando el antiguo lote de cientos de variantes por voz.
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ from google import genai
 from google.genai import types
 
 
-VOICE = "Kore"
+ALCHI_VOICE = "Kore"
+CLIENT_VOICE = "Umbriel"
 
 GREETING = "¡Hola! Gracias por llamar a Alchi Burger. ¿En qué puedo ayudarte?"
 
@@ -88,19 +89,6 @@ CLIENT_LINES = {
 }
 
 ALCHI_INSTRUCTION = (
-    "Habla en español peninsular de España, con acento castellano neutro y natural. "
-    "Utiliza una voz cálida, profesional y cercana, como un asistente telefónico real de "
-    "un restaurante. La dicción debe ser muy clara, pero sin sonar artificial, "
-    "excesivamente formal ni como un locutor publicitario. Mantén un ritmo conversacional "
-    "natural, con pausas breves y una entonación humana y espontánea. Evita la teatralidad, "
-    "la exageración y la entonación plana. Pronuncia la z y la c ante e o i con el sonido "
-    "interdental /θ/, propio del español de España, como en «gracias». Evita rasgos de "
-    "pronunciación latinoamericana. Debe sonar como una conversación telefónica real: "
-    "amable, resolutiva, relajada y profesional. Pronuncia únicamente el texto proporcionado, "
-    "sin añadir, eliminar ni cambiar palabras. Guarda silencio al terminar."
-)
-
-CLIENT_INSTRUCTION = (
     "Habla como un cliente real llamando por teléfono a un restaurante desde su móvil. "
     "Usa español peninsular de España, con acento castellano neutro. El tono debe ser "
     "cotidiano, espontáneo, relajado y natural, algo menos formal que el asistente. Mantén "
@@ -110,6 +98,8 @@ CLIENT_INSTRUCTION = (
     "lectura de texto. Evita una voz excesivamente energética o teatral. Pronuncia únicamente "
     "el texto proporcionado, sin añadir, eliminar ni cambiar palabras. Guarda silencio al terminar."
 )
+
+CLIENT_INSTRUCTION = ALCHI_INSTRUCTION
 
 
 async def synthesize(
@@ -188,23 +178,23 @@ async def main() -> None:
     total = assistant_total + client_total
     completed = 0
 
-    print(f"Generando voz de Alchi: {VOICE}...")
+    print(f"Generando voz de Alchi: {ALCHI_VOICE}...")
     for scenario, lines in ALCHI_LINES.items():
         for number, text in lines.items():
-            output = args.demo_dir / scenario / f"{VOICE.lower()}_{number}.wav"
+            output = args.demo_dir / scenario / f"{ALCHI_VOICE.lower()}_{number}.wav"
             await synthesize(
-                client, voice=VOICE, text=text, output=output,
+                client, voice=ALCHI_VOICE, text=text, output=output,
                 instruction=ALCHI_INSTRUCTION, model=args.model, overwrite=args.overwrite,
             )
             completed += 1
 
     if not args.skip_clients:
         for scenario, lines in CLIENT_LINES.items():
-            print(f"Generando cliente de {scenario}: {VOICE}...")
+            print(f"Generando cliente de {scenario}: {CLIENT_VOICE}...")
             for number, text in enumerate(lines, start=1):
                 output = args.demo_dir / scenario / f"cliente_{number}.wav"
                 await synthesize(
-                    client, voice=VOICE, text=text, output=output,
+                    client, voice=CLIENT_VOICE, text=text, output=output,
                     instruction=CLIENT_INSTRUCTION, model=args.model, overwrite=args.overwrite,
                 )
                 completed += 1
