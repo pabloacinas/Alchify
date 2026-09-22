@@ -69,6 +69,47 @@ describe('API client', () => {
     nativePlatform.OS = 'web';
   });
 
+  it('keeps refreshing an Android session if SecureStore becomes temporarily unreadable', async () => {
+    const nativePlatform = Platform as { OS: string };
+    nativePlatform.OS = 'android';
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({
+        access_token: 'access-1',
+        refresh_token: 'refresh-1',
+        user: { id: 1, username: 'alchiburger', active: true },
+      }))
+      .mockResolvedValueOnce(json({ code: 'token_expirado', message: 'Caducada' }, 401))
+      .mockResolvedValueOnce(json({ access_token: 'access-2', refresh_token: 'refresh-2' }))
+      .mockResolvedValueOnce(json({ no_leidas: 3 }));
+
+    await api.login('alchiburger', 'password');
+    vi.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('keystore temporarily unavailable'));
+
+    await expect(api.unreadCount()).resolves.toEqual({ no_leidas: 3 });
+    expect(fetchMock.mock.calls[2][0]).toBe('https://alchify-alchi-burger-os6f3lu2qa-no.a.run.app/api/v1/auth/refresh');
+    expect(fetchMock.mock.calls[2][1]?.body).toBe(JSON.stringify({ refresh_token: 'refresh-1', client_type: 'native' }));
+    expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+    nativePlatform.OS = 'web';
+  });
+
+  it('does not discard the Android refresh token on a transient refresh server error', async () => {
+    const nativePlatform = Platform as { OS: string };
+    nativePlatform.OS = 'android';
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({
+        access_token: 'access-1',
+        refresh_token: 'refresh-1',
+        user: { id: 1, username: 'alchiburger', active: true },
+      }))
+      .mockResolvedValueOnce(json({ code: 'token_expirado', message: 'Caducada' }, 401))
+      .mockResolvedValueOnce(json({ code: 'backend_temporal', message: 'Temporal' }, 503));
+
+    await api.login('alchiburger', 'password');
+    await expect(api.unreadCount()).rejects.toMatchObject({ status: 503 });
+    expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+    nativePlatform.OS = 'web';
+  });
+
   it('sends requests to the backend selected for the restaurant', async () => {
     configureApiRestaurant({
       id: 'caprichos-salinas',

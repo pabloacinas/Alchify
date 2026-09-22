@@ -501,13 +501,12 @@ function AgendaSelect({
   const [anchor, setAnchor] = useState<SelectAnchor | null>(null);
   const triggerRef = useRef<any>(null);
   const { width, height } = useWindowDimensions();
-  const useSheet = Platform.OS !== 'web';
+  // Android debe comportarse como la versión web: el menú se ancla al
+  // selector que lo abre. El bottom sheet nativo fue el origen del menú
+  // desplazado al margen inferior de la pantalla en la app Android.
+  const useSheet = Platform.OS === 'ios';
   const selectedOption = options.find((option) => option.value === value) ?? options[0];
   const valueText = labelInside && value === options[0]?.value ? label : selectedOption?.label ?? label;
-
-  useEffect(() => {
-    setOpen(false);
-  }, [useSheet]);
 
   const close = useCallback(() => setOpen(false), []);
 

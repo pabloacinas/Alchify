@@ -32,6 +32,7 @@ export class ApiError extends Error {
 }
 
 let accessToken: string | null = null;
+let nativeRefreshToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 let activeRestaurant = defaultRestaurant;
 let restaurantGeneration = 0;
@@ -57,6 +58,7 @@ export function configureApiRestaurant(restaurant: RestaurantOption) {
   if (activeRestaurant.id === restaurant.id && activeRestaurant.apiUrl === restaurant.apiUrl) return;
   activeRestaurant = restaurant;
   accessToken = null;
+  nativeRefreshToken = null;
   refreshing = null;
   restaurantGeneration += 1;
 }
@@ -71,6 +73,10 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 
 async function saveRefreshToken(token?: string | null) {
   if (Platform.OS === 'web' || !token) return;
+  // Conservamos también el token rotado en memoria. En Android SecureStore
+  // puede fallar puntualmente mientras la app sigue abierta; no debemos perder
+  // una sesión válida por no poder releer el almacén cifrado unos minutos después.
+  nativeRefreshToken = token;
   try {
     await SecureStore.setItemAsync(refreshKey(), token);
   } catch {
@@ -82,11 +88,27 @@ async function saveRefreshToken(token?: string | null) {
 }
 
 async function readRefreshToken() {
-  return Platform.OS === 'web' ? null : SecureStore.getItemAsync(refreshKey());
+  if (Platform.OS === 'web') return null;
+  if (nativeRefreshToken) return nativeRefreshToken;
+  try {
+    const token = await SecureStore.getItemAsync(refreshKey());
+    nativeRefreshToken = token;
+    return token;
+  } catch {
+    console.warn('No se pudo leer el token de sesión de Alchify del dispositivo.');
+    return nativeRefreshToken;
+  }
 }
 
 async function clearRefreshToken() {
-  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(refreshKey());
+  nativeRefreshToken = null;
+  if (Platform.OS !== 'web') {
+    try {
+      await SecureStore.deleteItemAsync(refreshKey());
+    } catch {
+      console.warn('No se pudo borrar el token de sesión de Alchify del dispositivo.');
+    }
+  }
 }
 
 async function parseError(response: Response): Promise<ApiError> {
@@ -119,9 +141,12 @@ async function refreshSession(): Promise<boolean> {
     });
     if (generation !== restaurantGeneration) return false;
     if (!response.ok) {
-      accessToken = null;
-      await clearRefreshToken();
-      return false;
+      if (response.status === 401) {
+        accessToken = null;
+        await clearRefreshToken();
+        return false;
+      }
+      throw await parseError(response);
     }
     const data = await response.json();
     accessToken = data.access_token;
