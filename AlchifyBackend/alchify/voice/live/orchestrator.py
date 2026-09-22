@@ -93,7 +93,7 @@ def _extraer_comensales_explicitos(texto, *, respuesta_a_pregunta=False):
         return 1
     if respuesta_a_pregunta:
         coincidencia = re.match(
-            rf"\s*(?:para\s+)?({_PATRON_NUMERO_COMENSALES})\b",
+            rf"\s*(?:(?:pues|bueno|vale|mira|eh)\s*[,;:]?\s*)*(?:para\s+)?({_PATRON_NUMERO_COMENSALES})\b",
             frase,
             re.IGNORECASE,
         )
@@ -437,6 +437,16 @@ class LiveTurnOrchestrator:
             "expires_at": expira.isoformat(),
         }
 
+    def _obtener_propuesta_pendiente(self, operacion=None):
+        if not self._propuesta_pendiente_id:
+            return None
+        propuesta = self._propuestas.get(self._propuesta_pendiente_id)
+        if not propuesta or propuesta.get("estado") != "pendiente":
+            return None
+        if operacion is not None and propuesta.get("operacion") != operacion:
+            return None
+        return propuesta
+
     def _preparar_reserva(self, args):
         datos = self._normalizar_datos(args)
         bloqueo_origen = self._validar_origen_disponibilidad(datos)
@@ -496,9 +506,16 @@ class LiveTurnOrchestrator:
             return disponibilidad
         return self._crear_propuesta("reserva", datos)
 
-    def _validar_origen_comensales(self, personas):
+    def _validar_origen_comensales(self, personas, *, personas_base=None):
         """Rechaza comensales inválidos o que contradigan al cliente."""
         ok_personas, personas_normalizadas = validar_personas(personas)
+        ok_base, personas_base_normalizadas = validar_personas(personas_base)
+        if (
+            ok_personas
+            and ok_base
+            and personas_normalizadas == personas_base_normalizadas
+        ):
+            return None
         if (
             not ok_personas
             or self._personas_confirmadas_cliente is None
@@ -514,8 +531,12 @@ class LiveTurnOrchestrator:
             }
         return None
 
-    def _validar_origen_disponibilidad(self, argumentos):
-        bloqueo_personas = self._validar_origen_comensales(argumentos.get("personas"))
+    def _validar_origen_disponibilidad(self, argumentos, *, base=None):
+        base = base or {}
+        bloqueo_personas = self._validar_origen_comensales(
+            argumentos.get("personas"),
+            personas_base=base.get("personas"),
+        )
         if bloqueo_personas:
             return bloqueo_personas
         if self._hora_cliente_ambigua:
@@ -525,7 +546,19 @@ class LiveTurnOrchestrator:
                 "razon": "El cliente indicó más de una hora y debe elegir una.",
             }
         ubicacion = normalizar_ubicacion(argumentos.get("ubicacion"))
-        if self._ubicacion_confirmada_cliente is None and not self._ubicacion_cliente_ambigua:
+        ubicacion_base = normalizar_ubicacion(
+            base.get("ubicacion") or base.get("ubicacion_id")
+        )
+        usa_ubicacion_base = bool(
+            ubicacion
+            and ubicacion_base
+            and ubicacion["id"] == ubicacion_base["id"]
+        )
+        if (
+            not usa_ubicacion_base
+            and self._ubicacion_confirmada_cliente is None
+            and not self._ubicacion_cliente_ambigua
+        ):
             return {
                 "estado": "datos_incompletos",
                 "reserva_valida": True,
@@ -549,7 +582,12 @@ class LiveTurnOrchestrator:
         return None
 
     def _preparar_modificacion(self, args):
-        codigo = str(args.get("codigo") or "").strip().upper()
+        propuesta_pendiente = self._obtener_propuesta_pendiente("modificacion")
+        codigo = str(
+            args.get("codigo")
+            or (propuesta_pendiente or {}).get("codigo")
+            or ""
+        ).strip().upper()
         reserva = self._db().obtener_reserva_por_codigo(codigo) if codigo else None
         if not reserva:
             return {"estado": "reserva_no_encontrada", "codigo": codigo}
@@ -561,6 +599,11 @@ class LiveTurnOrchestrator:
             "nombre": reserva.get("nombre"),
             "telefono": reserva.get("telefono"),
         }
+        if (
+            propuesta_pendiente
+            and str(propuesta_pendiente.get("codigo") or "").strip().upper() == codigo
+        ):
+            base.update(propuesta_pendiente.get("datos") or {})
         datos = self._normalizar_datos(args, base=base)
         ok_personas, personas = validar_personas(datos.get("personas"))
         if not ok_personas:
@@ -710,10 +753,43 @@ class LiveTurnOrchestrator:
             self._flujo_reserva_activo = False
             return {"exito": True, "estado": "gestion_abandonada"}
         if nombre == "preparar_reserva":
+            modificacion_pendiente = self._obtener_propuesta_pendiente("modificacion")
+            if modificacion_pendiente:
+                base = dict(modificacion_pendiente.get("datos") or {})
+                candidatos = dict(base)
+                for campo in ("fecha", "hora", "personas", "ubicacion"):
+                    if argumentos.get(campo) is not None and str(argumentos.get(campo)).strip():
+                        candidatos[campo] = argumentos.get(campo)
+                bloqueo_origen = self._validar_origen_disponibilidad(
+                    candidatos,
+                    base=base,
+                )
+                if bloqueo_origen:
+                    return bloqueo_origen
+                cambios = {
+                    "codigo": modificacion_pendiente.get("codigo"),
+                    **{
+                        campo: candidatos.get(campo)
+                        for campo in ("fecha", "hora", "personas", "ubicacion")
+                        if candidatos.get(campo) is not None
+                    },
+                }
+                return self._preparar_modificacion(cambios)
             return self._preparar_reserva(argumentos)
         if nombre == "comprobar_disponibilidad":
             argumentos = self._ajustar_hora_por_meridiem(argumentos)
-            bloqueo_origen = self._validar_origen_disponibilidad(argumentos)
+            modificacion_pendiente = self._obtener_propuesta_pendiente("modificacion")
+            base = dict((modificacion_pendiente or {}).get("datos") or {})
+            candidatos = dict(base)
+            candidatos.update({
+                campo: argumentos.get(campo)
+                for campo in ("fecha", "hora", "personas", "ubicacion")
+                if argumentos.get(campo) is not None and str(argumentos.get(campo)).strip()
+            })
+            bloqueo_origen = self._validar_origen_disponibilidad(
+                candidatos,
+                base=base,
+            )
             if bloqueo_origen:
                 return bloqueo_origen
             if self._turno_disponibilidad_consultado == self._numero_turno_cliente:
@@ -726,8 +802,17 @@ class LiveTurnOrchestrator:
                     ),
                 }
             self._turno_disponibilidad_consultado = self._numero_turno_cliente
-            if grupo_supera_limite_asistente(argumentos.get("personas")):
+            if grupo_supera_limite_asistente(candidatos.get("personas")):
                 return bloqueo_grupo_grande(incluir_transferencia=True)
+            if modificacion_pendiente:
+                return self._preparar_modificacion({
+                    "codigo": modificacion_pendiente.get("codigo"),
+                    **{
+                        campo: candidatos.get(campo)
+                        for campo in ("fecha", "hora", "personas", "ubicacion")
+                        if candidatos.get(campo) is not None
+                    },
+                })
         if nombre == "preparar_modificacion":
             return self._preparar_modificacion(argumentos)
         if nombre == "preparar_cancelacion":

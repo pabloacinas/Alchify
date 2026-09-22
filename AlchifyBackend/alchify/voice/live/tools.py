@@ -156,16 +156,23 @@ def _obtener_herramientas_live(location_names):
             name=LiveToolName.CHECK_AVAILABILITY,
             description=(
                 "Comprueba mesas únicamente cuando fecha, hora, comensales y zona ya proceden "
-                "de la conversación. Si falta cualquiera, pregunta por él y no invoques esta "
-                "herramienta. Incluye siempre dia_semana_indicado y asegúrate de que coincide con "
-                "fecha; si el cliente expresó referencias temporales contradictorias, pide que las "
-                "aclare antes. Está prohibido rellenar campos con valores supuestos o típicos."
+                "de la conversación. En una reserva nueva, si falta cualquiera, pregunta por él y "
+                "no invoques esta herramienta. Si ya existe una modificación activa sobre una "
+                "reserva identificada, los datos que el cliente no haya cambiado se conservan de "
+                "esa reserva: no vuelvas a pedir nombre, teléfono ni una zona que siga siendo la "
+                "misma. Incluye siempre dia_semana_indicado y asegúrate de que coincide con fecha; "
+                "si el cliente expresó referencias temporales contradictorias, pide que las aclare "
+                "antes. Está prohibido rellenar campos con valores supuestos o típicos."
             ),
             parameters_json_schema=disponibilidad_schema,
         ),
         types.FunctionDeclaration(
             name=LiveToolName.PREPARE_RESERVATION,
-            description="Valida todos los datos y prepara un resumen estructurado. No crea la reserva.",
+            description=(
+                "Valida todos los datos y prepara un resumen estructurado para una reserva nueva. "
+                "No crea la reserva. No la uses para continuar una modificación de una reserva ya "
+                "identificada; en ese caso usa preparar_modificacion."
+            ),
             parameters_json_schema=reserva_schema,
         ),
         types.FunctionDeclaration(
@@ -193,7 +200,11 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name=LiveToolName.PREPARE_MODIFICATION,
-            description="Prepara los cambios de una reserva y conserva los campos omitidos. No modifica nada.",
+            description=(
+                "Prepara los cambios de una reserva y conserva tanto los campos originales como "
+                "los cambios ya propuestos que se omitan en llamadas posteriores. Puede usarse "
+                "varias veces mientras el cliente termina de concretar la modificación. No modifica nada."
+            ),
             parameters_json_schema=modificar_schema,
         ),
         types.FunctionDeclaration(

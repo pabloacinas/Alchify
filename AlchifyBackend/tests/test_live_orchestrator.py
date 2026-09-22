@@ -60,6 +60,31 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.orchestrator.registrar_turno_cliente("12, te he dicho")
         self.assertEqual(self.orchestrator._personas_confirmadas_cliente, 12)
 
+    async def test_respuesta_pues_para_seis_conserva_comensales_para_disponibilidad(self):
+        self.orchestrator.registrar_turno_cliente(
+            "Quiero reservar mañana a las nueve y media en el comedor"
+        )
+        self.orchestrator.registrar_turno_asistente("¿Para cuántas personas sería?")
+        self.orchestrator.registrar_turno_cliente("Pues para seis.")
+
+        self.assertEqual(self.orchestrator._personas_confirmadas_cliente, 6)
+        argumentos = {
+            "fecha": "2026-08-28",
+            "hora": "21:30",
+            "personas": 6,
+            "ubicacion": "Comedor",
+        }
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"estado": "disponible", "disponible": True},
+        ) as ejecutar:
+            resultado = await self.orchestrator.procesar(
+                "pues-para-seis", "comprobar_disponibilidad", argumentos
+            )
+
+        self.assertTrue(resultado["disponible"])
+        ejecutar.assert_called_once()
+
     async def test_aclaracion_de_noche_convierte_hora_de_doce_horas(self):
         self.orchestrator.registrar_turno_cliente(
             "Quiero reservar mañana a las 9 para dos personas en terraza"
@@ -173,6 +198,122 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             nueva = await self.orchestrator.procesar("repreparar", "preparar_reserva", datos_corregidos)
         self.assertEqual(nueva["datos"]["hora"], "22:00")
         self.assertEqual(self.orchestrator._propuestas[propuesta["proposal_id"]]["estado"], "reemplazada")
+
+    async def test_disponibilidad_durante_modificacion_conserva_datos_y_operacion(self):
+        db = MagicMock()
+        db.db = db
+        self.gestor.servicio = db
+        db.obtener_reserva_por_codigo.return_value = {
+            "id": 181,
+            "fecha": "2026-09-23",
+            "hora": "21:30",
+            "personas": 6,
+            "ubicacion_id": "1",
+            "nombre": "Nacho",
+            "telefono": "629048502",
+            "actualizado_en": "2026-09-21T23:58:13.967867+02:00",
+        }
+        db.encontrar_combinacion_mesas_disponibles.return_value = [{"id": 9}]
+
+        self.orchestrator.registrar_turno_cliente(
+            "Sí, mira, vamos a ser 10 personas. ¿Y la hora se podría cambiar?"
+        )
+        inicial = await self.orchestrator.procesar(
+            "modificar-personas",
+            "preparar_modificacion",
+            {"codigo": "145072", "personas": 10},
+        )
+        self.assertEqual(inicial["operacion"], "modificacion")
+
+        self.orchestrator.registrar_turno_asistente(
+            "De acuerdo. ¿Qué nueva hora tenías pensada?"
+        )
+        self.orchestrator.registrar_turno_cliente("Pues a las once.")
+        continuada = await self.orchestrator.procesar(
+            "modificar-hora",
+            "comprobar_disponibilidad",
+            {
+                "fecha": "2026-09-23",
+                "hora": "23:00",
+                "personas": 10,
+                "ubicacion": "Comedor",
+                "dia_semana_indicado": "miércoles",
+            },
+        )
+
+        self.assertEqual(continuada["operacion"], "modificacion")
+        self.assertEqual(continuada["datos"]["personas"], 10)
+        self.assertEqual(continuada["datos"]["hora"], "23:00")
+        self.assertEqual(continuada["datos"]["ubicacion"], "Comedor")
+        db.encontrar_combinacion_mesas_disponibles.assert_called_with(
+            "2026-09-23",
+            "23:00",
+            10,
+            exclude_reserva_id=181,
+            ubicacion_id="1",
+        )
+
+    async def test_preparar_reserva_no_degrada_modificacion_activa_a_reserva_nueva(self):
+        db = MagicMock()
+        db.db = db
+        self.gestor.servicio = db
+        db.obtener_reserva_por_codigo.return_value = {
+            "id": 181,
+            "fecha": "2026-09-23",
+            "hora": "21:30",
+            "personas": 6,
+            "ubicacion_id": "1",
+            "nombre": "Nacho",
+            "telefono": "629048502",
+            "actualizado_en": "2026-09-21T23:58:13.967867+02:00",
+        }
+        db.encontrar_combinacion_mesas_disponibles.return_value = [{"id": 9}]
+
+        self.orchestrator.registrar_turno_cliente("Vamos a ser 10 personas.")
+        await self.orchestrator.procesar(
+            "modificacion-inicial",
+            "preparar_modificacion",
+            {"codigo": "145072", "personas": 10},
+        )
+        self.orchestrator.registrar_turno_cliente("A las once en la terraza.")
+
+        resultado = await self.orchestrator.procesar(
+            "modelo-se-equivoca-de-tool",
+            "preparar_reserva",
+            {
+                "fecha": "2026-09-23",
+                "hora": "23:00",
+                "personas": 10,
+                "ubicacion": "Terraza",
+                "nombre": "Nacho",
+                "telefono": "629048502",
+            },
+        )
+
+        self.assertEqual(resultado["operacion"], "modificacion")
+        self.assertEqual(resultado["datos"]["hora"], "23:00")
+        self.assertEqual(resultado["datos"]["personas"], 10)
+        self.assertEqual(resultado["datos"]["ubicacion"], "Terraza")
+        pendiente = self.orchestrator._propuestas[self.orchestrator._propuesta_pendiente_id]
+        self.assertEqual(pendiente["operacion"], "modificacion")
+        self.assertEqual(pendiente["reserva_id"], 181)
+
+        self.orchestrator.registrar_turno_asistente(
+            "Entonces quedaría para 10 personas a las once en la terraza. ¿Es correcto?"
+        )
+        self.orchestrator.registrar_turno_cliente("Sí.")
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"exito": True, "estado": "confirmada"},
+        ) as ejecutar:
+            confirmada = await self.orchestrator.procesar(
+                "confirmar-modificacion-protegida",
+                "confirmar_modificacion",
+                {},
+            )
+
+        self.assertTrue(confirmada["exito"])
+        self.assertEqual(ejecutar.call_args.args[0], "modificar_reserva")
 
     async def test_abandono_cierra_el_flujo(self):
         self._datos_cliente()
