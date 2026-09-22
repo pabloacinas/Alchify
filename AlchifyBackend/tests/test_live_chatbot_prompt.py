@@ -63,6 +63,25 @@ def test_confirmacion_final_no_debe_pronunciar_codigo(monkeypatch):
     assert "sin mencionar códigos" in instruction
 
 
+def test_gestion_completada_pregunta_si_puede_ayudar_cuando_no_cuelga(monkeypatch):
+    monkeypatch.setattr(Config, "COLGAR_LLAMADA", False)
+
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "¿Puedo ayudarte con algo más?" in instruction
+    assert "mantenga abierta la llamada" not in instruction
+    assert "espera la respuesta" in instruction
+
+
+def test_gestion_completada_se_despide_cuando_cuelga(monkeypatch):
+    monkeypatch.setattr(Config, "COLGAR_LLAMADA", True)
+
+    instruction = _crear_controlador(monkeypatch)
+
+    assert "despídete brevemente" in instruction
+    assert "la llamada se cerrará automáticamente" in instruction
+
+
 def test_accesibilidad_sin_fuente_debe_escalar_al_equipo(monkeypatch):
     instruction = _crear_controlador(monkeypatch)
 

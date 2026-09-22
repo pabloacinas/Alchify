@@ -544,7 +544,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         resp_mock = MagicMock()
         resp_mock.response = {"exito": True}
 
-        await controlador._on_tool_response(call_mock, resp_mock)
+        with patch.object(Config, "COLGAR_LLAMADA", True):
+            await controlador._on_tool_response(call_mock, resp_mock)
         controlador._on_turn_complete()
         self.assertTrue(controlador._salida.empty())
 
@@ -556,6 +557,38 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         generacion, marca = await controlador._salida.get()
         self.assertEqual(generacion, 0)
         self.assertIsNotNone(marca)
+
+    async def test_gestiones_terminales_no_cuelgan_por_defecto(self):
+        for tool_name in ("crear_reserva", "modificar_reserva", "cancelar_reserva"):
+            with self.subTest(tool_name=tool_name):
+                controlador = self.crear_controlador_parcial()
+                call_mock = MagicMock(name=tool_name)
+                call_mock.name = tool_name
+                resp_mock = MagicMock()
+                resp_mock.response = {"exito": True}
+
+                with patch.object(Config, "COLGAR_LLAMADA", False):
+                    await controlador._on_tool_response(call_mock, resp_mock)
+
+                self.assertIsNone(controlador._accion_final)
+                self.assertFalse(controlador._cuelgue_pendiente)
+                self.assertFalse(controlador._esperando_despedida)
+
+    async def test_gestiones_terminales_cuelgan_cuando_se_activa(self):
+        for tool_name in ("crear_reserva", "modificar_reserva", "cancelar_reserva"):
+            with self.subTest(tool_name=tool_name):
+                controlador = self.crear_controlador_parcial()
+                call_mock = MagicMock(name=tool_name)
+                call_mock.name = tool_name
+                resp_mock = MagicMock()
+                resp_mock.response = {"exito": True}
+
+                with patch.object(Config, "COLGAR_LLAMADA", True):
+                    await controlador._on_tool_response(call_mock, resp_mock)
+
+                self.assertEqual(controlador._accion_final, "colgar")
+                self.assertTrue(controlador._cuelgue_pendiente)
+                self.assertTrue(controlador._esperando_despedida)
 
     async def test_registra_transcripcion_fragmentada_de_alchi(self):
         controlador = self.crear_controlador_parcial()

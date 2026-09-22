@@ -43,6 +43,19 @@ def _completion_channel_rule() -> str:
     )
 
 
+def _post_completion_rule() -> str:
+    if Config.COLGAR_LLAMADA:
+        return (
+            "Después de completar correctamente una creación, modificación o cancelación "
+            "de reserva, despídete brevemente: la llamada se cerrará automáticamente."
+        )
+    return (
+        "Después de completar correctamente una creación, modificación o cancelación de "
+        "reserva, pregunta siempre «¿Puedo ayudarte con algo más?» y espera la respuesta. "
+        "No te despidas ni des por terminada la llamada en ese momento."
+    )
+
+
 def _service_mode_rule() -> str:
     if Config.ALCHIFY_MODE != "basic":
         return ""
@@ -147,6 +160,7 @@ def build_live_system_instruction(
         reservation_rules,
         direct_questions,
         _completion_channel_rule(),
+        _post_completion_rule(),
         _service_mode_rule(),
         _transfer_rule(),
         recordatorio_estilo_live(),

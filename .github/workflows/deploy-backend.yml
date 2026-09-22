@@ -205,7 +205,7 @@ jobs:
               --project="${PROJECT_ID}" \
               --region="${REGION}" \
               --image="${IMAGE_URI}" \
-              --update-env-vars="ALCHIFY_CLOUD_RUN_CPU=1,ALCHIFY_CLOUD_RUN_MEMORY_GIB=${CLOUD_RUN_MEMORY_GIB},ALCHIFY_CLOUD_RUN_CONCURRENCY=${CLOUD_RUN_CONCURRENCY}" \
+              --update-env-vars="ALCHIFY_CLOUD_RUN_CPU=1,ALCHIFY_CLOUD_RUN_MEMORY_GIB=${CLOUD_RUN_MEMORY_GIB},ALCHIFY_CLOUD_RUN_CONCURRENCY=${CLOUD_RUN_CONCURRENCY},COLGAR_LLAMADA=false" \
               --quiet
 
             SERVICE_JSON="$(gcloud run services describe "${SERVICE}" \

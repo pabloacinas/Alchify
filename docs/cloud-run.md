@@ -175,6 +175,7 @@ VAPID_SUBJECT=mailto:admin@alchify.co
 DEBUG_RESERVAS=false
 LOG_CALL_CONTENT=false
 TRANSFER_TIMEOUT_SECONDS=25
+COLGAR_LLAMADA=false
 ```
 
 No configurar `GOOGLE_APPLICATION_CREDENTIALS`: el SDK usa la cuenta de

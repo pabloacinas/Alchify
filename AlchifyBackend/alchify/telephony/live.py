@@ -893,7 +893,11 @@ class ControladorTelefoniaLive:
                 str(codigo) if codigo else None,
             )
         
-        if function_call.name in TERMINAL_RESERVATION_TOOLS and resultado.get("exito"):
+        if (
+            Config.COLGAR_LLAMADA
+            and function_call.name in TERMINAL_RESERVATION_TOOLS
+            and resultado.get("exito")
+        ):
             self._accion_final = "colgar"
             self._cuelgue_pendiente = True
             self._esperando_despedida = True

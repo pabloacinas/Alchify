@@ -22,6 +22,14 @@ recordatorio final para la llamada Live. No se guarda en los recursos del
 restaurante: apagar la variable recupera el comportamiento estándar sin editar
 `prompts/system.md`.
 
+## Cierre tras una gestión
+
+`COLGAR_LLAMADA=false` hace que, tras crear, modificar o cancelar una reserva,
+el asistente pregunte si puede ayudar con algo más y mantenga abierta la llamada.
+Con `COLGAR_LLAMADA=true` conserva el cierre automático histórico. Las
+transferencias a un camarero siguen cerrando el stream para que Twilio pueda
+continuar con la transferencia.
+
 ## Saludo horario
 
 El saludo pregrabado se elige según la hora local del restaurante: entre las

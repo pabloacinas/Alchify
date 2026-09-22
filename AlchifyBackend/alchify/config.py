@@ -218,6 +218,9 @@ class Config:
     # la llamada bloqueada indefinidamente; Gemini decide qué responder con lo
     # que haya entendido hasta ese momento.
     LIVE_MAX_UTTERANCE_SECONDS = _integer("LIVE_MAX_UTTERANCE_SECONDS", 25)
+    # Tras completar una gestión de reserva, permite continuar la conversación
+    # en vez de cerrar automáticamente la llamada.
+    COLGAR_LLAMADA = _boolean("COLGAR_LLAMADA", False)
     # El flujo histórico sigue siendo el valor seguro por defecto. Activarlo
     # prepara Gemini Live mientras Twilio aún está haciendo ringing.
     SALUDO_GRABACION = _boolean("SALUDO_GRABACION", False)
