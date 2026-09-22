@@ -97,12 +97,98 @@ def _twilio_client():
     return Client(Config.TWILIO_ACCOUNT_SID, Config.TWILIO_AUTH_TOKEN)
 
 
-def _add_twilio_component(session, *, summary, sid: str, call_resource, component_type: str = "voice") -> bool:
+def _twilio_voice_pricing_amount(client, call_resource) -> tuple[Decimal, Decimal, str] | None:
+    """Calcula conectividad con Pricing API cuando Call.price no está poblado.
+
+    Twilio documenta Call.price como eventual. En algunas cuentas el recurso
+    permanece sin precio incluso mucho después de terminar la llamada, mientras
+    Usage Records sí contienen facturación. Para no convertir ese None en coste
+    cero usamos la tarifa account-specific del Pricing API y los minutos
+    facturados de la llamada.
+    """
+
+    duration = _decimal(getattr(call_resource, "duration", None))
+    destination = str(getattr(call_resource, "to", None) or "").strip()
+    if duration is None or duration <= 0 or not destination:
+        return None
+
+    pricing = client.pricing.v2.voice.numbers.get(destination).fetch()
+    direction = str(getattr(call_resource, "direction", "") or "").lower()
+    rate = None
+    if direction == "inbound":
+        inbound = getattr(pricing, "inbound_call_price", None) or {}
+        rate = _decimal(
+            inbound.get("current_price") if isinstance(inbound, dict)
+            else getattr(inbound, "current_price", None)
+        )
+    else:
+        outbound = getattr(pricing, "outbound_call_prices", None) or []
+        candidates: list[tuple[Decimal, list[str]]] = []
+        for item in outbound:
+            if isinstance(item, dict):
+                current = _decimal(item.get("current_price"))
+                prefixes = [str(value) for value in (item.get("origination_prefixes") or [])]
+            else:
+                current = _decimal(getattr(item, "current_price", None))
+                prefixes = [str(value) for value in (getattr(item, "origination_prefixes", None) or [])]
+            if current is not None:
+                candidates.append((current, prefixes))
+        if candidates:
+            origin = str(
+                getattr(call_resource, "from_", None)
+                or getattr(call_resource, "from", None)
+                or ""
+            ).lstrip("+")
+            specific: list[tuple[int, Decimal]] = []
+            for value, prefixes in candidates:
+                for prefix in prefixes:
+                    normalized = prefix.lstrip("+")
+                    if normalized != "ALL" and origin.startswith(normalized):
+                        specific.append((len(normalized), value))
+            if specific:
+                rate = max(specific, key=lambda item: item[0])[1]
+            else:
+                universal = next((value for value, prefixes in candidates if "ALL" in prefixes), None)
+                rate = universal if universal is not None else candidates[0][0]
+
+    if rate is None:
+        return None
+    billed_minutes = (duration / Decimal("60")).to_integral_value(rounding=ROUND_CEILING)
+    currency = str(getattr(pricing, "price_unit", None) or "USD").upper()
+    return rate * billed_minutes, rate, currency
+
+
+def _add_twilio_component(
+    session,
+    *,
+    summary,
+    sid: str,
+    call_resource,
+    component_type: str = "voice",
+    client=None,
+) -> bool:
     raw_price = _decimal(getattr(call_resource, "price", None))
+    pricing_rate = None
+    calculated_from_pricing = False
     if raw_price is None:
-        return False
-    currency = str(getattr(call_resource, "price_unit", None) or "USD").upper()
-    amount = abs(raw_price)
+        if component_type != "voice" or client is None:
+            return False
+        try:
+            fallback = _twilio_voice_pricing_amount(client, call_resource)
+        except Exception as error:
+            logger.warning(
+                "twilio_pricing_api_failed call_sid=%s error=%s",
+                sid,
+                type(error).__name__,
+            )
+            return False
+        if fallback is None:
+            return False
+        amount, pricing_rate, currency = fallback
+        calculated_from_pricing = True
+    else:
+        currency = str(getattr(call_resource, "price_unit", None) or "USD").upper()
+        amount = abs(raw_price)
     observed = getattr(call_resource, "end_time", None) or datetime.now(timezone.utc)
     idem = f"twilio:{component_type}:{sid}"
     if session.execute(select(CallCostComponent.id).where(CallCostComponent.restaurant_id == summary.restaurant_id, CallCostComponent.idempotency_key == idem)).scalar_one_or_none() is not None:
@@ -115,15 +201,16 @@ def _add_twilio_component(session, *, summary, sid: str, call_resource, componen
         provider="twilio",
         service="voice" if component_type == "voice" else "messaging",
         source_reference=sid,
-        accuracy="provider_actual",
+        accuracy="usage_calculated" if calculated_from_pricing else "provider_actual",
         quantity=_decimal(getattr(call_resource, "duration", None)),
         quantity_unit="second" if component_type == "voice" else "message",
+        unit_rate=pricing_rate,
         native_amount=amount,
         native_currency=currency,
         reporting_amount=(amount * fx if fx is not None else None),
         reporting_currency=REPORTING_CURRENCY,
         cost_basis="gross",
-        pricing_version="twilio-resource-price",
+        pricing_version="twilio-pricing-api-current" if calculated_from_pricing else "twilio-resource-price",
         observed_at=observed,
         raw_metadata={
             "sid": sid,
@@ -132,6 +219,8 @@ def _add_twilio_component(session, *, summary, sid: str, call_resource, componen
             "status": str(getattr(call_resource, "status", "") or ""),
             "duration_seconds": str(getattr(call_resource, "duration", "") or ""),
             "date_updated": str(getattr(call_resource, "date_updated", "") or ""),
+            "price_source": "pricing_api" if calculated_from_pricing else "call_resource",
+            "pricing_rate_per_minute": str(pricing_rate) if pricing_rate is not None else None,
         },
         idempotency_key=idem,
     ))
@@ -233,7 +322,13 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             if duration is not None:
                 summary.twilio_duration_seconds = duration
                 summary.twilio_billed_minutes = (duration / Decimal("60")).to_integral_value(rounding=ROUND_CEILING)
-            priced = _add_twilio_component(session, summary=summary, sid=llamada.call_sid, call_resource=resource)
+            priced = _add_twilio_component(
+                session,
+                summary=summary,
+                sid=llamada.call_sid,
+                call_resource=resource,
+                client=client,
+            )
             # Una transferencia crea legs hijos con coste propio.
             children_priced = True
             try:
@@ -247,7 +342,13 @@ def reconcile_call(call_id: int, *, client=None) -> str:
                     logger.warning("twilio_child_call_reconcile_failed call_id=%s sid=%s error=%s", call_id, child.sid, type(child_error).__name__)
                     children_priced = False
                     continue
-                if not _add_twilio_component(session, summary=summary, sid=child.sid, call_resource=child_resource):
+                if not _add_twilio_component(
+                    session,
+                    summary=summary,
+                    sid=child.sid,
+                    call_resource=child_resource,
+                    client=client,
+                ):
                     children_priced = False
             _reconcile_messages(session, summary, client)
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
