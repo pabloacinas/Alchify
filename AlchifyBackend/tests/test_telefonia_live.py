@@ -573,6 +573,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(controlador._accion_final)
                 self.assertFalse(controlador._cuelgue_pendiente)
                 self.assertFalse(controlador._esperando_despedida)
+                self.assertEqual(controlador._historial_estado, "completada")
 
     async def test_gestiones_terminales_cuelgan_cuando_se_activa(self):
         for tool_name in ("crear_reserva", "modificar_reserva", "cancelar_reserva"):
@@ -589,6 +590,54 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(controlador._accion_final, "colgar")
                 self.assertTrue(controlador._cuelgue_pendiente)
                 self.assertTrue(controlador._esperando_despedida)
+                self.assertEqual(controlador._historial_estado, "completada")
+
+    async def test_gestion_terminal_fallida_no_completa_la_llamada(self):
+        controlador = self.crear_controlador_parcial()
+        call_mock = MagicMock()
+        call_mock.name = "crear_reserva"
+        resp_mock = MagicMock()
+        resp_mock.response = {"exito": False}
+
+        with patch.object(Config, "COLGAR_LLAMADA", False):
+            await controlador._on_tool_response(call_mock, resp_mock)
+
+        self.assertEqual(controlador._historial_estado, "en_curso")
+        self.assertFalse(controlador._cuelgue_pendiente)
+
+    def test_gestion_completada_no_se_degrada_por_desconexion_o_error(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._historial_estado = "completada"
+
+        controlador._clasificar_historial_pendiente("abandonada")
+        controlador._clasificar_historial_pendiente("error")
+
+        self.assertEqual(controlador._historial_estado, "completada")
+
+    def test_llamada_sin_gestion_confirmada_si_se_clasifica_como_abandonada(self):
+        controlador = self.crear_controlador_parcial()
+
+        controlador._clasificar_historial_pendiente("abandonada")
+
+        self.assertEqual(controlador._historial_estado, "abandonada")
+
+    async def test_finalizar_historial_persiste_gestion_confirmada_como_completada(self):
+        controlador = self.crear_controlador_parcial()
+        controlador.historial = MagicMock()
+        controlador.llamada_id = 42
+        controlador._historial_finalizado = False
+        controlador._historial_estado = "completada"
+        controlador._latencia_saludo_inicial_s = 0.5
+        controlador._latencias_turno_s = [0.8]
+        controlador._runtime_tracking_registered = False
+        controlador._economics_recorder = None
+
+        await controlador.finalizar_historial()
+
+        self.assertEqual(
+            controlador.historial.finalizar_llamada.call_args.kwargs["estado"],
+            "completada",
+        )
 
     async def test_registra_transcripcion_fragmentada_de_alchi(self):
         controlador = self.crear_controlador_parcial()

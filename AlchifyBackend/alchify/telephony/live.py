@@ -639,6 +639,11 @@ class ControladorTelefoniaLive:
             ).strftime("%H:%M:%S")
             self._log_conversacion.append(f"[{marca_tiempo}] {emisor}: {texto_limpio}")
 
+    def _clasificar_historial_pendiente(self, estado: str) -> None:
+        """Clasifica solo llamadas que todavía no completaron una gestión."""
+        if self._historial_estado == "en_curso":
+            self._historial_estado = estado
+
     async def finalizar_historial(
         self,
         log_crudo: str | None = None,
@@ -650,10 +655,9 @@ class ControladorTelefoniaLive:
         # El WebSocket puede cerrarse justo después de que el bot solicite el
         # cuelgue. En ese caso no pasa por ninguna rama de error/abandono, por
         # lo que el estado inicial ``en_curso`` no debe persistirse.
-        if self._historial_estado == "en_curso":
-            self._historial_estado = (
-                "completada" if self._cierre_confirmado else "abandonada"
-            )
+        self._clasificar_historial_pendiente(
+            "completada" if self._cierre_confirmado else "abandonada"
+        )
         self._cerrar_tracking_economia()
         metrics = CallHistoryMetrics(
             saludo_inicial_s=self._latencia_saludo_inicial_s,
@@ -893,14 +897,14 @@ class ControladorTelefoniaLive:
                 str(codigo) if codigo else None,
             )
         
-        if (
-            Config.COLGAR_LLAMADA
-            and function_call.name in TERMINAL_RESERVATION_TOOLS
-            and resultado.get("exito")
-        ):
-            self._accion_final = "colgar"
-            self._cuelgue_pendiente = True
-            self._esperando_despedida = True
+        if function_call.name in TERMINAL_RESERVATION_TOOLS and resultado.get("exito"):
+            # Una gestión ya confirmada convierte la llamada en completada aunque
+            # el cliente continúe conversando y sea quien cuelgue más adelante.
+            self._historial_estado = "completada"
+            if Config.COLGAR_LLAMADA:
+                self._accion_final = "colgar"
+                self._cuelgue_pendiente = True
+                self._esperando_despedida = True
         elif function_call.name == "transferir_a_camarero" and resultado.get("exito"):
             self._accion_final = "transferir"
             self._cuelgue_pendiente = True
@@ -1124,7 +1128,7 @@ class ControladorTelefoniaLive:
                     )
                     await asyncio.sleep(_ESPERA_RECONEXION_LIVE_S)
         except Exception as e:
-            self._historial_estado = "error"
+            self._clasificar_historial_pendiente("error")
             codigo, motivo = _detalle_cierre_live(e)
             self.log(
                 "[LIVE] Excepción en bucle principal: "
@@ -1242,7 +1246,7 @@ async def gestionar_media_live(
                 continue
     except Exception as e:
         if controlador:
-            controlador._historial_estado = "error"
+            controlador._clasificar_historial_pendiente("error")
         logger(f"[LIVE] Error en bucle de WebSocket: {e}")
     finally:
         if controlador:
@@ -1255,11 +1259,11 @@ async def gestionar_media_live(
                     try:
                         await asyncio.wait_for(asyncio.shield(tarea_ejecucion), timeout=5)
                     except asyncio.TimeoutError:
-                        controlador._historial_estado = "abandonada"
+                        controlador._clasificar_historial_pendiente("abandonada")
                         tarea_ejecucion.cancel()
                         await asyncio.gather(tarea_ejecucion, return_exceptions=True)
                     except Exception:
-                        controlador._historial_estado = "error"
+                        controlador._clasificar_historial_pendiente("error")
             log_real = obtener_log_crudo(call_logger) if call_logger else None
             await controlador.finalizar_historial(
                 log_crudo=controlador.obtener_log_conversacion(),
