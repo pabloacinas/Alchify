@@ -8,6 +8,7 @@ from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.normalization import nombre_coincide
 from alchify.reservations.validators import (
+    fecha_es_abierta,
     normalizar_ubicacion,
     validar_nombre_titular,
     validar_fecha_live as _validar_fecha,
@@ -39,6 +40,61 @@ def _weekday_for_iso_date(fecha_iso: str) -> tuple[int, str] | None:
     except (TypeError, ValueError):
         return None
     return weekday, _WEEKDAY_NAMES[weekday]
+
+
+def validar_fecha_disponibilidad(
+    fecha_iso: str | None,
+    dia_semana_indicado: str | None = None,
+    *,
+    solo_cierre: bool = False,
+) -> dict | None:
+    """Devuelve un bloqueo de calendario sin exigir el resto de la reserva."""
+    fecha_iso = str(fecha_iso or "").strip()
+    if not fecha_iso or fecha_iso.lower() in {
+        "null", "none", "indefinida", "desconocida", "0000-00-00", "empty",
+    }:
+        return None
+
+    weekday = _weekday_for_iso_date(fecha_iso)
+    dia_semana_indicado = str(dia_semana_indicado or "").strip().casefold()
+    if weekday and dia_semana_indicado:
+        weekday_indicado = _WEEKDAY_INDEXES.get(dia_semana_indicado)
+        if weekday_indicado is None or weekday_indicado != weekday[0]:
+            return {
+                "estado": "fecha_ambigua",
+                "reserva_valida": False,
+                "razon": "El día de la semana indicado no coincide con la fecha solicitada.",
+                "fecha_solicitada": fecha_iso,
+                "dia_semana_indicado": dia_semana_indicado,
+                "dia_semana_calculado": weekday[1],
+                "instruccion": "Pide al cliente que confirme cuál de las dos fechas quería. No informes todavía de disponibilidad ni de cierre.",
+            }
+
+    if solo_cierre:
+        if weekday is None or fecha_es_abierta(fecha_iso, "%Y-%m-%d"):
+            return None
+        return {
+            "estado": "fecha_invalida",
+            "reserva_valida": False,
+            "razon": "El local está cerrado ese día.",
+            "fecha_solicitada": fecha_iso,
+            "dia_semana_calculado": weekday[1],
+        }
+
+    ok_fecha, fecha_o_error = _validar_fecha(fecha_iso)
+    if ok_fecha:
+        return None
+    fecha_actual = datetime.now(
+        ZoneInfo(Config.RESTAURANT_TIMEZONE)
+    ).strftime("%Y-%m-%d")
+    return {
+        "estado": "fecha_invalida",
+        "reserva_valida": False,
+        "razon": fecha_o_error,
+        "fecha_solicitada": fecha_iso,
+        "dia_semana_calculado": weekday[1] if weekday else None,
+        "fecha_actual": fecha_actual,
+    }
 
 
 def _locations():
@@ -287,32 +343,9 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             faltantes.append("la fecha")
             fecha_iso = None
         else:
-            weekday = _weekday_for_iso_date(fecha_iso)
-            if weekday and dia_semana_indicado:
-                weekday_indicado = _WEEKDAY_INDEXES.get(dia_semana_indicado)
-                if weekday_indicado is None or weekday_indicado != weekday[0]:
-                    return {
-                        "estado": "fecha_ambigua",
-                        "reserva_valida": False,
-                        "razon": "El día de la semana indicado no coincide con la fecha solicitada.",
-                        "fecha_solicitada": fecha_iso,
-                        "dia_semana_indicado": dia_semana_indicado,
-                        "dia_semana_calculado": weekday[1],
-                        "instruccion": "Pide al cliente que confirme cuál de las dos fechas quería. No informes todavía de disponibilidad ni de cierre.",
-                    }
-            ok_fecha, fecha_o_error = _validar_fecha(fecha_iso)
-            if not ok_fecha:
-                fecha_actual = datetime.now(
-                    ZoneInfo(Config.RESTAURANT_TIMEZONE)
-                ).strftime("%Y-%m-%d")
-                return {
-                    "estado": "fecha_invalida",
-                    "reserva_valida": False,
-                    "razon": fecha_o_error,
-                    "fecha_solicitada": fecha_iso,
-                    "dia_semana_calculado": weekday[1] if weekday else None,
-                    "fecha_actual": fecha_actual,
-                }
+            bloqueo_fecha = validar_fecha_disponibilidad(fecha_iso, dia_semana_indicado)
+            if bloqueo_fecha:
+                return bloqueo_fecha
         if not hora or hora.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
             faltantes.append("la hora")
             hora = None

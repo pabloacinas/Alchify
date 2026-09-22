@@ -758,6 +758,18 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         self.assertIn("elija una sola", correccion)
         self.assertIn("NO se ha comprobado", correccion)
 
+    async def test_fecha_cerrada_conserva_el_motivo_del_calendario(self):
+        correccion = GeminiLiveSession._correccion_herramienta_fallida(
+            "comprobar_disponibilidad",
+            {
+                "estado": "fecha_invalida",
+                "razon": "El local está cerrado ese día.",
+            },
+        )
+
+        self.assertIn("El local está cerrado ese día", correccion)
+        self.assertIn("No lo atribuyas a la hora", correccion)
+
     async def test_audio_retenido_cuenta_como_unica_respuesta(self):
         adaptador = GeminiLiveSession(None, "model", None)
         session = AsyncMock()

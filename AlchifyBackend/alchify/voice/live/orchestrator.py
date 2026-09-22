@@ -10,7 +10,10 @@ from decimal import Decimal
 from uuid import UUID
 from google.genai import types
 
-from alchify.voice.live.tools import ejecutar_herramienta_live
+from alchify.voice.live.tools import (
+    ejecutar_herramienta_live,
+    validar_fecha_disponibilidad,
+)
 from alchify.assistant_policy import bloqueo_grupo_grande, grupo_supera_limite_asistente
 from alchify.voice.live.evidence import (
     mentioned_hours as _menciones_horarias,
@@ -235,6 +238,8 @@ class LiveTurnOrchestrator:
         self._ultimo_texto_asistente = ""
         self._personas_confirmadas_cliente = None
         self._hora_cliente_ambigua = False
+        self._horas_candidatas_ambiguas = set()
+        self._turno_solicitud_aclaracion_hora = None
         self._meridiem_cliente = None
         self._ubicacion_confirmada_cliente = None
         self._ubicacion_cliente_ambigua = False
@@ -310,6 +315,8 @@ class LiveTurnOrchestrator:
         horas = _menciones_horarias(texto_evidencia)
         if horas:
             self._hora_cliente_ambigua = len(horas) > 1
+            self._horas_candidatas_ambiguas.clear()
+            self._turno_solicitud_aclaracion_hora = None
         texto_normalizado = _normalizar_texto_intencion(texto_evidencia)
         ubicaciones_mencionadas = []
         for ubicacion in get_restaurant_config().locations:
@@ -449,6 +456,13 @@ class LiveTurnOrchestrator:
 
     def _preparar_reserva(self, args):
         datos = self._normalizar_datos(args)
+        bloqueo_fecha = validar_fecha_disponibilidad(
+            datos.get("fecha"),
+            args.get("dia_semana_indicado"),
+            solo_cierre=True,
+        )
+        if bloqueo_fecha:
+            return self._limpiar_resultado(bloqueo_fecha)
         bloqueo_origen = self._validar_origen_disponibilidad(datos)
         if bloqueo_origen:
             return bloqueo_origen
@@ -526,7 +540,6 @@ class LiveTurnOrchestrator:
         ):
             return {
                 "estado": "datos_incompletos",
-                "reserva_valida": True,
                 "datos_faltantes": ["personas"],
             }
         return None
@@ -540,6 +553,7 @@ class LiveTurnOrchestrator:
         if bloqueo_personas:
             return bloqueo_personas
         if self._hora_cliente_ambigua:
+            self._turno_solicitud_aclaracion_hora = self._numero_turno_cliente
             return {
                 "estado": "datos_ambiguos",
                 "datos_faltantes": ["hora"],
@@ -561,7 +575,6 @@ class LiveTurnOrchestrator:
         ):
             return {
                 "estado": "datos_incompletos",
-                "reserva_valida": True,
                 "datos_faltantes": ["ubicacion"],
             }
         if self._ubicacion_cliente_ambigua:
@@ -786,6 +799,27 @@ class LiveTurnOrchestrator:
                 for campo in ("fecha", "hora", "personas", "ubicacion")
                 if argumentos.get(campo) is not None and str(argumentos.get(campo)).strip()
             })
+            bloqueo_fecha = validar_fecha_disponibilidad(
+                candidatos.get("fecha"),
+                argumentos.get("dia_semana_indicado"),
+                solo_cierre=True,
+            )
+            if bloqueo_fecha:
+                return self._limpiar_resultado(bloqueo_fecha)
+
+            hora_candidata = str(candidatos.get("hora") or "").strip()
+            if self._hora_cliente_ambigua and _es_hora_tecnica(hora_candidata):
+                puede_resolver = (
+                    self._turno_solicitud_aclaracion_hora is not None
+                    and self._numero_turno_cliente > self._turno_solicitud_aclaracion_hora
+                    and hora_candidata in self._horas_candidatas_ambiguas
+                )
+                if puede_resolver:
+                    self._hora_cliente_ambigua = False
+                    self._horas_candidatas_ambiguas = {hora_candidata}
+                    self._turno_solicitud_aclaracion_hora = None
+                else:
+                    self._horas_candidatas_ambiguas.add(hora_candidata)
             bloqueo_origen = self._validar_origen_disponibilidad(
                 candidatos,
                 base=base,

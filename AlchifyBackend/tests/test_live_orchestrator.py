@@ -27,6 +27,50 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(resultado["datos_faltantes"], ["personas"])
         ejecutar.assert_not_called()
 
+    async def test_dia_cerrado_se_rechaza_antes_de_pedir_datos_faltantes(self):
+        self.orchestrator.registrar_turno_cliente(
+            "Quiero reservar hoy a las 14:30 o a las 15:00"
+        )
+
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
+            resultado = await self.orchestrator.procesar(
+                "martes-cerrado",
+                "comprobar_disponibilidad",
+                {"fecha": "2026-09-22", "hora": "15:00"},
+            )
+
+        self.assertEqual(resultado["estado"], "fecha_invalida")
+        self.assertEqual(resultado["razon"], "El local está cerrado ese día.")
+        ejecutar.assert_not_called()
+
+    async def test_resuelve_hora_con_candidata_estructurada_sin_patrones_de_frase(self):
+        self.orchestrator.registrar_turno_cliente(
+            "Para dos personas en comedor a las 14:30 o a las 15:00"
+        )
+        base = {
+            "fecha": "2026-09-23",
+            "personas": 2,
+            "ubicacion": "Comedor",
+        }
+
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"estado": "disponible", "disponible": True},
+        ) as ejecutar:
+            await self.orchestrator.procesar(
+                "candidata-uno", "comprobar_disponibilidad", {**base, "hora": "14:30"}
+            )
+            await self.orchestrator.procesar(
+                "candidata-dos", "comprobar_disponibilidad", {**base, "hora": "15:00"}
+            )
+            self.orchestrator.registrar_turno_cliente("Me quedo con la segunda opción.")
+            resultado = await self.orchestrator.procesar(
+                "candidata-elegida", "comprobar_disponibilidad", {**base, "hora": "15:00"}
+            )
+
+        self.assertTrue(resultado["disponible"])
+        ejecutar.assert_called_once()
+
     async def test_deduplica_disponibilidad(self):
         self._datos_cliente()
         args = {"fecha": "2026-08-28", "hora": "21:00", "personas": 2, "ubicacion": "Comedor"}

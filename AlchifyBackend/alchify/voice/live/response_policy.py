@@ -97,6 +97,14 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
             "Pide al cliente que elija una sola opción antes de volver a consultar."
         )
 
+    if name == LiveToolName.CHECK_AVAILABILITY and status == "fecha_invalida":
+        reason = str(payload.get("razon") or "La fecha solicitada no es válida.").strip()
+        return (
+            "La disponibilidad NO se ha comprobado. Comunica exactamente el motivo devuelto "
+            f"por el calendario: '{reason}' Después pregunta si quiere reservar para otro día. "
+            "No lo atribuyas a la hora ni digas que la cocina ya está cerrada."
+        )
+
     if name == LiveToolName.CHECK_AVAILABILITY and missing:
         field = _FIELD_LABELS.get(missing[0], missing[0])
         return (
