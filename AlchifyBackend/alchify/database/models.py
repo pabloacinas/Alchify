@@ -372,6 +372,61 @@ class ReservaMesa(Base):
     )
 
 
+class ExternalReservationReference(Base):
+    """Índice mínimo de una reserva cuya fuente de verdad es externa."""
+
+    __tablename__ = "external_reservation_references"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    provider = Column(String(32), nullable=False)
+    external_id = Column(String(255), nullable=False)
+    public_code = Column(String(255), nullable=True)
+    metadata_json = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("restaurant_id", "id", name="uq_external_reservation_references_restaurant_id"),
+        UniqueConstraint("restaurant_id", "provider", "external_id", name="uq_external_reservation_reference"),
+        Index("ix_external_reservation_public_code", "restaurant_id", "provider", "public_code"),
+    )
+
+
+class ReservationProviderOperation(Base):
+    """Registro de idempotencia y recuperación para mutaciones remotas."""
+
+    __tablename__ = "reservation_provider_operations"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    provider = Column(String(32), nullable=False)
+    operation_key = Column(String(160), nullable=False)
+    operation_type = Column(String(24), nullable=False)
+    command_hash = Column(String(64), nullable=False)
+    external_id = Column(String(255), nullable=True)
+    status = Column(String(24), nullable=False, server_default=text("'pending'"))
+    result = Column(JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "provider", "external_id"],
+            [
+                "external_reservation_references.restaurant_id",
+                "external_reservation_references.provider",
+                "external_reservation_references.external_id",
+            ],
+            name="fk_reservation_provider_operation_reference",
+        ),
+        CheckConstraint("status IN ('pending', 'succeeded', 'failed', 'uncertain')", name="reservation_provider_operations_status_check"),
+        UniqueConstraint("restaurant_id", "id", name="uq_reservation_provider_operations_restaurant_id"),
+        UniqueConstraint("restaurant_id", "provider", "operation_key", name="uq_reservation_provider_operation_key"),
+        Index("ix_reservation_provider_operations_status", "restaurant_id", "provider", "status", "updated_at"),
+    )
+
+
 class AppUser(Base):
     """Cuenta operativa del restaurante."""
 
@@ -640,6 +695,8 @@ class Llamada(Base):
     id = Column(BigInteger, Identity(always=False), primary_key=True)
     restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
     reserva_id = Column(BigInteger, nullable=True)
+    reserva_proveedor = Column(String(32), nullable=True)
+    reserva_externa_id = Column(String(255), nullable=True)
     telefono = Column(String, nullable=False)
     iniciada_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     finalizada_en = Column(DateTime(timezone=True), nullable=True)
@@ -669,6 +726,7 @@ class Llamada(Base):
         UniqueConstraint("restaurant_id", "id", name="uq_llamadas_restaurant_id"),
         Index("ix_llamadas_telefono_inicio", "restaurant_id", "telefono", "iniciada_en"),
         Index("ix_llamadas_reserva_id", "restaurant_id", "reserva_id"),
+        Index("ix_llamadas_reserva_externa", "restaurant_id", "reserva_proveedor", "reserva_externa_id"),
     )
 
 

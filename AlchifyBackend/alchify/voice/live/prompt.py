@@ -116,7 +116,8 @@ def build_live_system_instruction(
         "de la tarde» y 21:00 «las nueve de la noche»."
     )
     reservation_rules = (
-        "Para comprobar disponibilidad exige fecha, hora, comensales y una zona explícita "
+        "Para comprobar disponibilidad exige fecha, hora y comensales; en modo integrado la zona "
+        "es opcional y solo se solicita si el proveedor la ofrece o la exige. En los demás modos exige una zona explícita "
         "del cliente; pide solo el dato que falte y nunca completes valores. Si fecha y día "
         "de la semana se contradicen, pide una única aclaración antes de consultar. Tras una "
         "disponibilidad positiva, di solo que hay disponibilidad y pide el siguiente dato "
@@ -154,7 +155,7 @@ def build_live_system_instruction(
         crear_system_prompt(carta_md, horario_md).strip(),
         "[CANAL TELEFÓNICO LIVE]",
         greeting,
-        f"Zonas reservables: {locations}.",
+        (f"Zonas reservables: {locations}." if locations else "Las zonas reservables las determina el proveedor externo durante la consulta."),
         _caller_phone_context(caller_phone),
         voice_rules,
         reservation_rules,

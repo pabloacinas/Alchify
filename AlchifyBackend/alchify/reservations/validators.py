@@ -54,6 +54,8 @@ def validar_personas(personas):
         return False, "El número de personas proporcionado no es numérico."
     if valor <= 0:
         return False, "El número de personas debe ser un entero mayor que cero (mínimo 1 persona)."
+    if Config.ALCHIFY_MODE == "integrated":
+        return True, valor
     max_party_size = get_restaurant_config().max_party_size
     if valor > max_party_size:
         return False, f"Para grupos mayores a {max_party_size} personas por favor consulta directamente con gerencia del restaurante."
@@ -64,6 +66,8 @@ def normalizar_ubicacion(ubicacion):
     if ubicacion is None:
         return None
     valor = str(ubicacion).lower().strip()
+    if Config.ALCHIFY_MODE == "integrated":
+        return {"id": valor, "nombre": str(ubicacion).strip()} if valor else None
     return next((opcion for opcion in get_restaurant_config().locations if opcion["id"] == valor or opcion["nombre"].lower() == valor), None)
 
 
@@ -93,7 +97,7 @@ def validar_fecha_live(fecha_iso, ahora=None):
     ahora = _ahora_restaurante(ahora)
     if fecha.date() < ahora.date():
         return False, "No se pueden tramitar ni comprobar reservas en fechas pasadas."
-    if not fecha_es_abierta(fecha_iso, "%Y-%m-%d"):
+    if Config.ALCHIFY_MODE != "integrated" and not fecha_es_abierta(fecha_iso, "%Y-%m-%d"):
         return False, "El local está cerrado ese día."
     return True, fecha
 
@@ -123,13 +127,13 @@ def validar_fecha_hora_live(fecha_iso, hora, ahora=None, *, explicit_meridiem=No
             horas += 12
     # Sólo una hora sin AM/PM puede conservar la compatibilidad de inferir PM
     # desde el horario del restaurante.
-    if not meridiem and not hora_en_horario_cocina(f"{horas:02d}:{minutos:02d}", fecha.date()) and 1 <= horas <= 11:
+    if Config.ALCHIFY_MODE != "integrated" and not meridiem and not hora_en_horario_cocina(f"{horas:02d}:{minutos:02d}", fecha.date()) and 1 <= horas <= 11:
         candidata = horas + 12
         if hora_en_horario_cocina(f"{candidata:02d}:{minutos:02d}", fecha.date()):
             horas = candidata
     hora_corregida = f"{horas:02d}:{minutos:02d}"
     if fecha.date() == ahora.date() and minutos_desde_hora(hora_corregida) <= ahora.hour * 60 + ahora.minute:
         return False, "La hora indicada para hoy ya ha transcurrido."
-    if not hora_en_horario_cocina(hora_corregida, fecha.date()):
+    if Config.ALCHIFY_MODE != "integrated" and not hora_en_horario_cocina(hora_corregida, fecha.date()):
         return False, "La hora está fuera del horario de apertura."
     return True, hora_corregida

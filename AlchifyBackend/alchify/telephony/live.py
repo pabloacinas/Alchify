@@ -604,10 +604,16 @@ class ControladorTelefoniaLive:
         self._encolar_frame(frame)
         self._frames_audio_final_enviados += 1
 
-    async def _guardar_reserva_historial(self, reserva_id: int | None, codigo: str | None):
+    async def _guardar_reserva_historial(
+        self,
+        reserva_id: int | None,
+        codigo: str | None,
+        proveedor: str | None = None,
+        reserva_externa_id: str | None = None,
+    ):
         if self.historial is None or self.llamada_id is None:
             return
-        if reserva_id is None and not codigo:
+        if reserva_id is None and not codigo and not reserva_externa_id:
             return
         try:
             await asyncio.to_thread(
@@ -615,6 +621,8 @@ class ControladorTelefoniaLive:
                 self.llamada_id,
                 reserva_id,
                 codigo,
+                proveedor,
+                reserva_externa_id,
             )
         except Exception as error:
             self.log(f"[HISTORIAL] No se pudo asociar la reserva: {error}")
@@ -884,17 +892,31 @@ class ControladorTelefoniaLive:
 
         codigo = None
         reserva_id = None
+        proveedor = None
+        reserva_externa_id = None
         if isinstance(resultado, dict):
             codigo = resultado.get("codigo") or resultado.get("nuevo_codigo")
             reserva_id = resultado.get("reserva_id")
+            proveedor = resultado.get("provider")
+            reserva_externa_id = resultado.get("external_id")
             reserva = resultado.get("reserva")
             if isinstance(reserva, dict):
                 reserva_id = reserva_id or reserva.get("id")
                 codigo = codigo or reserva.get("codigo_confirmacion") or reserva.get("codigo")
-        if reserva_id is not None or codigo:
+        local_reserva_id = None
+        if not proveedor and reserva_id is not None:
+            try:
+                local_reserva_id = int(reserva_id)
+            except (TypeError, ValueError):
+                local_reserva_id = None
+        if proveedor and reserva_externa_id is None and reserva_id is not None:
+            reserva_externa_id = str(reserva_id)
+        if local_reserva_id is not None or codigo or reserva_externa_id:
             await self._guardar_reserva_historial(
-                int(reserva_id) if reserva_id is not None else None,
+                local_reserva_id,
                 str(codigo) if codigo else None,
+                str(proveedor) if proveedor else None,
+                str(reserva_externa_id) if reserva_externa_id else None,
             )
         
         if function_call.name in TERMINAL_RESERVATION_TOOLS and resultado.get("exito"):

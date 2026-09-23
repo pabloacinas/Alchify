@@ -11,6 +11,25 @@ from .contracts import MAX_RESPONSE_LENGTH, PROPOSAL_TTL, _iso, _normalizar_tele
 
 class ReservationFlowsMixin:
     @staticmethod
+    def _provider_location(value):
+        if not value:
+            return None
+        if Config.ALCHIFY_MODE == "integrated":
+            opaque = str(value).strip()
+            return {"id": opaque, "nombre": opaque} if opaque else None
+        return normalizar_ubicacion(value)
+
+    def _check_provider_availability(
+        self, fecha, hora, people, location_id, *, exclude_reservation_id=None,
+    ):
+        return self.reservations.consultar_disponibilidad_reservas(
+            fecha, hora, people,
+            exclude_reserva_id=exclude_reservation_id,
+            ubicacion_id=location_id,
+            origen="whatsapp",
+        )
+
+    @staticmethod
     def _large_group_message() -> str:
         """No inventar canales de contacto ausentes de la documentación."""
         return (
@@ -84,8 +103,9 @@ class ReservationFlowsMixin:
         ok_datetime, validated_time = self._validate_datetime(fecha, hora, interpretation.get("time_meridiem"))
         if not ok_datetime:
             return self._validation_message(validated_time)
-        location = normalizar_ubicacion(changes.get("ubicacion", reservation["ubicacion_id"]))
-        if not location:
+        raw_location = changes.get("ubicacion", reservation.get("ubicacion_id"))
+        location = self._provider_location(raw_location)
+        if Config.ALCHIFY_MODE != "integrated" and not location:
             options = ", ".join(item["nombre"] for item in get_restaurant_config().locations)
             return f"Esa ubicación no existe. Puedes elegir: {options}."
 
@@ -93,21 +113,16 @@ class ReservationFlowsMixin:
             fecha == str(reservation["fecha"])
             and validated_time == str(reservation["hora"])
             and people == reservation["personas"]
-            and str(location["id"]) == str(reservation["ubicacion_id"])
+            and str(location["id"] if location else "") == str(reservation.get("ubicacion_id") or "")
         ):
             return "Esos son ya los datos actuales de la reserva. ¿Qué dato quieres cambiar?"
 
-        tables = self.reservations.encontrar_combinacion_mesas_disponibles(
-            fecha,
-            validated_time,
-            people,
-            exclude_reserva_id=reservation["id"],
-            ubicacion_id=location["id"],
+        check = self._check_provider_availability(
+            fecha, validated_time, people, location["id"] if location else None,
+            exclude_reservation_id=reservation["id"],
         )
-        if not tables:
-            alternatives = self.reservations.buscar_huecos_alternativos(
-                fecha, validated_time, people, ubicacion_id=location["id"]
-            )
+        if not check.get("available"):
+            alternatives = check.get("alternatives") or []
             suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
             return f"No hay disponibilidad para ese cambio.{suffix} Puedes indicarme otra hora o fecha."
 
@@ -119,8 +134,8 @@ class ReservationFlowsMixin:
             "fecha": fecha,
             "hora": validated_time,
             "personas": people,
-            "ubicacion_id": location["id"],
-            "ubicacion": location["nombre"],
+            "ubicacion_id": location["id"] if location else None,
+            "ubicacion": location["nombre"] if location else None,
         }
         self._clear_flow(state)
         state.update({
@@ -130,12 +145,13 @@ class ReservationFlowsMixin:
             "proposal": proposal,
             "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
         })
+        location_suffix = f"en {location['nombre']}" if location else "sin zona asignada"
         return (
             f"Voy a modificar la reserva {reservation['codigo_confirmacion']} "
             f"({reservation['fecha']} a las {reservation['hora']}, {reservation['personas']} personas "
             f"en {self._location_name(reservation['ubicacion_id'])}).\n\n"
             f"El cambio quedaría para el {fecha} a las {validated_time}, {people} personas "
-            f"en {location['nombre']}. ¿Confirmas?"
+            f"{location_suffix}. ¿Confirmas?"
         )
 
     @staticmethod
@@ -238,26 +254,22 @@ class ReservationFlowsMixin:
             return "¿A nombre de quién hago la reserva?"
         data["nombre"] = name
 
-        if not data.get("ubicacion"):
+        if Config.ALCHIFY_MODE != "integrated" and not data.get("ubicacion"):
             options = ", ".join(item["nombre"] for item in locations)
             return f"¿En qué ubicación quieres reservar? Puedes elegir: {options}."
-        location = normalizar_ubicacion(data.get("ubicacion"))
-        if not location:
+        location = self._provider_location(data.get("ubicacion"))
+        if Config.ALCHIFY_MODE != "integrated" and not location:
             options = ", ".join(item["nombre"] for item in locations)
             return f"Esa ubicación no existe. Puedes elegir: {options}."
-        data["ubicacion"] = location["id"]
+        if location:
+            data["ubicacion"] = location["id"]
 
         if Config.ALCHIFY_MODE != "basic":
-            tables = self.reservations.encontrar_combinacion_mesas_disponibles(
-                fecha,
-                validated_time,
-                people,
-                ubicacion_id=location["id"],
+            check = self._check_provider_availability(
+                fecha, validated_time, people, location["id"] if location else None
             )
-            if not tables:
-                alternatives = self.reservations.buscar_huecos_alternativos(
-                    fecha, validated_time, people, ubicacion_id=location["id"]
-                )
+            if not check.get("available"):
+                alternatives = check.get("alternatives") or []
                 suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
                 return f"No hay disponibilidad para esa reserva.{suffix} Puedes indicarme otra hora o fecha."
 
@@ -268,8 +280,8 @@ class ReservationFlowsMixin:
             "fecha": fecha,
             "hora": validated_time,
             "personas": people,
-            "ubicacion_id": location["id"],
-            "ubicacion": location["nombre"],
+            "ubicacion_id": location["id"] if location else None,
+            "ubicacion": location["nombre"] if location else None,
             "observaciones": data.get("observaciones"),
         }
         self._clear_flow(state, preserve_selection=False)
@@ -278,9 +290,10 @@ class ReservationFlowsMixin:
             "proposal": proposal,
             "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
         })
+        location_suffix = f" en {location['nombre']}" if location else ""
         return (
             f"Voy a crear una reserva a nombre de {name} para el {fecha} a las {validated_time}, "
-            f"{people} personas en {location['nombre']}. ¿Confirmas?"
+            f"{people} personas{location_suffix}. ¿Confirmas?"
         )
 
     @staticmethod
@@ -337,8 +350,8 @@ class ReservationFlowsMixin:
             ok_datetime, validated_time = validar_fecha_hora_live(
                 proposal.get("fecha"), proposal.get("hora")
             )
-            location = normalizar_ubicacion(proposal.get("ubicacion_id"))
-            if not (ok_name and ok_people and ok_datetime and location):
+            location = self._provider_location(proposal.get("ubicacion_id"))
+            if not (ok_name and ok_people and ok_datetime and (location or Config.ALCHIFY_MODE == "integrated")):
                 state.clear()
                 return "Los datos de la propuesta ya no son válidos. Indícame de nuevo los datos para reservar."
             if grupo_supera_limite_asistente(people):
@@ -351,8 +364,9 @@ class ReservationFlowsMixin:
                 people,
                 name,
                 _normalizar_telefono(phone),
-                ubicacion_id=location["id"],
+                ubicacion_id=location["id"] if location else None,
                 origen="whatsapp",
+                operation_key=proposal.get("id"),
                 **({"observaciones": proposal["observaciones"]} if proposal.get("observaciones") else {}),
             )
             if result.get("ok"):
@@ -367,12 +381,13 @@ class ReservationFlowsMixin:
                         "He enviado tu solicitud al equipo del restaurante. "
                         f"Todavía no está confirmada.{seguimiento}"
                     )
+                location_line = f"Ubicación: {location['nombre']}\n" if location else ""
                 return (
                     f"Tu reserva está confirmada a nombre de {name}.\n"
                     f"Fecha: {result.get('fecha', proposal['fecha'])}\n"
                     f"Hora: {result.get('hora', validated_time)}\n"
                     f"Número de personas: {result.get('personas', people)}\n"
-                    f"Ubicación: {location['nombre']}\n"
+                    f"{location_line}"
                     f"Código de reserva: {result['codigo_confirmacion']}"
                 )
             if result.get("reason") == "sin_disponibilidad":
@@ -382,13 +397,19 @@ class ReservationFlowsMixin:
                     "fecha": proposal["fecha"],
                     "hora": validated_time,
                     "personas": people,
-                    "ubicacion": location["id"],
+                    "ubicacion": location["id"] if location else None,
                     "observaciones": proposal.get("observaciones"),
                 }
                 state.clear()
                 state.update({"mode": "collect_create", "data": data})
                 suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
                 return f"La disponibilidad acaba de cambiar y no he creado la reserva.{suffix} Indícame otra hora o fecha."
+            if result.get("uncertain") or result.get("reason") == "resultado_incierto":
+                state.clear()
+                return (
+                    "No he podido verificar si el proveedor creó la reserva. "
+                    "No la repetiré automáticamente; contacta con el restaurante para comprobarla."
+                )
             state.clear()
             return "No he podido crear la reserva. No se ha realizado ningún cargo ni reserva; inténtalo de nuevo o llámanos."
 
@@ -400,13 +421,18 @@ class ReservationFlowsMixin:
 
         if mode == "confirm_cancel":
             result = self.reservations.cancelar_reserva(
-                reservation["id"], origen="whatsapp", version_esperada=proposal.get("reservation_version")
+                reservation["id"],
+                origen="whatsapp",
+                version_esperada=proposal.get("reservation_version"),
+                operation_key=proposal.get("id"),
             )
             state.clear()
             if result == "cancelada":
                 return "Tu reserva ha sido cancelada correctamente. Gracias por avisarnos."
             if result == "reserva_cambiada":
                 return "La reserva cambió mientras la gestionábamos. Consulta sus datos antes de intentarlo de nuevo."
+            if result == "resultado_incierto":
+                return "No he podido verificar la cancelación. Contacta con el restaurante antes de intentarla de nuevo."
             return "No he podido cancelar la reserva. Llámanos para que podamos ayudarte."
 
         proposal = dict(state.get("proposal") or {})
@@ -422,6 +448,7 @@ class ReservationFlowsMixin:
             nueva_ubicacion=proposal.get("ubicacion_id"),
             origen="whatsapp",
             version_esperada=proposal.get("reservation_version"),
+            operation_key=proposal.get("id"),
         )
         state.clear()
         if result.get("ok"):
@@ -431,6 +458,8 @@ class ReservationFlowsMixin:
             )
         if result.get("reason") == "reserva_cambiada":
             return "La reserva cambió mientras la gestionábamos. Consulta sus datos antes de intentarlo de nuevo."
+        if result.get("uncertain") or result.get("reason") == "resultado_incierto":
+            return "No he podido verificar el cambio. Contacta con el restaurante antes de intentarlo de nuevo."
         if result.get("reason") == "sin_disponibilidad":
             return "La disponibilidad acaba de cambiar y no he podido aplicar la modificación. Prueba con otra hora."
         return "No he podido modificar la reserva. Llámanos para que podamos ayudarte."

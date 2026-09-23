@@ -138,6 +138,14 @@ export default function AccountScreen() {
           </SectionCard>
         ) : null}
 
+        {user?.service_mode === 'integrated' ? (
+          <CalloutBanner
+            title="Reservas gestionadas en CoverManager"
+            message="La disponibilidad, agenda, modificaciones y cancelaciones se administran en CoverManager. Alchify mantiene aquí la cuenta y la configuración del asistente."
+            tone="info"
+          />
+        ) : null}
+
         <SectionCard title="Plan y consumo">
           <View style={styles.accountLinks}>
             <AccountLink

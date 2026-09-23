@@ -13,7 +13,7 @@ router = APIRouter(prefix="/analitica", tags=["Analítica"])
 
 
 def require_analytics_mode() -> None:
-    if Config.ALCHIFY_MODE == "basic":
+    if Config.ALCHIFY_MODE != "complete":
         raise ReservationDomainError(
             "funcionalidad_no_disponible",
             "La analítica está disponible en los planes Complete y Enterprise.",

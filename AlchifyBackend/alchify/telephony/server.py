@@ -88,6 +88,8 @@ async def lifespan(app: FastAPI):
     if manager is not None:
         await manager.close()
     from alchify.database.engine import dispose_engine
+    from alchify.reservations.providers.factory import close_integrated_provider
+    close_integrated_provider()
     dispose_engine()
     _log("Lifespan: engine disposed.")
 
@@ -132,6 +134,18 @@ def _comprobar_base_de_datos():
                 raise RuntimeError(
                     "No se puede arrancar en ALCHIFY_MODE=complete mientras existan "
                     "solicitudes basic pendientes. Resuélvelas antes de cambiar de modo."
+                )
+        if Config.ALCHIFY_MODE == "integrated":
+            conflicts = db.scalar(text(
+                "SELECT COUNT(*) FROM reservas "
+                "WHERE restaurant_id = :restaurant_id AND ("
+                "(modo_servicio = 'basic' AND estado = 'pendiente') OR "
+                "(estado = 'confirmada' AND inicio >= now()))"
+            ), {"restaurant_id": Config.RESTAURANT_ID})
+            if conflicts:
+                raise RuntimeError(
+                    "No se puede activar integrated mientras existan solicitudes basic "
+                    "pendientes o reservas locales futuras activas."
                 )
 
 @app.get("/health/live")

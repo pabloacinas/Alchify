@@ -10,6 +10,8 @@ from .contracts import REFERENCE_TTL, _codigo_en, _iso
 class SelectionMixin:
     @staticmethod
     def _location_name(location_id: str) -> str:
+        if not location_id and Config.ALCHIFY_MODE == "integrated":
+            return "zona sin especificar"
         return next(
             (item["nombre"] for item in get_restaurant_config().locations if item["id"] == str(location_id)),
             str(location_id),
@@ -121,7 +123,7 @@ class SelectionMixin:
         identidad de reserva. Sólo un código u ordinal literalmente escrito
         por el cliente puede reemplazar una selección ya fijada.
         """
-        code = str(code or _codigo_en(body) or "").upper() or None
+        code = str(code or _codigo_en(body) or "").strip() or None
         if code:
             return self._select_owned(reservations, code)
         text = str(body or "").casefold()

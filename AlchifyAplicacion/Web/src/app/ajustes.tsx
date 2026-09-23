@@ -27,7 +27,7 @@ export default function SettingsScreen() {
     <View style={styles.layout}>
       <Group title="Restaurante"><LinkRow label="Configuración general" icon="storefront-outline" href="/ajustes-informacion?section=restaurant" /></Group>
       <Group title="Asistente"><LinkRow label="Teléfono de transferencia, voz y saludo" icon="phone-in-talk-outline" href="/ajustes-informacion?section=assistant" /></Group>
-      {user?.service_mode !== 'basic' ? <Group title="Mesas"><LinkRow label="Gestionar mesas" icon="table-chair" href="/mesas-configuracion" /></Group> : null}
+      {user?.capabilities.tables ? <Group title="Mesas"><LinkRow label="Gestionar mesas" icon="table-chair" href="/mesas-configuracion" /></Group> : null}
       <Group title="Documentos">
         <LinkRow label="Menú del día" icon="food-outline" href="/ajustes-menu" />
         <LinkRow label="Explorar documentos" icon="file-document-multiple-outline" href="/ajustes-documentos" />

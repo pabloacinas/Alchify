@@ -12,6 +12,13 @@ Cada restaurante tiene:
 - un número de Twilio y sus webhooks;
 - una entrada de enrutamiento en la aplicación desplegada en Vercel.
 
+Para un restaurante integrado con CoverManager, configura además
+`ALCHIFY_MODE=integrated`, `INTEGRATED_PROVIDER=covermanager`, el transporte,
+el slug y la clave. CoverManager gestiona agenda, zonas, disponibilidad y
+comprobantes; la app de personal oculta agenda y mesas. El registro del
+restaurante, su usuario y los recursos conversacionales siguen siendo
+obligatorios, pero el inventario local no decide la disponibilidad.
+
 No se crea un usuario PostgreSQL por cliente. Todos los servicios usan por
 ahora el usuario PostgreSQL administrativo `alchify`. El usuario de los
 camareros pertenece a `app_users` y es distinto del usuario de PostgreSQL.

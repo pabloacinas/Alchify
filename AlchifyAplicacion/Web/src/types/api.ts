@@ -27,6 +27,7 @@ export type AppUser = {
     reservations: boolean;
     tables: boolean;
     availability: boolean;
+    analytics: boolean;
   };
 };
 

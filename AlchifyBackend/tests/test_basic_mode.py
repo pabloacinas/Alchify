@@ -24,10 +24,19 @@ def test_runtime_accepts_implemented_modes(monkeypatch, mode):
     Config.validate_runtime()
 
 
+def test_runtime_accepts_integrated_covermanager_mock_in_development(monkeypatch):
+    monkeypatch.setattr(Config, "APP_ENV", "development")
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", "integrated")
+    monkeypatch.setattr(Config, "INTEGRATED_PROVIDER", "covermanager")
+    monkeypatch.setattr(Config, "COVERMANAGER_TRANSPORT", "mock")
+    monkeypatch.setattr(Config, "COVERMANAGER_RESTAURANT_SLUG", "test-restaurant")
+
+    Config.validate_runtime()
+
+
 @pytest.mark.parametrize(
     ("mode", "message"),
     [
-        ("integrated", "todavía no está implementado"),
         ("unknown", "debe ser 'basic', 'complete' o 'integrated'"),
     ],
 )
@@ -36,6 +45,24 @@ def test_runtime_rejects_unavailable_or_unknown_modes(monkeypatch, mode, message
     monkeypatch.setattr(Config, "ALCHIFY_MODE", mode)
 
     with pytest.raises(RuntimeError, match=message):
+        Config.validate_runtime()
+
+
+def test_runtime_rejects_incomplete_or_unsafe_integrated_config(monkeypatch):
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", "integrated")
+    monkeypatch.setattr(Config, "INTEGRATED_PROVIDER", "")
+    with pytest.raises(RuntimeError, match="INTEGRATED_PROVIDER"):
+        Config.validate_runtime()
+
+    monkeypatch.setattr(Config, "INTEGRATED_PROVIDER", "covermanager")
+    monkeypatch.setattr(Config, "COVERMANAGER_TRANSPORT", "")
+    with pytest.raises(RuntimeError, match="COVERMANAGER_TRANSPORT"):
+        Config.validate_runtime()
+
+    monkeypatch.setattr(Config, "COVERMANAGER_TRANSPORT", "mock")
+    monkeypatch.setattr(Config, "COVERMANAGER_RESTAURANT_SLUG", "test-restaurant")
+    monkeypatch.setattr(Config, "APP_ENV", "production")
+    with pytest.raises(RuntimeError, match="mock no está permitido"):
         Config.validate_runtime()
 
 
@@ -62,6 +89,38 @@ def test_basic_creation_uses_pending_request_repository_without_availability(mon
     repository.crear_solicitud_pendiente.assert_called_once()
     repository.crear_reserva_confirmada.assert_not_called()
     repository.encontrar_combinacion_mesas_disponibles.assert_not_called()
+
+
+def test_complete_provider_keeps_local_signatures_for_confirmed_proposals(monkeypatch):
+    class StrictRepository:
+        def crear_reserva_confirmada(self, fecha, hora, personas, nombre, telefono, codigo, *, origen):
+            return {"ok": True, "codigo_confirmacion": codigo}
+
+        def cancelar_reserva(self, reserva_id, *, origen, version_esperada):
+            return "cancelada"
+
+        def modificar_reserva_confirmada(
+            self, reserva_id, fecha, hora, personas, codigo, *,
+            nueva_ubicacion, origen, version_esperada,
+        ):
+            return {"ok": True, "codigo_confirmacion": codigo}
+
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", "complete")
+    service = ServicioReservasReal(StrictRepository())
+    monkeypatch.setattr(service, "_despachar_notificaciones", Mock())
+
+    assert service.crear_reserva_confirmada(
+        "2030-08-30", "14:00", 2, "Ana", "600123456", "123456",
+        origen="voz", operation_key="proposal-create",
+    )["ok"]
+    assert service.modificar_reserva_confirmada(
+        1, "2030-08-31", "14:30", 2, "654321",
+        nueva_ubicacion="1", origen="voz", version_esperada="old",
+        operation_key="proposal-update",
+    )["ok"]
+    assert service.cancelar_reserva(
+        1, origen="voz", version_esperada="old", operation_key="proposal-cancel"
+    ) == "cancelada"
 
 
 def test_complete_creation_keeps_existing_repository_path(monkeypatch):

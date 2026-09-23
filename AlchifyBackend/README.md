@@ -14,6 +14,11 @@ El runtime carga una instantánea completa al arrancar. Si falta una dependencia
 obligatoria, `/health/ready` no queda disponible. Los cambios se activan
 desplegando o reiniciando una revisión.
 
+`ALCHIFY_MODE=integrated` delega las reservas conversacionales en
+`INTEGRATED_PROVIDER`. CoverManager es el primer provider disponible y puede
+probarse con `COVERMANAGER_TRANSPORT=mock`; ese transporte está prohibido en
+producción.
+
 ## Modo asturiano de Alchi
 
 `ALCHI_ASTURIAN_MODE=false` conserva la personalidad habitual. Al activarlo, el

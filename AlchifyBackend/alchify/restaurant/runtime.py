@@ -230,9 +230,9 @@ def load_restaurant_config(
         if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
             scalar_values["reservation_duration_minutes"] = Config.RESERVATION_DURATION_OVERRIDE_MINUTES
 
-    if not locations or not tables:
+    if Config.ALCHIFY_MODE != "integrated" and (not locations or not tables):
         raise RestaurantRuntimeError("El restaurante debe tener ubicaciones y mesas configuradas")
-    if not any(period.period_type == "kitchen" for period in periods):
+    if Config.ALCHIFY_MODE != "integrated" and not any(period.period_type == "kitchen" for period in periods):
         raise RestaurantRuntimeError("El restaurante no tiene horario de cocina")
 
     reader = resource_reader or _resource_reader()

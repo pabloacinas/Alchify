@@ -57,12 +57,12 @@ class FakeReservations:
     def obtener_reservas_activas_por_telefono(self, phone):
         return list(self.reservations)
 
-    def encontrar_combinacion_mesas_disponibles(self, *args, **kwargs):
+    def consultar_disponibilidad_reservas(self, *args, **kwargs):
         self.availability_calls.append((args, kwargs))
-        return [1] if self.available else []
-
-    def buscar_huecos_alternativos(self, *args, **kwargs):
-        return ["22:00"] if not self.available else []
+        return {
+            "available": self.available,
+            "alternatives": [] if self.available else ["22:00"],
+        }
 
     def cancelar_reserva(self, *args, **kwargs):
         self.cancel_calls.append((args, kwargs))
@@ -365,7 +365,9 @@ def test_creacion_completa_exige_confirmacion_y_usa_el_telefono_remitente(monkey
     assert "Código de reserva: NEW123" in response
     args, kwargs = reservations.create_calls[0]
     assert args == ("2026-09-05", "22:00", 4, "Ana García", "600111222")
-    assert kwargs == {"ubicacion_id": "2", "origen": "whatsapp"}
+    assert kwargs["ubicacion_id"] == "2"
+    assert kwargs["origen"] == "whatsapp"
+    assert isinstance(kwargs["operation_key"], str) and kwargs["operation_key"]
     assert state == {}
 
 
@@ -1031,10 +1033,9 @@ def test_cancelacion_natural_exige_confirmacion_y_conserva_version():
     assert "cancelada correctamente" in response
     args, kwargs = reservations.cancel_calls[0]
     assert args == (1,)
-    assert kwargs == {
-        "origen": "whatsapp",
-        "version_esperada": "2026-08-30T10:00:00+00:00",
-    }
+    assert kwargs["origen"] == "whatsapp"
+    assert kwargs["version_esperada"] == "2026-08-30T10:00:00+00:00"
+    assert kwargs["operation_key"]
 
 
 def test_confirmacion_natural_no_limitada_a_una_lista_de_palabras():

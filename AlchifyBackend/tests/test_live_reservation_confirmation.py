@@ -12,7 +12,7 @@ from alchify.voice.live.tools import ejecutar_herramienta_live, obtener_herramie
 class TestLiveReservationConfirmation(unittest.TestCase):
     def setUp(self):
         self.db = MagicMock()
-        self.gestor = SimpleNamespace(servicio=SimpleNamespace(db=self.db))
+        self.gestor = SimpleNamespace(servicio=self.db)
 
     @staticmethod
     def _proxima_fecha_abierta():
@@ -166,7 +166,7 @@ class TestLiveReservationConfirmation(unittest.TestCase):
             "nombre": "Cliente Live",
             "telefono": "600123456",
         }
-        self.db.encontrar_combinacion_mesas_disponibles.return_value = [{"id": 1}]
+        self.db.consultar_disponibilidad_reservas.return_value = {"available": True}
         self.db.modificar_reserva_confirmada.return_value = {
             "ok": True,
             "codigo_confirmacion": "654321",

@@ -10,6 +10,7 @@ from alchify.database.engine import get_db_session
 from alchify.database.models import WhatsAppChatSession
 from alchify.database.repository import PostgresRepository
 from alchify.reservations.service import ServicioReservasReal
+from alchify.reservations.providers.contract import ProviderError
 from alchify.reservations.normalization import nombre_coincide
 from alchify.voice.live.tools import ejecutar_herramienta_live
 from .contracts import MAX_BODY_LENGTH, MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, SESSION_TTL, _normalizar_telefono
@@ -79,9 +80,10 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 expires_at=now + SESSION_TTL,
             ).on_conflict_do_nothing(index_elements=["restaurant_id", "phone_normalized"]))
 
-        # Optimistic read -> network -> locked compare/apply. _process may call
-        # reservation mutations, so it runs only after the revision check and
-        # while this turn owns the row lock. Gemini never runs under that lock.
+        # Optimistic read -> ejecución -> locked compare/apply. En integrated,
+        # tanto Gemini como CoverManager se ejecutan fuera del bloqueo de fila;
+        # la operación remota usa la clave durable de la propuesta para impedir
+        # un segundo envío si dos workers reciben la misma confirmación.
         for attempt in range(3):
             now = datetime.now(timezone.utc)
             with get_db_session() as session:
@@ -103,6 +105,50 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
 
             interpretation = None if self._agent else self._interpret_for_turn(body, state, history)
 
+            integrated_turn = None
+            if Config.ALCHIFY_MODE == "integrated":
+                # Reserva el cupo bajo un bloqueo corto y libera la sesión antes
+                # de cualquier llamada de red o escritura remota.
+                with get_db_session() as session:
+                    chat = session.execute(select(WhatsAppChatSession).where(
+                        WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
+                        WhatsAppChatSession.phone_normalized == normalized_phone,
+                    ).with_for_update()).scalar_one()
+                    processed = list(chat.processed_message_sids or [])
+                    if message_sid and message_sid in processed:
+                        return {"response": chat.last_response or "", "duplicate": True}
+                    if chat.turn_revision != revision:
+                        logger.info(
+                            "whatsapp_chatbot_session_conflict retry=true phone_suffix=%s attempt=%d",
+                            normalized_phone[-3:], attempt + 1,
+                        )
+                        continue
+                    rate_window = timedelta(minutes=Config.WHATSAPP_RATE_WINDOW_MINUTES)
+                    if chat.rate_window_started_at <= now - rate_window:
+                        chat.rate_window_started_at, chat.rate_message_count = now, 0
+                    chat.rate_message_count += 1
+                    allowed = chat.rate_message_count <= Config.WHATSAPP_RATE_LIMIT
+
+                if not allowed:
+                    integrated_turn = (
+                        "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde.",
+                        "rate_limited",
+                    )
+                else:
+                    state["_turn_index"] = int(state.get("_turn_index") or 0) + 1
+                    try:
+                        if self._agent:
+                            integrated_turn = self._agent.run(
+                                body=body, phone=phone, state=state, history=history, message_sid=message_sid,
+                            )
+                        else:
+                            integrated_turn = self._process(body, phone, state, history, interpretation)
+                    except ProviderError:
+                        integrated_turn = (
+                            "Ahora no puedo consultar el sistema de reservas. Inténtalo más tarde o contacta con el restaurante.",
+                            "provider_unavailable",
+                        )
+
             with get_db_session() as session:
                 chat = session.execute(select(WhatsAppChatSession).where(
                     WhatsAppChatSession.restaurant_id == Config.RESTAURANT_ID,
@@ -112,23 +158,39 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 if message_sid and message_sid in processed:
                     return {"response": chat.last_response or "", "duplicate": True}
                 if chat.turn_revision != revision:
+                    if integrated_turn is not None:
+                        # La respuesta actual se devuelve, pero no se pisa un
+                        # turno más reciente. Las mutaciones ya están protegidas
+                        # por reservation_provider_operations.
+                        response, intent = integrated_turn
+                        return {
+                            "response": _truncate_response(response),
+                            "duplicate": False,
+                            "intent": intent,
+                        }
                     logger.info("whatsapp_chatbot_session_conflict retry=true phone_suffix=%s attempt=%d",
                                 normalized_phone[-3:], attempt + 1)
                     continue
 
-                rate_window = timedelta(minutes=Config.WHATSAPP_RATE_WINDOW_MINUTES)
-                if chat.rate_window_started_at <= now - rate_window:
-                    chat.rate_window_started_at, chat.rate_message_count = now, 0
-                chat.rate_message_count += 1
-                if chat.rate_message_count > Config.WHATSAPP_RATE_LIMIT:
+                if integrated_turn is not None:
+                    response, intent = integrated_turn
+                else:
+                    rate_window = timedelta(minutes=Config.WHATSAPP_RATE_WINDOW_MINUTES)
+                    if chat.rate_window_started_at <= now - rate_window:
+                        chat.rate_window_started_at, chat.rate_message_count = now, 0
+                    chat.rate_message_count += 1
+                if integrated_turn is None and chat.rate_message_count > Config.WHATSAPP_RATE_LIMIT:
                     response, intent = (
                         "Has enviado demasiados mensajes seguidos. Inténtalo de nuevo más tarde.",
                         "rate_limited",
                     )
-                else:
+                elif integrated_turn is None:
                     state["_turn_index"] = int(state.get("_turn_index") or 0) + 1
                     token = None
-                    if isinstance(self._reservations, ServicioReservasReal):
+                    if (
+                        isinstance(self._reservations, ServicioReservasReal)
+                        and Config.ALCHIFY_MODE != "integrated"
+                    ):
                         transactional = ServicioReservasReal(
                             PostgresRepository(session_factory=lambda: session)
                         )

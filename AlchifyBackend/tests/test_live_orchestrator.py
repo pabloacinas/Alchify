@@ -48,7 +48,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             "Para dos personas en comedor a las 14:30 o a las 15:00"
         )
         base = {
-            "fecha": "2026-09-23",
+            "fecha": "2030-09-25",
             "personas": 2,
             "ubicacion": "Comedor",
         }
@@ -249,7 +249,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.gestor.servicio = db
         db.obtener_reserva_por_codigo.return_value = {
             "id": 181,
-            "fecha": "2026-09-23",
+            "fecha": "2030-09-25",
             "hora": "21:30",
             "personas": 6,
             "ubicacion_id": "1",
@@ -257,7 +257,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             "telefono": "629048502",
             "actualizado_en": "2026-09-21T23:58:13.967867+02:00",
         }
-        db.encontrar_combinacion_mesas_disponibles.return_value = [{"id": 9}]
+        db.consultar_disponibilidad_reservas.return_value = {"available": True}
 
         self.orchestrator.registrar_turno_cliente(
             "Sí, mira, vamos a ser 10 personas. ¿Y la hora se podría cambiar?"
@@ -277,7 +277,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             "modificar-hora",
             "comprobar_disponibilidad",
             {
-                "fecha": "2026-09-23",
+                "fecha": "2030-09-25",
                 "hora": "23:00",
                 "personas": 10,
                 "ubicacion": "Comedor",
@@ -289,12 +289,13 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(continuada["datos"]["personas"], 10)
         self.assertEqual(continuada["datos"]["hora"], "23:00")
         self.assertEqual(continuada["datos"]["ubicacion"], "Comedor")
-        db.encontrar_combinacion_mesas_disponibles.assert_called_with(
-            "2026-09-23",
+        db.consultar_disponibilidad_reservas.assert_called_with(
+            "2030-09-25",
             "23:00",
             10,
             exclude_reserva_id=181,
             ubicacion_id="1",
+            origen="voz",
         )
 
     async def test_preparar_reserva_no_degrada_modificacion_activa_a_reserva_nueva(self):
@@ -303,7 +304,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.gestor.servicio = db
         db.obtener_reserva_por_codigo.return_value = {
             "id": 181,
-            "fecha": "2026-09-23",
+            "fecha": "2030-09-25",
             "hora": "21:30",
             "personas": 6,
             "ubicacion_id": "1",
@@ -311,7 +312,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             "telefono": "629048502",
             "actualizado_en": "2026-09-21T23:58:13.967867+02:00",
         }
-        db.encontrar_combinacion_mesas_disponibles.return_value = [{"id": 9}]
+        db.consultar_disponibilidad_reservas.return_value = {"available": True}
 
         self.orchestrator.registrar_turno_cliente("Vamos a ser 10 personas.")
         await self.orchestrator.procesar(
@@ -325,7 +326,7 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             "modelo-se-equivoca-de-tool",
             "preparar_reserva",
             {
-                "fecha": "2026-09-23",
+                "fecha": "2030-09-25",
                 "hora": "23:00",
                 "personas": 10,
                 "ubicacion": "Terraza",

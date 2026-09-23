@@ -5,7 +5,6 @@ from google.genai import types
 
 from alchify.config import Config
 from alchify.messaging.service import canal_para_cliente
-from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.normalization import nombre_coincide
 from alchify.reservations.validators import (
     fecha_es_abierta,
@@ -99,6 +98,15 @@ def validar_fecha_disponibilidad(
 
 def _locations():
     return get_restaurant_config().locations
+
+
+def _provider_location(value):
+    if not value:
+        return None
+    if Config.ALCHIFY_MODE == "integrated":
+        opaque = str(value).strip()
+        return {"id": opaque, "nombre": opaque} if opaque else None
+    return normalizar_ubicacion(value)
 
 
 def _reservation_service(source):
@@ -326,10 +334,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
     if nombre == "consultar_hora_actual":
         return consultar_hora_actual()
 
-    servicio = _reservation_service(reservation_source)
-    # El servicio real es una fachada; los dobles de tests y adaptadores
-    # antiguos pueden exponer el repositorio como ``.db``.
-    db = servicio if isinstance(servicio, ServicioReservasReal) else getattr(servicio, "db", servicio)
+    db = _reservation_service(reservation_source)
     
     if nombre == "comprobar_disponibilidad":
         fecha_iso = str(args.get("fecha") or "").strip()
@@ -352,7 +357,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
         if personas is None or str(personas).strip().lower() in ["null", "none", "empty", "0", ""]:
             faltantes.append("el número de comensales")
             personas = None
-        if not ubicacion or ubicacion.lower() in ["null", "none", "indefinida", "desconocida", "empty"]:
+        if Config.ALCHIFY_MODE != "integrated" and (not ubicacion or ubicacion.lower() in ["null", "none", "indefinida", "desconocida", "empty"]):
             faltantes.append("la ubicación en el local (" + " o ".join(u["nombre"].lower() for u in _locations()) + ")")
             ubicacion = None
 
@@ -382,10 +387,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             return {"disponible": False, "razon": val_pers}
         
         try:
-            ubicacion_normalizada = normalizar_ubicacion(ubicacion)
+            ubicacion_normalizada = _provider_location(ubicacion)
             ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
                     
-            if not ubi_id:
+            if Config.ALCHIFY_MODE != "integrated" and not ubi_id:
                 return {
                     "estado": "ubicacion_invalida",
                     "reserva_valida": False,
@@ -399,11 +404,17 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                     "requiere_confirmacion_restaurante": True,
                 }
 
-            mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
-            if mesas:
+            check = db.consultar_disponibilidad_reservas(
+                fecha_iso, hora, val_pers,
+                ubicacion_id=ubi_id,
+                origen="voz",
+            )
+            if check.get("error"):
+                return {"estado": check["error"], "disponible": False, "razon": check.get("reason"), "resultado_incierto": check.get("uncertain", False)}
+            if check.get("available"):
                 return {"estado": "disponible", "disponible": True}
             
-            alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
+            alternativas = check.get("alternatives") or []
             return {
                 "estado": "sin_disponibilidad",
                 "disponible": False,
@@ -431,10 +442,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             return {"exito": False, "razon": val_fh}
         hora = val_fh  # Hora corregida AM→PM si aplica
         
-        ubicacion_normalizada = normalizar_ubicacion(ubicacion)
+        ubicacion_normalizada = _provider_location(ubicacion)
         ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
                     
-        if not ubi_id:
+        if Config.ALCHIFY_MODE != "integrated" and not ubi_id:
             return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida o no fue proporcionada. Las opciones son: " + ", ".join(u["nombre"] for u in _locations())}
         
         nombre_valido, nombre_limpio = validar_nombre_titular(nombre)
@@ -473,9 +484,14 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             import secrets, string
             codigo = "".join(secrets.choice(string.digits) for _ in range(6))
             
+            write_context = {
+                key: value for key, value in {
+                    "operation_key": args.get("operation_key"),
+                }.items() if value is not None
+            }
             resultado = db.crear_reserva_confirmada(
                 fecha_iso, hora, val_pers, nombre_limpio, telefono_limpio, codigo,
-                ubicacion_id=ubi_id, origen="voz",
+                ubicacion_id=ubi_id, origen="voz", **write_context,
                 **({"observaciones": observaciones} if observaciones else {}),
             )
             
@@ -489,7 +505,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                     }
                 codigo = resultado.get("codigo_confirmacion") or codigo
                 response = {"exito": True, "estado": "confirmada", "codigo": codigo, "reserva_id": resultado.get("reserva_id")}
-                msg_envio = canal_para_cliente()
+                if resultado.get("provider"):
+                    response.update(provider=resultado["provider"], external_id=str(resultado.get("external_id") or resultado.get("reserva_id")))
+                provider_receipts = getattr(getattr(db, "capabilities", lambda: None)(), "provider_sends_receipts", False) is True
+                msg_envio = None if provider_receipts else canal_para_cliente()
                 if msg_envio:
                     response.update(comprobante={"estado": "programado", "canal": msg_envio}, canal=msg_envio)
                 return response
@@ -497,12 +516,14 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                 reason = resultado.get("reason", "Error")
                 if reason == "sin_disponibilidad":
                     return {"exito": False, "razon": "Disponibilidad agotada en el último momento.", "alternativas": resultado.get("alternativas", [])}
-                return {"exito": False, "razon": f"Error al guardar en base de datos: {reason}"}
+                if resultado.get("uncertain"):
+                    return {"exito": False, "estado": "resultado_incierto", "razon": "El proveedor no confirmó el resultado. No vuelvas a enviar la reserva; debe verificarse antes de reintentar."}
+                return {"exito": False, "razon": f"No se pudo completar la reserva: {reason}"}
         except Exception as e:
             return {"error": str(e)}
 
     elif nombre == "consultar_reserva":
-        codigo = str(args.get("codigo") or "").strip().upper()
+        codigo = str(args.get("codigo") or "").strip()
         nombre_buscar = str(args.get("nombre") or "").strip()
         telefono_buscar = str(args.get("telefono") or "").strip()
         try:
@@ -545,7 +566,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             return {"error": str(e)}
 
     elif nombre == "cancelar_reserva":
-        codigo = str(args.get("codigo") or "").strip().upper()
+        codigo = str(args.get("codigo") or "").strip()
         nombre_buscar = str(args.get("nombre") or "").strip()
         try:
             reserva_id = None
@@ -568,10 +589,19 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             else:
                 return {"exito": False, "mensaje": "Se requiere el código para cancelar una reserva."}
             
-            resultado_cancelacion = db.cancelar_reserva(reserva_id, origen="voz")
+            write_context = {
+                key: value for key, value in {
+                    "operation_key": args.get("operation_key"),
+                    "version_esperada": args.get("version_esperada"),
+                }.items() if value is not None
+            }
+            resultado_cancelacion = db.cancelar_reserva(reserva_id, origen="voz", **write_context)
             if resultado_cancelacion == "cancelada" or resultado_cancelacion is True:
                 response = {"exito": True, "estado": "cancelada", "reserva_id": reserva_id}
-                msg_envio = canal_para_cliente()
+                if reserva and reserva.get("provider"):
+                    response.update(provider=reserva["provider"], external_id=str(reserva.get("external_id") or reserva_id))
+                provider_receipts = getattr(getattr(db, "capabilities", lambda: None)(), "provider_sends_receipts", False) is True
+                msg_envio = None if provider_receipts else canal_para_cliente()
                 if msg_envio:
                     response.update(comprobante={"estado": "programado", "canal": msg_envio}, canal=msg_envio)
                 return response
@@ -582,7 +612,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             return {"error": str(e)}
 
     elif nombre == "modificar_reserva":
-        codigo = str(args.get("codigo") or "").strip().upper()
+        codigo = str(args.get("codigo") or "").strip()
         fecha_iso = args.get("fecha")
         hora = args.get("hora")
         personas = args.get("personas")
@@ -603,22 +633,35 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             
             reserva_id = res["id"]
             
-            ubicacion_normalizada = normalizar_ubicacion(ubicacion)
+            ubicacion_normalizada = _provider_location(ubicacion)
             ubi_id = ubicacion_normalizada["id"] if ubicacion_normalizada else None
-            if ubicacion and not ubi_id:
+            if Config.ALCHIFY_MODE != "integrated" and ubicacion and not ubi_id:
                 return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in _locations())}
             
-            mesas = db.encontrar_combinacion_mesas_disponibles(fecha_iso, hora, val_pers, exclude_reserva_id=reserva_id, ubicacion_id=ubi_id)
-            if not mesas:
-                alternativas = db.buscar_huecos_alternativos(fecha_iso, hora, val_pers, ubicacion_id=ubi_id)
+            check = db.consultar_disponibilidad_reservas(
+                fecha_iso, hora, val_pers,
+                exclude_reserva_id=reserva_id,
+                ubicacion_id=ubi_id,
+                origen="voz",
+            )
+            if not check.get("available"):
+                alternativas = check.get("alternatives") or []
                 return {"exito": False, "disponible": False, "mensaje": f"No hay mesas libres para esa modificación a las {hora}.", "alternativas": alternativas}
             
             import secrets, string
             nuevo_codigo = "".join(secrets.choice(string.digits) for _ in range(6))
             
+            write_context = {
+                key: value for key, value in {
+                    "operation_key": args.get("operation_key"),
+                    "version_esperada": args.get("version_esperada"),
+                }.items() if value is not None
+            }
             resultado_modificacion = db.modificar_reserva_confirmada(
                 reserva_id, fecha_iso, hora, val_pers, nuevo_codigo,
-                nueva_ubicacion=ubi_id, origen="voz",
+                nueva_ubicacion=ubi_id,
+                origen="voz",
+                **write_context,
             )
             if isinstance(resultado_modificacion, dict):
                 exito_mod = bool(resultado_modificacion.get("ok"))
@@ -627,7 +670,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                 exito_mod = False
             if exito_mod:
                 response = {"exito": True, "estado": "modificada", "nuevo_codigo": nuevo_codigo, "reserva_id": reserva_id}
-                msg_envio = canal_para_cliente()
+                if res.get("provider"):
+                    response.update(provider=res["provider"], external_id=str(res.get("external_id") or reserva_id))
+                provider_receipts = getattr(getattr(db, "capabilities", lambda: None)(), "provider_sends_receipts", False) is True
+                msg_envio = None if provider_receipts else canal_para_cliente()
                 if msg_envio:
                     response.update(comprobante={"estado": "programado", "canal": msg_envio}, canal=msg_envio)
                 return response

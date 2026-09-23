@@ -100,7 +100,7 @@ class ConversationMixin:
         model_code = str(interpretation.get("reservation_code") or "").strip()
         # Se acepta el formato legado alfanumérico sólo si está literalmente
         # escrito en el turno; nunca una alucinación del intérprete.
-        code = _codigo_en(body) or (model_code.upper() if model_code and model_code.casefold() in body.casefold() else None)
+        code = _codigo_en(body) or (model_code if model_code and model_code.casefold() in body.casefold() else None)
         # AM/PM sólo es evidencia del mensaje actual. No confiamos en una
         # inferencia del modelo ni dejamos que se herede entre turnos.
         interpretation["time_meridiem"] = self._meridiem_from_body(body)

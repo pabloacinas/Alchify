@@ -123,6 +123,10 @@ class Config:
 
     APP_ENV = _setting("APP_ENV", "development").lower()
     ALCHIFY_MODE = _setting("ALCHIFY_MODE", "complete").lower()
+    INTEGRATED_PROVIDER = _setting("INTEGRATED_PROVIDER").lower()
+    COVERMANAGER_TRANSPORT = _setting("COVERMANAGER_TRANSPORT").lower()
+    COVERMANAGER_RESTAURANT_SLUG = _setting("COVERMANAGER_RESTAURANT_SLUG")
+    COVERMANAGER_API_KEY = _setting("COVERMANAGER_API_KEY")
     RESTAURANT_ID = _setting(
         "RESTAURANT_ID",
         "alchi-burger" if APP_ENV != "production" else "",
@@ -165,7 +169,7 @@ class Config:
     # Si no se declara, la duración autoritativa sigue siendo la configurada
     # para el restaurante en PostgreSQL.
     RESERVATION_DURATION_OVERRIDE_MINUTES = _reservation_duration_override_minutes()
-    EXPECTED_SCHEMA_REVISION = "c8d9e0f1a2b3"
+    EXPECTED_SCHEMA_REVISION = "d9e0f1a2b3c4"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -290,7 +294,16 @@ class Config:
         if cls.ALCHIFY_MODE not in {"basic", "complete", "integrated"}:
             raise RuntimeError("ALCHIFY_MODE debe ser 'basic', 'complete' o 'integrated'.")
         if cls.ALCHIFY_MODE == "integrated":
-            raise RuntimeError("ALCHIFY_MODE=integrated todavía no está implementado.")
+            if cls.INTEGRATED_PROVIDER != "covermanager":
+                raise RuntimeError("INTEGRATED_PROVIDER=covermanager es obligatorio en modo integrated.")
+            if cls.COVERMANAGER_TRANSPORT not in {"mock", "http"}:
+                raise RuntimeError("COVERMANAGER_TRANSPORT debe ser 'mock' o 'http'.")
+            if not cls.COVERMANAGER_RESTAURANT_SLUG:
+                raise RuntimeError("COVERMANAGER_RESTAURANT_SLUG es obligatorio en modo integrated.")
+            if cls.COVERMANAGER_TRANSPORT == "http" and not cls.COVERMANAGER_API_KEY:
+                raise RuntimeError("COVERMANAGER_API_KEY es obligatoria para el transporte HTTP.")
+            if cls.APP_ENV == "production" and cls.COVERMANAGER_TRANSPORT == "mock":
+                raise RuntimeError("COVERMANAGER_TRANSPORT=mock no está permitido en producción.")
         cls.validate_live_provider()
         if cls.APP_ENV != "production":
             return

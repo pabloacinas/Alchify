@@ -211,7 +211,7 @@ export function AppShell({
 
 function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
   const { user, restaurant } = useAuth();
-  const navItems = user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
+  const navItems = user?.service_mode === 'integrated' ? [] : user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
   const avatarUri = user?.avatar_base64;
   const accountActive = isAccountPath(pathname);
 
@@ -318,7 +318,7 @@ function BottomNav({
   bottomInset: number;
 }) {
   const { user } = useAuth();
-  const navItems = user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
+  const navItems = user?.service_mode === 'integrated' ? [] : user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
   const avatarUri = user?.avatar_base64;
   const accountActive = isAccountPath(pathname);
 

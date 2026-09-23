@@ -23,6 +23,13 @@ _CORE_RULES = """
 - Responde de forma breve, clara, amable y profesional y haz una sola pregunta de seguimiento cada vez.
 """.strip()
 
+_INTEGRATED_RESERVATION_RULES = """
+[REGLAS DE RESERVAS INTEGRADAS]
+- La disponibilidad, los horarios reservables, el aforo y las zonas los decide el proveedor de reservas mediante las herramientas. El horario de cocina y las zonas del contexto local describen el restaurante, pero no autorizan ni rechazan reservas.
+- La zona es opcional salvo que la herramienta indique que el proveedor exige elegirla. No inventes una zona.
+- No anuncies una reserva confirmada ni una cancelación cuando la herramienta devuelva un resultado incierto o una acción adicional pendiente.
+""".strip()
+
 
 _ASTURIAN_MODE_RULES = """
 [MODO ASTURIANU EXAGERÁU — PRIORIDAD ALTA]
@@ -108,7 +115,16 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
         documents_context=documents,
         specific_instructions=config.specific_instructions,
     )
-    sections = [rendered.strip(), _CORE_RULES]
+    core_rules = _CORE_RULES
+    if Config.ALCHIFY_MODE == "integrated":
+        core_rules = core_rules.replace(
+            "- Las reservas solo se realizan dentro de los horarios de cocina configurados.\n", ""
+        ).replace(
+            "- Una preferencia genérica (por ejemplo, interior/exterior) no equivale a elegir una zona configurada: pide una elección explícita entre las zonas disponibles.\n", ""
+        )
+    sections = [rendered.strip(), core_rules]
+    if Config.ALCHIFY_MODE == "integrated":
+        sections.append(_INTEGRATED_RESERVATION_RULES)
     if Config.ALCHI_ASTURIAN_MODE:
         sections.append(_ASTURIAN_MODE_RULES)
     return "\n\n".join(sections)

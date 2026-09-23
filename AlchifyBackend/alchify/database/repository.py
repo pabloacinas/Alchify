@@ -558,6 +558,7 @@ class PostgresRepository:
         hora_or_personas,
         personas: Optional[int] = None,
         ubicacion_id: Optional[str] = None,
+        exclude_reserva_id: Optional[int] = None,
     ) -> List[str]:
         if isinstance(fecha_or_inicio, datetime):
             inicio = self._parse_inicio(fecha_or_inicio)
@@ -580,6 +581,7 @@ class PostgresRepository:
                     nueva_hora,
                     self._a_hora_fin(nueva_hora),
                     aforo,
+                    exclude_reserva_id=exclude_reserva_id,
                     ubicacion_id=zona,
                     bloquear=False,
                 )

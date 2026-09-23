@@ -118,6 +118,8 @@ export default async function LlamadaPage({ params }: { params: Promise<{ id: st
           <div className="detail-item"><label>CallSid</label><span style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{call.call_sid ?? '—'}</span></div>
           <div className="detail-item"><label>Transferida a</label><span>{call.transferida_a ?? '—'}</span></div>
           <div className="detail-item"><label>Código reserva</label><span>{call.codigo_reserva ?? '—'}</span></div>
+          <div className="detail-item"><label>Proveedor de reserva</label><span>{call.reserva_proveedor ?? 'Alchify'}</span></div>
+          <div className="detail-item"><label>ID externo</label><span>{call.reserva_externa_id ?? '—'}</span></div>
         </div>
       </section>
 

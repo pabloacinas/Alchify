@@ -33,6 +33,7 @@ class AuthService:
     @staticmethod
     def _public_user(user: AppUser) -> dict:
         basic = Config.ALCHIFY_MODE == "basic"
+        integrated = Config.ALCHIFY_MODE == "integrated"
         return {
             "id": int(user.id), 
             "username": user.username, 
@@ -41,9 +42,10 @@ class AuthService:
             "service_mode": Config.ALCHIFY_MODE,
             "capabilities": {
                 "requests": basic,
-                "reservations": not basic,
-                "tables": not basic,
-                "availability": not basic,
+                "reservations": not basic and not integrated,
+                "tables": not basic and not integrated,
+                "availability": not basic and not integrated,
+                "analytics": not basic and not integrated,
             },
         }
 

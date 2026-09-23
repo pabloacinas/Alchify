@@ -15,6 +15,8 @@ from alchify.voice.live.tools import (
     validar_fecha_disponibilidad,
 )
 from alchify.assistant_policy import bloqueo_grupo_grande, grupo_supera_limite_asistente
+from alchify.config import Config
+from alchify.reservations.providers.contract import ProviderError
 from alchify.voice.live.evidence import (
     mentioned_hours as _menciones_horarias,
     normalize_intent_text as _normalizar_texto_intencion,
@@ -24,7 +26,6 @@ from alchify.voice.live.tooling import (
     CONFIRMATION_TOOLS,
     RESERVATION_FLOW_TOOLS,
 )
-from alchify.reservations.service import ServicioReservasReal
 from alchify.restaurant.runtime import get_restaurant_config
 from alchify.reservations.validators import (
     normalizar_ubicacion,
@@ -370,9 +371,18 @@ class LiveTurnOrchestrator:
             })
         self.logger(f"[LIVE][RESERVA] {json.dumps(datos, ensure_ascii=False, sort_keys=True)}")
 
-    def _db(self):
-        servicio = getattr(self.gestor, "servicio", self.gestor)
-        return servicio if isinstance(servicio, ServicioReservasReal) else getattr(servicio, "db", servicio)
+    def _reservations(self):
+        """Devuelve exclusivamente la fachada de reservas del contexto Live."""
+        return getattr(self.gestor, "servicio", self.gestor)
+
+    @staticmethod
+    def _provider_location(value):
+        if not value:
+            return None
+        if Config.ALCHIFY_MODE == "integrated":
+            opaque = str(value).strip()
+            return {"id": opaque, "nombre": opaque} if opaque else None
+        return normalizar_ubicacion(value)
 
     @staticmethod
     def _limpiar_resultado(resultado):
@@ -389,7 +399,7 @@ class LiveTurnOrchestrator:
         for campo in ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono"):
             if args.get(campo) is not None and str(args.get(campo)).strip():
                 datos[campo] = args.get(campo)
-        ubicacion = normalizar_ubicacion(datos.get("ubicacion") or datos.get("ubicacion_id"))
+        ubicacion = self._provider_location(datos.get("ubicacion") or datos.get("ubicacion_id"))
         if ubicacion:
             datos["ubicacion"] = ubicacion["nombre"]
             datos["ubicacion_id"] = ubicacion["id"]
@@ -491,7 +501,7 @@ class LiveTurnOrchestrator:
             datos["telefono"] = self._telefono_contacto or self._telefono_llamante
         elif self._telefono_contacto:
             datos["telefono"] = self._telefono_contacto
-        requeridos = ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
+        requeridos = ("fecha", "hora", "personas", "nombre", "telefono") if Config.ALCHIFY_MODE == "integrated" else ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
         faltantes = [campo for campo in requeridos if not str(datos.get(campo, "")).strip()]
         if faltantes:
             return {"estado": "datos_incompletos", "datos_faltantes": faltantes}
@@ -559,8 +569,10 @@ class LiveTurnOrchestrator:
                 "datos_faltantes": ["hora"],
                 "razon": "El cliente indicó más de una hora y debe elegir una.",
             }
-        ubicacion = normalizar_ubicacion(argumentos.get("ubicacion"))
-        ubicacion_base = normalizar_ubicacion(
+        if Config.ALCHIFY_MODE == "integrated" and not argumentos.get("ubicacion"):
+            return None
+        ubicacion = self._provider_location(argumentos.get("ubicacion"))
+        ubicacion_base = self._provider_location(
             base.get("ubicacion") or base.get("ubicacion_id")
         )
         usa_ubicacion_base = bool(
@@ -600,8 +612,8 @@ class LiveTurnOrchestrator:
             args.get("codigo")
             or (propuesta_pendiente or {}).get("codigo")
             or ""
-        ).strip().upper()
-        reserva = self._db().obtener_reserva_por_codigo(codigo) if codigo else None
+        ).strip()
+        reserva = self._reservations().obtener_reserva_por_codigo(codigo) if codigo else None
         if not reserva:
             return {"estado": "reserva_no_encontrada", "codigo": codigo}
         base = {
@@ -614,7 +626,7 @@ class LiveTurnOrchestrator:
         }
         if (
             propuesta_pendiente
-            and str(propuesta_pendiente.get("codigo") or "").strip().upper() == codigo
+            and str(propuesta_pendiente.get("codigo") or "").strip() == codigo
         ):
             base.update(propuesta_pendiente.get("datos") or {})
         datos = self._normalizar_datos(args, base=base)
@@ -628,14 +640,14 @@ class LiveTurnOrchestrator:
         datos["hora"] = hora
         if grupo_supera_limite_asistente(personas):
             return bloqueo_grupo_grande(incluir_transferencia=True)
-        mesas = self._db().encontrar_combinacion_mesas_disponibles(
+        service = self._reservations()
+        check = service.consultar_disponibilidad_reservas(
             datos["fecha"], datos["hora"], personas,
-            exclude_reserva_id=reserva["id"], ubicacion_id=datos.get("ubicacion_id"),
+            exclude_reserva_id=reserva["id"],
+            ubicacion_id=datos.get("ubicacion_id"), origen="voz",
         )
-        if not mesas:
-            alternativas = self._db().buscar_huecos_alternativos(
-                datos["fecha"], datos["hora"], personas, ubicacion_id=datos.get("ubicacion_id")
-            )
+        if not check.get("available"):
+            alternativas = check.get("alternatives") or []
             return {"estado": "sin_disponibilidad", "disponible": False, "alternativas": alternativas}
         return self._crear_propuesta(
             "modificacion", datos, reserva_id=reserva["id"], codigo=codigo,
@@ -643,8 +655,8 @@ class LiveTurnOrchestrator:
         )
 
     def _preparar_cancelacion(self, args):
-        codigo = str(args.get("codigo") or "").strip().upper()
-        reserva = self._db().obtener_reserva_por_codigo(codigo) if codigo else None
+        codigo = str(args.get("codigo") or "").strip()
+        reserva = self._reservations().obtener_reserva_por_codigo(codigo) if codigo else None
         if not reserva:
             return {"estado": "reserva_no_encontrada", "codigo": codigo}
         datos = self._normalizar_datos({}, base={
@@ -709,7 +721,7 @@ class LiveTurnOrchestrator:
         # posterior) siguen siendo obligatorias justo arriba.
         self._log_estado("confirmacion_autorizada_por_herramienta", propuesta)
         if operacion in {"modificacion", "cancelacion"}:
-            actual = self._db().obtener_reserva_por_codigo(propuesta["codigo"])
+            actual = self._reservations().obtener_reserva_por_codigo(propuesta["codigo"])
             version_esperada = propuesta.get("reserva_version")
             version_actual = actual.get("actualizado_en") if actual else None
             if not actual or (
@@ -727,16 +739,26 @@ class LiveTurnOrchestrator:
             return {"exito": False, **bloqueo_grupo_grande(incluir_transferencia=True)}
         if operacion == "reserva":
             nombre_herramienta = "crear_reserva"
-            argumentos = {**datos, "ubicacion": datos.get("ubicacion_id") or datos.get("ubicacion")}
+            argumentos = {
+                **datos,
+                "ubicacion": datos.get("ubicacion_id") or datos.get("ubicacion"),
+                "operation_key": propuesta_id,
+            }
         elif operacion == "modificacion":
             nombre_herramienta = "modificar_reserva"
             argumentos = {
                 "codigo": propuesta["codigo"], "fecha": datos["fecha"], "hora": datos["hora"],
                 "personas": datos["personas"], "ubicacion": datos.get("ubicacion_id") or datos.get("ubicacion"),
+                "operation_key": propuesta_id,
+                "version_esperada": propuesta.get("reserva_version"),
             }
         else:
             nombre_herramienta = "cancelar_reserva"
-            argumentos = {"codigo": propuesta["codigo"]}
+            argumentos = {
+                "codigo": propuesta["codigo"],
+                "operation_key": propuesta_id,
+                "version_esperada": propuesta.get("reserva_version"),
+            }
         self._log_estado("ejecucion_iniciada", propuesta)
         resultado = self._limpiar_resultado(ejecutar_herramienta_live(nombre_herramienta, argumentos, self.gestor))
         self._log_estado("ejecucion_finalizada", propuesta, exito=bool(resultado.get("exito")))
@@ -898,7 +920,15 @@ class LiveTurnOrchestrator:
         if self.logger:
             self.logger(f"[LIVE] Ejecutando herramienta nativa: {nombre}({argumentos})")
         
-        resultado = _hacer_serializable(self._procesar_sincrono(nombre, argumentos))
+        try:
+            resultado = _hacer_serializable(self._procesar_sincrono(nombre, argumentos))
+        except ProviderError as error:
+            resultado = {
+                "exito": False,
+                "estado": error.code,
+                "razon": error.message,
+                "resultado_incierto": error.uncertain,
+            }
         resultado = _anotar_horas_para_voz(
             resultado,
             hora_solicitada=(

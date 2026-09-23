@@ -56,7 +56,8 @@ export default async function InicioPage() {
         <div className="stat"><span className="meta">Llamadas hoy</span><strong>{today.callsToday}</strong></div>
         <div className="stat"><span className="meta">Minutos de llamada</span><strong>{formatDuration(today.minutesToday * 60)}</strong></div>
         <div className="stat"><span className="meta">Llamadas con error</span><strong>{today.errorsToday}</strong>{today.errorsToday > 0 ? <small className="meta" style={{ color: 'var(--danger)' }}>Requiere revisión</small> : null}</div>
-        <div className="stat"><span className="meta">Reservas por voz</span><strong>{today.voiceReservations}</strong></div>
+        <div className="stat"><span className="meta">Reservas locales por voz</span><strong>{today.voiceReservations}</strong></div>
+        <div className="stat"><span className="meta">Reservas integradas creadas por Alchify</span><strong>{today.integratedReservations}</strong></div>
         <div className="stat"><span className="meta">Coste registrado hoy</span><strong>{formatMoney(today.costToday)}</strong></div>
       </section>
 

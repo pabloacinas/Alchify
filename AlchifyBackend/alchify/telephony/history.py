@@ -88,11 +88,14 @@ class ConversationAuditService:
         llamada_id: int,
         reserva_id: int | None = None,
         codigo: str | None = None,
+        proveedor: str | None = None,
+        reserva_externa_id: str | None = None,
     ) -> None:
         """Asocia la llamada a una reserva y conserva su código, si existe."""
 
         codigo_limpio = str(codigo or "").strip() or None
-        if reserva_id is None and not codigo_limpio:
+        external_id = str(reserva_externa_id or "").strip() or None
+        if reserva_id is None and not codigo_limpio and not external_id:
             return
         with get_db_session() as session:
             llamada = session.query(Llamada).filter(
@@ -102,6 +105,9 @@ class ConversationAuditService:
             if llamada is not None:
                 if reserva_id is not None:
                     llamada.reserva_id = int(reserva_id)
+                if external_id:
+                    llamada.reserva_proveedor = str(proveedor or "external")
+                    llamada.reserva_externa_id = external_id
                 if codigo_limpio:
                     llamada.codigo_reserva = codigo_limpio
 

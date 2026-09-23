@@ -218,6 +218,8 @@ export async function getTodaySummary() {
       (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (finalizada_en - iniciada_en))), 0)::numeric(10,1) FROM llamadas WHERE iniciada_en >= CURRENT_DATE AND finalizada_en IS NOT NULL) AS minutes_today,
       (SELECT COUNT(*)::int FROM llamadas WHERE iniciada_en >= CURRENT_DATE AND estado = 'error') AS errors_today,
       (SELECT COUNT(*)::int FROM reservas WHERE creado_en >= CURRENT_DATE AND origen = 'voz') AS voice_reservations,
+      (SELECT COUNT(*)::int FROM reservation_provider_operations
+        WHERE created_at >= CURRENT_DATE AND operation_type = 'create' AND status = 'succeeded') AS integrated_reservations,
       (SELECT COALESCE(SUM(ce.total_call_cost), 0)::numeric(14,4) FROM call_economics ce WHERE ce.created_at >= CURRENT_DATE) AS cost_today
   `);
   const row = rows[0];
@@ -226,6 +228,7 @@ export async function getTodaySummary() {
     minutesToday: Number(row?.minutes_today ?? 0),
     errorsToday: Number(row?.errors_today ?? 0),
     voiceReservations: Number(row?.voice_reservations ?? 0),
+    integratedReservations: Number(row?.integrated_reservations ?? 0),
     costToday: Number(row?.cost_today ?? 0),
   };
 }
@@ -262,7 +265,7 @@ export async function getCallsList(restaurantId?: string, estado?: string, offse
   const rows = await query<Record<string, unknown>>(`
     SELECT l.id, l.restaurant_id, r.name AS restaurant_name, l.telefono, l.iniciada_en,
       l.finalizada_en, l.estado, l.codigo_reserva, l.call_sid, l.numero_turnos,
-      l.latencia_media_turno_s, l.reserva_id,
+      l.latencia_media_turno_s, l.reserva_id, l.reserva_proveedor, l.reserva_externa_id,
       COALESCE(ce.total_call_cost, 0) AS total_call_cost,
       EXTRACT(EPOCH FROM (l.finalizada_en - l.iniciada_en))::numeric(10,1) AS duracion_s
     FROM llamadas l
@@ -284,6 +287,8 @@ export async function getCallsList(restaurantId?: string, estado?: string, offse
       call_sid: row.call_sid ? String(row.call_sid) : null, numero_turnos: Number(row.numero_turnos ?? 0),
       latencia_media_turno_s: row.latencia_media_turno_s != null ? Number(row.latencia_media_turno_s) : null,
       reserva_id: row.reserva_id ? Number(row.reserva_id) : null,
+      reserva_proveedor: row.reserva_proveedor ? String(row.reserva_proveedor) : null,
+      reserva_externa_id: row.reserva_externa_id ? String(row.reserva_externa_id) : null,
       total_call_cost: Number(row.total_call_cost ?? 0), duracion_s: row.duracion_s ? Number(row.duracion_s) : null,
     })),
     total: Number(countRow[0]?.count ?? 0),
@@ -311,6 +316,8 @@ export async function getCallDetail(callId: number) {
     latencia_min_turno_s: row.latencia_min_turno_s != null ? Number(row.latencia_min_turno_s) : null,
     latencia_max_turno_s: row.latencia_max_turno_s != null ? Number(row.latencia_max_turno_s) : null,
     numero_turnos: Number(row.numero_turnos ?? 0), reserva_id: row.reserva_id ? Number(row.reserva_id) : null,
+    reserva_proveedor: row.reserva_proveedor ? String(row.reserva_proveedor) : null,
+    reserva_externa_id: row.reserva_externa_id ? String(row.reserva_externa_id) : null,
   };
 }
 

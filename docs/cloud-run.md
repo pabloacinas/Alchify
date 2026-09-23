@@ -178,6 +178,22 @@ TRANSFER_TIMEOUT_SECONDS=25
 COLGAR_LLAMADA=false
 ```
 
+Un restaurante integrado con CoverManager usa:
+
+```text
+ALCHIFY_MODE=integrated
+INTEGRATED_PROVIDER=covermanager
+COVERMANAGER_TRANSPORT=http
+COVERMANAGER_RESTAURANT_SLUG=slug-asignado-por-covermanager
+COVERMANAGER_API_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO
+```
+
+`mock` solo se admite en desarrollo. Antes de activar `integrated` deben
+resolverse las solicitudes basic pendientes y las reservas locales futuras;
+el cambio de modo no migra reservas. No activar el transporte `http` hasta
+haber validado con CoverManager permisos, campos obligatorios, token/ID,
+estados, paginación, zonas, notificaciones e idempotencia para ese restaurante.
+
 No configurar `GOOGLE_APPLICATION_CREDENTIALS`: el SDK usa la cuenta de
 servicio del runtime. Cloud Run proporciona `PORT` automáticamente.
 
