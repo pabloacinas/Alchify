@@ -65,7 +65,7 @@ const plans = [
     kicker: "Atención automatizada",
     description:
       "Alchify atiende y recoge la solicitud. Tu equipo mantiene la decisión final desde una bandeja sencilla.",
-    basePrice: 49.99,
+    basePrice: 59.99,
     baseMinutes: 100,
     baseWhatsapp: 50,
     features: [
@@ -93,12 +93,12 @@ const plans = [
     kicker: "Automatización completa",
     description:
       "La reserva entra, Alchify comprueba la disponibilidad y la deja gestionada de principio a fin.",
-    basePrice: 99.99,
-    baseMinutes: 500,
-    baseWhatsapp: 150,
+    basePrice: 119.99,
+    baseMinutes: 200,
+    baseWhatsapp: 100,
     features: [
-      "500 min/mes",
-      "150 confirmaciones y avisos por WhatsApp",
+      "200 min/mes",
+      "100 confirmaciones y avisos por WhatsApp",
       "2 números incluidos",
       "Asistente de llamadas con IA",
       "27 voces naturales",
