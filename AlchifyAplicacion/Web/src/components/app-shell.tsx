@@ -33,6 +33,10 @@ function isAccountPath(pathname: string) {
   return pathname === '/cuenta' || pathname === '/mi-plan' || pathname === '/consumo';
 }
 
+function isSettingsPath(pathname: string) {
+  return pathname.startsWith('/ajustes');
+}
+
 export function BrandLogo({ size = 32, textVariant = 'light' }: { size?: number; textVariant?: 'light' | 'dark' }) {
   return (
     <View style={styles.brandLogoRow}>
@@ -146,6 +150,15 @@ export function AppShell({
                 {restaurant.location || restaurant.name}
               </Text>
             </View>
+            <Pressable
+              onPress={() => router.navigate('/ajustes' as any)}
+              style={styles.mobileSettingsBtn}
+              accessibilityRole="link"
+              accessibilityLabel="Abrir ajustes"
+              accessibilityState={{ selected: isSettingsPath(pathname) }}
+            >
+              <MaterialCommunityIcons name="cog-outline" size={21} color={colors.primary} />
+            </Pressable>
             {user?.service_mode !== 'basic' && pathname !== '/notificaciones' && displayedUnread > 0 ? (
               <Pressable
                 onPress={() => router.navigate('/notificaciones')}
@@ -244,6 +257,16 @@ function Sidebar({ pathname, unread }: { pathname: string; unread: number }) {
           );
         })}
       </View>
+
+      <Pressable
+        onPress={() => router.navigate('/ajustes' as any)}
+        accessibilityRole="link"
+        accessibilityState={{ selected: isSettingsPath(pathname) }}
+        style={({ pressed }) => [styles.sidebarNavItem, isSettingsPath(pathname) && styles.sidebarNavActive, pressed && styles.sidebarNavPressed]}
+      >
+        <MaterialCommunityIcons name="cog-outline" size={22} color={isSettingsPath(pathname) ? colors.primary : colors.muted} style={styles.sidebarNavIcon} />
+        <Text style={[styles.sidebarNavText, isSettingsPath(pathname) && styles.sidebarNavTextActive]}>Ajustes</Text>
+      </Pressable>
 
       {/* Sidebar Account / Footer */}
       <View style={styles.sidebarFooter}>
@@ -538,6 +561,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderDark,
   },
   mobileBrand: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -549,6 +574,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.sm,
   },
   mobileRestaurant: {
+    flexShrink: 1,
     fontFamily: typography.fontFamily,
     color: '#D4CDC3',
     fontSize: 13,
@@ -561,6 +587,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceDark,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  mobileSettingsBtn: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.xs,
   },
   mobileBadge: {
     position: 'absolute',

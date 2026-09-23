@@ -1,4 +1,18 @@
 export type ServiceMode = 'basic' | 'complete' | 'integrated';
+export type SettingsInfo = {
+  restaurant: { name: string; timezone: string; contact_email: string; reservation_duration_minutes: number; max_party_size: number };
+  assistant: { voice: string; greeting_mode: 'dynamic' | 'prerecorded'; transfer_phone: string | null; transfer_enabled: boolean };
+};
+export type ContextDocument = {
+  id: number;
+  name: string;
+  object_path: string;
+  content_type: string;
+  enabled: boolean;
+  required: boolean;
+  editable: boolean;
+};
+export type ContextDocumentDetail = ContextDocument & { content: string; version: string };
 export type ReservationStatus = 'pendiente' | 'confirmada' | 'cancelada' | 'finalizada';
 export type AssignmentMode = 'automatica' | 'manual' | 'externa';
 

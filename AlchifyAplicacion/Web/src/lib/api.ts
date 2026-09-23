@@ -15,6 +15,9 @@ import type {
   RequestUpdate,
   BillingPlan,
   BillingConsumption,
+  SettingsInfo,
+  ContextDocument,
+  ContextDocumentDetail,
 } from '@/types/api';
 import { defaultRestaurant, type RestaurantOption } from '../config/restaurants';
 
@@ -176,6 +179,18 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 }
 
 export const api = {
+  settings() { return request<SettingsInfo>('/api/v1/ajustes'); },
+  documents() { return request<ContextDocument[]>('/api/v1/documentos'); },
+  document(id: number) { return request<ContextDocumentDetail>(`/api/v1/documentos/${id}`); },
+  createDocument(filename: string, content: string) {
+    return request<ContextDocumentDetail>('/api/v1/documentos', { method: 'POST', body: JSON.stringify({ filename, content }) });
+  },
+  updateDocument(id: number, content: string, version: string) {
+    return request<ContextDocumentDetail>(`/api/v1/documentos/${id}`, { method: 'PUT', body: JSON.stringify({ content, version }) });
+  },
+  deleteDocument(id: number, version: string) {
+    return request<void>(`/api/v1/documentos/${id}`, { method: 'DELETE', body: JSON.stringify({ version }) });
+  },
   async login(username: string, password: string) {
     const data = await request<{
       access_token: string;

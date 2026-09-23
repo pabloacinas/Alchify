@@ -158,7 +158,7 @@ export default function TableConfigurationScreen() {
 
   if (loading && !tables.length) {
     return (
-      <AppShell title="Configurar mesas" backAction={() => router.navigate('/mesas' as any)}>
+      <AppShell title="Configurar mesas" backAction={() => router.navigate('/ajustes' as any)}>
         <ScreenState loading title="Cargando inventario" message="Consultando las mesas configuradas en el local." />
       </AppShell>
     );
@@ -174,7 +174,7 @@ export default function TableConfigurationScreen() {
     <AppShell
       title="Configurar mesas"
       subtitle="Gestiona el número, la capacidad y la zona de cada mesa."
-      backAction={() => router.navigate('/mesas' as any)}
+      backAction={() => router.navigate('/ajustes' as any)}
       headerRight={<PrimaryButton label="Añadir mesas" icon="plus" onPress={startCreate} size="sm" />}
     >
       {error ? (
