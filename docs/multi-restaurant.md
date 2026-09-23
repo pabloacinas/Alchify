@@ -82,6 +82,12 @@ La cuenta de servicio de cada restaurante necesita `roles/storage.objectUser`
 solamente en su bucket. El alta de clientes debe otorgarlo antes de habilitar
 la edición en la app.
 
+El administrador accede a esos mismos recursos desde el detalle de cada
+restaurante. Su identidad WIF necesita `roles/storage.objectUser` en cada bucket
+administrado; la lectura del nombre del bucket usa el servicio Cloud Run de ese
+restaurante. Sus cambios quedan en `admin_audit_log` y siguen el mismo flujo de
+contexto para conversaciones nuevas.
+
 Los datos generales, la voz y el teléfono de transferencia se muestran en modo
 consulta. Estos dos últimos siguen fijados por la revisión de Cloud Run; la
 app no los actualiza.

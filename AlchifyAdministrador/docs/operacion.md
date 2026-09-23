@@ -8,6 +8,7 @@
 4. Generar `ADMIN_SESSION_SECRET` con un generador criptográfico y guardarlo como variable sensible. Nunca lo subas a Git.
 5. Añadir `admin.alchify.co` al proyecto `alchify-administrador` y verificar el CNAME que indique Vercel.
 6. Conceder a `alchify-admin-vercel@alchify.iam.gserviceaccount.com` permisos para leer/listar/actualizar servicios de Cloud Run. La opción simple es `roles/run.admin`; si se usa un rol personalizado, basta con `run.services.get`, `run.services.list` y `run.services.update` para esta pantalla.
+7. Conceder a la misma identidad `roles/storage.objectUser` solo en los buckets de recursos de los restaurantes que administrará. El panel obtiene cada nombre de bucket de `RESTAURANT_ASSETS_BUCKET` en el servicio Cloud Run correspondiente.
 
 Con CLI autenticada, el flujo mínimo es:
 
@@ -29,6 +30,7 @@ vercel domains add admin.alchify.co alchify-administrador
 - **Auditoría** conserva antes/después y `batch_id` para cascadas.
 - **Cuenta** permite rotar la contraseña; al cambiarla se invalidan las sesiones anteriores.
 - **Configuración → Infraestructura** carga las variables reales de cada servicio Cloud Run y permite añadir, editar o eliminar variables. Guardar sustituye el conjunto de variables del contenedor principal y crea una revisión nueva.
+- **Restaurantes → Documentos** muestra los archivos de contexto de cada restaurante. Permite abrir PDF, editar texto, crear `.txt` y eliminar documentos con comprobación de versión y auditoría. Los cambios llegan a conversaciones nuevas sin reiniciar el backend.
 
 El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las unidades incluidas. No se cobran pagos reales ni se bloquean servicios.
 

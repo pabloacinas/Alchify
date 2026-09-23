@@ -29,6 +29,8 @@ Variables esenciales: `GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDEN
 
 La sección **Configuración → Infraestructura** lee las variables de entorno directamente de los servicios de Cloud Run y permite sustituir su conjunto completo. Cada guardado crea una nueva revisión. La identidad WIF del administrador necesita permisos para `run.services.get`, `run.services.list` y `run.services.update`; no se usa Secret Manager para este flujo.
 
+En **Restaurantes → Documentos** se pueden consultar los recursos `context_document`, abrir PDF, editar `.txt`/`.md`, crear `.txt` y eliminar documentos. El panel usa `restaurant_resources` y el bucket que declara el servicio Cloud Run del restaurante; cada cambio queda en `admin_audit_log` y se aplica a las nuevas conversaciones del asistente. La identidad WIF del administrador necesita `roles/storage.objectUser` en cada bucket de recursos que deba administrar. Limita el permiso a esos buckets.
+
 El despliegue de backend/migración se hace primero para que `EXPECTED_SCHEMA_REVISION` coincida con Alembic. Después despliega esta carpeta con `vercel --prod` y comprueba login, lectura de restaurantes, escritura auditada y permisos negativos.
 
 ## Operación segura

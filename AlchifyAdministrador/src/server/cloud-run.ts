@@ -60,7 +60,7 @@ async function authClient(): Promise<AuthClient> {
   return await new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] }).getClient();
 }
 
-async function accessToken() {
+export async function accessToken() {
   const token = await (await authClient()).getAccessToken();
   const value = typeof token === 'string' ? token : token?.token;
   if (!value) throw new Error('Google Cloud no devolvió un token de acceso.');

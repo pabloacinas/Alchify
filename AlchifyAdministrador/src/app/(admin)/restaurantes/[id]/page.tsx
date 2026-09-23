@@ -4,6 +4,7 @@ import { getRestaurantDetail, getCallsList, getCostOverview, getRestaurantActivi
 import { formatMoney, formatDateTime, formatWeekday } from '@/lib/formatters';
 import { PERIOD_TYPE, RESOURCE_TYPE, CALL_STATUS } from '@/lib/constants';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { listAdminDocuments } from '@/server/documents';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,7 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
   const tabs = [
     { value: 'resumen', label: 'Resumen' },
     { value: 'configuracion', label: 'Configuración' },
+    { value: 'documentos', label: 'Documentos' },
     { value: 'plan', label: 'Plan y consumo' },
     { value: 'llamadas', label: 'Llamadas' },
     { value: 'costes', label: 'Costes' },
@@ -173,6 +175,8 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
         </section>
       )}
 
+      {tab === 'documentos' && <DocumentsSection restaurantId={id} />}
+
       {tab === 'llamadas' && (
         <CallsSection restaurantId={id} />
       )}
@@ -186,6 +190,26 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
       )}
     </div>
   );
+}
+
+async function DocumentsSection({ restaurantId }: { restaurantId: string }) {
+  const documents = await listAdminDocuments(restaurantId);
+  return <section className="section">
+    <div className="section-head"><div><h2>Documentos del asistente</h2><p>Archivos de contexto del restaurante. Los cambios se aplican a nuevas conversaciones.</p></div><Link className="button button-primary button-small" href={`/restaurantes/${restaurantId}/documentos/nuevo`}>+ Nuevo documento</Link></div>
+    <div className="rule-table">
+      <div className="table-row table-head"><span>Nombre</span><span>Ruta</span><span>Formato</span><span>Estado</span></div>
+      {documents.map((document) => {
+        const filename = document.object_path.split('/').pop() ?? document.object_path;
+        return <Link className="table-row" href={`/restaurantes/${restaurantId}/documentos/${document.id}`} key={document.id}>
+          <span>{filename === 'menu_del_dia.txt' ? 'Menú del día' : filename.replace(/\.[^.]+$/, '').replace(/_/g, ' ')}</span>
+          <span style={{ fontFamily: 'var(--mono)', fontSize: 12, wordBreak: 'break-all' }}>{document.object_path}</span>
+          <span>{filename.split('.').pop()?.toUpperCase()}</span>
+          <span>{document.enabled ? 'Activo' : 'Inactivo'}{/\.(txt|md)$/i.test(filename) && document.enabled ? ' · Editable' : ' · Solo lectura'}</span>
+        </Link>;
+      })}
+      {!documents.length ? <div className="empty">No hay documentos de contexto. Añade el primero para que el asistente pueda consultarlo.</div> : null}
+    </div>
+  </section>;
 }
 
 async function CallsSection({ restaurantId }: { restaurantId: string }) {
