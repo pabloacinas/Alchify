@@ -72,6 +72,9 @@ DOMAIN_ERROR_STATUS = {
     "funcionalidad_no_disponible": 403,
     "operacion_no_completada": 409,
     "base_de_datos_no_disponible": 503,
+    "documento_no_encontrado": 404,
+    "documento_duplicado": 409,
+    "documento_invalido": 400,
 }
 
 

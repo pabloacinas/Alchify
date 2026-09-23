@@ -79,6 +79,20 @@ gcloud storage buckets add-iam-policy-binding "gs://$BucketName" `
   --role="roles/storage.objectViewer"
 ```
 
+Si el restaurante utilizará Ajustes → Documentos, concede
+`roles/storage.objectUser` **en ese bucket**, que permite leer,
+crear, sustituir y borrar objetos:
+
+```powershell
+gcloud storage buckets add-iam-policy-binding "gs://$BucketName" `
+  --member="serviceAccount:$RuntimeServiceAccount" `
+  --role="roles/storage.objectUser"
+```
+
+Verifica una creación, edición y eliminación de prueba. El permiso
+`roles/storage.objectViewer` anterior no basta para guardar documentos y se
+puede retirar después de conceder el nuevo rol.
+
 Sube únicamente las rutas utilizadas por el restaurante:
 
 ```powershell

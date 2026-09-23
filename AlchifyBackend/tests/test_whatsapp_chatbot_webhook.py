@@ -1,10 +1,17 @@
 from unittest.mock import MagicMock
 
+import pytest
 from fastapi.testclient import TestClient
 
 from alchify.config import Config
 from alchify.telephony import server
 from alchify.whatsapp_chatbot import webhook
+
+
+@pytest.fixture(autouse=True)
+def avoid_database_usage_tracking(monkeypatch):
+    # El webhook se prueba sin una base operativa; la medición se verifica aparte.
+    monkeypatch.setattr(webhook.BillingUsageService, "record_capability", lambda *_args, **_kwargs: None)
 
 
 class FakeRepository:

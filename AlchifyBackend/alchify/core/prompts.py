@@ -91,8 +91,11 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
     config = get_restaurant_config()
     now = datetime.datetime.now(ZoneInfo(config.timezone))
     weekday = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")[now.weekday()]
-    documents = config.documents_context
-    extras = "\n\n".join(value.strip() for value in (contexto_carta, contexto_horario) if value and value.strip())
+    from alchify.restaurant.documents import current_documents_context
+    documents = current_documents_context()
+    # `contexto_carta` es una instantánea histórica que algunos callers aún
+    # pasan; el contexto documental vigente se obtiene del manifiesto anterior.
+    extras = contexto_horario.strip() if contexto_horario else ""
     if extras and extras not in documents:
         documents = "\n\n".join(filter(None, (documents, extras)))
     rendered = config.system_prompt_template.format(

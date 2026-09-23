@@ -59,7 +59,7 @@ def _test_wav() -> bytes:
 
 
 @pytest.fixture(autouse=True)
-def configurar_restaurante_runtime_de_prueba():
+def configurar_restaurante_runtime_de_prueba(monkeypatch):
     from datetime import time
     from alchify.restaurant.runtime import (
         RestaurantRuntimeConfig, SchedulePeriod, configure_restaurant,
@@ -92,6 +92,9 @@ def configurar_restaurante_runtime_de_prueba():
             "buenas_noches": _test_wav(),
         },
     ))
+    # Las pruebas de conversación usan una instantánea sin acceder a la base ni a Storage.
+    from alchify.restaurant import documents
+    monkeypatch.setattr(documents, "current_documents_context", lambda: "carta")
 
 
 @pytest.fixture(autouse=True)

@@ -67,6 +67,25 @@ pueden reemplazarse desde Storage.
 
 ## Cambios y rollback de configuración
 
+### Documentos desde Ajustes
+
+La aplicación gestiona exclusivamente recursos `context_document` del tenant
+autenticado mediante `/api/v1/documentos`. Los archivos nuevos se guardan en
+`context/*.txt` y se registran en `restaurant_resources`; no existe una tabla
+adicional. `context/menu_del_dia.txt` usa el mismo contrato. Los PDF se muestran
+para consulta y los textos `.txt` y `.md` se pueden editar.
+
+El backend comprueba el manifiesto al construir nuevas instrucciones del
+asistente. Los cambios hechos en Ajustes llegan a nuevas conversaciones en todas
+las instancias sin reiniciar Cloud Run; una llamada en curso conserva su prompt.
+La cuenta de servicio de cada restaurante necesita `roles/storage.objectUser`
+solamente en su bucket. El alta de clientes debe otorgarlo antes de habilitar
+la edición en la app.
+
+Los datos generales, la voz y el teléfono de transferencia se muestran en modo
+consulta. Estos dos últimos siguen fijados por la revisión de Cloud Run; la
+app no los actualiza.
+
 - BD: modificar dentro de una transacción y crear una nueva revisión.
 - Storage: subir el objeto, actualizar su checksum si se usa y crear una revisión.
 - Secret Manager: crear versión, probar una revisión sin tráfico y migrar tráfico.

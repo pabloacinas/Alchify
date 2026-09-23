@@ -70,7 +70,8 @@ async def lifespan(app: FastAPI):
         Config.validate_runtime()
         _comprobar_base_de_datos()
         initialize_restaurant_config()
-        CARTA_MD, HORARIO_MD = cargar_contexto_restaurante()
+        _, HORARIO_MD = cargar_contexto_restaurante()
+        CARTA_MD = ""  # Los documentos se actualizan al crear cada instrucción.
         if not hasattr(app.state, "whatsapp_chatbot_service"):
             app.state.whatsapp_chatbot_service = WhatsAppChatbotService() if Config.WHATSAPP_CHATBOT_ENABLED else None
         from alchify.telephony.live_prewarmer import LiveCallManager
