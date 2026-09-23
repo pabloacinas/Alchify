@@ -1,4 +1,6 @@
 import { Settings, Cpu, Phone, MessageSquare, FileText, Cloud } from 'lucide-react';
+import { CloudRunEnvEditor } from '@/components/cloud-run-env-editor';
+import { listCloudRunServices, type CloudRunServiceConfig } from '@/server/cloud-run';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,15 +14,22 @@ const sections = [
 ] as const;
 
 export default async function ConfiguracionPage() {
+  let services: CloudRunServiceConfig[] = [];
+  let cloudError = '';
+  try {
+    services = await listCloudRunServices();
+  } catch (error) {
+    cloudError = error instanceof Error ? error.message : 'No se pudo leer Cloud Run.';
+  }
   return (
     <div className="workspace">
       <div className="topbar"><div><h1>Configuración</h1><p className="lede">Gestión del sistema</p></div></div>
 
-      <div className="notice warning" style={{ marginBottom: 24 }}>
-        <strong>Disponible en una próxima fase.</strong> La configuración de runtime (Cloud Run, Cloud Storage) no puede modificarse desde aquí todavía. Los datos visibles son de solo lectura desde PostgreSQL.
-      </div>
+      {cloudError ? <div className="notice warning" style={{ marginBottom: 24 }}><strong>Cloud Run no está disponible desde esta identidad.</strong> {cloudError}</div> : null}
 
-      <div className="grid grid-3">
+      {!cloudError ? <CloudRunEnvEditor services={services} /> : null}
+
+      <div className="grid grid-3" style={{ marginTop: 24 }}>
         {sections.map(({ icon: Icon, title, description }) => (
           <div className="panel" key={title}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
@@ -28,7 +37,7 @@ export default async function ConfiguracionPage() {
               <h3>{title}</h3>
             </div>
             <p className="meta">{description}</p>
-            <div className="badge badge-neutral" style={{ marginTop: 10 }}>Próximamente</div>
+            <div className={`badge ${title === 'Infraestructura' ? 'badge-success' : 'badge-neutral'}`} style={{ marginTop: 10 }}>{title === 'Infraestructura' ? 'Cloud Run conectado' : 'Próximamente'}</div>
           </div>
         ))}
       </div>

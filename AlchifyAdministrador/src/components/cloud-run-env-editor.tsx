@@ -1,0 +1,83 @@
+'use client';
+
+import { Eye, EyeOff, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { useMemo, useState, useTransition } from 'react';
+import { saveCloudRunEnvironmentAction } from '@/server/actions';
+import type { CloudRunServiceConfig } from '@/server/cloud-run';
+
+const SENSITIVE_NAME = /(SECRET|TOKEN|PASSWORD|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY)/i;
+
+type DraftVar = { name: string; value: string };
+
+export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfig[] }) {
+  const [serviceName, setServiceName] = useState(services[0]?.name ?? '');
+  const selected = useMemo(() => services.find((service) => service.name === serviceName), [services, serviceName]);
+  const [draftsByService, setDraftsByService] = useState<Record<string, DraftVar[]>>(() => Object.fromEntries(services.map((service) => [service.name, service.env.map((item) => ({ ...item }))])));
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [message, setMessage] = useState('');
+  const [pending, startTransition] = useTransition();
+  const rows = draftsByService[serviceName] ?? [];
+
+  const setRows = (next: DraftVar[]) => setDraftsByService((current) => ({ ...current, [serviceName]: next }));
+  const update = (index: number, field: keyof DraftVar, value: string) => setRows(rows.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row));
+  const remove = (index: number) => setRows(rows.filter((_, rowIndex) => rowIndex !== index));
+  const add = () => setRows([...rows, { name: '', value: '' }]);
+  const reset = () => { if (selected) setRows(selected.env.map((item) => ({ ...item }))); setMessage(''); };
+
+  const save = () => {
+    if (!selected) return;
+    if (!window.confirm(`Aplicar ${rows.length} variables a ${selected.name}? Cloud Run creará una nueva revisión.`)) return;
+    const form = new FormData();
+    form.set('service', selected.name);
+    form.set('etag', selected.etag ?? '');
+    form.set('env', JSON.stringify(rows));
+    startTransition(async () => {
+      const result = await saveCloudRunEnvironmentAction(form);
+      setMessage(result?.error ?? (result?.ok ? `Configuración aplicada. Nueva revisión: ${result.latestReadyRevision ?? 'creándose'}.` : 'No se pudo completar la operación.'));
+    });
+  };
+
+  if (!services.length) return <div className="notice warning">No se encontraron servicios de Cloud Run accesibles con la identidad del administrador.</div>;
+
+  return <section className="panel cloud-config-panel">
+    <div className="section-head">
+      <div>
+        <h2>Variables de entorno de Cloud Run</h2>
+        <p>Lee y modifica directamente la configuración runtime de cada restaurante. Guardar crea una nueva revisión del servicio.</p>
+      </div>
+      <div className="cloud-config-actions">
+        <button type="button" className="button button-quiet button-small" onClick={reset} disabled={pending}><RefreshCw size={14} />Restablecer</button>
+        <button type="button" className="button button-primary button-small" onClick={save} disabled={pending}><Save size={14} />{pending ? 'Aplicando…' : 'Guardar y desplegar'}</button>
+      </div>
+    </div>
+
+    <div className="form-grid cloud-service-meta">
+      <div className="field"><label htmlFor="cloud-service">Servicio</label><select id="cloud-service" value={serviceName} onChange={(event) => { setServiceName(event.target.value); setMessage(''); }}>
+        {services.map((service) => <option key={service.name} value={service.name}>{service.name}</option>)}
+      </select></div>
+      <div className="detail-item"><label>Revisión lista</label><span>{selected?.latestReadyRevision ?? '—'}</span></div>
+      <div className="detail-item"><label>Región</label><span>{selected?.location ?? '—'}</span></div>
+    </div>
+
+    {message ? <div className={`notice ${message.startsWith('Configuración aplicada') ? 'success' : 'warning'}`} style={{ marginBottom: 16 }}>{message}</div> : null}
+
+    <div className="env-table">
+      <div className="env-row env-head"><span>Variable</span><span>Valor</span><span /></div>
+      {rows.map((row, index) => {
+        const key = `${serviceName}:${row.name}:${index}`;
+        const sensitive = SENSITIVE_NAME.test(row.name);
+        const show = !sensitive || revealed[key];
+        return <div className="env-row" key={key}>
+          <input aria-label={`Nombre variable ${index + 1}`} value={row.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder="VARIABLE" />
+          <div className="env-value-wrap">
+            <input aria-label={`Valor de ${row.name || `variable ${index + 1}`}`} type={show ? 'text' : 'password'} value={row.value} onChange={(event) => update(index, 'value', event.target.value)} autoComplete="off" />
+            {sensitive ? <button type="button" className="icon-button" aria-label={show ? 'Ocultar valor' : 'Mostrar valor'} onClick={() => setRevealed((current) => ({ ...current, [key]: !show }))}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button> : null}
+          </div>
+          <button type="button" className="icon-button danger" aria-label={`Eliminar ${row.name || 'variable'}`} onClick={() => remove(index)}><Trash2 size={15} /></button>
+        </div>;
+      })}
+    </div>
+    <button type="button" className="button button-quiet button-small" style={{ marginTop: 12 }} onClick={add}><Plus size={14} />Añadir variable</button>
+  </section>;
+}
+

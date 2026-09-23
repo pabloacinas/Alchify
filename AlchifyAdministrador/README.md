@@ -1,6 +1,6 @@
 # Alchify Administrador
 
-Panel interno para gestionar planes, suscripciones, pools y consumo de restaurantes Alchify. La aplicación es una app independiente de Next.js y solo ejecuta consultas a Cloud SQL desde Server Components/Server Actions; el navegador nunca recibe credenciales ni SQL.
+Panel interno para gestionar planes, suscripciones, pools, consumo y configuración runtime de restaurantes Alchify. La aplicación es una app independiente de Next.js; Cloud SQL y Cloud Run se administran exclusivamente desde Server Components/Server Actions.
 
 ## Desarrollo local
 
@@ -25,7 +25,9 @@ Las etiquetas de plan son informativas: no bloquean llamadas, SMS, WhatsApp ni o
 
 El proyecto Vercel recomendado es `alchify-administrador`, con región de Functions `cdg1` y dominio `admin.alchify.co`. Configura como variables de producción los valores de `.env.example` usando OIDC de Vercel y Workload Identity Federation de Google; no subas claves JSON de servicio.
 
-Variables esenciales: `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL`, `GCP_AUDIENCE`, `INSTANCE_CONNECTION_NAME`, `IAM_DB_USER`, `DB_NAME` y `ADMIN_SESSION_SECRET`.
+Variables esenciales: `GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL`, `GCP_RUN_REGION`, `INSTANCE_CONNECTION_NAME`, `IAM_DB_USER`, `DB_NAME` y `ADMIN_SESSION_SECRET`.
+
+La sección **Configuración → Infraestructura** lee las variables de entorno directamente de los servicios de Cloud Run y permite sustituir su conjunto completo. Cada guardado crea una nueva revisión. La identidad WIF del administrador necesita permisos para `run.services.get`, `run.services.list` y `run.services.update`; no se usa Secret Manager para este flujo.
 
 El despliegue de backend/migración se hace primero para que `EXPECTED_SCHEMA_REVISION` coincida con Alembic. Después despliega esta carpeta con `vercel --prod` y comprueba login, lectura de restaurantes, escritura auditada y permisos negativos.
 

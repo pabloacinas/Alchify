@@ -271,6 +271,23 @@ h3 { font-size: 15px; margin: 0; }
 .notification-box { display: grid; gap: 10px; padding: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
 .notification-box p { margin: 0; color: var(--muted); font-size: 13px; }
 
+/* Cloud Run configuration */
+.cloud-config-panel { overflow: hidden; }
+.cloud-config-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cloud-service-meta { align-items: end; margin-bottom: 18px; }
+.env-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.env-row { display: grid; grid-template-columns: minmax(210px, .8fr) minmax(320px, 1.7fr) 40px; gap: 8px; align-items: center; min-width: 660px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.env-row:last-child { border-bottom: 0; }
+.env-head { background: var(--ivory); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: 10px; font-weight: 800; }
+.env-row input { width: 100%; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font-family: var(--mono); font-size: 12px; }
+.env-row input:focus { border-color: var(--copper); outline: 2px solid #e8c5b0; outline-offset: 1px; }
+.env-value-wrap { position: relative; min-width: 0; }
+.env-value-wrap .icon-button { position: absolute; top: 5px; right: 5px; }
+.env-value-wrap input { padding-right: 38px; }
+.icon-button { width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); display: inline-grid; place-items: center; cursor: pointer; }
+.icon-button:hover { background: var(--ivory-deep); color: var(--ink); }
+.icon-button.danger:hover { background: var(--danger-bg); color: var(--danger); }
+
 /* Pagination */
 .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
 .pagination .button { min-width: 40px; }

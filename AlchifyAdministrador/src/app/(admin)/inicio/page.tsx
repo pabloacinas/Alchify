@@ -95,7 +95,7 @@ export default async function InicioPage() {
           <Link className="quick-link" href="/restaurantes"><Store size={24} /><strong>Restaurantes</strong><small>Gestión de sedes</small></Link>
           <Link className="quick-link" href="/llamadas"><Phone size={24} /><strong>Llamadas</strong><small>Histórico y detalle</small></Link>
           <Link className="quick-link" href="/costes"><DollarSign size={24} /><strong>Costes</strong><small>Desglose económico</small></Link>
-          <Link className="quick-link" href="/configuracion"><Settings size={24} /><strong>Configuración</strong><small>General del sistema</small><small className="meta" style={{ color: 'var(--warning)', marginTop: 2 }}>Próximamente</small></Link>
+          <Link className="quick-link" href="/configuracion"><Settings size={24} /><strong>Configuración</strong><small>General del sistema</small><small className="meta" style={{ color: 'var(--success)', marginTop: 2 }}>Cloud Run conectado</small></Link>
           <Link className="quick-link" href="/pagos"><CreditCard size={24} /><strong>Pagos</strong><small>Stripe pendiente</small><small className="meta" style={{ color: 'var(--warning)', marginTop: 2 }}>Próximamente</small></Link>
           <Link className="quick-link" href="/planes"><FileText size={24} /><strong>Planes</strong><small>Catálogo comercial</small></Link>
         </div>

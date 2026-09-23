@@ -7,6 +7,7 @@
 3. En Vercel, añadir a producción las variables de `.env.example`. `GCP_AUDIENCE` debe ser `https://oidc.vercel.com/alchify`; `INSTANCE_CONNECTION_NAME` es `alchify:europe-southwest1:alchify-database`.
 4. Generar `ADMIN_SESSION_SECRET` con un generador criptográfico y guardarlo como variable sensible. Nunca lo subas a Git.
 5. Añadir `admin.alchify.co` al proyecto `alchify-administrador` y verificar el CNAME que indique Vercel.
+6. Conceder a `alchify-admin-vercel@alchify.iam.gserviceaccount.com` permisos para leer/listar/actualizar servicios de Cloud Run. La opción simple es `roles/run.admin`; si se usa un rol personalizado, basta con `run.services.get`, `run.services.list` y `run.services.update` para esta pantalla.
 
 Con CLI autenticada, el flujo mínimo es:
 
@@ -27,6 +28,7 @@ vercel domains add admin.alchify.co alchify-administrador
 - **Consumo** permite crear, editar y borrar eventos históricos; cada operación recalcula la estimación informativa.
 - **Auditoría** conserva antes/después y `batch_id` para cascadas.
 - **Cuenta** permite rotar la contraseña; al cambiarla se invalidan las sesiones anteriores.
+- **Configuración → Infraestructura** carga las variables reales de cada servicio Cloud Run y permite añadir, editar o eliminar variables. Guardar sustituye el conjunto de variables del contenedor principal y crea una revisión nueva.
 
 El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las unidades incluidas. No se cobran pagos reales ni se bloquean servicios.
 

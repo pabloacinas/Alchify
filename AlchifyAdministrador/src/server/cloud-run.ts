@@ -1,0 +1,148 @@
+import 'server-only';
+
+import { getVercelOidcToken } from '@vercel/oidc';
+import { ExternalAccountClient, GoogleAuth, type AuthClient } from 'google-auth-library';
+
+const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
+
+export type CloudRunEnvVar = { name: string; value: string };
+export type CloudRunServiceConfig = {
+  name: string;
+  location: string;
+  uri: string | null;
+  latestReadyRevision: string | null;
+  env: CloudRunEnvVar[];
+  etag: string | null;
+};
+
+type RunService = {
+  name?: string;
+  uri?: string;
+  latestReadyRevision?: string;
+  etag?: string;
+  template?: {
+    containers?: Array<{
+      name?: string;
+      image?: string;
+      env?: Array<{ name?: string; value?: string; valueSource?: unknown }>;
+      [key: string]: unknown;
+    }>;
+  };
+};
+
+function required(name: string) {
+  const value = process.env[name];
+  if (!value) throw new Error(`Falta la variable de servidor ${name}`);
+  return value;
+}
+
+function projectId() { return process.env.GCP_PROJECT_ID || 'alchify'; }
+function location() { return process.env.GCP_RUN_REGION || 'europe-southwest1'; }
+
+async function authClient(): Promise<AuthClient> {
+  if (process.env.VERCEL === '1' || process.env.VERCEL_OIDC_TOKEN) {
+    const projectNumber = required('GCP_PROJECT_NUMBER');
+    const poolId = required('GCP_WORKLOAD_IDENTITY_POOL_ID');
+    const providerId = required('GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID');
+    const serviceAccount = required('GCP_SERVICE_ACCOUNT_EMAIL');
+    const client = ExternalAccountClient.fromJSON({
+      type: 'external_account',
+      audience: `//iam.googleapis.com/projects/${projectNumber}/locations/global/workloadIdentityPools/${poolId}/providers/${providerId}`,
+      subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+      token_url: 'https://sts.googleapis.com/v1/token',
+      service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccount}:generateAccessToken`,
+      subject_token_supplier: { getSubjectToken: getVercelOidcToken },
+    });
+    if (!client) throw new Error('No se pudo crear el cliente OIDC de Vercel para Google Cloud.');
+    return client as unknown as AuthClient;
+  }
+
+  return await new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] }).getClient();
+}
+
+async function accessToken() {
+  const token = await (await authClient()).getAccessToken();
+  const value = typeof token === 'string' ? token : token?.token;
+  if (!value) throw new Error('Google Cloud no devolvió un token de acceso.');
+  return value;
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${await accessToken()}`,
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`Cloud Run respondió ${response.status}: ${body.slice(0, 500)}`);
+  }
+  return await response.json() as T;
+}
+
+function serviceId(fullName: string | undefined) {
+  return fullName?.split('/').pop() || '';
+}
+
+function toConfig(service: RunService): CloudRunServiceConfig {
+  const container = service.template?.containers?.[0];
+  const env = (container?.env ?? [])
+    .filter((item) => item.name && Object.prototype.hasOwnProperty.call(item, 'value'))
+    .map((item) => ({ name: String(item.name), value: String(item.value ?? '') }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    name: serviceId(service.name),
+    location: location(),
+    uri: service.uri ?? null,
+    latestReadyRevision: service.latestReadyRevision ? serviceId(service.latestReadyRevision) : null,
+    env,
+    etag: service.etag ?? null,
+  };
+}
+
+export async function listCloudRunServices(): Promise<CloudRunServiceConfig[]> {
+  const parent = `projects/${projectId()}/locations/${location()}`;
+  const data = await request<{ services?: RunService[] }>(`https://run.googleapis.com/v2/${parent}/services`);
+  return (data.services ?? []).map(toConfig).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function getCloudRunService(serviceName: string): Promise<RunService> {
+  return request<RunService>(`https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/services/${encodeURIComponent(serviceName)}`);
+}
+
+export async function replaceCloudRunEnvironment(serviceName: string, env: CloudRunEnvVar[], expectedEtag?: string | null) {
+  const current = await getCloudRunService(serviceName);
+  if (expectedEtag && current.etag && expectedEtag !== current.etag) {
+    throw new Error('La configuración de Cloud Run cambió desde que abriste la página. Recarga antes de guardar.');
+  }
+  const containers = current.template?.containers;
+  if (!containers?.length) throw new Error('El servicio no tiene ningún contenedor configurable.');
+
+  const names = new Set<string>();
+  const normalized = env.map(({ name, value }) => {
+    const key = name.trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new Error(`Nombre de variable no válido: ${name}`);
+    if (names.has(key)) throw new Error(`Variable duplicada: ${key}`);
+    names.add(key);
+    return { name: key, value };
+  });
+
+  const nextContainers = containers.map((container, index) => index === 0 ? { ...container, env: normalized } : container);
+  const query = new URLSearchParams({ updateMask: 'template.containers' });
+  const updated = await request<RunService>(
+    `https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/services/${encodeURIComponent(serviceName)}?${query}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: current.name,
+        etag: current.etag,
+        template: { ...current.template, containers: nextContainers },
+      }),
+    },
+  );
+  return { before: toConfig(current), after: toConfig(updated) };
+}

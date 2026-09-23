@@ -14,6 +14,7 @@ import {
 } from '@/lib/billing-options';
 import { login as authenticate, logout as clearSession, auditContext, updatePassword } from './auth';
 import { transaction } from './db';
+import { replaceCloudRunEnvironment } from './cloud-run';
 
 const componentSchema = z.object({
   code: z.enum(BILLING_COMPONENT_CODES), name: z.string().trim().min(1).max(160), description: z.string().max(2000),
@@ -31,6 +32,11 @@ const usageSchema = z.object({ id: z.number().int().positive().optional(), subsc
 function jsonValue(value: unknown) { return value == null ? null : JSON.stringify(value); }
 function parseJson<T>(formData: FormData, key: string) { return JSON.parse(String(formData.get(key) ?? '{}')) as T; }
 function errorMessage(error: unknown) { return error instanceof Error ? error.message : 'No se pudo completar la operación.'; }
+
+const cloudEnvSchema = z.array(z.object({
+  name: z.string().trim().min(1).max(200).regex(/^[A-Za-z_][A-Za-z0-9_]*$/),
+  value: z.string().max(32_000),
+})).max(300);
 
 async function audit(client: import('pg').PoolClient, session: { id: number; username: string }, action: string, entityType: string, entityId: string | null, before: unknown, after: unknown, metadata: unknown = {}, batchId: string | null = null) {
   await client.query(
@@ -53,6 +59,41 @@ export async function loginAction(_previous: { error?: string }, formData: FormD
 }
 
 export async function logoutAction() { await clearSession(); redirect('/login'); }
+
+export async function saveCloudRunEnvironmentAction(formData: FormData) {
+  const { session, metadata } = await auditContext();
+  const service = String(formData.get('service') ?? '').trim();
+  const expectedEtag = String(formData.get('etag') ?? '') || null;
+  if (!/^alchify-[a-z0-9-]+$/.test(service)) return { error: 'Servicio de Cloud Run no válido.' };
+  let env;
+  try { env = cloudEnvSchema.parse(JSON.parse(String(formData.get('env') ?? '[]'))); }
+  catch { return { error: 'Hay nombres o valores de variables no válidos.' }; }
+  if (new Set(env.map((item) => item.name)).size !== env.length) return { error: 'No puede haber variables duplicadas.' };
+
+  try {
+    const updated = await replaceCloudRunEnvironment(service, env, expectedEtag);
+    const summarize = (items: Array<{ name: string }>) => ({
+      variable_names: items.map((item) => item.name),
+      variable_count: items.length,
+    });
+    await transaction(async (client) => {
+      await audit(
+        client,
+        session,
+        'cloud_run.environment_updated',
+        'cloud_run_service',
+        service,
+        summarize(updated.before.env),
+        { ...summarize(updated.after.env), latest_ready_revision: updated.after.latestReadyRevision },
+        metadata,
+      );
+    });
+    revalidatePath('/configuracion');
+    return { ok: true, latestReadyRevision: updated.after.latestReadyRevision };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
 
 export async function savePlanAction(formData: FormData) {
   const { session } = await auditContext();
