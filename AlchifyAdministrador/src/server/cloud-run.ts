@@ -217,9 +217,8 @@ export async function syncEconomicsJobForService(
     image: serviceContainer.image,
     env: normalizedEnv,
   } : container);
-  const query = new URLSearchParams({ updateMask: 'template.template.containers' });
   await request<RunJob>(
-    `https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/jobs/${encodeURIComponent(jobName)}?${query}`,
+    `https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/jobs/${encodeURIComponent(jobName)}`,
     {
       method: 'PATCH',
       body: JSON.stringify({
