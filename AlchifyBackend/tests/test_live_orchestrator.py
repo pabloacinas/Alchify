@@ -17,6 +17,48 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             f"A nombre de María, mi número es 684 633 443, en {zona}, el viernes a las nueve para dos personas"
         )
 
+    async def test_hora_actual_rechazada_si_el_cliente_pregunta_por_el_restaurante(self):
+        self.orchestrator.registrar_turno_cliente(
+            "¿Me puedes contar un poco de qué va el restaurante?"
+        )
+
+        with patch("alchify.voice.live.orchestrator.ejecutar_herramienta_live") as ejecutar:
+            resultado = await self.orchestrator.procesar(
+                "hora-injustificada", "consultar_hora_actual", {}
+            )
+
+        self.assertEqual(resultado["estado"], "herramienta_no_autorizada")
+        ejecutar.assert_not_called()
+
+    async def test_hora_actual_permitida_ante_pregunta_temporal_explicita(self):
+        self.orchestrator.registrar_turno_cliente("¿Qué hora es ahora?")
+
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"fecha": "2026-09-25", "hora": "01:15"},
+        ) as ejecutar:
+            resultado = await self.orchestrator.procesar(
+                "hora-explicita", "consultar_hora_actual", {}
+            )
+
+        self.assertEqual(resultado["hora"], "01:15")
+        ejecutar.assert_called_once_with("consultar_hora_actual", {}, self.gestor)
+
+    async def test_hora_actual_permitida_para_manana_durante_reserva(self):
+        self.orchestrator.registrar_turno_cliente("Quiero hacer una reserva")
+        self.orchestrator._flujo_reserva_activo = True
+        self.orchestrator.registrar_turno_cliente("Para mañana a las dos")
+
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"fecha": "2026-09-25", "hora": "01:15"},
+        ) as ejecutar:
+            await self.orchestrator.procesar(
+                "hora-reserva-relativa", "consultar_hora_actual", {}
+            )
+
+        ejecutar.assert_called_once_with("consultar_hora_actual", {}, self.gestor)
+
     async def test_backend_devuelve_faltantes_sin_exigirlos_en_el_schema(self):
         with patch(
             "alchify.voice.live.orchestrator.ejecutar_herramienta_live",

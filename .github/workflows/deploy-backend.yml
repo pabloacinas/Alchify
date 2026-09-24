@@ -239,7 +239,7 @@ jobs:
 
           replacements = {
               "RESTAURANT_ID": "ronda14",
-              "RESTAURANT_NAME": "Ronda 14 Avilés",
+              "RESTAURANT_NAME": "Ronda 14",
               "RESTAURANT_ASSETS_BUCKET": "alchify-ronda14-assets",
               "TELEFONIA_PUBLIC_HOST": "alchify-ronda14-os6f3lu2qa-no.a.run.app",
               "RESERVATION_DURATION_MINUTES": "105",
@@ -300,6 +300,8 @@ jobs:
             if [[ "${SERVICE}" == "alchify-alchi-burger" ]]; then
               EXTRA_ENV_VARS="${EXTRA_ENV_VARS},MESSAGE_CHANNEL=none,WHATSAPP_ENABLED=false,WHATSAPP_CHATBOT_ENABLED=false"
               REMOVE_ENV_ARGS+=(--remove-env-vars=TWILIO_WHATSAPP_FROM_NUMBER)
+            elif [[ "${SERVICE}" == "alchify-ronda14" ]]; then
+              EXTRA_ENV_VARS="${EXTRA_ENV_VARS},RESTAURANT_NAME=Ronda 14"
             fi
 
             gcloud run deploy "${SERVICE}" \

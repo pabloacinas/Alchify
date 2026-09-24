@@ -1,6 +1,6 @@
-# Ronda 14 Avilés
+# Ronda 14
 
-Ronda 14 Avilés es un restaurante de cocina fusión nikkei situado en el casco histórico de Avilés, Asturias.
+Ronda 14 es un restaurante de cocina fusión nikkei situado en el casco histórico de Avilés, Asturias.
 
 Fue fundado en 2011 por el chef peruano Mario Céspedes y Conchi Álvarez. Su propuesta combina cocina peruana y japonesa con producto y tradición asturiana. Mario Céspedes está al frente de la cocina y Conchi Álvarez de la sala.
 
@@ -41,4 +41,4 @@ Ronda 14 dispone de información específica de alérgenos. No se deben deducir 
 
 ## Otras sedes
 
-Ronda 14 también tiene restaurantes en Madrid y Pozuelo de Alarcón. Este asistente atiende exclusivamente a Ronda 14 Avilés y no crea, modifica ni cancela reservas de las otras sedes.
+Ronda 14 también tiene restaurantes en Madrid y Pozuelo de Alarcón. Este asistente atiende exclusivamente a la sede de Avilés y no crea, modifica ni cancela reservas de las otras sedes.

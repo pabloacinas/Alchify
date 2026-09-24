@@ -1,4 +1,4 @@
-# Horario de Ronda 14 Avilés
+# Horario de Ronda 14
 
 ## Horario de cocina
 

@@ -77,6 +77,14 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     missing = list(payload.get("datos_faltantes") or [])
     name = tool_name(name)
 
+    if name == LiveToolName.CURRENT_TIME and status == "herramienta_no_autorizada":
+        return (
+            "La herramienta de fecha y hora no correspondía a la petición del cliente. "
+            "No menciones la hora, la fecha ni el día actuales. Responde directamente a su "
+            "última petición usando el contexto del restaurante; si la frase quedó incompleta, "
+            "pídele brevemente que la repita."
+        )
+
     if status == "grupo_supera_limite":
         if payload.get("transferencia_disponible"):
             return (

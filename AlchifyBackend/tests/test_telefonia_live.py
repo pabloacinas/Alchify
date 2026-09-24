@@ -239,7 +239,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         saludo.assert_not_called()
         instruccion = sesion.send_realtime_input.await_args.kwargs["text"]
-        self.assertIn("Improvisa el saludo", instruccion)
+        self.assertIn("Si las instrucciones específicas de la sede fijan un saludo, respétalo", instruccion)
+        self.assertIn("en caso contrario, improvísalo", instruccion)
         self.assertNotIn(controlador.restaurant.initial_greeting, instruccion)
 
     def test_clasifica_cierre_live_recuperable_con_detalle(self):

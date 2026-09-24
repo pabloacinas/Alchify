@@ -1,4 +1,4 @@
-# Carta de Ronda 14 Avilés
+# Carta de Ronda 14
 
 La propuesta gastronómica de Ronda 14 combina cocina peruana, japonesa y asturiana.
 

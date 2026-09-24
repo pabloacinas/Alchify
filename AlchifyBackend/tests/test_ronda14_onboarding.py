@@ -26,7 +26,8 @@ def manifest():
 
 def test_manifiesto_define_identidad_mesas_y_recursos_sin_wav(manifest):
     assert manifest["id"] == "ronda14"
-    assert manifest["name"] == "Ronda 14 Avilés"
+    assert manifest["name"] == "Ronda 14"
+    assert manifest["messages"]["initial_greeting"] == "Gracias por llamar a Ronda 14. ¿En qué puedo ayudarte?"
     assert manifest["reservation_duration_minutes"] == 105
     assert manifest["max_party_size"] == 50
     assert manifest["locations"] == [
@@ -83,6 +84,14 @@ def test_contexto_fija_2245_y_no_inventa_alergenos():
     assert "seco de angus con tacu tacu" in carta.lower()
 
 
+def test_instrucciones_fijan_saludo_natural_y_nombre_corto():
+    instructions = (ASSETS_ROOT / "instructions" / "restaurant.md").read_text(encoding="utf-8")
+
+    for moment in ("Buenos días", "Buenas tardes", "Buenas noches"):
+        assert f"{moment}. Gracias por llamar a Ronda 14. ¿En qué puedo ayudarte?" in instructions
+    assert "llama siempre al restaurante «Ronda 14»" in instructions
+
+
 def test_workflow_despliega_ronda14():
     workflow = (REPOSITORY_ROOT / ".github" / "workflows" / "deploy-backend.yml").read_text(encoding="utf-8")
 
@@ -102,7 +111,7 @@ def test_plan_complete_de_ronda14(db_session):
     template = db_session.get(Restaurant, "alchi-burger")
     db_session.add(Restaurant(
         id="ronda14",
-        name="Ronda 14 Avilés",
+        name="Ronda 14",
         assistant_name="Alchi",
         timezone=template.timezone,
         language=template.language,

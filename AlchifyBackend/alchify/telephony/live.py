@@ -1096,7 +1096,8 @@ class ControladorTelefoniaLive:
                                 text=(
                                     "El cliente acaba de llamar. Inicia ahora la conversación con "
                                     "un saludo breve, espontáneo y natural, adecuado al restaurante "
-                                    "y al momento del día. Improvisa el saludo: no leas ni reproduzcas "
+                                    "y al momento del día. Si las instrucciones específicas de la sede "
+                                    "fijan un saludo, respétalo; en caso contrario, improvísalo sin leer "
                                     "una frase prefijada. Este es el único saludo de la llamada; "
                                     "en los turnos posteriores no vuelvas a saludar."
                                 )

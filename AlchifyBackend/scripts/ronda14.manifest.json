@@ -1,6 +1,6 @@
 {
   "id": "ronda14",
-  "name": "Ronda 14 Avilés",
+  "name": "Ronda 14",
   "assistant_name": "Alchi",
   "timezone": "Europe/Madrid",
   "language": "es-ES",
@@ -9,12 +9,12 @@
   "contact_email": "alchify.ai@gmail.com",
   "active": true,
   "messages": {
-    "initial_greeting": "Hola, soy Alchi, el asistente virtual de Ronda 14 Avilés. ¿En qué puedo ayudarte?",
-    "reservation_farewell": "Muchas gracias por elegir Ronda 14 Avilés. Hasta pronto.",
-    "phone_reservation_farewell": "Tu reserva queda confirmada. Te hemos enviado el resguardo y el código de reserva. Muchas gracias por elegir Ronda 14 Avilés.",
+    "initial_greeting": "Gracias por llamar a Ronda 14. ¿En qué puedo ayudarte?",
+    "reservation_farewell": "Muchas gracias por elegir Ronda 14. Hasta pronto.",
+    "phone_reservation_farewell": "Tu reserva queda confirmada. Te hemos enviado el resguardo y el código de reserva. Muchas gracias por elegir Ronda 14.",
     "sms_reservation_template": "Ronda 14 Aviles: {nombre}, reserva {fecha} {hora}, {personas} personas, {ubicacion}. Codigo {codigo}.",
     "sms_cancellation_message": "Ronda 14 Aviles: reserva de {nombre} cancelada.",
-    "whatsapp_reservation_template": "Reserva confirmada en Ronda 14 Avilés para {nombre}: {fecha} a las {hora}, {personas} personas, zona {ubicacion}. Código {codigo}."
+    "whatsapp_reservation_template": "Reserva confirmada en Ronda 14 para {nombre}: {fecha} a las {hora}, {personas} personas, zona {ubicacion}. Código {codigo}."
   },
   "locations": [
     {"id": "mesa-baja", "name": "Mesa baja"},

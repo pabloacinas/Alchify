@@ -732,6 +732,31 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         self.assertIn("NO está confirmada", correccion)
         self.assertIn("qué dato desea cambiar", correccion)
 
+    async def test_hora_no_autorizada_descarta_la_respuesta_temporal(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="hora-injustificada",
+            name="consultar_hora_actual",
+            response={"exito": False, "estado": "herramienta_no_autorizada"},
+        )
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        session = AsyncMock()
+
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="hora-injustificada", name="consultar_hora_actual", args={})
+            ])),
+        )
+        await adaptador.procesar_mensaje(
+            session,
+            types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)),
+        )
+
+        correccion = session.send_realtime_input.await_args.kwargs["text"]
+        self.assertIn("No menciones la hora", correccion)
+        self.assertIn("última petición", correccion)
+
     async def test_hora_ambigua_pide_elegir_sin_fingir_falta_de_disponibilidad(self):
         orchestrator = AsyncMock()
         orchestrator.procesar_function_call.return_value = types.FunctionResponse(

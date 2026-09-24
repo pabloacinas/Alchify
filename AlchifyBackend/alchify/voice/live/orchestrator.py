@@ -24,6 +24,7 @@ from alchify.voice.live.evidence import (
 from alchify.voice.live.tooling import (
     CONFIRMATION_OPERATIONS,
     CONFIRMATION_TOOLS,
+    LiveToolName,
     RESERVATION_FLOW_TOOLS,
 )
 from alchify.restaurant.runtime import get_restaurant_config
@@ -122,6 +123,33 @@ def _afirmacion_breve(texto):
         "si correcto", "sí correcto", "si es correcto", "sí es correcto",
         "de acuerdo", "vale",
     }
+
+
+def _autoriza_consulta_hora_actual(texto, *, flujo_reserva_activo=False):
+    """Exige evidencia textual antes de permitir la herramienta temporal."""
+
+    normalizado = _normalizar_texto_intencion(texto)
+    pregunta_temporal = any(re.search(patron, normalizado) for patron in (
+        r"\bque hora (?:es|son|tenemos)\b",
+        r"\b(?:dime|me dices|puedes decirme) la hora\b",
+        r"\bhora actual\b",
+        r"\bque (?:dia|fecha) (?:es|tenemos)\b",
+        r"\ben que (?:dia|fecha) estamos\b",
+        r"\ba cuanto estamos\b",
+        r"\b(?:esta|sigue) (?:abierto|cerrado) ahora\b",
+    ))
+    if pregunta_temporal:
+        return True
+
+    referencia_relativa = bool(re.search(
+        r"\b(?:hoy|manana|pasado manana|esta manana|esta tarde|esta noche)\b",
+        normalizado,
+    ))
+    intencion_reserva = flujo_reserva_activo or bool(re.search(
+        r"\b(?:reservar|reserva|mesa|modificar|cancelar)\b",
+        normalizado,
+    ))
+    return referencia_relativa and intencion_reserva
 
 
 def _telefono_para_voz(telefono):
@@ -776,6 +804,18 @@ class LiveTurnOrchestrator:
         return resultado
 
     def _procesar_sincrono(self, nombre, argumentos):
+        if nombre == LiveToolName.CURRENT_TIME and not _autoriza_consulta_hora_actual(
+            self._ultimo_texto_cliente,
+            flujo_reserva_activo=self._flujo_reserva_activo,
+        ):
+            return {
+                "exito": False,
+                "estado": "herramienta_no_autorizada",
+                "razon": (
+                    "El cliente no ha preguntado por la fecha u hora actuales ni ha usado "
+                    "una referencia temporal relativa dentro de una gestión de reserva."
+                ),
+            }
         if nombre in RESERVATION_FLOW_TOOLS:
             self._flujo_reserva_activo = True
         if nombre == "abandonar_gestion_reserva":
