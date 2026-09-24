@@ -206,7 +206,6 @@ export default function RequestDetailScreen() {
               label="Observaciones"
               value={draft.observaciones}
               onChangeText={(observaciones) => setDraft({ ...draft, observaciones })}
-              placeholder="Alergias, carrito, celebración…"
               multiline
               numberOfLines={3}
               inputStyle={styles.notesInput}
@@ -265,7 +264,11 @@ function Summary({ icon, label, value }: { icon: keyof typeof MaterialCommunityI
 }
 
 const styles = StyleSheet.create({
-  formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
+  formGrid: {
+    flexDirection: Platform.OS === 'web' ? 'row' : 'column',
+    flexWrap: Platform.OS === 'web' ? 'wrap' : 'nowrap',
+    gap: spacing.lg,
+  },
   sectionGap: { marginTop: spacing.lg },
   fieldLabel: { ...typography.label, color: colors.ink, marginBottom: spacing.sm },
   notesInput: { minHeight: 88, textAlignVertical: 'top' },
