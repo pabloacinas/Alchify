@@ -7,7 +7,16 @@
 3. En Vercel, añadir a producción las variables de `.env.example`. `GCP_AUDIENCE` debe ser `https://oidc.vercel.com/alchify`; `INSTANCE_CONNECTION_NAME` es `alchify:europe-southwest1:alchify-database`.
 4. Generar `ADMIN_SESSION_SECRET` con un generador criptográfico y guardarlo como variable sensible. Nunca lo subas a Git.
 5. Añadir `admin.alchify.co` al proyecto `alchify-administrador` y verificar el CNAME que indique Vercel.
-6. Conceder a `alchify-admin-vercel@alchify.iam.gserviceaccount.com` permisos para leer/listar/actualizar servicios y Jobs de Cloud Run. La opción simple es `roles/run.admin`; con rol personalizado hacen falta `run.services.get`, `run.services.list`, `run.services.update`, `run.jobs.get` y `run.jobs.update`.
+6. Conceder a `alchify-admin-vercel@alchify.iam.gserviceaccount.com` permisos para leer/listar/actualizar servicios y Jobs de Cloud Run. La opción simple es `roles/run.admin`; con rol personalizado hacen falta `run.services.get`, `run.services.list`, `run.services.update`, `run.jobs.get` y `run.jobs.update`. Para actualizar un Job también necesita `iam.serviceAccounts.actAs` sobre la cuenta de servicio que ejecuta ese Job. Conceder `roles/iam.serviceAccountUser` en esa cuenta concreta, no en todo el proyecto. El Job `alchify-economics-reconcile` usa actualmente `alchify-migrate@alchify.iam.gserviceaccount.com`:
+
+   ```powershell
+   gcloud iam service-accounts add-iam-policy-binding alchify-migrate@alchify.iam.gserviceaccount.com `
+     --project=alchify `
+     --member="serviceAccount:alchify-admin-vercel@alchify.iam.gserviceaccount.com" `
+     --role="roles/iam.serviceAccountUser"
+   ```
+
+   Para otros Jobs, consultar primero su cuenta con `gcloud run jobs describe NOMBRE --project=alchify --region=europe-southwest1 --format="value(spec.template.spec.template.spec.serviceAccountName)"` y conceder el permiso únicamente sobre esa cuenta si hace falta.
 7. Conceder a la misma identidad `roles/storage.objectUser` solo en los buckets de recursos de los restaurantes que administrará. El panel obtiene cada nombre de bucket de `RESTAURANT_ASSETS_BUCKET` en el servicio Cloud Run correspondiente.
 
 Con CLI autenticada, el flujo mínimo es:
