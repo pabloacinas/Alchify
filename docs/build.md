@@ -25,6 +25,7 @@ ejecucion:
    - `alchify-alchi-burger`;
    - `alchify-caprichos-oviedo`;
    - `alchify-caprichos-salinas`;
+   - `alchify-ronda14`;
 6. exige revision lista y respuestas correctas de `/health/live` y
    `/health/ready`.
 
@@ -39,10 +40,11 @@ En GitHub abre **Actions**, selecciona **Deploy backend to Cloud Run** y pulsa
 
 | Destino | Resultado |
 |---|---|
-| `all` | Redespliega los tres servicios. |
+| `all` | Redespliega los cuatro servicios. |
 | `alchi-burger` | Redespliega solo Alchi Burger. |
 | `caprichos-oviedo` | Redespliega solo Caprichos Oviedo. |
 | `caprichos-salinas` | Redespliega solo Caprichos Salinas. |
+| `ronda14` | Redespliega solo Ronda 14 Avilés. |
 | `migrate-only` | Ejecuta solo el Job global; exige `run_migrations=true`. |
 
 La misma operacion puede iniciarse con GitHub CLI:

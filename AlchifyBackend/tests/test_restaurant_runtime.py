@@ -6,9 +6,11 @@ import pytest
 
 from alchify.restaurant.runtime import (
     RestaurantRuntimeError, ScheduleException, SchedulePeriod,
-    _greeting_path_for_voice, _greeting_period, _validate_prompt, _validate_wav, configure_restaurant,
+    _greeting_path_for_voice, _greeting_period, _load_greeting_wavs,
+    _validate_prompt, _validate_wav, configure_restaurant,
     get_restaurant_config,
 )
+from alchify.database.models import RestaurantResource
 from alchify.restaurant.schedule import is_service_open
 
 
@@ -40,3 +42,32 @@ def test_saludo_inicial_resuelve_voz_y_frase_horaria():
     assert _greeting_period(datetime(2026, 8, 29, 12, 59, tzinfo=madrid)) == "buenos_dias"
     assert _greeting_period(datetime(2026, 8, 29, 13, 0, tzinfo=madrid)) == "buenas_tardes"
     assert _greeting_period(datetime(2026, 8, 29, 21, 0, tzinfo=madrid)) == "buenas_noches"
+
+
+def test_saludo_dinamico_no_exige_recurso_wav(monkeypatch):
+    monkeypatch.setattr("alchify.config.Config.SALUDO_GRABACION", True)
+
+    assert _load_greeting_wavs([], lambda _path: (_ for _ in ()).throw(AssertionError)) == {}
+
+
+def test_saludo_pregrabado_sigue_exigiendo_recurso_wav(monkeypatch):
+    monkeypatch.setattr("alchify.config.Config.SALUDO_GRABACION", False)
+
+    with pytest.raises(RestaurantRuntimeError, match="exactamente un saludo WAV"):
+        _load_greeting_wavs([], lambda _path: b"")
+
+
+def test_saludo_pregrabado_carga_las_tres_franjas(monkeypatch):
+    monkeypatch.setattr("alchify.config.Config.SALUDO_GRABACION", False)
+    resource = RestaurantResource(
+        restaurant_id="ronda14",
+        resource_type="greeting_audio",
+        object_path="audio/greeting.wav",
+        required=True,
+        enabled=True,
+    )
+    wav = get_restaurant_config().greeting_wavs["buenos_dias"]
+
+    loaded = _load_greeting_wavs([resource], lambda _path: wav)
+
+    assert set(loaded) == {"buenos_dias", "buenas_tardes", "buenas_noches"}

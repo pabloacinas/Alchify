@@ -1,4 +1,4 @@
-"""Configuración orientativa pedida para los tres restaurantes de demostración."""
+"""Configuración orientativa de los restaurantes de demostración."""
 
 from __future__ import annotations
 
@@ -19,6 +19,16 @@ from alchify.database.models import (
 
 
 PLAN_DEFINITIONS = {
+    "complete-ronda14": {
+        "name": "Complete",
+        "description": "Plan Complete con chatbot de WhatsApp y complemento SMS.",
+        "components": (
+            ("voice", "Plan Complete", "200 minutos al mes", "119.99", "voice_minutes", "200", "minutos", "0.4000", False),
+            ("whatsapp", "Confirmaciones y avisos por WhatsApp", "100 mensajes al mes", "0.00", "whatsapp_messages", "100", "mensajes", "0.1500", False),
+            ("whatsapp-ai", "Chatbot de WhatsApp", "200 mensajes al mes", "29.99", "whatsapp_chatbot_messages", "200", "mensajes", "0.1500", True),
+            ("sms", "Complemento SMS", "100 SMS al mes", "19.99", "sms_messages", "100", "SMS", "0.1500", True),
+        ),
+    },
     "base-medio-completo": {
         "name": "Plan Base medio",
         "description": "Plan orientativo con voz y todos los add-ons del ejemplo comercial.",
@@ -179,7 +189,7 @@ def ensure_example_billing(session: Session) -> None:
 
     known_ids = set(session.execute(
         select(Restaurant.id)
-        .where(Restaurant.id.in_(("alchi-burger", "caprichos-salinas", "caprichos-oviedo")))
+        .where(Restaurant.id.in_(("alchi-burger", "caprichos-salinas", "caprichos-oviedo", "ronda14")))
         .execution_options(skip_tenant_scope=True)
     ).scalars())
     if not known_ids:
@@ -187,7 +197,7 @@ def ensure_example_billing(session: Session) -> None:
 
     today = date.today()
     alchi_plan = _ensure_plan(session, "base-medio-completo")
-    for plan_id in ("caprichos-salinas-coste", "caprichos-oviedo-coste"):
+    for plan_id in ("caprichos-salinas-coste", "caprichos-oviedo-coste", "complete-ronda14"):
         _ensure_plan(session, plan_id)
     del alchi_plan
 
@@ -225,6 +235,16 @@ def ensure_example_billing(session: Session) -> None:
                 interval_months=1,
                 restaurant_ids=[restaurant_id],
             )
+
+    if "ronda14" in known_ids:
+        _ensure_subscription(
+            session,
+            plan_id="complete-ronda14",
+            display_name="Complete + Chatbot WhatsApp + SMS",
+            starts_on=today,
+            interval_months=1,
+            restaurant_ids=["ronda14"],
+        )
 
 
 def main() -> None:

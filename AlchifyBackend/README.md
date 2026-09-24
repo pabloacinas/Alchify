@@ -37,11 +37,14 @@ continuar con la transferencia.
 
 ## Saludo horario
 
-El saludo pregrabado se elige según la hora local del restaurante: entre las
+Cuando `SALUDO_GRABACION=false`, el saludo pregrabado se elige según la hora local del restaurante: entre las
 06:00 y las 12:59 usa `audio/buenos_dias`, entre las 13:00 y las 20:59,
 `audio/buenas_tardes`; el resto del día, `audio/buenas_noches`. Cada carpeta
 contiene `greeting_<voz>.wav`. Si una variante no existe, se usa como respaldo
 `audio/greeting.wav`.
+
+Con `SALUDO_GRABACION=true`, Gemini Live genera el saludo dinámico y no se
+declara ni se carga ningún recurso `greeting_audio`.
 
 ## Desarrollo
 

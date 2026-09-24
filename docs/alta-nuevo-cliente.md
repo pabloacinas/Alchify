@@ -52,19 +52,20 @@ alchify-nuevo-restaurante-assets/
 ├── context/
 │   ├── carta.pdf
 │   └── horario.md
-└── audio/
+└── audio/                         # solo para saludo pregrabado
     └── greeting.wav
 ```
 
-Solo `audio/greeting.wav` se sube como saludo activo. Las variantes de voces se
-pueden conservar localmente fuera del bucket.
+Solo los restaurantes con `SALUDO_GRABACION=false` necesitan
+`audio/greeting.wav` o sus variantes por voz. Con saludo dinámico no se declara
+el recurso `greeting_audio` ni se suben WAV.
 
 Revisa antes de continuar:
 
 - que el prompt solo use placeholders admitidos por el backend;
 - que los documentos se abran correctamente;
 - que el horario de reservas también esté estructurado en la base de datos;
-- que `greeting.wav` sea un WAV válido y contenga el saludo definitivo.
+- si se usa saludo pregrabado, que `greeting.wav` sea válido y definitivo.
 
 ## 3. Crear el bucket y subir los archivos
 

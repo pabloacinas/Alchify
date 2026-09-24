@@ -18,7 +18,7 @@ export default function DemoContact() {
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] font-extrabold uppercase tracking-[0.13em]">
           <span className="text-[#ff5a1f]">Demo en directo</span>
           <span className="text-white/35">·</span>
-          <span className="text-white/60">Restaurante de prueba · Alchi Burger</span>
+          <span className="text-white/60">Restaurante de prueba · Ronda 14 Avilés</span>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <div>

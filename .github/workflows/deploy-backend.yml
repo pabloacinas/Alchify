@@ -20,6 +20,7 @@ on:
           - alchi-burger
           - caprichos-oviedo
           - caprichos-salinas
+          - ronda14
       run_migrations:
         description: Construir y ejecutar el Job de migraciones
         required: true
@@ -175,9 +176,9 @@ jobs:
           set -euo pipefail
           case "${REQUESTED_TARGET}" in
             all)
-              SERVICES="alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"
+              SERVICES="alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas alchify-ronda14"
               ;;
-            alchi-burger|caprichos-oviedo|caprichos-salinas)
+            alchi-burger|caprichos-oviedo|caprichos-salinas|ronda14)
               SERVICES="alchify-${REQUESTED_TARGET}"
               ;;
             *)
@@ -187,6 +188,98 @@ jobs:
           esac
           echo "SERVICES=${SERVICES}" >> "${GITHUB_ENV}"
 
+      - name: Provision Ronda 14 service from Alchi Burger configuration
+        if: steps.changes.outputs.deploy == 'true'
+        run: |
+          set -euo pipefail
+
+          if [[ " ${SERVICES} " != *" alchify-ronda14 "* ]]; then
+            exit 0
+          fi
+
+          if gcloud run services describe alchify-ronda14 \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" >/dev/null 2>&1; then
+            exit 0
+          fi
+
+          gcloud run services describe alchify-alchi-burger \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --format=json > /tmp/alchify-alchi-burger.json
+
+          python - <<'PY'
+          import copy
+          import json
+          import os
+
+          with open("/tmp/alchify-alchi-burger.json", encoding="utf-8") as source_file:
+              source = json.load(source_file)
+
+          source_annotations = source.get("metadata", {}).get("annotations", {})
+          service = {
+              "apiVersion": source["apiVersion"],
+              "kind": source["kind"],
+              "metadata": {
+                  "name": "alchify-ronda14",
+                  "annotations": {
+                      key: value
+                      for key, value in source_annotations.items()
+                      if key == "run.googleapis.com/ingress"
+                  },
+              },
+              "spec": copy.deepcopy(source["spec"]),
+          }
+
+          template = service["spec"]["template"]
+          template.setdefault("metadata", {}).pop("labels", None)
+          container = template["spec"]["containers"][0]
+          container["image"] = os.environ["IMAGE_URI"]
+          container.pop("name", None)
+
+          replacements = {
+              "RESTAURANT_ID": "ronda14",
+              "RESTAURANT_NAME": "Ronda 14 Avilés",
+              "RESTAURANT_ASSETS_BUCKET": "alchify-ronda14-assets",
+              "TELEFONIA_PUBLIC_HOST": "alchify-ronda14-os6f3lu2qa-no.a.run.app",
+              "RESERVATION_DURATION_MINUTES": "105",
+              "ASSISTANT_MAX_PARTY_SIZE": "9",
+              "MAX_PARTY_SIZE": "50",
+              "ALCHI_ASTURIAN_MODE": "false",
+              "ALCHIFY_MODE": "complete",
+              "MESSAGE_CHANNEL": "whatsapp",
+              "WHATSAPP_ENABLED": "true",
+              "WHATSAPP_CHATBOT_ENABLED": "true",
+              "SMS_ENABLED": "false",
+              "TWILIO_VALIDATE_SIGNATURES": "false",
+          }
+          env = [
+              item
+              for item in container.get("env", [])
+              if item.get("name") != "RESERVATION_DURATION_HOURS"
+              and item.get("name") not in replacements
+          ]
+          env.extend(
+              {"name": name, "value": value}
+              for name, value in replacements.items()
+          )
+          container["env"] = env
+
+          with open("/tmp/alchify-ronda14.json", "w", encoding="utf-8") as target_file:
+              json.dump(service, target_file)
+          PY
+
+          gcloud run services replace /tmp/alchify-ronda14.json \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --quiet
+          gcloud run services add-iam-policy-binding alchify-ronda14 \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --member="allUsers" \
+            --role="roles/run.invoker" \
+            --quiet
+
       - name: Deploy and verify Cloud Run services
         if: steps.changes.outputs.deploy == 'true'
         run: |
@@ -194,18 +287,27 @@ jobs:
 
           for SERVICE in ${SERVICES}; do
             echo "Deploying ${SERVICE}"
-            if [[ "${SERVICE}" == "alchify-alchi-burger" ]]; then
+            if [[ "${SERVICE}" == "alchify-alchi-burger" || "${SERVICE}" == "alchify-ronda14" ]]; then
               CLOUD_RUN_MEMORY_GIB="0.5"
               CLOUD_RUN_CONCURRENCY="80"
             else
               CLOUD_RUN_MEMORY_GIB="1"
               CLOUD_RUN_CONCURRENCY="4"
             fi
+
+            EXTRA_ENV_VARS="ALCHIFY_CLOUD_RUN_CPU=1,ALCHIFY_CLOUD_RUN_MEMORY_GIB=${CLOUD_RUN_MEMORY_GIB},ALCHIFY_CLOUD_RUN_CONCURRENCY=${CLOUD_RUN_CONCURRENCY},COLGAR_LLAMADA=false"
+            REMOVE_ENV_ARGS=()
+            if [[ "${SERVICE}" == "alchify-alchi-burger" ]]; then
+              EXTRA_ENV_VARS="${EXTRA_ENV_VARS},MESSAGE_CHANNEL=none,WHATSAPP_ENABLED=false,WHATSAPP_CHATBOT_ENABLED=false"
+              REMOVE_ENV_ARGS+=(--remove-env-vars=TWILIO_WHATSAPP_FROM_NUMBER)
+            fi
+
             gcloud run deploy "${SERVICE}" \
               --project="${PROJECT_ID}" \
               --region="${REGION}" \
               --image="${IMAGE_URI}" \
-              --update-env-vars="ALCHIFY_CLOUD_RUN_CPU=1,ALCHIFY_CLOUD_RUN_MEMORY_GIB=${CLOUD_RUN_MEMORY_GIB},ALCHIFY_CLOUD_RUN_CONCURRENCY=${CLOUD_RUN_CONCURRENCY},COLGAR_LLAMADA=false" \
+              --update-env-vars="${EXTRA_ENV_VARS}" \
+              "${REMOVE_ENV_ARGS[@]}" \
               --quiet
 
             SERVICE_JSON="$(gcloud run services describe "${SERVICE}" \

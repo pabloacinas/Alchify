@@ -177,6 +177,42 @@ def _greeting_path_for_voice(object_path: str, voice_name: str, period: str) -> 
     return f"{normalized_path.removesuffix('greeting.wav')}{period}/greeting_{voice}.wav"
 
 
+def _load_greeting_wavs(
+    resources: list[RestaurantResource],
+    reader: Callable[[str], bytes],
+) -> dict[str, bytes]:
+    """Carga el saludo pregrabado solo cuando ese modo está habilitado."""
+
+    if Config.SALUDO_GRABACION:
+        return {}
+
+    greeting_resources = [resource for resource in resources if resource.resource_type == "greeting_audio"]
+    if len(greeting_resources) != 1:
+        raise RestaurantRuntimeError("Debe existir exactamente un saludo WAV habilitado")
+
+    resource = greeting_resources[0]
+    greeting_wavs: dict[str, bytes] = {}
+    for period in GREETING_PERIODS:
+        object_path = _greeting_path_for_voice(resource.object_path, Config.LIVE_VOICE_NAME, period)
+        try:
+            raw = reader(object_path)
+        except Exception as error:
+            try:
+                raw = reader(resource.object_path)
+            except Exception:
+                if resource.required:
+                    raise RestaurantRuntimeError(
+                        f"No se pudo cargar el recurso obligatorio {object_path}"
+                    ) from error
+                continue
+        _validate_wav(raw)
+        greeting_wavs[period] = raw
+
+    if not greeting_wavs:
+        raise RestaurantRuntimeError("No se pudo cargar ningún saludo WAV")
+    return greeting_wavs
+
+
 def load_restaurant_config(
     *,
     resource_reader: Callable[[str], bytes] | None = None,
@@ -237,27 +273,9 @@ def load_restaurant_config(
 
     reader = resource_reader or _resource_reader()
     loaded: dict[str, list[tuple[RestaurantResource, bytes]]] = {}
-    greeting_wavs: dict[str, bytes] = {}
-    greeting_resources = [r for r in resources if r.resource_type == "greeting_audio"]
+    greeting_wavs = _load_greeting_wavs(resources, reader)
     for resource in resources:
         if resource.resource_type == "greeting_audio":
-            for period in GREETING_PERIODS:
-                object_path = _greeting_path_for_voice(
-                    resource.object_path, Config.LIVE_VOICE_NAME, period
-                )
-                try:
-                    raw = reader(object_path)
-                except Exception as error:
-                    try:
-                        raw = reader(resource.object_path)
-                    except Exception:
-                        if resource.required:
-                            raise RestaurantRuntimeError(
-                                f"No se pudo cargar el recurso obligatorio {object_path}"
-                            ) from error
-                        continue
-                _validate_wav(raw)
-                greeting_wavs[period] = raw
             continue
         object_path = resource.object_path
         try:
@@ -273,12 +291,8 @@ def load_restaurant_config(
     prompts = loaded.get("system_prompt", [])
     if len(prompts) != 1:
         raise RestaurantRuntimeError("Debe existir exactamente un prompt principal habilitado")
-    if len(greeting_resources) != 1:
-        raise RestaurantRuntimeError("Debe existir exactamente un saludo WAV habilitado")
     prompt = _text_from_resource(prompts[0][1], prompts[0][0].object_path, prompts[0][0].content_type)
     _validate_prompt(prompt)
-    if not greeting_wavs:
-        raise RestaurantRuntimeError("No se pudo cargar ningún saludo WAV")
     instructions = "\n\n".join(
         _text_from_resource(raw, resource.object_path, resource.content_type)
         for resource, raw in loaded.get("restaurant_instructions", [])
