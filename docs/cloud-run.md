@@ -148,6 +148,11 @@ GEMINI_LIVE_VOICE=Umbriel
 MESSAGE_CHANNEL=whatsapp
 ALCHIFY_MODE=complete
 TWILIO_ACCOUNT_SID=AC...
+TWILIO_VOICE_ACCOUNT_SID=AC...
+TWILIO_VOICE_REGION=us1
+TWILIO_VOICE_EDGE=
+TWILIO_VOICE_API_KEY_SID=
+TWILIO_VOICE_API_KEY_SECRET=
 TWILIO_SMS_FROM_NUMBER=+...
 TWILIO_WHATSAPP_FROM_NUMBER=+...
 TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE=HX...
@@ -177,6 +182,22 @@ LOG_CALL_CONTENT=false
 TRANSFER_TIMEOUT_SECONDS=25
 COLGAR_LLAMADA=false
 ```
+
+TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN siguen siendo las credenciales generales
+usadas por webhooks, SMS y WhatsApp. Si Programmable Voice procesa las llamadas
+fuera de US1, configura además las variables TWILIO_VOICE_*. Para Ireland:
+
+```text
+TWILIO_VOICE_REGION=ie1
+TWILIO_VOICE_EDGE=dublin
+TWILIO_VOICE_ACCOUNT_SID=AC...
+TWILIO_VOICE_API_KEY_SID=SK...
+TWILIO_VOICE_API_KEY_SECRET=...
+```
+
+El reconciliador consulta primero la Processing Region configurada y conserva
+US1 como fallback para llamadas históricas. La API Key debe existir en la
+región objetivo; una API Key de US1 no sirve como credencial IE1.
 
 Un restaurante integrado con CoverManager usa:
 

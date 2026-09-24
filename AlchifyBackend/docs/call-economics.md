@@ -91,6 +91,19 @@ endpoint de reconciliación a Internet. Manualmente se puede ejecutar
 variables de entorno del servicio. No se rotan ni se trasladan credenciales:
 el despliegue sigue usando las variables existentes.
 
+Programmable Voice puede estar regionalizado. El reconciliador usa
+`TWILIO_VOICE_REGION`, `TWILIO_VOICE_EDGE`, `TWILIO_VOICE_ACCOUNT_SID`,
+`TWILIO_VOICE_API_KEY_SID` y `TWILIO_VOICE_API_KEY_SECRET` para consultar la
+Processing Region primaria, y conserva US1 como fallback histórico. Para IE1
+la combinación esperada es `region=ie1` y `edge=dublin`, con API Key creada
+en IE1. SMS, WhatsApp y validación de webhooks siguen usando las credenciales
+generales `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`.
+
+`Call.price` es la fuente por llamada marcada `provider_actual`. Si aún viene
+vacío, se registra temporalmente la tarifa del Pricing API como
+`usage_calculated` y la llamada continúa en reintento hasta que el componente
+pueda actualizarse a precio real.
+
 Para una comprobación operativa sin payloads sensibles está disponible
 `python scripts/report_call_economics.py --limit 10`.
 
@@ -107,6 +120,9 @@ Si Twilio devuelve HTTP 404 para un SID antiguo (por cuenta distinta o recurso
 eliminado), se conserva la duración local y se marca `last_error =
 twilio_call_not_found`; se elimina de la cola de reintentos y no se presenta
 un coste Twilio cero como si fuera real.
+Tras corregir cuenta, región o credenciales, esos registros se pueden reabrir
+una sola vez con `python scripts/reconcile_call_economics.py
+--requeue-twilio-not-found --limit 200`.
 
 Los estados son `pending`, `partial`, `provisional`, `final` y `error`; los
 fallos transitorios quedan en `last_error`/logs y son reintentables.

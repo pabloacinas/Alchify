@@ -33,7 +33,9 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
     form.set('env', JSON.stringify(rows));
     startTransition(async () => {
       const result = await saveCloudRunEnvironmentAction(form);
-      setMessage(result?.error ?? (result?.ok ? `Configuración aplicada. Nueva revisión: ${result.latestReadyRevision ?? 'creándose'}.` : 'No se pudo completar la operación.'));
+      setMessage(result?.error ?? (result?.ok
+        ? `Configuración aplicada. Nueva revisión: ${result.latestReadyRevision ?? 'creándose'}.${result.warning ? ` ${result.warning}` : ''}`
+        : 'No se pudo completar la operación.'));
     });
   };
 
@@ -80,4 +82,3 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
     <button type="button" className="button button-quiet button-small" style={{ marginTop: 12 }} onClick={add}><Plus size={14} />Añadir variable</button>
   </section>;
 }
-

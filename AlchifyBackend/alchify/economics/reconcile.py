@@ -90,11 +90,85 @@ def _decimal(value) -> Decimal | None:
         return None
 
 
-def _twilio_client():
+def _twilio_default_client(*, target_account_sid: str | None = None):
     if not Config.TWILIO_ACCOUNT_SID or not Config.TWILIO_AUTH_TOKEN:
         return None
     from twilio.rest import Client
-    return Client(Config.TWILIO_ACCOUNT_SID, Config.TWILIO_AUTH_TOKEN)
+    return Client(
+        Config.TWILIO_ACCOUNT_SID,
+        Config.TWILIO_AUTH_TOKEN,
+        account_sid=target_account_sid or Config.TWILIO_ACCOUNT_SID,
+    )
+
+
+def _twilio_voice_client():
+    """Cliente de Programmable Voice en la Processing Region configurada."""
+
+    account_sid = Config.TWILIO_VOICE_ACCOUNT_SID or Config.TWILIO_ACCOUNT_SID
+    region = (Config.TWILIO_VOICE_REGION or "us1").lower()
+    if region in {"", "us1"}:
+        return _twilio_default_client(target_account_sid=account_sid)
+
+    if not (
+        account_sid
+        and Config.TWILIO_VOICE_EDGE
+        and Config.TWILIO_VOICE_API_KEY_SID
+        and Config.TWILIO_VOICE_API_KEY_SECRET
+    ):
+        return None
+
+    from twilio.rest import Client
+    return Client(
+        Config.TWILIO_VOICE_API_KEY_SID,
+        Config.TWILIO_VOICE_API_KEY_SECRET,
+        account_sid=account_sid,
+        region=region,
+        edge=Config.TWILIO_VOICE_EDGE,
+    )
+
+
+def _twilio_pricing_client():
+    """Pricing permanece separado del cliente regional de Voice."""
+
+    return _twilio_default_client(
+        target_account_sid=Config.TWILIO_VOICE_ACCOUNT_SID or Config.TWILIO_ACCOUNT_SID
+    )
+
+
+def _voice_clients(*, override=None):
+    if override is not None:
+        return [("override", override)]
+
+    primary = _twilio_voice_client()
+    if primary is None:
+        return []
+
+    region = (Config.TWILIO_VOICE_REGION or "us1").lower()
+    clients = [(region, primary)]
+    if region not in {"", "us1"}:
+        historical = _twilio_default_client(
+            target_account_sid=Config.TWILIO_VOICE_ACCOUNT_SID or Config.TWILIO_ACCOUNT_SID
+        )
+        if historical is not None:
+            clients.append(("us1", historical))
+    return clients
+
+
+def _fetch_call(call_sid: str, *, override=None):
+    """Busca primero en la región configurada y después en US1 histórico."""
+
+    last_not_found = None
+    for region, client in _voice_clients(override=override):
+        try:
+            return region, client, client.calls(call_sid).fetch()
+        except Exception as error:
+            if getattr(error, "status", None) == 404:
+                last_not_found = error
+                continue
+            raise
+    if last_not_found is not None:
+        raise last_not_found
+    return None, None, None
 
 
 def _twilio_voice_pricing_amount(client, call_resource) -> tuple[Decimal, Decimal, str] | None:
@@ -165,25 +239,26 @@ def _add_twilio_component(
     sid: str,
     call_resource,
     component_type: str = "voice",
-    client=None,
-) -> bool:
+    pricing_client=None,
+    region: str | None = None,
+) -> str | None:
     raw_price = _decimal(getattr(call_resource, "price", None))
     pricing_rate = None
     calculated_from_pricing = False
     if raw_price is None:
-        if component_type != "voice" or client is None:
-            return False
+        if component_type != "voice" or pricing_client is None:
+            return None
         try:
-            fallback = _twilio_voice_pricing_amount(client, call_resource)
+            fallback = _twilio_voice_pricing_amount(pricing_client, call_resource)
         except Exception as error:
             logger.warning(
                 "twilio_pricing_api_failed call_sid=%s error=%s",
                 sid,
                 type(error).__name__,
             )
-            return False
+            return None
         if fallback is None:
-            return False
+            return None
         amount, pricing_rate, currency = fallback
         calculated_from_pricing = True
     else:
@@ -191,9 +266,45 @@ def _add_twilio_component(
         amount = abs(raw_price)
     observed = getattr(call_resource, "end_time", None) or datetime.now(timezone.utc)
     idem = f"twilio:{component_type}:{sid}"
-    if session.execute(select(CallCostComponent.id).where(CallCostComponent.restaurant_id == summary.restaurant_id, CallCostComponent.idempotency_key == idem)).scalar_one_or_none() is not None:
-        return True
     fx = _fx(session, observed, currency, REPORTING_CURRENCY)
+    accuracy = "usage_calculated" if calculated_from_pricing else "provider_actual"
+    metadata = {
+        "sid": sid,
+        "price_signed": str(raw_price),
+        "price_unit": currency,
+        "status": str(getattr(call_resource, "status", "") or ""),
+        "duration_seconds": str(getattr(call_resource, "duration", "") or ""),
+        "date_updated": str(getattr(call_resource, "date_updated", "") or ""),
+        "price_source": "pricing_api" if calculated_from_pricing else "call_resource",
+        "pricing_rate_per_minute": str(pricing_rate) if pricing_rate is not None else None,
+        "twilio_region": region,
+    }
+    existing = session.execute(
+        select(CallCostComponent).where(
+            CallCostComponent.restaurant_id == summary.restaurant_id,
+            CallCostComponent.idempotency_key == idem,
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        # Un cálculo provisional debe converger al precio real cuando Twilio
+        # termine de poblar Call.price.
+        if existing.accuracy == "provider_actual":
+            return "actual"
+        if calculated_from_pricing:
+            return "provisional"
+        existing.accuracy = accuracy
+        existing.quantity = _decimal(getattr(call_resource, "duration", None))
+        existing.quantity_unit = "second" if component_type == "voice" else "message"
+        existing.unit_rate = pricing_rate
+        existing.native_amount = amount
+        existing.native_currency = currency
+        existing.reporting_amount = amount * fx if fx is not None else None
+        existing.reporting_currency = REPORTING_CURRENCY
+        existing.pricing_version = "twilio-resource-price"
+        existing.observed_at = observed
+        existing.raw_metadata = metadata
+        return "actual"
+
     session.add(CallCostComponent(
         call_id=summary.call_id,
         restaurant_id=summary.restaurant_id,
@@ -201,7 +312,7 @@ def _add_twilio_component(
         provider="twilio",
         service="voice" if component_type == "voice" else "messaging",
         source_reference=sid,
-        accuracy="usage_calculated" if calculated_from_pricing else "provider_actual",
+        accuracy=accuracy,
         quantity=_decimal(getattr(call_resource, "duration", None)),
         quantity_unit="second" if component_type == "voice" else "message",
         unit_rate=pricing_rate,
@@ -212,19 +323,10 @@ def _add_twilio_component(
         cost_basis="gross",
         pricing_version="twilio-pricing-api-current" if calculated_from_pricing else "twilio-resource-price",
         observed_at=observed,
-        raw_metadata={
-            "sid": sid,
-            "price_signed": str(raw_price),
-            "price_unit": currency,
-            "status": str(getattr(call_resource, "status", "") or ""),
-            "duration_seconds": str(getattr(call_resource, "duration", "") or ""),
-            "date_updated": str(getattr(call_resource, "date_updated", "") or ""),
-            "price_source": "pricing_api" if calculated_from_pricing else "call_resource",
-            "pricing_rate_per_minute": str(pricing_rate) if pricing_rate is not None else None,
-        },
+        raw_metadata=metadata,
         idempotency_key=idem,
     ))
-    return True
+    return "provisional" if calculated_from_pricing else "actual"
 
 
 def _hydrate_reporting_amounts(session, summary: CallEconomics) -> bool:
@@ -290,7 +392,8 @@ def _reconcile_messages(session, summary, client) -> None:
 
 def reconcile_call(call_id: int, *, client=None) -> str:
     """Reconcilia una llamada y devuelve ``final``, ``pending`` o ``error``."""
-    client = client or _twilio_client()
+    pricing_client = client or _twilio_pricing_client()
+    messaging_client = client or _twilio_default_client()
     with get_db_session() as session:
         row = session.execute(
             select(Llamada, CallEconomics).join(
@@ -306,15 +409,17 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             summary.status = "partial"
             summary.last_error = "call_sid_missing"
             return "pending"
-        if client is None:
+        if not _voice_clients(override=client):
             summary.status = "error"
-            summary.last_error = "twilio_not_configured"
+            summary.last_error = "twilio_voice_not_configured"
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
             attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
             summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
             return "error"
         try:
-            resource = client.calls(llamada.call_sid).fetch()
+            region, voice_client, resource = _fetch_call(llamada.call_sid, override=client)
+            if resource is None or voice_client is None:
+                raise RuntimeError("twilio_voice_not_configured")
             observed_date = (getattr(resource, "end_time", None) or llamada.finalizada_en or datetime.now(timezone.utc)).date()
             refresh_fx_rate(observed_date)
             _hydrate_reporting_amounts(session, summary)
@@ -322,55 +427,58 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             if duration is not None:
                 summary.twilio_duration_seconds = duration
                 summary.twilio_billed_minutes = (duration / Decimal("60")).to_integral_value(rounding=ROUND_CEILING)
-            priced = _add_twilio_component(
+            price_state = _add_twilio_component(
                 session,
                 summary=summary,
                 sid=llamada.call_sid,
                 call_resource=resource,
-                client=client,
+                pricing_client=pricing_client,
+                region=region,
             )
             # Una transferencia crea legs hijos con coste propio.
-            children_priced = True
+            children_complete = True
             try:
-                children = client.calls.list(parent_call_sid=llamada.call_sid)
+                children = voice_client.calls.list(parent_call_sid=llamada.call_sid)
             except TypeError:
                 children = []
             for child in children:
                 try:
-                    child_resource = client.calls(child.sid).fetch()
+                    child_resource = voice_client.calls(child.sid).fetch()
                 except Exception as child_error:
                     logger.warning("twilio_child_call_reconcile_failed call_id=%s sid=%s error=%s", call_id, child.sid, type(child_error).__name__)
-                    children_priced = False
+                    children_complete = False
                     continue
-                if not _add_twilio_component(
+                child_state = _add_twilio_component(
                     session,
                     summary=summary,
                     sid=child.sid,
                     call_resource=child_resource,
-                    client=client,
-                ):
-                    children_priced = False
-            _reconcile_messages(session, summary, client)
+                    pricing_client=pricing_client,
+                    region=region,
+                )
+                if child_state != "actual":
+                    children_complete = False
+            if messaging_client is not None:
+                _reconcile_messages(session, summary, messaging_client)
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
             summary.calculated_at = datetime.now(timezone.utc)
             _hydrate_reporting_amounts(session, summary)
             missing_reporting = _has_missing_reporting_amount(session, summary)
-            if priced and children_priced and not missing_reporting:
+            fully_actual = price_state == "actual" and children_complete and not missing_reporting
+            if fully_actual:
                 summary.next_attempt_at = None
                 summary.last_error = None
                 summary.reconciled_at = datetime.now(timezone.utc)
             else:
                 attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
                 summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
+                summary.last_error = "twilio_price_provisional" if price_state == "provisional" else summary.last_error
             EconomicsService.recalculate_summary(session, summary)
-            return "final" if priced else "pending"
+            return "final" if fully_actual else "pending"
         except Exception as error:
-            # Twilio devuelve 404 cuando el SID ya no existe en la cuenta
-            # configurada (por ejemplo, llamadas históricas de una cuenta
-            # anterior o registros eliminados). Reintentar indefinidamente no
-            # puede hacer aparecer un recurso inexistente; conservamos la
-            # duración local y dejamos el componente Twilio explícitamente
-            # desconocido para no presentarlo como un fallo transitorio.
+            # _fetch_call ya ha probado la Processing Region configurada y US1
+            # histórico. Si ambas devuelven 404, el SID no está accesible con
+            # las credenciales/account configurados.
             status_code = getattr(error, "status", None)
             if status_code == 404:
                 summary.status = "partial"
@@ -402,6 +510,24 @@ def reconcile_call_sid(call_sid: str) -> str:
             ).order_by(Llamada.id.desc()).limit(1)
         ).scalar_one_or_none()
     return reconcile_call(call_id) if call_id is not None else "error"
+
+
+def requeue_twilio_not_found() -> int:
+    """Reabre 404 terminales tras corregir región/cuenta/credenciales Twilio."""
+
+    now = datetime.now(timezone.utc)
+    with get_db_session() as session:
+        rows = session.execute(
+            select(CallEconomics).where(
+                CallEconomics.restaurant_id == Config.RESTAURANT_ID,
+                CallEconomics.last_error == "twilio_call_not_found",
+            )
+        ).scalars().all()
+        for summary in rows:
+            summary.status = "pending"
+            summary.last_error = None
+            summary.next_attempt_at = now
+        return len(rows)
 
 
 def reconcile_due(*, limit: int = 50) -> dict[str, int]:

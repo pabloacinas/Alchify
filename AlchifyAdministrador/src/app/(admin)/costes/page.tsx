@@ -14,17 +14,27 @@ export default async function CostesPage({ searchParams }: { searchParams: Promi
   const restaurant = sp.restaurant;
   const overview = await getCostOverview(restaurant, sp.since);
   const restaurants = await getRestaurants();
+  const totalCalls = Number(overview.total?.total_calls ?? 0);
+  const actualVoiceCalls = Number(overview.total?.actual_voice_calls ?? 0);
+  const provisionalVoiceCalls = Number(overview.total?.provisional_voice_calls ?? 0);
+  const pendingVoiceCalls = Math.max(totalCalls - actualVoiceCalls - provisionalVoiceCalls, 0);
+  const totalCost = Number(overview.total?.total_cost ?? 0);
+  const hasAnyVoiceCost = actualVoiceCalls + provisionalVoiceCalls > 0;
 
   return (
     <div className="workspace">
       <div className="topbar"><div><h1>Costes</h1><p className="lede">Desglose económico de llamadas y servicios</p></div></div>
 
       <div className="grid grid-4" style={{ marginBottom: 24 }}>
-        <div className="stat"><span className="meta">Coste total</span><strong>{formatMoney(Number(overview.total?.total_cost ?? 0))}</strong></div>
-        <div className="stat"><span className="meta">Llamadas</span><strong>{Number(overview.total?.total_calls ?? 0)}</strong></div>
+        <div className="stat"><span className="meta">{pendingVoiceCalls > 0 ? 'Coste instrumentado' : 'Coste total'}</span><strong>{hasAnyVoiceCost || totalCalls === 0 ? formatMoney(totalCost) : '—'}</strong></div>
+        <div className="stat"><span className="meta">Llamadas</span><strong>{totalCalls}</strong></div>
         <div className="stat"><span className="meta">Coste medio/llamada</span><strong>{formatMoney(Number(overview.total?.avg_cost_per_call ?? 0))}</strong></div>
         <div className="stat"><span className="meta">Coste medio/minuto</span><strong>{formatMoney(Number(overview.total?.avg_cost_per_minute ?? 0))}</strong></div>
       </div>
+
+      {totalCalls > 0 ? <div className={`notice ${pendingVoiceCalls > 0 || provisionalVoiceCalls > 0 ? 'warning' : 'success'}`} style={{ marginBottom: 24 }}>
+        Twilio voz: {actualVoiceCalls} con precio real, {provisionalVoiceCalls} con cálculo provisional y {pendingVoiceCalls} pendiente(s).
+      </div> : null}
 
       <form className="filter-bar" method="GET">
         <div className="filter-item">
@@ -57,7 +67,7 @@ export default async function CostesPage({ searchParams }: { searchParams: Promi
               <span>{r.name}</span>
               <span>{r.calls}</span>
               <span>{formatNumber(r.minutes, 0)}</span>
-              <span className="price">{formatMoney(r.cost)}</span>
+              <span className="price">{r.actual_voice_calls + r.provisional_voice_calls > 0 || r.calls === 0 ? formatMoney(r.cost) : '—'}</span>
               <span>{formatMoney(r.cost_per_call)}</span>
               <span>{formatMoney(r.cost_per_minute)}</span>
             </div>

@@ -248,6 +248,42 @@ jobs:
             echo "${SERVICE}: ${LATEST_READY} verificada"
           done
 
+      - name: Keep economics Jobs on deployed backend image
+        if: steps.changes.outputs.deploy == 'true'
+        run: |
+          set -euo pipefail
+
+          for SERVICE in ${SERVICES}; do
+            case "${SERVICE}" in
+              alchify-alchi-burger)
+                JOB="alchify-economics-reconcile"
+                ;;
+              alchify-caprichos-oviedo)
+                JOB="alchify-economics-reconcile-caprichos-oviedo"
+                ;;
+              alchify-caprichos-salinas)
+                JOB="alchify-economics-reconcile-caprichos-salinas"
+                ;;
+              *)
+                continue
+                ;;
+            esac
+
+            if gcloud run jobs describe "${JOB}" \
+              --project="${PROJECT_ID}" \
+              --region="${REGION}" \
+              --format="value(metadata.name)" >/dev/null 2>&1; then
+              gcloud run jobs update "${JOB}" \
+                --project="${PROJECT_ID}" \
+                --region="${REGION}" \
+                --image="${IMAGE_URI}" \
+                --quiet
+              echo "${JOB}: imagen sincronizada con ${SERVICE}"
+            else
+              echo "::warning::No existe ${JOB}; el servicio ${SERVICE} se desplegó sin Job económico asociado."
+            fi
+          done
+
       - name: Deployment summary
         if: always()
         run: |

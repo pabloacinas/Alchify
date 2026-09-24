@@ -15,6 +15,11 @@ export type CloudRunServiceConfig = {
   etag: string | null;
 };
 
+export type EconomicsJobSyncResult = {
+  jobName: string;
+  status: 'updated' | 'missing';
+};
+
 type RunService = {
   name?: string;
   uri?: string;
@@ -28,6 +33,29 @@ type RunService = {
       [key: string]: unknown;
     }>;
   };
+};
+
+type RunJob = {
+  name?: string;
+  etag?: string;
+  template?: {
+    template?: {
+      containers?: Array<{
+        name?: string;
+        image?: string;
+        env?: Array<{ name?: string; value?: string; valueSource?: unknown }>;
+        [key: string]: unknown;
+      }>;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+};
+
+const ECONOMICS_JOB_BY_SERVICE: Record<string, string> = {
+  'alchify-alchi-burger': 'alchify-economics-reconcile',
+  'alchify-caprichos-oviedo': 'alchify-economics-reconcile-caprichos-oviedo',
+  'alchify-caprichos-salinas': 'alchify-economics-reconcile-caprichos-salinas',
 };
 
 function required(name: string) {
@@ -145,4 +173,67 @@ export async function replaceCloudRunEnvironment(serviceName: string, env: Cloud
     },
   );
   return { before: toConfig(current), after: toConfig(updated) };
+}
+
+async function getCloudRunJobOptional(jobName: string): Promise<RunJob | null> {
+  const url = `https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/jobs/${encodeURIComponent(jobName)}`;
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${await accessToken()}`,
+      'Content-Type': 'application/json',
+    },
+    cache: 'no-store',
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`Cloud Run respondió ${response.status}: ${body.slice(0, 500)}`);
+  }
+  return await response.json() as RunJob;
+}
+
+export async function syncEconomicsJobForService(
+  serviceName: string,
+  env: CloudRunEnvVar[],
+): Promise<EconomicsJobSyncResult | null> {
+  const jobName = ECONOMICS_JOB_BY_SERVICE[serviceName];
+  if (!jobName) return null;
+
+  const [service, job] = await Promise.all([
+    getCloudRunService(serviceName),
+    getCloudRunJobOptional(jobName),
+  ]);
+  if (!job) return { jobName, status: 'missing' };
+
+  const serviceContainer = service.template?.containers?.[0];
+  const jobContainers = job.template?.template?.containers;
+  if (!serviceContainer?.image || !jobContainers?.length) {
+    throw new Error('No se pudo obtener la imagen o el contenedor del Job económico.');
+  }
+
+  const normalizedEnv = env.map(({ name, value }) => ({ name: name.trim(), value }));
+  const nextContainers = jobContainers.map((container, index) => index === 0 ? {
+    ...container,
+    image: serviceContainer.image,
+    env: normalizedEnv,
+  } : container);
+  const query = new URLSearchParams({ updateMask: 'template.template.containers' });
+  await request<RunJob>(
+    `https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/jobs/${encodeURIComponent(jobName)}?${query}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: job.name,
+        etag: job.etag,
+        template: {
+          ...job.template,
+          template: {
+            ...job.template?.template,
+            containers: nextContainers,
+          },
+        },
+      }),
+    },
+  );
+  return { jobName, status: 'updated' };
 }

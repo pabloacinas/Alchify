@@ -403,6 +403,18 @@ export async function getCostOverview(restaurantId?: string, since?: string) {
   const rows = await query<Record<string, unknown>>(`
     SELECT
       COUNT(DISTINCT ce.call_id)::int AS total_calls,
+      COUNT(DISTINCT ce.call_id) FILTER (WHERE EXISTS (
+        SELECT 1 FROM call_cost_components c
+        WHERE c.call_id = ce.call_id AND c.restaurant_id = ce.restaurant_id
+          AND c.provider = 'twilio' AND c.component_type = 'voice'
+          AND c.accuracy = 'provider_actual'
+      ))::int AS actual_voice_calls,
+      COUNT(DISTINCT ce.call_id) FILTER (WHERE EXISTS (
+        SELECT 1 FROM call_cost_components c
+        WHERE c.call_id = ce.call_id AND c.restaurant_id = ce.restaurant_id
+          AND c.provider = 'twilio' AND c.component_type = 'voice'
+          AND c.accuracy = 'usage_calculated'
+      ))::int AS provisional_voice_calls,
       COALESCE(SUM(ce.local_duration_seconds), 0)::numeric(14,1) AS total_seconds,
       COALESCE(SUM(ce.total_call_cost), 0)::numeric(14,4) AS total_cost,
       COALESCE(AVG(ce.total_call_cost), 0)::numeric(14,4) AS avg_cost_per_call,
@@ -414,6 +426,18 @@ export async function getCostOverview(restaurantId?: string, since?: string) {
   const byRestaurant = await query<Record<string, unknown>>(`
     SELECT r.id, r.name,
       COUNT(DISTINCT ce.call_id)::int AS calls,
+      COUNT(DISTINCT ce.call_id) FILTER (WHERE EXISTS (
+        SELECT 1 FROM call_cost_components c
+        WHERE c.call_id = ce.call_id AND c.restaurant_id = ce.restaurant_id
+          AND c.provider = 'twilio' AND c.component_type = 'voice'
+          AND c.accuracy = 'provider_actual'
+      ))::int AS actual_voice_calls,
+      COUNT(DISTINCT ce.call_id) FILTER (WHERE EXISTS (
+        SELECT 1 FROM call_cost_components c
+        WHERE c.call_id = ce.call_id AND c.restaurant_id = ce.restaurant_id
+          AND c.provider = 'twilio' AND c.component_type = 'voice'
+          AND c.accuracy = 'usage_calculated'
+      ))::int AS provisional_voice_calls,
       COALESCE(SUM(ce.local_duration_seconds) / 60, 0)::numeric(10,1) AS minutes,
       COALESCE(SUM(ce.total_call_cost), 0)::numeric(14,4) AS cost,
       CASE WHEN COUNT(ce.call_id) > 0 THEN COALESCE(SUM(ce.total_call_cost), 0) / COUNT(ce.call_id) ELSE 0 END AS cost_per_call,
@@ -439,6 +463,8 @@ export async function getCostOverview(restaurantId?: string, since?: string) {
     total: rows[0],
     byRestaurant: byRestaurant.map((row) => ({
       id: String(row.id), name: String(row.name), calls: Number(row.calls ?? 0),
+      actual_voice_calls: Number(row.actual_voice_calls ?? 0),
+      provisional_voice_calls: Number(row.provisional_voice_calls ?? 0),
       minutes: Number(row.minutes ?? 0), cost: Number(row.cost ?? 0),
       cost_per_call: Number(row.cost_per_call ?? 0), cost_per_minute: Number(row.cost_per_minute ?? 0),
     })),

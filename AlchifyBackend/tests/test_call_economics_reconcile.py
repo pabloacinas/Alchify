@@ -3,7 +3,9 @@ from __future__ import annotations
 from contextlib import nullcontext
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
+from alchify.config import Config
 from alchify.economics import reconcile
 
 
@@ -111,3 +113,121 @@ def test_twilio_pricing_fallback_uses_universal_outbound_rate():
     assert amount == Decimal("0.0178")
     assert rate == Decimal("0.0178")
     assert currency == "USD"
+
+
+def test_twilio_voice_client_targets_configured_processing_region(monkeypatch):
+    monkeypatch.setattr(Config, "TWILIO_ACCOUNT_SID", "AC" + "1" * 32)
+    monkeypatch.setattr(Config, "TWILIO_AUTH_TOKEN", "global-token")
+    monkeypatch.setattr(Config, "TWILIO_VOICE_ACCOUNT_SID", "AC" + "2" * 32)
+    monkeypatch.setattr(Config, "TWILIO_VOICE_REGION", "ie1")
+    monkeypatch.setattr(Config, "TWILIO_VOICE_EDGE", "dublin")
+    monkeypatch.setattr(Config, "TWILIO_VOICE_API_KEY_SID", "SK" + "3" * 32)
+    monkeypatch.setattr(Config, "TWILIO_VOICE_API_KEY_SECRET", "regional-secret")
+
+    client = reconcile._twilio_voice_client()
+
+    assert client is not None
+    assert client.region == "ie1"
+    assert client.edge == "dublin"
+    assert client.account_sid == "AC" + "2" * 32
+    assert client.username == "SK" + "3" * 32
+
+
+def test_voice_clients_keep_us1_as_historical_fallback(monkeypatch):
+    monkeypatch.setattr(Config, "TWILIO_ACCOUNT_SID", "AC" + "1" * 32)
+    monkeypatch.setattr(Config, "TWILIO_AUTH_TOKEN", "global-token")
+    monkeypatch.setattr(Config, "TWILIO_VOICE_ACCOUNT_SID", "AC" + "2" * 32)
+    monkeypatch.setattr(Config, "TWILIO_VOICE_REGION", "ie1")
+    monkeypatch.setattr(Config, "TWILIO_VOICE_EDGE", "dublin")
+    monkeypatch.setattr(Config, "TWILIO_VOICE_API_KEY_SID", "SK" + "3" * 32)
+    monkeypatch.setattr(Config, "TWILIO_VOICE_API_KEY_SECRET", "regional-secret")
+
+    clients = reconcile._voice_clients()
+
+    assert [region for region, _client in clients] == ["ie1", "us1"]
+    assert clients[0][1].region == "ie1"
+    assert clients[1][1].region is None
+
+
+def test_fetch_call_falls_back_from_ie1_to_us1_on_404(monkeypatch):
+    class _NotFound(Exception):
+        status = 404
+
+    class _CallContext:
+        def __init__(self, result=None, error=None):
+            self.result = result
+            self.error = error
+
+        def fetch(self):
+            if self.error:
+                raise self.error
+            return self.result
+
+    class _Calls:
+        def __init__(self, result=None, error=None):
+            self.result = result
+            self.error = error
+
+        def __call__(self, _sid):
+            return _CallContext(self.result, self.error)
+
+    ie1 = SimpleNamespace(calls=_Calls(error=_NotFound()))
+    us1_resource = SimpleNamespace(sid="CA" + "7" * 32)
+    us1 = SimpleNamespace(calls=_Calls(result=us1_resource))
+    monkeypatch.setattr(reconcile, "_voice_clients", lambda **_kwargs: [("ie1", ie1), ("us1", us1)])
+
+    region, client, resource = reconcile._fetch_call("CA" + "7" * 32)
+
+    assert region == "us1"
+    assert client is us1
+    assert resource is us1_resource
+
+
+def test_provider_price_upgrades_existing_provisional_component(monkeypatch):
+    existing = SimpleNamespace(
+        accuracy="usage_calculated",
+        quantity=None,
+        quantity_unit=None,
+        unit_rate=Decimal("0.01"),
+        native_amount=Decimal("0.01"),
+        native_currency="USD",
+        reporting_amount=None,
+        reporting_currency="EUR",
+        pricing_version="twilio-pricing-api-current",
+        observed_at=None,
+        raw_metadata={},
+    )
+
+    class _ExistingResult:
+        def scalar_one_or_none(self):
+            return existing
+
+    class _ExistingSession:
+        def execute(self, *_args, **_kwargs):
+            return _ExistingResult()
+
+    monkeypatch.setattr(reconcile, "_fx", lambda *_args, **_kwargs: Decimal("0.85"))
+    call = SimpleNamespace(
+        price="-0.0123",
+        price_unit="USD",
+        duration="61",
+        end_time=None,
+        status="completed",
+        date_updated=None,
+    )
+    summary = SimpleNamespace(restaurant_id="alchi-burger", call_id=7)
+
+    state = reconcile._add_twilio_component(
+        _ExistingSession(),
+        summary=summary,
+        sid="CA" + "4" * 32,
+        call_resource=call,
+        region="ie1",
+    )
+
+    assert state == "actual"
+    assert existing.accuracy == "provider_actual"
+    assert existing.native_amount == Decimal("0.0123")
+    assert existing.reporting_amount == Decimal("0.0123") * Decimal("0.85")
+    assert existing.pricing_version == "twilio-resource-price"
+    assert existing.raw_metadata["twilio_region"] == "ie1"

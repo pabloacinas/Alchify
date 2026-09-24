@@ -14,7 +14,7 @@ import {
 } from '@/lib/billing-options';
 import { login as authenticate, logout as clearSession, auditContext, updatePassword } from './auth';
 import { transaction } from './db';
-import { replaceCloudRunEnvironment } from './cloud-run';
+import { replaceCloudRunEnvironment, syncEconomicsJobForService } from './cloud-run';
 
 const componentSchema = z.object({
   code: z.enum(BILLING_COMPONENT_CODES), name: z.string().trim().min(1).max(160), description: z.string().max(2000),
@@ -72,6 +72,16 @@ export async function saveCloudRunEnvironmentAction(formData: FormData) {
 
   try {
     const updated = await replaceCloudRunEnvironment(service, env, expectedEtag);
+    let economicsJob: Awaited<ReturnType<typeof syncEconomicsJobForService>> = null;
+    let economicsJobWarning: string | null = null;
+    try {
+      economicsJob = await syncEconomicsJobForService(service, updated.after.env);
+      if (economicsJob?.status === 'missing') {
+        economicsJobWarning = `El Job económico ${economicsJob.jobName} no existe todavía; el servicio sí se actualizó.`;
+      }
+    } catch (error) {
+      economicsJobWarning = `El servicio se actualizó, pero no se pudo sincronizar el Job económico: ${errorMessage(error)}`;
+    }
     const summarize = (items: Array<{ name: string }>) => ({
       variable_names: items.map((item) => item.name),
       variable_count: items.length,
@@ -84,12 +94,20 @@ export async function saveCloudRunEnvironmentAction(formData: FormData) {
         'cloud_run_service',
         service,
         summarize(updated.before.env),
-        { ...summarize(updated.after.env), latest_ready_revision: updated.after.latestReadyRevision },
-        metadata,
+        {
+          ...summarize(updated.after.env),
+          latest_ready_revision: updated.after.latestReadyRevision,
+          economics_job: economicsJob,
+        },
+        { ...metadata, economics_job_warning: economicsJobWarning },
       );
     });
     revalidatePath('/configuracion');
-    return { ok: true, latestReadyRevision: updated.after.latestReadyRevision };
+    return {
+      ok: true,
+      latestReadyRevision: updated.after.latestReadyRevision,
+      warning: economicsJobWarning,
+    };
   } catch (error) {
     return { error: errorMessage(error) };
   }

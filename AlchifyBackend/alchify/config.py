@@ -236,6 +236,14 @@ class Config:
     MESSAGE_MODEL = _setting("MESSAGE_CHANNEL", _setting("MESSAGE_MODEL", "none")).lower()
     TWILIO_ACCOUNT_SID = _setting("TWILIO_ACCOUNT_SID")
     TWILIO_AUTH_TOKEN = _setting("TWILIO_AUTH_TOKEN")
+    # Programmable Voice puede vivir en una Processing Region distinta de
+    # US1. Las credenciales regionales se mantienen separadas para no alterar
+    # SMS/WhatsApp ni la validación de webhooks.
+    TWILIO_VOICE_ACCOUNT_SID = _setting("TWILIO_VOICE_ACCOUNT_SID", TWILIO_ACCOUNT_SID)
+    TWILIO_VOICE_REGION = _setting("TWILIO_VOICE_REGION", "us1").lower()
+    TWILIO_VOICE_EDGE = _setting("TWILIO_VOICE_EDGE").lower()
+    TWILIO_VOICE_API_KEY_SID = _setting("TWILIO_VOICE_API_KEY_SID")
+    TWILIO_VOICE_API_KEY_SECRET = _setting("TWILIO_VOICE_API_KEY_SECRET")
     TWILIO_SMS_FROM_NUMBER = _setting("TWILIO_SMS_FROM_NUMBER")
     TWILIO_WHATSAPP_FROM_NUMBER = _setting("TWILIO_WHATSAPP_FROM_NUMBER")
     TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = _setting(
@@ -318,6 +326,11 @@ class Config:
             "TWILIO_ACCOUNT_SID": cls.TWILIO_ACCOUNT_SID,
             "TWILIO_AUTH_TOKEN": cls.TWILIO_AUTH_TOKEN,
         }
+        if cls.TWILIO_VOICE_REGION not in {"", "us1"}:
+            required["TWILIO_VOICE_ACCOUNT_SID"] = cls.TWILIO_VOICE_ACCOUNT_SID
+            required["TWILIO_VOICE_EDGE"] = cls.TWILIO_VOICE_EDGE
+            required["TWILIO_VOICE_API_KEY_SID"] = cls.TWILIO_VOICE_API_KEY_SID
+            required["TWILIO_VOICE_API_KEY_SECRET"] = cls.TWILIO_VOICE_API_KEY_SECRET
         if cls.MESSAGE_MODEL == "sms":
             required["TWILIO_SMS_FROM_NUMBER"] = cls.TWILIO_SMS_FROM_NUMBER
             required["TELEFONIA_PUBLIC_HOST"] = cls.TELEFONIA_PUBLIC_HOST
