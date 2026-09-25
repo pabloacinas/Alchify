@@ -195,7 +195,7 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
 async function DocumentsSection({ restaurantId }: { restaurantId: string }) {
   const documents = await listAdminDocuments(restaurantId);
   return <section className="section">
-    <div className="section-head"><div><h2>Documentos del asistente</h2><p>Archivos de contexto del restaurante. Los cambios se aplican a nuevas conversaciones.</p></div><Link className="button button-primary button-small" href={`/restaurantes/${restaurantId}/documentos/nuevo`}>+ Nuevo documento</Link></div>
+    <div className="section-head"><div><h2>Documentos del asistente</h2><p>Prompt del sistema, instrucciones y documentos de contexto del restaurante. Los cambios se aplican a nuevas conversaciones.</p></div><Link className="button button-primary button-small" href={`/restaurantes/${restaurantId}/documentos/nuevo`}>+ Nuevo documento</Link></div>
     <div className="rule-table">
       <div className="table-row table-head"><span>Nombre</span><span>Ruta</span><span>Formato</span><span>Estado</span></div>
       {documents.map((document) => {
@@ -207,7 +207,7 @@ async function DocumentsSection({ restaurantId }: { restaurantId: string }) {
           <span>{document.enabled ? 'Activo' : 'Inactivo'}{/\.(txt|md)$/i.test(filename) && document.enabled ? ' · Editable' : ' · Solo lectura'}</span>
         </Link>;
       })}
-      {!documents.length ? <div className="empty">No hay documentos de contexto. Añade el primero para que el asistente pueda consultarlo.</div> : null}
+      {!documents.length ? <div className="empty">No hay documentos configurados para este restaurante.</div> : null}
     </div>
   </section>;
 }

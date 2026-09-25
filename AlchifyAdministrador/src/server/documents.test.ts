@@ -22,7 +22,7 @@ import { requireSession } from './auth';
 import { readDocumentObject, writeDocumentObject } from './document-storage';
 import { createAdminDocument, getAdminDocument, updateAdminDocument } from './documents';
 
-const row = { id: '7', restaurant_id: 'alchi-burger', object_path: 'context/grupos.txt', content_type: 'text/plain', enabled: true, required: false, sha256: null };
+const row = { id: '7', restaurant_id: 'alchi-burger', resource_type: 'context_document', object_path: 'context/grupos.txt', content_type: 'text/plain', enabled: true, required: false, sha256: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -33,13 +33,13 @@ beforeEach(() => {
 });
 
 describe('admin restaurant documents', () => {
-  it('scopes a read to the requested restaurant and context documents', async () => {
+  it('scopes a read to the requested restaurant and assistant documents', async () => {
     vi.mocked(query).mockResolvedValueOnce([row]);
     vi.mocked(readDocumentObject).mockResolvedValueOnce({ bytes: Buffer.from('Grupos'), generation: '10', contentType: 'text/plain' });
     const result = await getAdminDocument('alchi-burger', 7);
     expect(result.bytes.toString()).toBe('Grupos');
     expect(vi.mocked(query).mock.calls[0][1]).toEqual([7, 'alchi-burger']);
-    expect(vi.mocked(query).mock.calls[0][0]).toContain("resource_type = 'context_document'");
+    expect(vi.mocked(query).mock.calls[0][0]).toContain("resource_type IN ('system_prompt', 'restaurant_instructions', 'context_document')");
   });
 
   it('does not read a document without an admin session', async () => {

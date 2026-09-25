@@ -8,12 +8,15 @@ import { deleteDocumentObject, readDocumentObject, writeDocumentObject } from '.
 export type AdminDocument = {
   id: string;
   restaurant_id: string;
+  resource_type: string;
   object_path: string;
   content_type: string | null;
   enabled: boolean;
   required: boolean;
   sha256: string | null;
 };
+
+const documentResourceFilter = `resource_type IN ('system_prompt', 'restaurant_instructions', 'context_document')`;
 
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const editable = (path: string) => /\.(txt|md)$/i.test(path);
@@ -25,8 +28,8 @@ function validateRestaurant(restaurantId: string) {
 
 async function lockedDocument(client: import('pg').PoolClient, restaurantId: string, documentId: number) {
   const result = await client.query<AdminDocument>(
-    `SELECT id, restaurant_id, object_path, content_type, enabled, required, sha256
-     FROM restaurant_resources WHERE id = $1 AND restaurant_id = $2 AND resource_type = 'context_document' FOR UPDATE`,
+    `SELECT id, restaurant_id, resource_type, object_path, content_type, enabled, required, sha256
+     FROM restaurant_resources WHERE id = $1 AND restaurant_id = $2 AND ${documentResourceFilter} FOR UPDATE`,
     [documentId, restaurantId],
   );
   if (!result.rows[0]) throw new Error('El documento no existe en este restaurante.');
@@ -45,8 +48,8 @@ export async function listAdminDocuments(restaurantId: string) {
   await requireSession();
   validateRestaurant(restaurantId);
   return query<AdminDocument>(
-    `SELECT id, restaurant_id, object_path, content_type, enabled, required, sha256
-     FROM restaurant_resources WHERE restaurant_id = $1 AND resource_type = 'context_document' ORDER BY object_path`,
+    `SELECT id, restaurant_id, resource_type, object_path, content_type, enabled, required, sha256
+     FROM restaurant_resources WHERE restaurant_id = $1 AND ${documentResourceFilter} ORDER BY sort_order, object_path`,
     [restaurantId],
   );
 }
@@ -56,14 +59,20 @@ export async function getAdminDocument(restaurantId: string, documentId: number)
   validateRestaurant(restaurantId);
   if (!Number.isSafeInteger(documentId) || documentId <= 0) throw new Error('Documento no válido.');
   const rows = await query<AdminDocument>(
-    `SELECT id, restaurant_id, object_path, content_type, enabled, required, sha256
-     FROM restaurant_resources WHERE id = $1 AND restaurant_id = $2 AND resource_type = 'context_document'`,
+    `SELECT id, restaurant_id, resource_type, object_path, content_type, enabled, required, sha256
+     FROM restaurant_resources WHERE id = $1 AND restaurant_id = $2 AND ${documentResourceFilter}`,
     [documentId, restaurantId],
   );
   const document = rows[0];
   if (!document) throw new Error('El documento no existe en este restaurante.');
   const object = await readDocumentObject(restaurantId, document.object_path);
-  return { ...document, bytes: object.bytes, version: digest(object.bytes), editable: editable(document.object_path) && document.enabled };
+  return {
+    ...document,
+    bytes: object.bytes,
+    version: digest(object.bytes),
+    editable: editable(document.object_path) && document.enabled,
+    deletable: document.resource_type === 'context_document' && !document.required,
+  };
 }
 
 export async function createAdminDocument(restaurantId: string, filename: string, content: string) {
@@ -85,7 +94,7 @@ export async function createAdminDocument(restaurantId: string, filename: string
       const saved = await client.query<AdminDocument>(
         `INSERT INTO restaurant_resources (restaurant_id, resource_type, object_path, content_type, required, enabled, sort_order, sha256)
          VALUES ($1, 'context_document', $2, 'text/plain', false, true, 100, $3)
-         RETURNING id, restaurant_id, object_path, content_type, enabled, required, sha256`,
+         RETURNING id, restaurant_id, resource_type, object_path, content_type, enabled, required, sha256`,
         [restaurantId, path, digest(bytes)],
       );
       const row = saved.rows[0];
@@ -139,6 +148,7 @@ export async function deleteAdminDocument(restaurantId: string, documentId: numb
   try {
     await transaction(async (client) => {
       const row = await lockedDocument(client, restaurantId, documentId);
+      if (row.resource_type !== 'context_document' || row.required) throw new Error('Este documento no se puede eliminar.');
       const previous = await readDocumentObject(restaurantId, row.object_path);
       if (digest(previous.bytes) !== version) throw new Error('El documento cambió. Recarga antes de eliminar.');
       await deleteDocumentObject(restaurantId, row.object_path, previous.generation);

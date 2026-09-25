@@ -4,9 +4,9 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createAdminDocumentAction, deleteAdminDocumentAction, updateAdminDocumentAction } from '@/server/document-actions';
 
-type Props = { restaurantId: string; documentId?: number; filename?: string; initialContent?: string; initialVersion?: string };
+type Props = { restaurantId: string; documentId?: number; filename?: string; initialContent?: string; initialVersion?: string; allowDelete?: boolean };
 
-export function RestaurantDocumentEditor({ restaurantId, documentId, filename = '', initialContent = '', initialVersion = '' }: Props) {
+export function RestaurantDocumentEditor({ restaurantId, documentId, filename = '', initialContent = '', initialVersion = '', allowDelete = true }: Props) {
   const router = useRouter();
   const [name, setName] = useState(filename);
   const [content, setContent] = useState(initialContent);
@@ -55,7 +55,7 @@ export function RestaurantDocumentEditor({ restaurantId, documentId, filename = 
     {message ? <div className={`notice ${message === 'Documento guardado.' ? 'success' : 'warning'}`} role="status" style={{ marginTop: 16 }}>{message}</div> : null}
     <div className="form-footer">
       <button className="button button-primary" type="button" onClick={save} disabled={pending || !content.trim() || (isNew && !name.trim())}>{pending ? 'Guardando…' : 'Guardar'}</button>
-      {!isNew ? <button className="button button-danger" type="button" onClick={remove} disabled={pending}>Eliminar documento</button> : null}
+      {!isNew && allowDelete ? <button className="button button-danger" type="button" onClick={remove} disabled={pending}>Eliminar documento</button> : null}
     </div>
   </section>;
 }

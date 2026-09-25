@@ -26,7 +26,7 @@ export default async function RestaurantDocumentPage({ params }: { params: Promi
   const filename = document.object_path.split('/').pop() ?? document.object_path;
   return <div className="workspace">
     <div className="topbar"><div><h1>{filename}</h1><p className="lede">{document.object_path}</p></div><Link className="button button-quiet" href={back}>← Documentos</Link></div>
-    {document.editable ? <RestaurantDocumentEditor restaurantId={id} documentId={parsed} filename={filename} initialContent={document.bytes.toString('utf8')} initialVersion={document.version} />
-      : <section className="panel"><p>Este documento es de solo lectura.</p><a className="button button-primary" href={`/api/admin/documents/${id}/${parsed}`} target="_blank" rel="noopener noreferrer">Abrir documento</a><RestaurantDocumentDeleteButton restaurantId={id} documentId={parsed} filename={filename} version={document.version} /></section>}
+    {document.editable ? <RestaurantDocumentEditor restaurantId={id} documentId={parsed} filename={filename} initialContent={document.bytes.toString('utf8')} initialVersion={document.version} allowDelete={document.deletable} />
+      : <section className="panel"><p>Este documento es de solo lectura.</p><a className="button button-primary" href={`/api/admin/documents/${id}/${parsed}`} target="_blank" rel="noopener noreferrer">Abrir documento</a>{document.deletable ? <RestaurantDocumentDeleteButton restaurantId={id} documentId={parsed} filename={filename} version={document.version} /> : null}</section>}
   </div>;
 }
