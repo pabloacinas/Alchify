@@ -9,6 +9,7 @@ import {
   PhoneCall,
 } from "lucide-react";
 import AppDemo from "./AppDemo";
+import DemoContact from "./DemoContact";
 
 const CallDemo = dynamic(() => import("./CallDemo"), {
   loading: () => <p className="demo-loading">Cargando el ejemplo de llamada…</p>,
@@ -79,6 +80,8 @@ export default function DemoHub() {
             aplicación del restaurante sin necesidad de registrarte.
           </p>
         </div>
+
+        <DemoContact />
 
         <div className="demo-proof-row" aria-label="Características de la demostración">
           <span><strong>01</strong> Escucha situaciones completas</span>
