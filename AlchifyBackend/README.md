@@ -11,8 +11,10 @@ mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
 - Cloud Run: identidad del restaurante, bucket, configuración técnica y credenciales mediante variables de entorno.
 
 El runtime carga una instantánea completa al arrancar. Si falta una dependencia
-obligatoria, `/health/ready` no queda disponible. Los cambios se activan
-desplegando o reiniciando una revisión.
+obligatoria, `/health/ready` no queda disponible. Los datos generales y los
+ajustes de voz, saludo y transferencia modificados desde la aplicación se
+guardan por restaurante en Cloud SQL y se refrescan en cada instancia. Los
+recursos y la configuración técnica de Cloud Run siguen sujetos a la revisión.
 
 `ALCHIFY_MODE=integrated` delega las reservas conversacionales en
 `INTEGRATED_PROVIDER`. CoverManager es el primer provider disponible y puede
@@ -44,7 +46,10 @@ contiene `greeting_<voz>.wav`. Si una variante no existe, se usa como respaldo
 `audio/greeting.wav`.
 
 Con `SALUDO_GRABACION=true`, Gemini Live genera el saludo dinámico y no se
-declara ni se carga ningún recurso `greeting_audio`.
+declara ni se carga ningún recurso `greeting_audio`. Esta variable y las de
+voz y transferencia son valores iniciales; una edición posterior desde
+Ajustes → Asistente tiene prioridad. Para cambiar al saludo grabado debe
+existir un recurso WAV registrado y legible.
 
 ## Desarrollo
 

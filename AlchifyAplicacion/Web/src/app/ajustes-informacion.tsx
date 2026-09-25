@@ -3,20 +3,17 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
-import { CalloutBanner, Field, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
+import { CalloutBanner, Field, PrimaryButton, ScreenState, SectionCard, SegmentedControl } from '@/components/ui';
 import { api } from '@/lib/api';
 import { colors, spacing, typography } from '@/theme/tokens';
-import type { RestaurantSettings, SettingsInfo } from '@/types/api';
-
-function Value({ label, value }: { label: string; value: string }) {
-  return <View style={styles.row}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{value}</Text></View>;
-}
+import type { AssistantSettings, RestaurantSettings, SettingsInfo } from '@/types/api';
 
 export default function SettingsInformationScreen() {
   const { section } = useLocalSearchParams<{ section?: string }>();
   const assistant = section === 'assistant';
   const [data, setData] = useState<SettingsInfo | null>(null);
   const [form, setForm] = useState({ name: '', timezone: '', contact_email: '', reservation_duration_minutes: '', max_party_size: '' });
+  const [assistantForm, setAssistantForm] = useState<AssistantSettings>({ voice: '', greeting_mode: 'prerecorded', transfer_phone: null, transfer_enabled: false });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -25,6 +22,7 @@ export default function SettingsInformationScreen() {
     api.settings().then((result) => {
       if (!active) return;
       setData(result);
+      setAssistantForm(result.assistant);
       setForm({ ...result.restaurant, reservation_duration_minutes: String(result.restaurant.reservation_duration_minutes), max_party_size: String(result.restaurant.max_party_size) });
     }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'No se pudieron cargar los ajustes.'); });
     return () => { active = false; };
@@ -51,16 +49,35 @@ export default function SettingsInformationScreen() {
     finally { setSaving(false); }
   }
 
+  async function saveAssistant() {
+    const values: AssistantSettings = { ...assistantForm, voice: assistantForm.voice.trim(), transfer_phone: assistantForm.transfer_phone?.trim() || null };
+    if (!values.voice || (values.transfer_phone && !/^\+[1-9][0-9]{6,14}$/.test(values.transfer_phone)) || (values.transfer_enabled && !values.transfer_phone)) {
+      setError('Indica una voz y, si activas la transferencia, un teléfono internacional como +34900111222.'); return;
+    }
+    setSaving(true); setError(''); setSuccess('');
+    try {
+      const assistantSettings = await api.updateAssistantSettings(values);
+      setData((current) => current ? { ...current, assistant: assistantSettings } : current);
+      setAssistantForm(assistantSettings);
+      setSuccess('Asistente actualizado. Los cambios se aplicarán a las nuevas llamadas.');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudieron guardar los ajustes del asistente.'); }
+    finally { setSaving(false); }
+  }
+
   return <AppShell title={assistant ? 'Asistente' : 'Restaurante'} backAction={() => router.navigate('/ajustes' as any)}>
     {error ? <CalloutBanner tone="danger" title={error} /> : null}
     {success ? <CalloutBanner tone="success" title={success} /> : null}
     {!data && !error ? <ScreenState loading title="Cargando ajustes" message="Consultando la configuración actual." /> : null}
-    {data && assistant ? <SectionCard title="Configuración actual del asistente"><View style={styles.list}>
-      <Value label="Voz" value={data.assistant.voice} />
-      <Value label="Saludo" value={data.assistant.greeting_mode === 'dynamic' ? 'Generado por voz' : 'Grabado'} />
-      <Value label="Teléfono de transferencia" value={data.assistant.transfer_phone || 'Sin configurar'} />
-      <Value label="Transferencia" value={data.assistant.transfer_enabled ? 'Activa' : 'Desactivada'} />
-    </View><Text style={styles.note}>La voz y la transferencia se configuran en el servicio.</Text></SectionCard> : null}
+    {data && assistant ? <SectionCard title="Configuración del asistente"><View style={styles.list}>
+      <Field label="Voz de Gemini" value={assistantForm.voice} onChangeText={(voice) => setAssistantForm((value) => ({ ...value, voice }))} helperText="Por ejemplo: Umbriel, Kore, Aoede o Puck." autoCapitalize="words" />
+      <Text style={styles.label}>Saludo inicial</Text>
+      <SegmentedControl options={[{ value: 'dynamic', label: 'Generado por voz' }, { value: 'prerecorded', label: 'Grabado' }]} selected={assistantForm.greeting_mode} onSelect={(greeting_mode) => setAssistantForm((value) => ({ ...value, greeting_mode }))} />
+      <Text style={styles.note}>El saludo grabado requiere archivos WAV disponibles. Para cambiar la voz en ese modo, deben existir los tres saludos de la nueva voz.</Text>
+      <Field label="Teléfono de transferencia" value={assistantForm.transfer_phone || ''} onChangeText={(transfer_phone) => setAssistantForm((value) => ({ ...value, transfer_phone }))} placeholder="+34900111222" keyboardType="phone-pad" />
+      <Text style={styles.label}>Transferencia a una persona</Text>
+      <SegmentedControl options={[{ value: 'enabled', label: 'Activa' }, { value: 'disabled', label: 'Desactivada' }]} selected={assistantForm.transfer_enabled ? 'enabled' : 'disabled'} onSelect={(selected) => setAssistantForm((value) => ({ ...value, transfer_enabled: selected === 'enabled' }))} />
+      <PrimaryButton label="Guardar cambios" icon="content-save-outline" onPress={saveAssistant} loading={saving} disabled={saving} />
+    </View></SectionCard> : null}
     {data && !assistant ? <SectionCard title="Configuración general"><View style={styles.list}>
       <Field label="Nombre" value={form.name} onChangeText={(name) => setForm((value) => ({ ...value, name }))} />
       <Field label="Zona horaria" value={form.timezone} onChangeText={(timezone) => setForm((value) => ({ ...value, timezone }))} placeholder="Europe/Madrid" autoCapitalize="none" />
@@ -73,8 +90,7 @@ export default function SettingsInformationScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.md }, row: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  list: { gap: spacing.md },
   label: { color: colors.muted, fontFamily: typography.fontFamily, fontSize: 14 },
-  value: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, fontWeight: '700' },
   note: { marginTop: spacing.md, color: colors.muted, fontFamily: typography.fontFamily, fontSize: 13 },
 });

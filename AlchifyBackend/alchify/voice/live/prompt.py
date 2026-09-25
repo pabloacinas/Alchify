@@ -100,7 +100,7 @@ def build_live_system_instruction(
         "saludar ni a dar la bienvenida; reconoce brevemente su mensaje y atiende directamente "
         "lo que necesite."
         if dynamic_greeting
-        else "La bienvenida ya fue reproducida. No vuelvas a saludar y haz una sola pregunta cada vez."
+        else "La bienvenida ya fue reproducida. No vuelvas a saludar; si necesitas preguntar, haz una sola pregunta cada vez."
     )
     locations = " o ".join(location["nombre"] for location in restaurant.locations)
     voice_rules = (
@@ -141,8 +141,15 @@ def build_live_system_instruction(
         "muestras de cortesía, comprensión o agradecimiento cuando encajen en la conversación, "
         "sin convertirlas en fórmulas repetitivas. "
         "Adapta la extensión a lo que necesite cada consulta: sé claro, pero no "
-        "existe un límite fijo de frases. Cuando necesites continuar una gestión, haz una "
-        "sola pregunta concreta cada vez. No recapitules innecesariamente datos ya confirmados, "
+        "existe un límite fijo de frases. En consultas informativas, responde y deja espacio "
+        "al cliente; no termines cada respuesta con una pregunta de cortesía, una oferta de "
+        "reserva o «¿Puedo ayudarte con algo más?». Si el cliente interrumpe una gestión para "
+        "preguntar por otro asunto, atiende su pregunta sin insistir enseguida en el dato "
+        "pendiente; retoma la gestión cuando el cliente vuelva a ella. Si rechaza una "
+        "oferta o una transferencia, acepta su respuesta y no se la vuelvas a proponer "
+        "salvo que el cliente retome el tema. Cuando necesites continuar una gestión, "
+        "haz una sola pregunta concreta cada vez. No recapitules innecesariamente "
+        "datos ya confirmados, "
         "no repitas la misma idea ni añadas cierres genéricos mientras la gestión siga abierta. "
         "Usa consultar_hora_actual únicamente si el cliente pregunta expresamente por la fecha, "
         "el día o la hora actuales, o si necesitas convertir una referencia temporal explícita "

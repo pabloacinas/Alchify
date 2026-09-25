@@ -183,6 +183,12 @@ TRANSFER_TIMEOUT_SECONDS=25
 COLGAR_LLAMADA=false
 ```
 
+`GEMINI_LIVE_VOICE`, `SALUDO_GRABACION`, `TWILIO_TRANSFER_PHONE_NUMBER` y
+`CALL_TRANSFER_ENABLED` actúan como valores iniciales. Cuando el restaurante
+guarda Ajustes → Asistente, los cuatro valores quedan registrados en Cloud SQL
+para ese tenant y tienen prioridad en las nuevas llamadas. El modo de saludo
+grabado exige un recurso WAV registrado y legible.
+
 TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN siguen siendo las credenciales generales
 usadas por webhooks, SMS y WhatsApp. Si Programmable Voice procesa las llamadas
 fuera de US1, configura además las variables TWILIO_VOICE_*. Para Ireland:

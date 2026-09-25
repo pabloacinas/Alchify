@@ -255,6 +255,7 @@ async def voice(request: Request):
         await _formulario_twilio_validado(request)
         telefono = request.query_params.get("From") or request.query_params.get("Caller")
         call_sid = request.query_params.get("CallSid")
+    get_restaurant_config()
         
     if not telefono:
         telefono = "desconocido"
@@ -291,6 +292,7 @@ async def voice_post_stream(request: Request):
     proceso que atendió el audio pudo ejecutarse en otra instancia).
     """
     form = await _formulario_twilio_validado(request)
+    get_restaurant_config()
     call_sid = form.get("CallSid")
     host = _host_publico(request)
 

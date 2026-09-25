@@ -9,7 +9,9 @@ from alchify.config import Config
 from alchify.restaurant.documents import (
     create_document, delete_document, get_document, list_documents, update_document,
 )
-from alchify.restaurant.settings import general_settings, update_general_settings
+from alchify.restaurant.settings import (
+    assistant_settings, general_settings, update_assistant_settings, update_general_settings,
+)
 
 
 router = APIRouter(tags=["Ajustes"])
@@ -41,23 +43,31 @@ class RestaurantSettingsUpdate(BaseModel):
     max_party_size: int = Field(ge=1, le=1000)
 
 
+class AssistantSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    voice: str = Field(min_length=2, max_length=32)
+    greeting_mode: str = Field(pattern=r"^(dynamic|prerecorded)$")
+    transfer_phone: str | None = Field(default=None, max_length=16)
+    transfer_enabled: bool
+
+
 @router.get("/ajustes", responses=ERROR_RESPONSES)
 def settings(_context: UserContext = Depends(get_user_context)) -> dict:
     return {
         "restaurant": general_settings(),
         "reservation_duration_locked": Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None,
-        "assistant": {
-            "voice": Config.LIVE_VOICE_NAME,
-            "greeting_mode": "dynamic" if Config.SALUDO_GRABACION else "prerecorded",
-            "transfer_phone": Config.TRANSFER_PHONE_NUMBER or None,
-            "transfer_enabled": Config.TRANSFER_ENABLED,
-        },
+        "assistant": assistant_settings(),
     }
 
 
 @router.put("/ajustes/restaurante", responses=ERROR_RESPONSES)
 def edit_restaurant_settings(payload: RestaurantSettingsUpdate, _context: UserContext = Depends(get_user_context)) -> dict:
     return update_general_settings(payload.model_dump())
+
+
+@router.put("/ajustes/asistente", responses=ERROR_RESPONSES)
+def edit_assistant_settings(payload: AssistantSettingsUpdate, _context: UserContext = Depends(get_user_context)) -> dict:
+    return update_assistant_settings(payload.model_dump())
 
 
 @router.get("/documentos", responses=ERROR_RESPONSES)

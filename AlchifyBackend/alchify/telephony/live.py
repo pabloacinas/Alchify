@@ -145,6 +145,7 @@ class ControladorTelefoniaLive:
         self._accion_final = None
         self._transferida_a = None
         self.restaurant = get_restaurant_config()
+        self._transfer_phone = Config.TRANSFER_PHONE_NUMBER
 
         self._entrada = asyncio.Queue()
         self._salida = asyncio.Queue()
@@ -949,7 +950,7 @@ class ControladorTelefoniaLive:
             # este estado para decidir el <Dial> hacia el camarero.
             self.log("[LIVE] Cerrando el stream para transferir la llamada a un camarero.")
             self._historial_estado = "transferida"
-            self._transferida_a = Config.TRANSFER_PHONE_NUMBER
+            self._transferida_a = getattr(self, "_transfer_phone", Config.TRANSFER_PHONE_NUMBER)
         else:
             self._historial_estado = "completada"
 

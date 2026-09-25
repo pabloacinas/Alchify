@@ -93,8 +93,14 @@ de personas) se pueden editar desde Ajustes con el usuario autenticado del
 restaurante. El backend los guarda en `restaurantes` para el tenant fijado por
 `RESTAURANT_ID` y las instancias refrescan esos campos cada 30 segundos. Si
 `RESERVATION_DURATION_OVERRIDE_MINUTES` está configurada en Cloud Run, la
-duración aparece bloqueada hasta quitar ese override. La voz y el teléfono de
-transferencia siguen fijados por la revisión de Cloud Run y son de consulta.
+duración aparece bloqueada hasta quitar ese override. La voz de Gemini, el modo
+de saludo, el teléfono de transferencia y su activación se editan también desde
+Ajustes → Asistente. La migración añade cuatro columnas anulables a
+`restaurantes`; mientras no se editen, prevalecen los valores de la revisión de
+Cloud Run. Antes de activar el saludo grabado se valida el WAV del bucket; un
+cambio de voz en ese modo exige las tres variantes de la nueva voz. Los
+cambios se aplican a nuevas llamadas en la instancia que los recibe y las demás
+refrescan estos ajustes como máximo 30 segundos después de atender actividad.
 
 Los documentos `.md` muestran una previsualización formateada junto al editor;
 el archivo guardado conserva el Markdown original.

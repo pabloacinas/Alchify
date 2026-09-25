@@ -169,7 +169,7 @@ class Config:
     # Si no se declara, la duración autoritativa sigue siendo la configurada
     # para el restaurante en PostgreSQL.
     RESERVATION_DURATION_OVERRIDE_MINUTES = _reservation_duration_override_minutes()
-    EXPECTED_SCHEMA_REVISION = "d9e0f1a2b3c4"
+    EXPECTED_SCHEMA_REVISION = "e4a7b8c9d0e1"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -274,8 +274,8 @@ class Config:
     TRANSFER_PHONE_NUMBER = _setting("TWILIO_TRANSFER_PHONE_NUMBER")
     TRANSFER_CALLER_ID = _setting("TRANSFER_CALLER_ID") or TWILIO_SMS_FROM_NUMBER
     TRANSFER_TIMEOUT_SECONDS = _integer("TRANSFER_TIMEOUT_SECONDS", 25)
-    # Nunca basta con que exista un número de destino: cada despliegue debe
-    # autorizar expresamente la transferencia de llamadas.
+    # Valor inicial. Una edición autenticada de Ajustes → Asistente puede
+    # sustituirlo; nunca basta con que exista un número de destino.
     CALL_TRANSFER_ENABLED = _boolean("CALL_TRANSFER_ENABLED", False)
     TRANSFER_ENABLED = CALL_TRANSFER_ENABLED and bool(TRANSFER_PHONE_NUMBER)
     TWILIO_VALIDATE_SIGNATURES = _boolean("TWILIO_VALIDATE_SIGNATURES", APP_ENV == "production")

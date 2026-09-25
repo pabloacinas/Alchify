@@ -88,8 +88,11 @@ uno usa solo las credenciales Twilio del servicio correspondiente y se ejecuta
 cada cinco minutos. Así no se añade latencia al servicio de voz ni se expone un
 endpoint de reconciliación a Internet. Manualmente se puede ejecutar
 `python scripts/reconcile_call_economics.py --limit 200` con las mismas
-variables de entorno del servicio. No se rotan ni se trasladan credenciales:
-el despliegue sigue usando las variables existentes.
+variables de entorno del servicio. El workflow de despliegue sincroniza la
+imagen y las variables del servicio con su Job económico y comprueba que
+coincidan. Los cambios de variables hechos desde el administrador también
+sincronizan el Job; si aparece un aviso de fallo en ese paso, las llamadas no
+se reconciliarán hasta corregir la configuración del Job.
 
 Programmable Voice puede estar regionalizado. El reconciliador usa
 `TWILIO_VOICE_REGION`, `TWILIO_VOICE_EDGE`, `TWILIO_VOICE_ACCOUNT_SID`,

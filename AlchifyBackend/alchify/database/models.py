@@ -28,6 +28,11 @@ class Restaurant(Base):
     reservation_duration_minutes = Column(Integer, nullable=False, server_default=text("60"))
     max_party_size = Column(Integer, nullable=False, server_default=text("40"))
     contact_email = Column(String(255), nullable=False)
+    # NULL conserva la configuración de la revisión hasta que el restaurante la edite.
+    assistant_voice = Column(String(32), nullable=True)
+    assistant_dynamic_greeting = Column(Boolean, nullable=True)
+    assistant_transfer_phone = Column(String(16), nullable=True)
+    assistant_transfer_enabled = Column(Boolean, nullable=True)
     initial_greeting = Column(Text, nullable=False)
     reservation_farewell = Column(Text, nullable=False)
     phone_reservation_farewell = Column(Text, nullable=False)
