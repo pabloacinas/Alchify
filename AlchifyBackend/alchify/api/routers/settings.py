@@ -9,7 +9,7 @@ from alchify.config import Config
 from alchify.restaurant.documents import (
     create_document, delete_document, get_document, list_documents, update_document,
 )
-from alchify.restaurant.runtime import get_restaurant_config
+from alchify.restaurant.settings import general_settings, update_general_settings
 
 
 router = APIRouter(tags=["Ajustes"])
@@ -32,17 +32,20 @@ class DocumentDelete(BaseModel):
     version: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class RestaurantSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=160)
+    timezone: str = Field(min_length=1, max_length=64)
+    contact_email: str = Field(min_length=3, max_length=255, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+    reservation_duration_minutes: int = Field(ge=1, le=1440)
+    max_party_size: int = Field(ge=1, le=1000)
+
+
 @router.get("/ajustes", responses=ERROR_RESPONSES)
 def settings(_context: UserContext = Depends(get_user_context)) -> dict:
-    restaurant = get_restaurant_config()
     return {
-        "restaurant": {
-            "name": restaurant.name,
-            "timezone": restaurant.timezone,
-            "contact_email": restaurant.contact_email,
-            "reservation_duration_minutes": restaurant.reservation_duration_minutes,
-            "max_party_size": restaurant.max_party_size,
-        },
+        "restaurant": general_settings(),
+        "reservation_duration_locked": Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None,
         "assistant": {
             "voice": Config.LIVE_VOICE_NAME,
             "greeting_mode": "dynamic" if Config.SALUDO_GRABACION else "prerecorded",
@@ -50,6 +53,11 @@ def settings(_context: UserContext = Depends(get_user_context)) -> dict:
             "transfer_enabled": Config.TRANSFER_ENABLED,
         },
     }
+
+
+@router.put("/ajustes/restaurante", responses=ERROR_RESPONSES)
+def edit_restaurant_settings(payload: RestaurantSettingsUpdate, _context: UserContext = Depends(get_user_context)) -> dict:
+    return update_general_settings(payload.model_dump())
 
 
 @router.get("/documentos", responses=ERROR_RESPONSES)

@@ -1,8 +1,10 @@
 export type ServiceMode = 'basic' | 'complete' | 'integrated';
 export type SettingsInfo = {
-  restaurant: { name: string; timezone: string; contact_email: string; reservation_duration_minutes: number; max_party_size: number };
+  restaurant: RestaurantSettings;
+  reservation_duration_locked: boolean;
   assistant: { voice: string; greeting_mode: 'dynamic' | 'prerecorded'; transfer_phone: string | null; transfer_enabled: boolean };
 };
+export type RestaurantSettings = { name: string; timezone: string; contact_email: string; reservation_duration_minutes: number; max_party_size: number };
 export type ContextDocument = {
   id: number;
   name: string;

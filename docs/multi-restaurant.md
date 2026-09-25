@@ -88,9 +88,16 @@ administrado; la lectura del nombre del bucket usa el servicio Cloud Run de ese
 restaurante. Sus cambios quedan en `admin_audit_log` y siguen el mismo flujo de
 contexto para conversaciones nuevas.
 
-Los datos generales, la voz y el teléfono de transferencia se muestran en modo
-consulta. Estos dos últimos siguen fijados por la revisión de Cloud Run; la
-app no los actualiza.
+Los datos generales (nombre, zona horaria, correo, duración de reserva y máximo
+de personas) se pueden editar desde Ajustes con el usuario autenticado del
+restaurante. El backend los guarda en `restaurantes` para el tenant fijado por
+`RESTAURANT_ID` y las instancias refrescan esos campos cada 30 segundos. Si
+`RESERVATION_DURATION_OVERRIDE_MINUTES` está configurada en Cloud Run, la
+duración aparece bloqueada hasta quitar ese override. La voz y el teléfono de
+transferencia siguen fijados por la revisión de Cloud Run y son de consulta.
+
+Los documentos `.md` muestran una previsualización formateada junto al editor;
+el archivo guardado conserva el Markdown original.
 
 - BD: modificar dentro de una transacción y crear una nueva revisión.
 - Storage: subir el objeto, actualizar su checksum si se usa y crear una revisión.

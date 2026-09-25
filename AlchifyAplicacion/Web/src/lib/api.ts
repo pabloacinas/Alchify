@@ -16,6 +16,7 @@ import type {
   BillingPlan,
   BillingConsumption,
   SettingsInfo,
+  RestaurantSettings,
   ContextDocument,
   ContextDocumentDetail,
 } from '@/types/api';
@@ -180,6 +181,9 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 
 export const api = {
   settings() { return request<SettingsInfo>('/api/v1/ajustes'); },
+  updateRestaurantSettings(values: RestaurantSettings) {
+    return request<RestaurantSettings>('/api/v1/ajustes/restaurante', { method: 'PUT', body: JSON.stringify(values) });
+  },
   documents() { return request<ContextDocument[]>('/api/v1/documentos'); },
   document(id: number) { return request<ContextDocumentDetail>(`/api/v1/documentos/${id}`); },
   createDocument(filename: string, content: string) {

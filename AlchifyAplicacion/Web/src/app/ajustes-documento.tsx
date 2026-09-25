@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import Markdown from 'react-native-markdown-display';
 
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, Field, PrimaryButton, ScreenState } from '@/components/ui';
@@ -72,6 +73,10 @@ export default function DocumentEditorScreen() {
       {!document ? <Field label="Nombre" placeholder="Información sobre grupos" value={name} onChangeText={setName} /> : <Text style={styles.meta}>{document.object_path} · {document.content_type}</Text>}
       {document?.editable === false ? <View style={styles.preview}><Text style={styles.previewText}>{content || 'Este PDF no contiene texto extraíble.'}</Text></View>
         : <Field label="Contenido" placeholder="Escribe aquí la información…" value={content} onChangeText={setContent} multiline textAlignVertical="top" inputStyle={styles.multiline} />}
+      {document?.object_path.toLowerCase().endsWith('.md') ? <View style={styles.preview}>
+        <Text style={styles.previewTitle}>Vista previa de Markdown</Text>
+        <Markdown style={markdownStyles}>{content || 'El documento aparecerá aquí mientras escribes.'}</Markdown>
+      </View> : null}
       {document?.editable !== false ? <PrimaryButton label="Guardar" icon="content-save-outline" onPress={save} loading={busy} disabled={busy || !content.trim() || (!document && !documentFilename(name))} /> : null}
       {document ? <PrimaryButton label="Eliminar documento" icon="delete-outline" tone="danger" onPress={confirmDelete} disabled={busy} /> : null}
     </View> : null}
@@ -82,4 +87,19 @@ const styles = StyleSheet.create({
   form: { maxWidth: 880, gap: spacing.lg }, meta: { color: colors.muted, fontFamily: typography.fontFamily, fontSize: 13 },
   multiline: { minHeight: 220, textAlignVertical: 'top' }, preview: { padding: spacing.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 10 },
   previewText: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, lineHeight: 23 },
+  previewTitle: { color: colors.muted, fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '800', marginBottom: spacing.md },
+});
+
+const markdownStyles = StyleSheet.create({
+  body: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, lineHeight: 23 },
+  heading1: { color: colors.ink, fontSize: 26, fontWeight: '800', lineHeight: 32, marginTop: spacing.lg, marginBottom: spacing.sm },
+  heading2: { color: colors.ink, fontSize: 21, fontWeight: '700', lineHeight: 28, marginTop: spacing.lg, marginBottom: spacing.sm },
+  heading3: { color: colors.ink, fontSize: 18, fontWeight: '700', lineHeight: 24, marginTop: spacing.md, marginBottom: spacing.xs },
+  paragraph: { marginBottom: spacing.md },
+  bullet_list: { marginBottom: spacing.md },
+  ordered_list: { marginBottom: spacing.md },
+  blockquote: { backgroundColor: colors.surfaceSubtle, borderLeftWidth: 3, borderLeftColor: colors.primary, padding: spacing.md, marginVertical: spacing.md },
+  code_inline: { backgroundColor: colors.surfaceSubtle, color: colors.ink },
+  fence: { backgroundColor: colors.surfaceSubtle, padding: spacing.md, borderRadius: 8 },
+  link: { color: colors.primary },
 });

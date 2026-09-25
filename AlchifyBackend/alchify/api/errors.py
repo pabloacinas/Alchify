@@ -75,6 +75,7 @@ DOMAIN_ERROR_STATUS = {
     "documento_no_encontrado": 404,
     "documento_duplicado": 409,
     "documento_invalido": 400,
+    "ajustes_invalidos": 400,
 }
 
 

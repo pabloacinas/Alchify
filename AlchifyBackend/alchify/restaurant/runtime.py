@@ -7,8 +7,9 @@ import io
 import re
 import string
 import threading
+import time as clock
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Callable
@@ -85,6 +86,8 @@ class RestaurantRuntimeConfig:
 
 _runtime: RestaurantRuntimeConfig | None = None
 _lock = threading.Lock()
+_last_scalar_refresh = 0.0
+_SCALAR_REFRESH_SECONDS = 30
 
 
 def _download_from_gcs(bucket_name: str, object_path: str) -> bytes:
@@ -319,13 +322,34 @@ def load_restaurant_config(
 def get_restaurant_config() -> RestaurantRuntimeConfig:
     if _runtime is None:
         raise RestaurantRuntimeError("La configuración del restaurante aún no se ha cargado")
+    if Config.DATABASE_URL and clock.monotonic() - _last_scalar_refresh >= _SCALAR_REFRESH_SECONDS:
+        refresh_restaurant_scalars()
     return _runtime
 
 
+def refresh_restaurant_scalars(*, force: bool = False) -> None:
+    """Sincroniza los datos editables en todas las instancias sin recargar recursos."""
+    global _runtime, _last_scalar_refresh
+    with _lock:
+        if _runtime is None or (not force and clock.monotonic() - _last_scalar_refresh < _SCALAR_REFRESH_SECONDS):
+            return
+        with get_db_session() as session:
+            row = session.execute(select(Restaurant).where(Restaurant.id == Config.RESTAURANT_ID)).scalar_one()
+            values = {key: getattr(row, key) for key in (
+                "name", "timezone", "contact_email", "reservation_duration_minutes", "max_party_size",
+            )}
+        if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
+            values["reservation_duration_minutes"] = Config.RESERVATION_DURATION_OVERRIDE_MINUTES
+        _runtime = replace(_runtime, **values)
+        Config.RESTAURANT_TIMEZONE = _runtime.timezone
+        _last_scalar_refresh = clock.monotonic()
+
+
 def configure_restaurant(config: RestaurantRuntimeConfig) -> None:
-    global _runtime
+    global _runtime, _last_scalar_refresh
     with _lock:
         _runtime = config
+        _last_scalar_refresh = clock.monotonic()
         # Compatibilidad temporal para consumidores técnicos que aún leen la
         # zona desde Config; la fuente autoritativa sigue siendo la BD.
         Config.RESTAURANT_TIMEZONE = config.timezone
@@ -338,6 +362,7 @@ def initialize_restaurant_config() -> RestaurantRuntimeConfig:
 
 
 def reset_restaurant_config() -> None:
-    global _runtime
+    global _runtime, _last_scalar_refresh
     with _lock:
         _runtime = None
+        _last_scalar_refresh = 0.0
