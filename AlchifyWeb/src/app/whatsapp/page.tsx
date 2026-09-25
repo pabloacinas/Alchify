@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import ChatDemo from "@/components/ChatDemo";
-import DemoContact from "@/components/DemoContact";
 import ServicePage from "@/components/ServicePage";
 export const metadata: Metadata = {
   title: "Chatbot de WhatsApp para reservas | Alchify",
@@ -30,7 +29,6 @@ export default function Page() {
       ]}
     >
       <ChatDemo />
-      <DemoContact />
     </ServicePage>
   );
 }

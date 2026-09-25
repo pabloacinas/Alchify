@@ -9,7 +9,6 @@ import {
   PhoneCall,
 } from "lucide-react";
 import AppDemo from "./AppDemo";
-import DemoContact from "./DemoContact";
 
 const CallDemo = dynamic(() => import("./CallDemo"), {
   loading: () => <p className="demo-loading">Cargando el ejemplo de llamada…</p>,
@@ -76,19 +75,15 @@ export default function DemoHub() {
             <em>Pruébalo.</em>
           </h2>
           <p>
-            Habla directamente con Alchify como lo haría cualquier cliente.
-            Pregunta si hay mesa, modifica una reserva, consulta la carta o
-            intenta cancelar: el sistema responderá y actuará en tiempo real.
+            Explora ejemplos de llamadas, conversaciones de WhatsApp y la
+            aplicación del restaurante sin necesidad de registrarte.
           </p>
         </div>
 
-        <DemoContact />
-
         <div className="demo-proof-row" aria-label="Características de la demostración">
-          <span><strong>01</strong> Llama al sistema real</span>
-          <span><strong>02</strong> Escríbele por WhatsApp</span>
-          <span><strong>03</strong> Escucha situaciones completas</span>
-          <span><strong>04</strong> Explora la aplicación</span>
+          <span><strong>01</strong> Escucha situaciones completas</span>
+          <span><strong>02</strong> Explora conversaciones de WhatsApp</span>
+          <span><strong>03</strong> Conoce la aplicación</span>
         </div>
 
         <div
@@ -146,7 +141,7 @@ export default function DemoHub() {
         ))}
 
         <div className="demo-section-footer">
-          <span>Sistema real · Sin registro · Los ejemplos usan datos ficticios</span>
+          <span>Demos interactivas · Sin registro · Los ejemplos usan datos ficticios</span>
           <Link href={tabs[active].href}>
             Ver más sobre {tabs[active].label} <ArrowUpRight size={16} />
           </Link>

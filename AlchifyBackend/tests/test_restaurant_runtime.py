@@ -60,7 +60,7 @@ def test_saludo_pregrabado_sigue_exigiendo_recurso_wav(monkeypatch):
 def test_saludo_pregrabado_carga_las_tres_franjas(monkeypatch):
     monkeypatch.setattr("alchify.config.Config.SALUDO_GRABACION", False)
     resource = RestaurantResource(
-        restaurant_id="ronda14",
+        restaurant_id="test-restaurant",
         resource_type="greeting_audio",
         object_path="audio/greeting.wav",
         required=True,

@@ -334,3 +334,8 @@ Realiza estas comprobaciones:
 
 Como referencia de una incorporación real con dos sedes, consulta
 `docs/despliegue_caprichos.md`.
+
+El caso de la demo de Ronda 14, con su secuencia de alta, validaciones,
+incidencias y aprendizajes para el siguiente cliente, está en
+`docs/implantacion-ronda14.md`. Incluye también la baja efectiva del tenant,
+para tener ambos extremos del ciclo de vida como referencia.

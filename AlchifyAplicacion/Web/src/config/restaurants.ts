@@ -31,13 +31,6 @@ const builtInRestaurants: RestaurantOption[] = [
     location: 'Salinas',
     apiUrl: 'https://alchify-caprichos-salinas-os6f3lu2qa-no.a.run.app',
   },
-  {
-    id: 'ronda14',
-    username: 'ronda14',
-    name: 'Ronda 14',
-    location: 'Avilés',
-    apiUrl: 'https://alchify-ronda14-os6f3lu2qa-no.a.run.app',
-  },
 ];
 
 function normalizeRestaurant(value: unknown): RestaurantOption | null {

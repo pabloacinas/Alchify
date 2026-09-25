@@ -76,7 +76,7 @@ gh workflow run deploy-backend.yml --ref main -f target=migrate-only -f run_migr
 ```
 
 Los destinos validos son `all`, `alchi-burger`, `caprichos-oviedo`,
-`caprichos-salinas`, `ronda14` y `migrate-only`. Una publicacion que incluya cambios bajo
+`caprichos-salinas` y `migrate-only`. Una publicacion que incluya cambios bajo
 `AlchifyBackend/**` siempre despliega todos los backends; el modo de restaurante
 individual sirve para redesplegar la version ya publicada en `main`.
 

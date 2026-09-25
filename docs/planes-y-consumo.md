@@ -81,14 +81,6 @@ membresías y eventos de demostración ausentes.
 Los importes y consumos de esta sección son datos de demostración, no una oferta
 comercial definitiva.
 
-### Ronda 14 Avilés
-
-- Suscripción mensual individual `Complete + Chatbot WhatsApp + SMS`.
-- 200 minutos de voz, 100 confirmaciones o avisos por WhatsApp, 200 mensajes de
-  chatbot y 100 SMS incluidos.
-- Cuota fija informativa: 169,97 € al mes.
-- Exceso orientativo: 0,40 €/minuto y 0,15 €/mensaje.
-
 ## Cálculo del ciclo
 
 `starts_on` es el día de anclaje. `billing_interval_months` admite de 1 a 120
