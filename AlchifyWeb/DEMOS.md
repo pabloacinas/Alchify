@@ -37,8 +37,9 @@ The live call card appears on the home demo and `/asistente-llamadas`. Its
 default number is +34 984 170 593, confirmed as active for the Alchify demo.
 `NEXT_PUBLIC_LIVE_CALL_PHONE` can override it with another Spanish number.
 The old `NEXT_PUBLIC_DEMO_PHONE` is ignored, so a stale Vercel value cannot
-override the confirmed destination. The card only offers a telephone call;
-WhatsApp needs its own working webhook and is not inferred from the voice number.
+override the confirmed destination. The card also links to WhatsApp on the
+same number, as it did before Ronda 14 was removed. A working chatbot response
+depends on the separate WhatsApp webhook configuration.
 
 ## WhatsApp
 
