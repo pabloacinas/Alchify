@@ -193,4 +193,18 @@ compartidos porque eso afectaría la recuperación de los demás restaurantes.
 
 ### Publicación y comprobación final
 
-Pendiente de registrar tras la publicación.
+- Commit de baja: `6ec0a19b5b2dba7eb5a024d7dcbb69639478b4ff` en `main`.
+- GitHub Actions: ejecución `36131672005`, resultado `success`. Publicó la
+  imagen etiquetada con ese commit en Alchi Burger, Caprichos Oviedo y
+  Caprichos Salinas. No hizo falta migración de esquema. Los tres servicios
+  quedaron `Ready` y respondieron `200` en `/health/live` y `/health/ready`.
+- Vercel: `alchify-aplicacion-hyhvlq7yi-alchify.vercel.app` y
+  `alchify-85aepngg6-alchify.vercel.app` quedaron en estado `Ready`. La
+  variable de producción de la app contiene solo los tres restaurantes
+  conservados; el paquete JavaScript servido en `app.alchify.co` no contiene
+  `ronda14`. La portada de `www.alchify.co` respondió `200` y ya no incluye
+  el nombre de Ronda ni la invitación al WhatsApp en directo.
+- Una revisión posterior confirmó que el remitente WhatsApp compartido seguía
+  `ONLINE`, pero sin callback hacia Ronda ni datos de Ronda en su perfil. El
+  servicio Cloud Run y el bucket de Ronda siguieron sin existir tras la
+  publicación; el tenant y el plan comercial seguían ausentes en Cloud SQL.
