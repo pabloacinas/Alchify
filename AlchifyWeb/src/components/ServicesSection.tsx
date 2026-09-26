@@ -5,21 +5,14 @@ import {
   Check,
   MessageCircle,
   PhoneCall,
-  RefreshCw,
   Table2,
 } from "lucide-react";
-
-const commonFeatures = [
-  "Consulta disponibilidad real",
-  "Crea, modifica y cancela reservas",
-  "Trabaja con las reglas del restaurante",
-];
 
 export default function ServicesSection() {
   return (
     <section className="services-section services-v2" id="servicios">
       <div className="site-container">
-        <span className="alchify-rule-label">Todo Alchify</span>
+        <span className="alchify-rule-label">Canales y app</span>
         <div className="section-heading">
           <h2>Un único sistema para gestionar tus <em>reservas.</em></h2>
           <p>
@@ -42,12 +35,6 @@ export default function ServicesSection() {
                   y gestiona reservas, cambios, cancelaciones o transferencias al
                   personal.
                 </p>
-                <div className="service-app-features">
-                  {commonFeatures.map((feature) => (
-                    <span key={feature}><Check size={16} /> {feature}</span>
-                  ))}
-                  <span><Check size={16} /> Atiende las 24 horas</span>
-                </div>
               </div>
 
               <div className="call-ui" aria-hidden="true">
@@ -114,33 +101,6 @@ export default function ServicesSection() {
           </article>
         </div>
 
-        <div className="service-engine" id="ecosistema-alchify">
-          <div className="service-engine-copy">
-            <RefreshCw size={28} aria-hidden="true" />
-            <h3>Un solo motor mantiene todo sincronizado.</h3>
-            <p>
-              Cada canal consulta la misma disponibilidad y aplica las mismas
-              reglas antes de confirmar o cambiar una reserva.
-            </p>
-          </div>
-          <div className="service-engine-points">
-            <div>
-              <CalendarDays size={20} aria-hidden="true" />
-              <strong>Disponibilidad y reglas</strong>
-              <span>Horarios, zonas y preferencias configuradas.</span>
-            </div>
-            <div>
-              <Table2 size={20} aria-hidden="true" />
-              <strong>Mesas reales</strong>
-              <span>Capacidad, asignación y combinaciones válidas.</span>
-            </div>
-            <div>
-              <Check size={20} aria-hidden="true" />
-              <strong>Cambios compartidos</strong>
-              <span>Reservas y confirmaciones actualizadas en un único lugar.</span>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );

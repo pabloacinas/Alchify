@@ -37,7 +37,7 @@ const groups = {
     { name: "Puesta en marcha", detail: "Configuramos Alchify contigo", href: "/#puesta-en-marcha", icon: Rocket },
     { name: "Nos adaptamos a ti", detail: "La solución adecuada para tu operativa", href: "/#soluciones", icon: Sparkles },
   ],
-  Servicios: [
+  "Canales y app": [
     { name: "Asistente de llamadas", detail: "Atiende y gestiona por voz", href: "/#servicio-llamadas", icon: PhoneCall },
     { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/#servicio-whatsapp", icon: MessageCircle },
     { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/#servicio-app", icon: CalendarDays },
@@ -53,7 +53,7 @@ const groupDescriptions = {
   Demo: "Pruébalo en acción",
   Producto: "Conoce el sistema",
   "Cómo funciona": "Del número a la puesta en marcha",
-  Servicios: "Todo Alchify, un sistema conectado",
+  "Canales y app": "Llamadas, WhatsApp y aplicación",
   Planes: "Elige cuánto automatizar",
 };
 
@@ -61,7 +61,7 @@ const groupLinks = {
   Demo: { href: "/#demostracion", label: "Ver demostración" },
   Producto: { href: "/#problema", label: "Ver el producto" },
   "Cómo funciona": { href: "/#numero-actual", label: "Ver cómo funciona" },
-  Servicios: { href: "/#servicios", label: "Ver Todo Alchify" },
+  "Canales y app": { href: "/#servicios", label: "Ver canales y app" },
   Planes: { href: "/#planes", label: "Comparar planes" },
 };
 
@@ -161,7 +161,7 @@ export default function Navbar() {
           <Dropdown name="Demo" close={() => setMobile(false)} />
           <Dropdown name="Producto" close={() => setMobile(false)} />
           <Dropdown name="Cómo funciona" close={() => setMobile(false)} />
-          <Dropdown name="Servicios" close={() => setMobile(false)} />
+          <Dropdown name="Canales y app" close={() => setMobile(false)} />
           <Dropdown name="Planes" close={() => setMobile(false)} />
           <Link href="/#faq" onClick={() => setMobile(false)}>
             Preguntas Frecuentes
