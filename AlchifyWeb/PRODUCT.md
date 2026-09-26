@@ -51,9 +51,10 @@ Available add-ons: more call minutes, more SMS, more automatic WhatsApp messages
 2. Product / shared system explanation.
 3. Services.
 4. Interactive demonstrations: call, agenda, tables and WhatsApp.
-5. ROI calculator.
-6. Plans without final prices or consumption figures.
-7. Proposal request.
+5. Voice auditions using the existing greeting recordings.
+6. ROI calculator.
+7. Plans without final prices or consumption figures.
+8. Proposal request.
 
 ## Communication rules
 

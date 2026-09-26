@@ -15,6 +15,7 @@ import {
   Rocket,
   Sparkles,
   Download,
+  AudioLines,
   X,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ const groups = {
     { name: "Llamadas", detail: "Escucha una conversación completa", href: "/?demo=llamada#demostracion", icon: PhoneCall },
     { name: "WhatsApp", detail: "Prueba una conversación", href: "/?demo=whatsapp#demostracion", icon: MessageCircle },
     { name: "Alchify App", detail: "Explora agenda y mesas", href: "/?demo=app#demostracion", icon: CalendarDays },
+    { name: "Voces", detail: "Escucha las voces del asistente", href: "/#voces", icon: AudioLines },
   ],
   Producto: [
     { name: "El problema", detail: "Por qué las reservas interrumpen el servicio", href: "/#problema", icon: CircleHelp },
@@ -113,7 +115,7 @@ function Dropdown({ name, close }: { name: keyof typeof groups; close: () => voi
             href={href}
             key={label}
             onClick={() => {
-              if (name === "Demo") {
+              if (name === "Demo" && href.includes("?demo=")) {
                 const demo = new URL(href, window.location.origin).searchParams.get("demo");
                 window.dispatchEvent(new CustomEvent("alchify-demo", { detail: demo }));
               }

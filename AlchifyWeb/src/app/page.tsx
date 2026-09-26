@@ -4,6 +4,7 @@ import Hero from "@/components/Hero";
 import RoiCalculator from "@/components/RoiCalculator";
 import ServicesSection from "@/components/ServicesSection";
 import DemoHub from "@/components/DemoHub";
+import VoiceAudition from "@/components/VoiceAudition";
 import PlansSection from "@/components/PlansSection";
 import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
@@ -36,6 +37,7 @@ export default function Home() {
       <Navbar />
       <Hero />
       <DemoHub />
+      <VoiceAudition />
       <ProblemSection />
       <RoiCalculator />
       <ProcessSection />
