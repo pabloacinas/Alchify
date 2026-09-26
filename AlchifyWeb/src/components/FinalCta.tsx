@@ -15,9 +15,9 @@ export default function FinalCta() {
         </div>
         <nav aria-label="Navegación del pie">
           <Link href="/#como-funciona">Producto</Link>
-          <Link href="/asistente-llamadas#inicio">Asistente de llamadas</Link>
-          <Link href="/whatsapp#inicio">WhatsApp</Link>
-          <Link href="/aplicacion#inicio">Alchify App</Link>
+          <Link href="/#servicio-llamadas">Asistente de llamadas</Link>
+          <Link href="/#servicio-whatsapp">WhatsApp</Link>
+          <Link href="/#servicio-app">Alchify App</Link>
           <Link href="/#demostracion">Demostración</Link>
           <Link href="/#planes">Planes</Link>
           <Link href="/#soluciones">Integraciones</Link>

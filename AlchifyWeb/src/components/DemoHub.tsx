@@ -1,6 +1,5 @@
 "use client";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -24,21 +23,18 @@ const tabs = [
     label: "Llamadas",
     detail: "Escucha situaciones reales",
     icon: PhoneCall,
-    href: "/asistente-llamadas#inicio",
   },
   {
     id: "whatsapp",
     label: "WhatsApp",
     detail: "Prueba una conversación",
     icon: MessageCircle,
-    href: "/whatsapp#inicio",
   },
   {
     id: "app",
     label: "Alchify App",
     detail: "Explora agenda y mesas",
     icon: CalendarDays,
-    href: "/aplicacion#inicio",
   },
 ] as const;
 
@@ -145,9 +141,6 @@ export default function DemoHub() {
 
         <div className="demo-section-footer">
           <span>Demos interactivas · Sin registro · Los ejemplos usan datos ficticios</span>
-          <Link href={tabs[active].href}>
-            Ver más sobre {tabs[active].label} <ArrowUpRight size={16} />
-          </Link>
         </div>
       </div>
     </section>

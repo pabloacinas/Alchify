@@ -71,11 +71,10 @@ Available add-ons: more call minutes, more SMS, more automatic WhatsApp messages
 ## Current product exploration routes
 
 - `/`: interactive overview, services, app-first demo hub, calculator, plans and proposal form.
-- `/aplicacion`: shared read-only dataset, agenda filters, Basic request inbox,
-  table occupancy and reservation details. The combined preview compares views
-  from different plans; it is not a claim that Basic includes agenda/table management.
-- `/asistente-llamadas`: illustrated call workflows and optional greeting auditions.
-- `/whatsapp`: guided, illustrative conversation examples; no live chatbot API.
+- The home page `#demostracion` has tabs for calls, WhatsApp and the app.
+  The app preview compares views from different plans; it is not a claim that
+  Basic includes agenda/table management.
+- The home page `#voces` contains the voice auditions.
 
 The call and chat scenarios are independent examples. Changes in an example do
 not alter the read-only app dataset. Basic requests never occupy tables. The

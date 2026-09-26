@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -12,7 +11,7 @@ export default function ServicesSection() {
   return (
     <section className="services-section services-v2" id="servicios">
       <div className="site-container">
-        <span className="alchify-rule-label">Canales y app</span>
+        <span className="alchify-rule-label">Servicios</span>
         <div className="section-heading">
           <h2>Un único sistema para gestionar tus <em>reservas.</em></h2>
           <p>
@@ -55,9 +54,9 @@ export default function ServicesSection() {
                 <div className="call-ui-confirmed"><Check size={16} /> Reserva confirmada</div>
               </div>
             </div>
-            <Link href="/asistente-llamadas#inicio" className="service-link">
-              Ver asistente de llamadas <ArrowUpRight size={21} />
-            </Link>
+            <a href="/?demo=llamada#demostracion" className="service-link">
+              Probar asistente de llamadas <ArrowUpRight size={21} />
+            </a>
           </article>
 
           <article className="service-card service-whatsapp" id="servicio-whatsapp">
@@ -75,9 +74,9 @@ export default function ServicesSection() {
               <span>Sí. Tengo disponibilidad en interior.</span>
               <strong><Check size={14} /> Reserva confirmada</strong>
             </div>
-            <Link href="/whatsapp#inicio" className="service-link">
-              Ver WhatsApp con IA <ArrowUpRight size={21} />
-            </Link>
+            <a href="/?demo=whatsapp#demostracion" className="service-link">
+              Probar WhatsApp con IA <ArrowUpRight size={21} />
+            </a>
           </article>
 
           <article className="service-card service-app-card" id="servicio-app">
@@ -95,9 +94,9 @@ export default function ServicesSection() {
               <div className="app-ui-reservation"><span>21:30</span><div><strong>Rosario Díaz</strong><small>6 personas · Terraza</small></div><Table2 size={15} /></div>
               <div className="app-ui-reservation"><span>22:00</span><div><strong>Carlos Vega</strong><small>4 personas · Interior</small></div><Table2 size={15} /></div>
             </div>
-            <Link href="/aplicacion#inicio" className="service-link">
-              Ver aplicación <ArrowUpRight size={21} />
-            </Link>
+            <a href="/?demo=app#demostracion" className="service-link">
+              Explorar aplicación <ArrowUpRight size={21} />
+            </a>
           </article>
         </div>
 

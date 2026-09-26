@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   ArrowDown,
   ArrowRight,
@@ -156,9 +155,9 @@ export function CurrentNumberSection() {
             natural, sin menús ni tener que pulsar ninguna tecla. Si cancelas el
             servicio, basta con volver a publicar tu número habitual.
           </p>
-          <Link href="/asistente-llamadas#inicio" className="service-link">
-            Ver cómo funciona <ArrowUpRight size={19} />
-          </Link>
+          <a href="/?demo=llamada#demostracion" className="service-link">
+            Escuchar una llamada <ArrowUpRight size={19} />
+          </a>
         </div>
         <div className="number-flow number-flow-v2" aria-label="Flujo de una llamada">
           <span><PhoneCall /> Número de reservas Alchify</span>

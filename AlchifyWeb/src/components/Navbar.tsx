@@ -31,16 +31,12 @@ const groups = {
     { name: "Calculadora", detail: "Estima el impacto en tu restaurante", href: "/#calculadora-roi", icon: CalendarDays },
     { name: "Cómo funciona", detail: "De una conversación a una reserva", href: "/#como-funciona", icon: Sparkles },
     { name: "Situaciones reales", detail: "Lo que tus clientes preguntan cada día", href: "/#situaciones", icon: MessageCircle },
+    { name: "Servicios", detail: "Llamadas, WhatsApp y Alchify App", href: "/#servicios", icon: PhoneCall },
   ],
   "Cómo funciona": [
     { name: "Número de teléfono", detail: "Un número específico para tus reservas", href: "/#numero-actual", icon: PhoneCall },
     { name: "Puesta en marcha", detail: "Configuramos Alchify contigo", href: "/#puesta-en-marcha", icon: Rocket },
     { name: "Nos adaptamos a ti", detail: "La solución adecuada para tu operativa", href: "/#soluciones", icon: Sparkles },
-  ],
-  "Canales y app": [
-    { name: "Asistente de llamadas", detail: "Atiende y gestiona por voz", href: "/#servicio-llamadas", icon: PhoneCall },
-    { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/#servicio-whatsapp", icon: MessageCircle },
-    { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/#servicio-app", icon: CalendarDays },
   ],
   Planes: [
     { name: "Basic", detail: "Atención automatizada", href: "/#plan-basic", icon: PhoneCall },
@@ -53,7 +49,6 @@ const groupDescriptions = {
   Demo: "Pruébalo en acción",
   Producto: "Conoce el sistema",
   "Cómo funciona": "Del número a la puesta en marcha",
-  "Canales y app": "Llamadas, WhatsApp y aplicación",
   Planes: "Elige cuánto automatizar",
 };
 
@@ -61,7 +56,6 @@ const groupLinks = {
   Demo: { href: "/#demostracion", label: "Ver demostración" },
   Producto: { href: "/#problema", label: "Ver el producto" },
   "Cómo funciona": { href: "/#numero-actual", label: "Ver cómo funciona" },
-  "Canales y app": { href: "/#servicios", label: "Ver canales y app" },
   Planes: { href: "/#planes", label: "Comparar planes" },
 };
 
@@ -161,7 +155,6 @@ export default function Navbar() {
           <Dropdown name="Demo" close={() => setMobile(false)} />
           <Dropdown name="Producto" close={() => setMobile(false)} />
           <Dropdown name="Cómo funciona" close={() => setMobile(false)} />
-          <Dropdown name="Canales y app" close={() => setMobile(false)} />
           <Dropdown name="Planes" close={() => setMobile(false)} />
           <Link href="/#faq" onClick={() => setMobile(false)}>
             Preguntas Frecuentes
