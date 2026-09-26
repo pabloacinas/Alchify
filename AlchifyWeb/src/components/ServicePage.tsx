@@ -21,7 +21,7 @@ export default function ServicePage({
       <main>
         <section className="service-page-hero" id="inicio">
           <div className="site-container">
-            <Link href="/#producto" className="back-link">
+            <Link href="/#servicios" className="back-link">
               <ArrowLeft size={15} /> Todos los servicios
             </Link>
             <div className="eyebrow">{eyebrow}</div>

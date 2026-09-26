@@ -5,16 +5,17 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import {
   ArrowUpRight,
-  AudioLines,
   CalendarDays,
   ChevronDown,
-  Download,
+  CircleHelp,
   Menu,
   MessageCircle,
   PhoneCall,
   PlugZap,
   Rocket,
   Sparkles,
+  Download,
+  AudioLines,
   X,
 } from "lucide-react";
 
@@ -26,12 +27,21 @@ const groups = {
     { name: "Voces", detail: "Escucha las voces del asistente", href: "/#voces", icon: AudioLines },
   ],
   Producto: [
-    { name: "Visión general", detail: "Todos los canales, un solo sistema", href: "/#producto", icon: Sparkles },
+    { name: "El problema", detail: "Por qué las reservas interrumpen el servicio", href: "/#problema", icon: CircleHelp },
+    { name: "Calculadora", detail: "Estima el impacto en tu restaurante", href: "/#calculadora-roi", icon: CalendarDays },
     { name: "Cómo funciona", detail: "De una conversación a una reserva", href: "/#como-funciona", icon: Sparkles },
-    { name: "Asistente de llamadas", detail: "Atiende y gestiona por voz", href: "/asistente-llamadas#inicio", icon: PhoneCall },
-    { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/whatsapp#inicio", icon: MessageCircle },
-    { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/aplicacion#inicio", icon: CalendarDays },
+    { name: "Situaciones reales", detail: "Lo que tus clientes preguntan cada día", href: "/#situaciones", icon: MessageCircle },
+    { name: "Ecosistema", detail: "Todos los canales, un solo motor", href: "/#ecosistema-alchify", icon: PlugZap },
+  ],
+  "Cómo funciona": [
+    { name: "Número de teléfono", detail: "Un número específico para tus reservas", href: "/#numero-actual", icon: PhoneCall },
     { name: "Puesta en marcha", detail: "Configuramos Alchify contigo", href: "/#puesta-en-marcha", icon: Rocket },
+    { name: "Nos adaptamos a ti", detail: "La solución adecuada para tu operativa", href: "/#soluciones", icon: Sparkles },
+  ],
+  Servicios: [
+    { name: "Asistente de llamadas", detail: "Atiende y gestiona por voz", href: "/#servicio-llamadas", icon: PhoneCall },
+    { name: "WhatsApp con IA", detail: "Reservas en la conversación", href: "/#servicio-whatsapp", icon: MessageCircle },
+    { name: "Alchify App", detail: "Agenda, reservas y mesas", href: "/#servicio-app", icon: CalendarDays },
   ],
   Planes: [
     { name: "Basic", detail: "Atención automatizada", href: "/#plan-basic", icon: PhoneCall },
@@ -43,12 +53,16 @@ const groups = {
 const groupDescriptions = {
   Demo: "Pruébalo en acción",
   Producto: "Conoce el sistema",
+  "Cómo funciona": "Del número a la puesta en marcha",
+  Servicios: "Todo Alchify, un sistema conectado",
   Planes: "Elige cuánto automatizar",
 };
 
 const groupLinks = {
   Demo: { href: "/#demostracion", label: "Ver demostración" },
-  Producto: { href: "/#producto", label: "Ver el producto" },
+  Producto: { href: "/#problema", label: "Ver el producto" },
+  "Cómo funciona": { href: "/#numero-actual", label: "Ver cómo funciona" },
+  Servicios: { href: "/#servicios", label: "Ver Todo Alchify" },
   Planes: { href: "/#planes", label: "Comparar planes" },
 };
 
@@ -147,9 +161,8 @@ export default function Navbar() {
         <nav aria-label="Navegación principal" className={mobile ? "main-nav is-open" : "main-nav"}>
           <Dropdown name="Demo" close={() => setMobile(false)} />
           <Dropdown name="Producto" close={() => setMobile(false)} />
-          <Link href="/#calculadora-roi" onClick={() => setMobile(false)}>
-            Calculadora
-          </Link>
+          <Dropdown name="Cómo funciona" close={() => setMobile(false)} />
+          <Dropdown name="Servicios" close={() => setMobile(false)} />
           <Dropdown name="Planes" close={() => setMobile(false)} />
           <Link href="/#faq" onClick={() => setMobile(false)}>
             Preguntas Frecuentes
