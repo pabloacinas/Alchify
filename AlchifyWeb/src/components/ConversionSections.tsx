@@ -94,7 +94,7 @@ const situations = [
 
 export function RealSituationsSection() {
   return (
-    <section id="situaciones" className="conversion-section situations-conversion product-situations">
+    <section id="situaciones" className="conversion-section situations-conversion">
       <div className="site-container">
         <span className="alchify-rule-label">Situaciones reales</span>
         <div className="section-heading">
@@ -104,14 +104,12 @@ export function RealSituationsSection() {
             el trabajo que ocurre después.
           </p>
         </div>
-        <div className="product-situations-grid">
+        <div className="situations-grid">
           {situations.map(([label, quote, answer, Icon], index) => (
             <article key={quote}>
-              <div className="product-situation-top"><span>{String(index + 1).padStart(2, "0")}</span><span><Icon size={17} /> {label}</span></div>
-              <div className="product-situation-conversation">
-                <div><small>Cliente</small><h3>{quote}</h3></div>
-                <div><small>Alchify</small><p>{answer}</p></div>
-              </div>
+              <div className="situation-top"><span>{String(index + 1).padStart(2, "0")}</span><span><Icon size={15} /> {label}</span></div>
+              <div className="conversation-bubble customer-bubble"><small>Cliente</small><h3>{quote}</h3></div>
+              <div className="conversation-bubble alchify-bubble"><small>Alchify</small><p>{answer}</p></div>
             </article>
           ))}
         </div>
