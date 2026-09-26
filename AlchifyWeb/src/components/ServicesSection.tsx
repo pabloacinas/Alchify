@@ -23,8 +23,7 @@ export default function ServicesSection() {
         <div className="section-heading">
           <h2>Un único sistema para gestionar tus <em>reservas.</em></h2>
           <p>
-            Llamadas, WhatsApp y aplicación dejan de funcionar como herramientas
-            independientes. Todo trabaja sobre la misma disponibilidad.
+            Descubre qué hace cada canal y cómo trabajan juntos.
           </p>
         </div>
 
