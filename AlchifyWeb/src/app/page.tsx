@@ -10,7 +10,6 @@ import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
 import FaqAccordion from "@/components/FaqAccordion";
 import {
-  AutomationSection,
   CurrentNumberSection,
   GuaranteeSection,
   OnboardingSection,
@@ -43,7 +42,6 @@ export default function Home() {
       <ProcessSection />
       <RealSituationsSection />
       <ServicesSection />
-      <AutomationSection />
       <CurrentNumberSection />
       <OnboardingSection />
       <PlansSection />

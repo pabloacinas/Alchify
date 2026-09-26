@@ -48,13 +48,12 @@ Available add-ons: more call minutes, more SMS, more automatic WhatsApp messages
 ## Website structure
 
 1. Hero.
-2. Product / shared system explanation.
-3. Services.
-4. Interactive demonstrations: call, agenda, tables and WhatsApp.
-5. Voice auditions using the existing greeting recordings.
-6. ROI calculator.
-7. Plans without final prices or consumption figures.
-8. Proposal request.
+2. Services and shared reservation engine.
+3. Interactive demonstrations: call, agenda, tables and WhatsApp.
+4. Voice auditions using the existing greeting recordings.
+5. ROI calculator.
+6. Plans without final prices or consumption figures.
+7. Proposal request.
 
 ## Communication rules
 

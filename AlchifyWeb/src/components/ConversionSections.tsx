@@ -10,7 +10,6 @@ import {
   MessageCircle,
   PhoneCall,
   PhoneForwarded,
-  RefreshCw,
   SearchCheck,
   Table2,
   Users,
@@ -133,60 +132,6 @@ export function RealSituationsSection() {
               <div className="conversation-bubble alchify-bubble"><small>Alchify</small><p>{answer}</p></div>
             </article>
           ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const automationItems = [
-  ["Disponibilidad en tiempo real", "Comprueba si realmente puedes aceptar la reserva antes de confirmarla.", CalendarCheck],
-  ["Zonas y preferencias", "Trabaja con terraza, interior, barra u otras zonas configuradas.", Utensils],
-  ["Gestión de mesas", "Tiene en cuenta la capacidad real y puede combinar varias mesas.", Table2],
-  ["Asignación automática", "Asigna la mesa adecuada cuando corresponde, sin trabajo manual.", Users],
-  ["Cambios sincronizados", "Teléfono, WhatsApp y aplicación actualizan el mismo sistema.", RefreshCw],
-] as const;
-
-export function AutomationSection() {
-  return (
-    <section id="ecosistema-alchify" className="conversion-section automation-conversion">
-      <div className="site-container">
-        <span className="alchify-rule-label">Ecosistema Alchify</span>
-        <div className="section-heading">
-          <h2>No solo atendemos la reserva. La dejamos gestionada.</h2>
-          <p>
-            Contestar es solo el principio. Alchify conoce cómo funciona tu
-            restaurante y gestiona la reserva de principio a fin.
-          </p>
-        </div>
-        <div className="automation-layout">
-          <div className="automation-map" aria-label="Un motor conecta todos los canales con la gestión del restaurante">
-            <div className="automation-nodes automation-inputs">
-              <span><PhoneCall size={17} /> Llamadas</span>
-              <span><MessageCircle size={17} /> WhatsApp</span>
-              <span><CalendarCheck size={17} /> Alchify App</span>
-            </div>
-            <div className="automation-core">
-              <span className="eyebrow">Un único motor</span>
-              <span className="automation-core-icon"><RefreshCw size={24} /></span>
-              <h3>Disponibilidad y mesas siempre sincronizadas.</h3>
-              <strong>Alchify</strong>
-            </div>
-            <div className="automation-nodes automation-outputs">
-              <span><CalendarCheck size={17} /> Disponibilidad</span>
-              <span><Table2 size={17} /> Mesas</span>
-              <span><Check size={17} /> Confirmaciones</span>
-            </div>
-          </div>
-          <div className="automation-list">
-            {automationItems.map(([title, detail, Icon]) => (
-              <article key={title}>
-                <Icon size={20} />
-                <div><h3>{title}</h3><p>{detail}</p></div>
-                <Check className="automation-check" size={17} />
-              </article>
-            ))}
-          </div>
         </div>
       </div>
     </section>

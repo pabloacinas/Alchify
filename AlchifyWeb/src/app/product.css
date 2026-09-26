@@ -627,6 +627,89 @@ button {
   padding-top: 16px;
   font-size: 12px;
 }
+.service-engine {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  margin-top: 16px;
+  border: 1px solid #11100f;
+  scroll-margin-top: 100px;
+}
+.service-engine-copy {
+  padding: clamp(28px, 4vw, 48px);
+  background: #11100f;
+  color: #fffaf3;
+}
+.service-engine-copy > svg {
+  color: #ff5a1f;
+}
+.service-engine-copy h3 {
+  max-width: 480px;
+  margin-top: 32px;
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 750;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+.service-engine-copy p {
+  max-width: 480px;
+  margin-top: 20px;
+  color: #fffaf3;
+  opacity: 0.78;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.service-engine-points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #11100f;
+  gap: 1px;
+}
+.service-engine-points > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: clamp(24px, 3vw, 34px);
+  background: #fffaf3;
+}
+.service-engine-points svg {
+  margin-bottom: auto;
+  color: #d83c08;
+}
+.service-engine-points strong {
+  margin-top: 60px;
+  font-family: var(--font-outfit), sans-serif;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.service-engine-points span {
+  margin-top: 10px;
+  color: #11100f;
+  opacity: 0.66;
+  font-size: 11px;
+  line-height: 1.55;
+}
+@media (max-width: 900px) {
+  .service-engine {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .service-engine-points {
+    grid-template-columns: 1fr;
+  }
+  .service-engine-points > div {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 14px;
+  }
+  .service-engine-points svg {
+    grid-row: span 2;
+  }
+  .service-engine-points strong,
+  .service-engine-points span {
+    margin-top: 0;
+  }
+}
 .demo-section {
   padding: 90px 0 50px;
   background: #f1eade;

@@ -5,6 +5,7 @@ import {
   Check,
   MessageCircle,
   PhoneCall,
+  RefreshCw,
   Table2,
 } from "lucide-react";
 
@@ -112,6 +113,34 @@ export default function ServicesSection() {
               Ver aplicación <ArrowUpRight size={21} />
             </Link>
           </article>
+        </div>
+
+        <div className="service-engine" id="ecosistema-alchify">
+          <div className="service-engine-copy">
+            <RefreshCw size={28} aria-hidden="true" />
+            <h3>Un solo motor mantiene todo sincronizado.</h3>
+            <p>
+              Cada canal consulta la misma disponibilidad y aplica las mismas
+              reglas antes de confirmar o cambiar una reserva.
+            </p>
+          </div>
+          <div className="service-engine-points">
+            <div>
+              <CalendarDays size={20} aria-hidden="true" />
+              <strong>Disponibilidad y reglas</strong>
+              <span>Horarios, zonas y preferencias configuradas.</span>
+            </div>
+            <div>
+              <Table2 size={20} aria-hidden="true" />
+              <strong>Mesas reales</strong>
+              <span>Capacidad, asignación y combinaciones válidas.</span>
+            </div>
+            <div>
+              <Check size={20} aria-hidden="true" />
+              <strong>Cambios compartidos</strong>
+              <span>Reservas y confirmaciones actualizadas en un único lugar.</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>

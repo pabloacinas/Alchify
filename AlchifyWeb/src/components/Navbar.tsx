@@ -31,7 +31,6 @@ const groups = {
     { name: "Calculadora", detail: "Estima el impacto en tu restaurante", href: "/#calculadora-roi", icon: CalendarDays },
     { name: "Cómo funciona", detail: "De una conversación a una reserva", href: "/#como-funciona", icon: Sparkles },
     { name: "Situaciones reales", detail: "Lo que tus clientes preguntan cada día", href: "/#situaciones", icon: MessageCircle },
-    { name: "Ecosistema", detail: "Todos los canales, un solo motor", href: "/#ecosistema-alchify", icon: PlugZap },
   ],
   "Cómo funciona": [
     { name: "Número de teléfono", detail: "Un número específico para tus reservas", href: "/#numero-actual", icon: PhoneCall },
