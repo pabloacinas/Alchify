@@ -1,3 +1,4 @@
+import ProductJourney from "./ProductJourney";
 import {
   ArrowDown,
   ArrowRight,
@@ -9,8 +10,6 @@ import {
   MessageCircle,
   PhoneCall,
   PhoneForwarded,
-  SearchCheck,
-  Table2,
   Users,
   Utensils,
   X,
@@ -25,7 +24,7 @@ const problemItems = [
 
 export function ProblemSection() {
   return (
-    <section id="problema" className="conversion-section problem-conversion">
+    <section id="problema" className="conversion-section problem-conversion product-problem">
       <div className="site-container">
         <span className="alchify-rule-label">El problema</span>
         <div className="section-heading">
@@ -36,14 +35,22 @@ export function ProblemSection() {
             llamada que no se contesta puede ser una reserva que no vuelve.
           </p>
         </div>
-        <div className="problem-grid">
-          {problemItems.map(([title, detail, Icon], index) => (
-            <article key={title}>
-              <div><span>0{index + 1}</span><Icon size={22} /></div>
-              <h3>{title}</h3>
-              <p>{detail}</p>
-            </article>
-          ))}
+        <div className="product-problem-layout">
+          <div className="product-problem-graphic" aria-hidden="true">
+            <div className="product-problem-graphic-head"><span>En pleno servicio</span><span>22:14</span></div>
+            <div className="product-problem-call"><PhoneCall size={35} strokeWidth={1.7} /></div>
+            <strong>Una llamada.<br />La sala en marcha.</strong>
+            <div className="product-problem-graphic-foot"><span>Cliente esperando respuesta</span><span>···</span></div>
+          </div>
+          <div className="product-problem-list">
+            {problemItems.map(([title, detail, Icon], index) => (
+              <article key={title}>
+                <span className="product-problem-index">0{index + 1}</span>
+                <div><h3>{title}</h3><p>{detail}</p></div>
+                <Icon size={23} strokeWidth={1.6} aria-hidden="true" />
+              </article>
+            ))}
+          </div>
         </div>
         <p className="conversion-closing">
           Alchify convierte todo ese trabajo repetitivo en un proceso automático.
@@ -54,16 +61,9 @@ export function ProblemSection() {
   );
 }
 
-const processSteps = [
-  ["El cliente llama o escribe", "Contacta por teléfono o WhatsApp como hace normalmente.", PhoneCall],
-  ["Alchify entiende qué necesita", "Una reserva, un cambio, una cancelación o una consulta habitual.", SearchCheck],
-  ["Consulta el restaurante", "Comprueba disponibilidad, horarios, zonas, mesas y reglas del negocio.", CalendarCheck],
-  ["Lo deja gestionado", "Actualiza la reserva y la disponibilidad, y envía la confirmación correspondiente.", Check],
-] as const;
-
 export function ProcessSection() {
   return (
-    <section id="como-funciona" className="conversion-section process-conversion">
+    <section id="como-funciona" className="conversion-section process-conversion product-process">
       <div className="site-container">
         <span className="alchify-rule-label">Cómo funciona</span>
         <div className="section-heading">
@@ -73,26 +73,7 @@ export function ProcessSection() {
             y actúa dentro del sistema de reservas del restaurante.
           </p>
         </div>
-        <div className="process-channel-entry" aria-label="Canales de entrada">
-          <span><PhoneCall size={17} /> Teléfono</span>
-          <span><MessageCircle size={17} /> WhatsApp</span>
-          <ArrowDown size={18} aria-hidden="true" />
-        </div>
-        <div className="process-grid process-flow-grid">
-          {processSteps.map(([title, detail, Icon], index) => (
-            <article key={title}>
-              <div className="process-step-top"><span>0{index + 1}</span><Icon size={21} /></div>
-              <h3>{title}</h3>
-              <p>{detail}</p>
-              {index < processSteps.length - 1 && <ArrowRight aria-hidden="true" />}
-            </article>
-          ))}
-        </div>
-        <div className="process-result-bar">
-          <span><CalendarCheck size={16} /> Reserva actualizada</span>
-          <span><Table2 size={16} /> Mesa asignada</span>
-          <span><MessageCircle size={16} /> Confirmación enviada</span>
-        </div>
+        <ProductJourney />
         <p className="conversion-closing">
           Sin llamadas pendientes. Sin copiar datos de un sitio a otro. Sin
           obligar al personal a intervenir en cada reserva.
@@ -113,7 +94,7 @@ const situations = [
 
 export function RealSituationsSection() {
   return (
-    <section id="situaciones" className="conversion-section situations-conversion">
+    <section id="situaciones" className="conversion-section situations-conversion product-situations">
       <div className="site-container">
         <span className="alchify-rule-label">Situaciones reales</span>
         <div className="section-heading">
@@ -123,12 +104,14 @@ export function RealSituationsSection() {
             el trabajo que ocurre después.
           </p>
         </div>
-        <div className="situations-grid">
+        <div className="product-situations-grid">
           {situations.map(([label, quote, answer, Icon], index) => (
             <article key={quote}>
-              <div className="situation-top"><span>{String(index + 1).padStart(2, "0")}</span><span><Icon size={15} /> {label}</span></div>
-              <div className="conversation-bubble customer-bubble"><small>Cliente</small><h3>{quote}</h3></div>
-              <div className="conversation-bubble alchify-bubble"><small>Alchify</small><p>{answer}</p></div>
+              <div className="product-situation-top"><span>{String(index + 1).padStart(2, "0")}</span><span><Icon size={17} /> {label}</span></div>
+              <div className="product-situation-conversation">
+                <div><small>Cliente</small><h3>{quote}</h3></div>
+                <div><small>Alchify</small><p>{answer}</p></div>
+              </div>
             </article>
           ))}
         </div>
