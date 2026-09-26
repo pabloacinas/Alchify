@@ -74,7 +74,7 @@ export default function ProductOverview() {
           </div>
         </div>
 
-        <span className="alchify-rule-label">Cómo funciona</span>
+        <span id="como-funciona" className="alchify-rule-label">Cómo funciona</span>
         <div className="section-heading">
           <h2>
             Una sola lógica,
