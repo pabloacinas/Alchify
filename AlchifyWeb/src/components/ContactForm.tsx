@@ -4,8 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Send, CheckCircle2, Building2, User, Mail, Phone, MapPin, Layers, Clock } from "lucide-react";
 
-// Keep the optional privacy acknowledgement available without blocking the form.
-const showPrivacyConfirmation = false;
+// Keep the privacy notice available without blocking the form while hidden.
+const showPrivacyNotice = false;
 
 export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
@@ -304,8 +304,8 @@ export default function ContactForm() {
                   </div>
                 </div>
 
-                <div className="contact-privacy-notice">
-                  {showPrivacyConfirmation && <div className="contact-privacy-check">
+                {showPrivacyNotice && <div className="contact-privacy-notice">
+                  <div className="contact-privacy-check">
                     <input
                       id="privacy-read"
                       name="privacyRead"
@@ -317,14 +317,14 @@ export default function ContactForm() {
                     <label htmlFor="privacy-read">
                       He leído la <Link href="/aviso-legal#privacidad">Política de privacidad</Link>. *
                     </label>
-                  </div>}
+                  </div>
                   <p>
                     <strong>Responsable:</strong> Pablo Acinas Suárez (Alchify).{" "}
                     <strong>Finalidad:</strong> atender tu solicitud y preparar una propuesta o demostración.{" "}
                     <strong>Base jurídica:</strong> medidas precontractuales solicitadas por ti. Puedes ejercer tus derechos escribiendo a{" "}
                     <a href="mailto:alchify.ai@gmail.com">alchify.ai@gmail.com</a>.
                   </p>
-                </div>
+                </div>}
 
                 {/* Submit Button */}
                 <div className="pt-2">
