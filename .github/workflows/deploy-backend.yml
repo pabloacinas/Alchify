@@ -104,9 +104,8 @@ jobs:
             echo "migrations=false" >> "${GITHUB_OUTPUT}"
           fi
 
-          if grep -Eq '^\.github/workflows/deploy-backend\.yml$' <<< "${CHANGED_FILES}" || \
-            (grep -E '^AlchifyBackend/' <<< "${CHANGED_FILES}" \
-              | grep -Ev '^AlchifyBackend/(tests/|docs/|README\.md$)' >/dev/null); then
+          if grep -E '^AlchifyBackend/' <<< "${CHANGED_FILES}" \
+            | grep -Ev '^AlchifyBackend/(tests/|docs/|README\.md$)' >/dev/null; then
             echo "deploy=true" >> "${GITHUB_OUTPUT}"
           else
             echo "deploy=false" >> "${GITHUB_OUTPUT}"
