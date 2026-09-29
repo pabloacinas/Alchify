@@ -4,6 +4,9 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Send, CheckCircle2, Building2, User, Mail, Phone, MapPin, Layers, Clock } from "lucide-react";
 
+// Keep the optional privacy acknowledgement available without blocking the form.
+const showPrivacyConfirmation = false;
+
 export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -302,7 +305,7 @@ export default function ContactForm() {
                 </div>
 
                 <div className="contact-privacy-notice">
-                  <div className="contact-privacy-check">
+                  {showPrivacyConfirmation && <div className="contact-privacy-check">
                     <input
                       id="privacy-read"
                       name="privacyRead"
@@ -314,7 +317,7 @@ export default function ContactForm() {
                     <label htmlFor="privacy-read">
                       He leído la <Link href="/aviso-legal#privacidad">Política de privacidad</Link>. *
                     </label>
-                  </div>
+                  </div>}
                   <p>
                     <strong>Responsable:</strong> Pablo Acinas Suárez (Alchify).{" "}
                     <strong>Finalidad:</strong> atender tu solicitud y preparar una propuesta o demostración.{" "}

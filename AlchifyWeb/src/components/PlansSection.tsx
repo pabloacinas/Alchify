@@ -12,6 +12,9 @@ import {
   PlugZap,
 } from "lucide-react";
 
+// Keep commercial figures and configurators available for a later launch.
+const showCommercialDetails = false;
+
 const solutions = [
   {
     id: "caso-restaurante",
@@ -264,8 +267,8 @@ export default function PlansSection() {
           <div className="section-heading plans-heading">
             <h2>Elige cuánto quieres <em>automatizar.</em></h2>
             <p>
-              Tres planes claros y configurables. Ajusta el consumo de Basic o
-              Complete y consulta al momento su cuota mensual.
+              Tres planes para adaptar la atención y las reservas a tu restaurante.
+              Cuéntanos qué necesitas y te prepararemos una propuesta.
             </p>
           </div>
 
@@ -283,23 +286,29 @@ export default function PlansSection() {
                   {plan.recommended && <span className="plan-badge">Recomendado</span>}
                   <p className="eyebrow">{plan.kicker}</p>
                   <h3>{plan.name}</h3>
-                  <div className="plan-price" aria-live="polite">
-                    <strong>{formatMoney(price)}</strong><span>/mes</span>
-                  </div>
+                  {showCommercialDetails && (
+                    <div className="plan-price" aria-live="polite">
+                      <strong>{formatMoney(price)}</strong><span>/mes</span>
+                    </div>
+                  )}
                   <p className="plan-description">{plan.description}</p>
-                  <PlanConfigurator
-                    baseMinutes={plan.baseMinutes}
-                    baseWhatsapp={plan.baseWhatsapp}
-                    selection={selection}
-                    onChange={(nextSelection) => setSelections((current) => ({
-                      ...current,
-                      [plan.name]: nextSelection,
-                    }))}
-                  />
+                  {showCommercialDetails && (
+                    <PlanConfigurator
+                      baseMinutes={plan.baseMinutes}
+                      baseWhatsapp={plan.baseWhatsapp}
+                      selection={selection}
+                      onChange={(nextSelection) => setSelections((current) => ({
+                        ...current,
+                        [plan.name]: nextSelection,
+                      }))}
+                    />
+                  )}
                   <div className="plan-divider" />
                   <strong>Incluye</strong>
                   <ul>
-                    {plan.features.map((feature) => (
+                    {plan.features.filter((feature) =>
+                      showCommercialDetails || !/^\d+ (?:min\/mes|confirmaciones y avisos por WhatsApp)$/.test(feature)
+                    ).map((feature) => (
                       <li key={feature}><Check size={16} aria-hidden="true" /> <span>{feature}</span></li>
                     ))}
                   </ul>
@@ -316,7 +325,9 @@ export default function PlansSection() {
             <article id={enterprise.id} className="plan-card plan-enterprise">
               <p className="eyebrow">{enterprise.kicker}</p>
               <h3>{enterprise.name}</h3>
-              <div className="plan-price plan-price-custom"><strong>Precio personalizado</strong></div>
+              {showCommercialDetails && (
+                <div className="plan-price plan-price-custom"><strong>Precio personalizado</strong></div>
+              )}
               <p className="plan-description">{enterprise.description}</p>
               <div className="plan-enterprise-callout">
                 Configuramos capacidad, integraciones y soporte según tu operativa.
@@ -335,17 +346,19 @@ export default function PlansSection() {
           </div>
 
           <div className="plan-extras">
-            <article className="phone-extra">
-              <Phone size={25} aria-hidden="true" />
-              <div>
-                <span className="eyebrow">Números adicionales</span>
-                <h3>+12,99 €/mes por número adicional</h3>
-                <p>
-                  Los números adicionales no añaden minutos extra: todos consumen
-                  de la bolsa de minutos contratada en el plan.
-                </p>
-              </div>
-            </article>
+            {showCommercialDetails && (
+              <article className="phone-extra">
+                <Phone size={25} aria-hidden="true" />
+                <div>
+                  <span className="eyebrow">Números adicionales</span>
+                  <h3>+12,99 €/mes por número adicional</h3>
+                  <p>
+                    Los números adicionales no añaden minutos extra: todos consumen
+                    de la bolsa de minutos contratada en el plan.
+                  </p>
+                </div>
+              </article>
+            )}
 
             <div className="addons-heading">
               <div>
@@ -357,18 +370,18 @@ export default function PlansSection() {
             <div className="addons-grid">
               <article>
                 <MessageCircle size={24} aria-hidden="true" />
-                <div><h4>Chatbot de WhatsApp</h4><p>200 mensajes incluidos</p></div>
-                <strong>desde 29,99 €/mes</strong>
+                <div><h4>Chatbot de WhatsApp</h4>{showCommercialDetails && <p>200 mensajes incluidos</p>}</div>
+                {showCommercialDetails && <strong>desde 29,99 €/mes</strong>}
               </article>
               <article>
                 <Phone size={24} aria-hidden="true" />
-                <div><h4>SMS</h4><p>100 SMS incluidos</p></div>
-                <strong>desde 19,99 €/mes</strong>
+                <div><h4>SMS</h4>{showCommercialDetails && <p>100 SMS incluidos</p>}</div>
+                {showCommercialDetails && <strong>desde 19,99 €/mes</strong>}
               </article>
             </div>
           </div>
 
-          <div className="plans-terms">
+          {showCommercialDetails && <div className="plans-terms">
             <strong>Condiciones</strong>
             <ul>
               <li>Los minutos y mensajes adicionales se facturan según la configuración contratada.</li>
@@ -376,7 +389,7 @@ export default function PlansSection() {
               <li>Los números adicionales comparten la bolsa de minutos del plan.</li>
               <li>El plan Enterprise puede incluir un coste de implantación, definido en función de la integración y necesidades del cliente.</li>
             </ul>
-          </div>
+          </div>}
         </div>
       </section>
     </>
