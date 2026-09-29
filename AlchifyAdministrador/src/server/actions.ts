@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { validateMessagingEnvironment } from '@/lib/cloud-env-validation';
 
 import {
   BILLING_COMPONENT_CODES,
@@ -14,7 +15,7 @@ import {
 } from '@/lib/billing-options';
 import { login as authenticate, logout as clearSession, auditContext, updatePassword } from './auth';
 import { transaction } from './db';
-import { replaceCloudRunEnvironment, syncEconomicsJobForService } from './cloud-run';
+import { getCloudRunServiceConfig, replaceCloudRunEnvironment, syncEconomicsJobForService } from './cloud-run';
 
 const componentSchema = z.object({
   code: z.enum(BILLING_COMPONENT_CODES), name: z.string().trim().min(1).max(160), description: z.string().max(2000),
@@ -60,6 +61,16 @@ export async function loginAction(_previous: { error?: string }, formData: FormD
 
 export async function logoutAction() { await clearSession(); redirect('/login'); }
 
+export async function refreshCloudRunEnvironmentAction(serviceName: string) {
+  await auditContext();
+  if (!/^alchify-[a-z0-9-]+$/.test(serviceName)) return { error: 'Servicio de Cloud Run no válido.' };
+  try {
+    return { service: await getCloudRunServiceConfig(serviceName) };
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+}
+
 export async function saveCloudRunEnvironmentAction(formData: FormData) {
   const { session, metadata } = await auditContext();
   const service = String(formData.get('service') ?? '').trim();
@@ -69,6 +80,8 @@ export async function saveCloudRunEnvironmentAction(formData: FormData) {
   try { env = cloudEnvSchema.parse(JSON.parse(String(formData.get('env') ?? '[]'))); }
   catch { return { error: 'Hay nombres o valores de variables no válidos.' }; }
   if (new Set(env.map((item) => item.name)).size !== env.length) return { error: 'No puede haber variables duplicadas.' };
+  const messagingError = validateMessagingEnvironment(env);
+  if (messagingError) return { error: messagingError };
 
   try {
     const updated = await replaceCloudRunEnvironment(service, env, expectedEtag);

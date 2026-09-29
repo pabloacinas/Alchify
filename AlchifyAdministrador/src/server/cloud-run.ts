@@ -52,6 +52,12 @@ type RunJob = {
   };
 };
 
+type RunOperation = {
+  name?: string;
+  done?: boolean;
+  error?: { message?: string };
+};
+
 const ECONOMICS_JOB_BY_SERVICE: Record<string, string> = {
   'alchify-alchi-burger': 'alchify-economics-reconcile',
   'alchify-caprichos-oviedo': 'alchify-economics-reconcile-caprichos-oviedo',
@@ -112,6 +118,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return await response.json() as T;
 }
 
+async function waitForOperation(operation: RunOperation): Promise<void> {
+  if (!operation.name) throw new Error('Cloud Run no devolvió el identificador de la operación.');
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const status = attempt === 0 ? operation : await request<RunOperation>(`https://run.googleapis.com/v2/${operation.name}`);
+    if (status.done) {
+      if (status.error) throw new Error(`Cloud Run no aplicó la revisión: ${status.error.message ?? 'error desconocido'}`);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  throw new Error('Cloud Run sigue procesando la revisión. Actualiza desde Google Cloud antes de volver a guardar.');
+}
+
 function serviceId(fullName: string | undefined) {
   return fullName?.split('/').pop() || '';
 }
@@ -119,7 +138,7 @@ function serviceId(fullName: string | undefined) {
 function toConfig(service: RunService): CloudRunServiceConfig {
   const container = service.template?.containers?.[0];
   const env = (container?.env ?? [])
-    .filter((item) => item.name && Object.prototype.hasOwnProperty.call(item, 'value'))
+    .filter((item) => item.name)
     .map((item) => ({ name: String(item.name), value: String(item.value ?? '') }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return {
@@ -142,6 +161,10 @@ export async function getCloudRunService(serviceName: string): Promise<RunServic
   return request<RunService>(`https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/services/${encodeURIComponent(serviceName)}`);
 }
 
+export async function getCloudRunServiceConfig(serviceName: string): Promise<CloudRunServiceConfig> {
+  return toConfig(await getCloudRunService(serviceName));
+}
+
 export async function replaceCloudRunEnvironment(serviceName: string, env: CloudRunEnvVar[], expectedEtag?: string | null) {
   const current = await getCloudRunService(serviceName);
   if (expectedEtag && current.etag && expectedEtag !== current.etag) {
@@ -161,7 +184,7 @@ export async function replaceCloudRunEnvironment(serviceName: string, env: Cloud
 
   const nextContainers = containers.map((container, index) => index === 0 ? { ...container, env: normalized } : container);
   const query = new URLSearchParams({ updateMask: 'template.containers' });
-  const updated = await request<RunService>(
+  const operation = await request<RunOperation>(
     `https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/services/${encodeURIComponent(serviceName)}?${query}`,
     {
       method: 'PATCH',
@@ -172,7 +195,8 @@ export async function replaceCloudRunEnvironment(serviceName: string, env: Cloud
       }),
     },
   );
-  return { before: toConfig(current), after: toConfig(updated) };
+  await waitForOperation(operation);
+  return { before: toConfig(current), after: await getCloudRunServiceConfig(serviceName) };
 }
 
 async function getCloudRunJobOptional(jobName: string): Promise<RunJob | null> {
@@ -217,7 +241,7 @@ export async function syncEconomicsJobForService(
     image: serviceContainer.image,
     env: normalizedEnv,
   } : container);
-  await request<RunJob>(
+  const operation = await request<RunOperation>(
     `https://run.googleapis.com/v2/projects/${projectId()}/locations/${location()}/jobs/${encodeURIComponent(jobName)}`,
     {
       method: 'PATCH',
@@ -234,5 +258,6 @@ export async function syncEconomicsJobForService(
       }),
     },
   );
+  await waitForOperation(operation);
   return { jobName, status: 'updated' };
 }

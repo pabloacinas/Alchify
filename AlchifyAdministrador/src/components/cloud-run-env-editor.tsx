@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useMemo, useState, useTransition } from 'react';
-import { saveCloudRunEnvironmentAction } from '@/server/actions';
+import { refreshCloudRunEnvironmentAction, saveCloudRunEnvironmentAction } from '@/server/actions';
 import type { CloudRunServiceConfig } from '@/server/cloud-run';
 
 const SENSITIVE_NAME = /(SECRET|TOKEN|PASSWORD|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY)/i;
@@ -10,8 +10,9 @@ const SENSITIVE_NAME = /(SECRET|TOKEN|PASSWORD|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY)
 type DraftVar = { name: string; value: string };
 
 export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfig[] }) {
+  const [liveServices, setLiveServices] = useState(services);
   const [serviceName, setServiceName] = useState(services[0]?.name ?? '');
-  const selected = useMemo(() => services.find((service) => service.name === serviceName), [services, serviceName]);
+  const selected = useMemo(() => liveServices.find((service) => service.name === serviceName), [liveServices, serviceName]);
   const [draftsByService, setDraftsByService] = useState<Record<string, DraftVar[]>>(() => Object.fromEntries(services.map((service) => [service.name, service.env.map((item) => ({ ...item }))])));
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState('');
@@ -23,6 +24,21 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
   const remove = (index: number) => setRows(rows.filter((_, rowIndex) => rowIndex !== index));
   const add = () => setRows([...rows, { name: '', value: '' }]);
   const reset = () => { if (selected) setRows(selected.env.map((item) => ({ ...item }))); setMessage(''); };
+  const refresh = (afterSave = false) => {
+    if (!selected) return;
+    if (!afterSave && JSON.stringify(rows) !== JSON.stringify(selected.env) && !window.confirm('Descartar los cambios sin guardar y cargar las variables actuales de Google Cloud?')) return;
+    startTransition(async () => {
+      const result = await refreshCloudRunEnvironmentAction(selected.name);
+      if (!result.service) {
+        setMessage(result.error ?? 'No se pudo actualizar desde Google Cloud.');
+        return;
+      }
+      const fresh = result.service;
+      setLiveServices((current) => current.map((service) => service.name === fresh.name ? fresh : service));
+      setRows(fresh.env.map((item) => ({ ...item })));
+      if (!afterSave) setMessage(`Variables actualizadas desde Google Cloud (${fresh.env.length}).`);
+    });
+  };
 
   const save = () => {
     if (!selected) return;
@@ -36,6 +52,7 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
       setMessage(result?.error ?? (result?.ok
         ? `Configuración aplicada. Nueva revisión: ${result.latestReadyRevision ?? 'creándose'}.${result.warning ? ` ${result.warning}` : ''}`
         : 'No se pudo completar la operación.'));
+      if (result?.ok) refresh(true);
     });
   };
 
@@ -45,23 +62,32 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
     <div className="section-head">
       <div>
         <h2>Variables de entorno de Cloud Run</h2>
-        <p>Lee y modifica directamente la configuración runtime de cada restaurante. Guardar crea una nueva revisión del servicio.</p>
+        <p>Variables declaradas en Cloud Run. Actualizar consulta Google Cloud de nuevo; Guardar crea una nueva revisión.</p>
       </div>
       <div className="cloud-config-actions">
-        <button type="button" className="button button-quiet button-small" onClick={reset} disabled={pending}><RefreshCw size={14} />Restablecer</button>
+        <button type="button" className="button button-quiet button-small" onClick={() => refresh()} disabled={pending}><RefreshCw size={14} />Actualizar desde Google Cloud</button>
+        <button type="button" className="button button-quiet button-small" onClick={reset} disabled={pending}>Deshacer cambios</button>
         <button type="button" className="button button-primary button-small" onClick={save} disabled={pending}><Save size={14} />{pending ? 'Aplicando…' : 'Guardar y desplegar'}</button>
       </div>
     </div>
 
     <div className="form-grid cloud-service-meta">
-      <div className="field"><label htmlFor="cloud-service">Servicio</label><select id="cloud-service" value={serviceName} onChange={(event) => { setServiceName(event.target.value); setMessage(''); }}>
-        {services.map((service) => <option key={service.name} value={service.name}>{service.name}</option>)}
+      <div className="field"><label htmlFor="cloud-service">Servicio</label><select id="cloud-service" value={serviceName} disabled={pending} onChange={(event) => { setServiceName(event.target.value); setMessage(''); }}>
+        {liveServices.map((service) => <option key={service.name} value={service.name}>{service.name}</option>)}
       </select></div>
       <div className="detail-item"><label>Revisión lista</label><span>{selected?.latestReadyRevision ?? '—'}</span></div>
       <div className="detail-item"><label>Región</label><span>{selected?.location ?? '—'}</span></div>
     </div>
 
     {message ? <div className={`notice ${message.startsWith('Configuración aplicada') ? 'success' : 'warning'}`} style={{ marginBottom: 16 }}>{message}</div> : null}
+
+    {!rows.some((row) => row.name.trim() === 'TWILIO_WHATSAPP_FROM_NUMBER') && rows.some((row) =>
+      (row.name.trim() === 'MESSAGE_CHANNEL' && row.value.trim().toLowerCase() === 'whatsapp') ||
+      (row.name.trim() === 'WHATSAPP_CHATBOT_ENABLED' && row.value.trim().toLowerCase() === 'true')) ?
+      <div className="notice warning" style={{ marginBottom: 16 }}>
+        TWILIO_WHATSAPP_FROM_NUMBER no está configurada en Cloud Run. Es obligatoria si activas WhatsApp.
+        <button type="button" className="button button-quiet button-small" style={{ marginLeft: 12 }} onClick={() => setRows([...rows, { name: 'TWILIO_WHATSAPP_FROM_NUMBER', value: '' }])}>Añadir remitente</button>
+      </div> : null}
 
     <div className="env-table">
       <div className="env-row env-head"><span>Variable</span><span>Valor</span><span /></div>

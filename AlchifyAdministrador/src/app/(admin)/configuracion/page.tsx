@@ -3,6 +3,7 @@ import { CloudRunEnvEditor } from '@/components/cloud-run-env-editor';
 import { listCloudRunServices, type CloudRunServiceConfig } from '@/server/cloud-run';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 const sections = [
   { icon: Settings, title: 'General', description: 'Nombre del sistema, configuración global' },

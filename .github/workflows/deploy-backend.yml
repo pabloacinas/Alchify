@@ -204,18 +204,12 @@ jobs:
             fi
 
             EXTRA_ENV_VARS="ALCHIFY_CLOUD_RUN_CPU=1,ALCHIFY_CLOUD_RUN_MEMORY_GIB=${CLOUD_RUN_MEMORY_GIB},ALCHIFY_CLOUD_RUN_CONCURRENCY=${CLOUD_RUN_CONCURRENCY},COLGAR_LLAMADA=false"
-            REMOVE_ENV_ARGS=()
-            if [[ "${SERVICE}" == "alchify-alchi-burger" ]]; then
-              EXTRA_ENV_VARS="${EXTRA_ENV_VARS},MESSAGE_CHANNEL=none,WHATSAPP_ENABLED=false,WHATSAPP_CHATBOT_ENABLED=false"
-              REMOVE_ENV_ARGS+=(--remove-env-vars=TWILIO_WHATSAPP_FROM_NUMBER)
-            fi
 
             gcloud run deploy "${SERVICE}" \
               --project="${PROJECT_ID}" \
               --region="${REGION}" \
               --image="${IMAGE_URI}" \
               --update-env-vars="${EXTRA_ENV_VARS}" \
-              "${REMOVE_ENV_ARGS[@]}" \
               --quiet
 
             SERVICE_JSON="$(gcloud run services describe "${SERVICE}" \
