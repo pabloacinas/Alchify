@@ -65,7 +65,7 @@ export default function WhatsAppDemo() {
                 </button>
               ))}
             </div>
-            <div className="mt-6 hidden border-t border-white/25 pt-5 text-xs leading-relaxed text-white/55 lg:block">Chatbot de WhatsApp ≠ mensajes automáticos de confirmación incluidos en los planes.</div>
+            <div className="mt-6 hidden border-t border-white/25 pt-5 text-xs leading-relaxed text-white/55 lg:block">El canal de WhatsApp, incluidas las confirmaciones y avisos, se contrata por separado como complemento.</div>
           </div>
 
           <div className="grid bg-[#ece5db] p-3 sm:p-7 lg:grid-cols-[minmax(0,500px)_1fr] lg:gap-7">

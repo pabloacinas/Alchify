@@ -73,14 +73,12 @@ const plans = [
     baseWhatsapp: 50,
     features: [
       "100 min/mes",
-      "50 confirmaciones y avisos por WhatsApp",
       "1 número incluido",
       "Asistente de llamadas con IA",
       "27 voces naturales",
       "Respuestas sobre carta, horarios y restaurante",
       "Recogida de nuevas reservas",
       "Transferencia de llamadas al restaurante",
-      "Confirmaciones y avisos por WhatsApp",
       "Configuración del agente de voz",
       "Acceso limitado a Alchify App",
       "Bandeja de notificaciones",
@@ -101,14 +99,12 @@ const plans = [
     baseWhatsapp: 100,
     features: [
       "200 min/mes",
-      "100 confirmaciones y avisos por WhatsApp",
       "2 números incluidos",
       "Asistente de llamadas con IA",
       "27 voces naturales",
       "Respuestas sobre carta, horarios y restaurante",
       "Recogida de nuevas reservas",
       "Transferencia de llamadas al restaurante",
-      "Confirmaciones y avisos por WhatsApp",
       "Configuración del agente de voz",
       "Acceso completo a Alchify App",
       "Bandeja de notificaciones",
@@ -140,7 +136,6 @@ const enterprise = {
     "Una configuración adaptada a grupos, integraciones y operativas con necesidades específicas.",
   features: [
     "Minutos personalizados",
-    "WhatsApp personalizado",
     "Hasta 5 números incluidos",
     "Todas las funciones de Complete",
     "Aceptar o rechazar reservas manualmente: configurable",
@@ -329,9 +324,6 @@ export default function PlansSection() {
                 <div className="plan-price plan-price-custom"><strong>Precio personalizado</strong></div>
               )}
               <p className="plan-description">{enterprise.description}</p>
-              <div className="plan-enterprise-callout">
-                Configuramos capacidad, integraciones y soporte según tu operativa.
-              </div>
               <div className="plan-divider" />
               <strong>Incluye</strong>
               <ul>
@@ -370,7 +362,7 @@ export default function PlansSection() {
             <div className="addons-grid">
               <article>
                 <MessageCircle size={24} aria-hidden="true" />
-                <div><h4>Chatbot de WhatsApp</h4>{showCommercialDetails && <p>200 mensajes incluidos</p>}</div>
+                <div><h4>WhatsApp</h4>{showCommercialDetails && <p>200 mensajes incluidos</p>}</div>
                 {showCommercialDetails && <strong>desde 29,99 €/mes</strong>}
               </article>
               <article>
