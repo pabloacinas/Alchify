@@ -204,6 +204,18 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         self.assertIn("se ha cortado un momento", texto)
         self.assertTrue(any("reconectando (1/1" in call.args[0] for call in controlador.log.call_args_list))
 
+    async def test_diagnostic_does_not_label_informational_tool_as_failed(self):
+        for result, expected in (({"estado": "disponible"}, None), ({"exito": False}, False), ({"exito": True}, True)):
+            controlador = self.crear_controlador_parcial()
+            function = MagicMock()
+            function.name = "consultar_disponibilidad"
+            with patch("alchify.telephony.live.emit_diagnostic", return_value="{}") as emit:
+                await controlador._on_tool_response(
+                    function,
+                    MagicMock(response=result),
+                )
+            self.assertIs(emit.call_args.kwargs["success"], expected)
+
     async def test_recovery_without_client_input_never_invents_a_previous_turn(self):
         class CierreLive(RuntimeError):
             code = 1011

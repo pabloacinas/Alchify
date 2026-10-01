@@ -292,9 +292,10 @@ jobs:
 
           service = json.load(open(sys.argv[1], encoding="utf-8"))
           variables = service["spec"]["template"]["spec"]["containers"][0].get("env", [])
-          if any("value" not in item for item in variables):
+          if any("valueFrom" in item for item in variables):
               raise SystemExit("El servicio usa variables con referencias a secretos; no se pueden copiar como texto al Job.")
-          env = {item["name"]: item["value"] for item in variables}
+          # Cloud Run omite `value` al serializar variables cuyo valor es vacío.
+          env = {item["name"]: item.get("value", "") for item in variables}
           required = {"RESTAURANT_ID", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"}
           if "DATABASE_URL" not in env:
               required.update({"DB_USER", "DB_PASSWORD", "DB_NAME", "INSTANCE_CONNECTION_NAME"})
@@ -321,8 +322,8 @@ jobs:
 
           service = json.load(open(sys.argv[1], encoding="utf-8"))
           job = json.load(open(sys.argv[2], encoding="utf-8"))
-          service_env = {item["name"]: item["value"] for item in service["spec"]["template"]["spec"]["containers"][0].get("env", [])}
-          job_env = {item["name"]: item["value"] for item in job["spec"]["template"]["spec"]["template"]["spec"]["containers"][0].get("env", [])}
+          service_env = {item["name"]: item.get("value", "") for item in service["spec"]["template"]["spec"]["containers"][0].get("env", [])}
+          job_env = {item["name"]: item.get("value", "") for item in job["spec"]["template"]["spec"]["template"]["spec"]["containers"][0].get("env", [])}
           if service_env != job_env:
               raise SystemExit("El Job económico no conserva las mismas variables que el servicio.")
           PY

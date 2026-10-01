@@ -951,7 +951,8 @@ class ControladorTelefoniaLive:
         resultado = function_response.response or {}
         tool_state = resultado.get("estado")
         self._diagnosticar(
-            "tool_result", tool=function_call.name, success=bool(resultado.get("exito")),
+            "tool_result", tool=function_call.name,
+            success=resultado.get("exito") if isinstance(resultado.get("exito"), bool) else None,
             result_state=tool_state if isinstance(tool_state, str) and re.fullmatch(r"[a-z_]{1,80}", tool_state) else None,
             has_error=bool(resultado.get("error")),
         )
