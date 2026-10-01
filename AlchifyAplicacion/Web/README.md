@@ -2,6 +2,10 @@
 
 Cliente operativo universal de Alchify para camareros. La primera entrega se exporta como web estática; el mismo código está preparado para Android e iOS.
 
+Los ajustes de voz, saludo y transferencia se gestionan exclusivamente desde
+el administrador. La aplicación permite editar los datos operativos del
+restaurante y sus documentos; no modifica la configuración técnica del servicio.
+
 ## Desarrollo
 
 ```bash

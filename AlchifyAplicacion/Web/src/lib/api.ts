@@ -16,7 +16,6 @@ import type {
   BillingPlan,
   BillingConsumption,
   SettingsInfo,
-  AssistantSettings,
   RestaurantSettings,
   ContextDocument,
   ContextDocumentDetail,
@@ -184,9 +183,6 @@ export const api = {
   settings() { return request<SettingsInfo>('/api/v1/ajustes'); },
   updateRestaurantSettings(values: RestaurantSettings) {
     return request<RestaurantSettings>('/api/v1/ajustes/restaurante', { method: 'PUT', body: JSON.stringify(values) });
-  },
-  updateAssistantSettings(values: AssistantSettings) {
-    return request<AssistantSettings>('/api/v1/ajustes/asistente', { method: 'PUT', body: JSON.stringify(values) });
   },
   documents() { return request<ContextDocument[]>('/api/v1/documentos'); },
   document(id: number) { return request<ContextDocumentDetail>(`/api/v1/documentos/${id}`); },

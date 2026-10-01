@@ -89,6 +89,7 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
         <button type="button" className="button button-quiet button-small" style={{ marginLeft: 12 }} onClick={() => setRows([...rows, { name: 'TWILIO_WHATSAPP_FROM_NUMBER', value: '' }])}>Añadir remitente</button>
       </div> : null}
 
+    <p className="meta">Transferencia: activa CALL_TRANSFER_ENABLED y configura el destino en TWILIO_TRANSFER_PHONE_NUMBER. TRANSFER_CALLER_ID es el número que verá quien reciba la llamada; debe ser un remitente autorizado por Twilio. Vacío usa el remitente configurado del servicio.</p>
     <div className="env-table">
       <div className="env-row env-head"><span>Variable</span><span>Valor</span><span /></div>
       {rows.map((row, index) => {

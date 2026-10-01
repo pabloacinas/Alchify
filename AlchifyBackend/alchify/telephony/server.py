@@ -39,6 +39,7 @@ from alchify.billing.runtime import BillingUsageService
 from alchify.whatsapp_chatbot import WhatsAppChatbotService, create_whatsapp_chatbot_router
 from alchify.telephony.history import ConversationAuditService
 from alchify.telephony.transfer import construir_twiml_transferencia
+from alchify.telephony.diagnostics import emit_diagnostic, safe_text
 from alchify.restaurant import get_restaurant_config, initialize_restaurant_config
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -298,6 +299,11 @@ async def voice_post_stream(request: Request):
 
     estado = await asyncio.to_thread(HISTORIAL_LLAMADAS.obtener_estado_por_call_sid, call_sid) if call_sid else None
     numero_destino = estado.get("transferida_a") if estado else None
+    emit_diagnostic("transfer_post_stream_decision", call_sid=call_sid,
+                    enabled=Config.TRANSFER_ENABLED, history_found=estado is not None,
+                    history_state=estado.get("estado") if estado else None,
+                    destination_configured=bool(numero_destino),
+                    action="dial" if Config.TRANSFER_ENABLED and estado and estado.get("estado") == "transferida" and numero_destino else "hangup")
 
     if Config.TRANSFER_ENABLED and estado and estado.get("estado") == "transferida" and numero_destino:
         _log(f"[Transferencia] Cerrado el stream {call_sid}; iniciando transferencia.")
@@ -318,6 +324,9 @@ async def voice_transfer_status(request: Request):
     """Webhook que Twilio invoca tras intentar el <Dial> de transferencia a un camarero."""
     form = await _formulario_twilio_validado(request)
     estado_dial = (form.get("DialCallStatus") or "").lower()
+    emit_diagnostic("transfer_dial_result", severity="INFO" if estado_dial == "completed" else "WARNING",
+                    call_sid=form.get("CallSid"), dial_call_sid=form.get("DialCallSid"),
+                    dial_status=safe_text(estado_dial), error_code=safe_text(form.get("ErrorCode") or ""))
     telefono = form.get("From") or "desconocido"
 
     if estado_dial == "completed":

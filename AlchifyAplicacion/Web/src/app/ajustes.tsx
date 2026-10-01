@@ -26,7 +26,6 @@ export default function SettingsScreen() {
   return <AppShell title="Ajustes" subtitle="Información y herramientas de tu restaurante.">
     <View style={styles.layout}>
       <Group title="Restaurante"><LinkRow label="Configuración general" icon="storefront-outline" href="/ajustes-informacion?section=restaurant" /></Group>
-      <Group title="Asistente"><LinkRow label="Teléfono de transferencia, voz y saludo" icon="phone-in-talk-outline" href="/ajustes-informacion?section=assistant" /></Group>
       {user?.capabilities.tables ? <Group title="Mesas"><LinkRow label="Gestionar mesas" icon="table-chair" href="/mesas-configuracion" /></Group> : null}
       <Group title="Documentos">
         <LinkRow label="Menú del día" icon="food-outline" href="/ajustes-menu" />

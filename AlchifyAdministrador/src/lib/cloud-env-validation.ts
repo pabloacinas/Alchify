@@ -1,12 +1,37 @@
-export function validateMessagingEnvironment(env: Array<{ name: string; value: string }>): string | null {
+export function validateCloudRunEnvironment(env: Array<{ name: string; value: string }>): string | null {
   const values = new Map(env.map(({ name, value }) => [name.trim(), value.trim()]));
   const channel = values.get('MESSAGE_CHANNEL')?.toLowerCase();
   const chatbot = values.get('WHATSAPP_CHATBOT_ENABLED')?.toLowerCase() === 'true';
   const whatsapp = values.get('WHATSAPP_ENABLED')?.toLowerCase() === 'true';
+  const transferFlag = values.get('CALL_TRANSFER_ENABLED')?.toLowerCase();
+  const destination = values.get('TWILIO_TRANSFER_PHONE_NUMBER');
+  const callerId = values.get('TRANSFER_CALLER_ID');
+  const phonePattern = /^\+[1-9][0-9]{6,14}$/;
+
+  if (transferFlag && !['true', 'false'].includes(transferFlag)) return 'CALL_TRANSFER_ENABLED debe ser true o false.';
+  if (transferFlag === 'true' && !destination) {
+    return 'Configura TWILIO_TRANSFER_PHONE_NUMBER antes de activar la transferencia. TRANSFER_CALLER_ID no es el destino.';
+  }
+  if (destination && !phonePattern.test(destination)) return 'TWILIO_TRANSFER_PHONE_NUMBER debe ser un teléfono internacional completo, por ejemplo +34900111222.';
+  if (callerId && !phonePattern.test(callerId)) return 'TRANSFER_CALLER_ID debe estar vacío o contener un teléfono internacional completo.';
+  if (destination && destination === values.get('TWILIO_SMS_FROM_NUMBER')) return 'El destino de transferencia no puede ser el número de entrada del asistente.';
 
   if (chatbot && !whatsapp) return 'WHATSAPP_CHATBOT_ENABLED=true requiere WHATSAPP_ENABLED=true.';
   if ((channel === 'whatsapp' || chatbot) && !values.get('TWILIO_WHATSAPP_FROM_NUMBER')) {
     return 'Configura TWILIO_WHATSAPP_FROM_NUMBER antes de activar el canal o chatbot de WhatsApp.';
   }
   return null;
+}
+
+export function telephonyEnvironmentSnapshot(env: Array<{ name: string; value: string }>): Record<string, string | null> {
+  const values = new Map(env.map(({ name, value }) => [name, value]));
+  const names = [
+    'CALL_TRANSFER_ENABLED', 'TWILIO_TRANSFER_PHONE_NUMBER', 'TRANSFER_CALLER_ID',
+    'GEMINI_LIVE_PROVIDER', 'GEMINI_LIVE_MODEL', 'GEMINI_LIVE_LOCATION', 'GEMINI_LIVE_VOICE',
+    'SALUDO_GRABACION', 'LIVE_RESPONSE_TIMEOUT_SECONDS', 'LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS',
+  ];
+  return Object.fromEntries(names.map((name) => {
+    const value = values.get(name) ?? null;
+    return [name, value && ['TWILIO_TRANSFER_PHONE_NUMBER', 'TRANSFER_CALLER_ID'].includes(name) ? `***${value.slice(-3)}` : value];
+  }));
 }

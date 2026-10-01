@@ -11,10 +11,13 @@ mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
 - Cloud Run: identidad del restaurante, bucket, configuración técnica y credenciales mediante variables de entorno.
 
 El runtime carga una instantánea completa al arrancar. Si falta una dependencia
-obligatoria, `/health/ready` no queda disponible. Los datos generales y los
-ajustes de voz, saludo y transferencia modificados desde la aplicación se
-guardan por restaurante en Cloud SQL y se refrescan en cada instancia. Los
-recursos y la configuración técnica de Cloud Run siguen sujetos a la revisión.
+obligatoria, `/health/ready` no queda disponible. Los datos operativos
+modificados desde la aplicación se guardan por restaurante en Cloud SQL y se
+refrescan en cada instancia. Voz, saludo y transferencia se gestionan
+exclusivamente desde el administrador en las variables de Cloud Run y quedan
+sujetos a la revisión. Las columnas históricas `assistant_*` permanecen en el
+esquema por compatibilidad, pero ya no alteran el runtime. El endpoint de
+escritura `/api/v1/ajustes/asistente` ha sido retirado.
 
 `ALCHIFY_MODE=integrated` delega las reservas conversacionales en
 `INTEGRATED_PROVIDER`. CoverManager es el primer provider disponible y puede
@@ -47,9 +50,36 @@ contiene `greeting_<voz>.wav`. Si una variante no existe, se usa como respaldo
 
 Con `SALUDO_GRABACION=true`, Gemini Live genera el saludo dinámico y no se
 declara ni se carga ningún recurso `greeting_audio`. Esta variable y las de
-voz y transferencia son valores iniciales; una edición posterior desde
-Ajustes → Asistente tiene prioridad. Para cambiar al saludo grabado debe
-existir un recurso WAV registrado y legible.
+voz y transferencia se configuran desde el administrador. Para cambiar al
+saludo grabado debe existir un recurso WAV registrado y legible.
+
+## Diagnóstico de llamadas
+
+Los eventos estructurados en Cloud Logging incluyen `restaurant_id`,
+`call_sid`, `stream_sid`, `call_id`, revisión, proveedor, modelo, región y
+fase. Los errores conservan tipo, código, motivo de cierre, campos de Google
+RPC, identificador de petición y `retry-after` cuando el SDK los entrega.
+Un mensaje `Resource exhausted` sin detalle de cuota no se interpreta como
+prueba de que se agotó la cuota del proyecto.
+
+Se registran conexión y reconexión, resultados de herramientas, apertura de
+escucha, peticiones de repetición, cierre y decisión/resultado de transferencia.
+Los contadores distinguen frames recibidos, descartados, audio activo/silencioso,
+PCM entregado al adaptador, transcripciones finales y audio de salida. No
+identifican música ni certifican la calidad acústica: no se guarda audio ni se
+incluyen transcripciones, teléfonos o credenciales en estos nuevos eventos.
+Los diagnósticos anteriores a `/media` también se incorporan a `log_real`.
+
+Ejemplo de filtro en Logs Explorer (añadir el servicio y rango horario):
+
+```text
+resource.type="cloud_run_revision"
+jsonPayload.call_sid="CA..."
+```
+
+`live_session_failed` muestra la fase y el detalle recibido; `live_task_failed`
+separa envío de audio y recepción; `transfer_post_stream_decision` explica
+por qué Twilio recibe Dial o Hangup. Los errores usan severidad `ERROR`.
 
 ## Desarrollo
 

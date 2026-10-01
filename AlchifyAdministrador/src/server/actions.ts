@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { validateMessagingEnvironment } from '@/lib/cloud-env-validation';
+import { telephonyEnvironmentSnapshot, validateCloudRunEnvironment } from '@/lib/cloud-env-validation';
 
 import {
   BILLING_COMPONENT_CODES,
@@ -80,8 +80,8 @@ export async function saveCloudRunEnvironmentAction(formData: FormData) {
   try { env = cloudEnvSchema.parse(JSON.parse(String(formData.get('env') ?? '[]'))); }
   catch { return { error: 'Hay nombres o valores de variables no válidos.' }; }
   if (new Set(env.map((item) => item.name)).size !== env.length) return { error: 'No puede haber variables duplicadas.' };
-  const messagingError = validateMessagingEnvironment(env);
-  if (messagingError) return { error: messagingError };
+  const environmentError = validateCloudRunEnvironment(env);
+  if (environmentError) return { error: environmentError };
 
   try {
     const updated = await replaceCloudRunEnvironment(service, env, expectedEtag);
@@ -95,9 +95,10 @@ export async function saveCloudRunEnvironmentAction(formData: FormData) {
     } catch (error) {
       economicsJobWarning = `El servicio se actualizó, pero no se pudo sincronizar el Job económico: ${errorMessage(error)}`;
     }
-    const summarize = (items: Array<{ name: string }>) => ({
+    const summarize = (items: Array<{ name: string; value: string }>) => ({
       variable_names: items.map((item) => item.name),
       variable_count: items.length,
+      telephony: telephonyEnvironmentSnapshot(items),
     });
     await transaction(async (client) => {
       await audit(

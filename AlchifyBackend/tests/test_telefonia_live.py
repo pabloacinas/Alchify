@@ -88,6 +88,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._silencio_final_pendiente = []
         controlador._frames_audio_final_enviados = 0
         controlador._saludo_completado = True
+        controlador._cliente_ha_hablado = False
         controlador._escuchando_usuario = False
         controlador._estado_audio = "PROCESSING"
         controlador._turno_audio_emitido = False
@@ -171,6 +172,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             reason = "Input data processing failed"
 
         controlador = self.crear_controlador_parcial()
+        controlador._cliente_ha_hablado = True
         controlador._enviar_audio_twilio = AsyncMock()
         controlador.live = MagicMock()
         controlador.live.session_handle = "handle-1"
@@ -201,6 +203,31 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         texto = segunda_sesion.send_realtime_input.await_args.kwargs["text"]
         self.assertIn("se ha cortado un momento", texto)
         self.assertTrue(any("reconectando (1/1" in call.args[0] for call in controlador.log.call_args_list))
+
+    async def test_recovery_without_client_input_never_invents_a_previous_turn(self):
+        class CierreLive(RuntimeError):
+            code = 1011
+
+        for greeting_completed in (False, True):
+            with self.subTest(greeting_completed=greeting_completed):
+                controlador = self.crear_controlador_parcial()
+                controlador._saludo_dinamico = True
+                controlador._saludo_completado = greeting_completed
+                controlador._cliente_ha_hablado = False
+                controlador._enviar_audio_twilio = AsyncMock()
+                controlador.live.session_handle = None
+                controlador.live.enviar_audio = AsyncMock()
+                controlador.live.recibir = AsyncMock(side_effect=[CierreLive("Resource exhausted"), None])
+                contexts = [AsyncMock(), AsyncMock()]
+                sessions = [AsyncMock(), AsyncMock()]
+                for context, session in zip(contexts, sessions):
+                    context.__aenter__.return_value = session
+                controlador.live.conectar.side_effect = contexts
+                with patch("alchify.telephony.live.asyncio.sleep", new=AsyncMock()):
+                    await controlador.ejecutar()
+                instruction = sessions[1].send_realtime_input.await_args.kwargs["text"]
+                self.assertNotIn("¿Puedes repetirme lo último", instruction)
+                self.assertIn("Todavía no hay una petición" if greeting_completed else "El cliente acaba de llamar", instruction)
 
     async def test_flujo_wav_conecta_gemini_despues_sin_pedir_otro_saludo(self):
         controlador = self.crear_controlador_parcial()

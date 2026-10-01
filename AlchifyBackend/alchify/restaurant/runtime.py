@@ -82,10 +82,6 @@ class RestaurantRuntimeConfig:
     specific_instructions: str
     documents_context: str
     greeting_wavs: dict[str, bytes]
-    assistant_voice: str | None = None
-    assistant_dynamic_greeting: bool | None = None
-    assistant_transfer_phone: str | None = None
-    assistant_transfer_enabled: bool | None = None
 
 
 _runtime: RestaurantRuntimeConfig | None = None
@@ -272,8 +268,6 @@ def load_restaurant_config(
                 "initial_greeting", "reservation_farewell", "phone_reservation_farewell",
                 "sms_reservation_template", "sms_cancellation_message",
                 "whatsapp_reservation_template",
-                "assistant_voice", "assistant_dynamic_greeting",
-                "assistant_transfer_phone", "assistant_transfer_enabled",
             )
         }
         if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
@@ -288,8 +282,8 @@ def load_restaurant_config(
     loaded: dict[str, list[tuple[RestaurantResource, bytes]]] = {}
     greeting_wavs = _load_greeting_wavs(
         resources, reader,
-        dynamic=scalar_values["assistant_dynamic_greeting"],
-        voice=scalar_values["assistant_voice"],
+        dynamic=Config.SALUDO_GRABACION,
+        voice=Config.LIVE_VOICE_NAME,
     )
     for resource in resources:
         if resource.resource_type == "greeting_audio":
@@ -351,45 +345,12 @@ def refresh_restaurant_scalars(*, force: bool = False) -> None:
             row = session.execute(select(Restaurant).where(Restaurant.id == Config.RESTAURANT_ID)).scalar_one()
             values = {key: getattr(row, key) for key in (
                 "name", "timezone", "contact_email", "reservation_duration_minutes", "max_party_size",
-                "assistant_voice", "assistant_dynamic_greeting", "assistant_transfer_phone", "assistant_transfer_enabled",
             )}
-            voice = values["assistant_voice"] or Config.LIVE_VOICE_NAME
-            dynamic = values["assistant_dynamic_greeting"]
-            dynamic = Config.SALUDO_GRABACION if dynamic is None else dynamic
-            reload_greeting = not dynamic and (
-                _runtime.assistant_voice != values["assistant_voice"]
-                or _runtime.assistant_dynamic_greeting != values["assistant_dynamic_greeting"]
-                or not _runtime.greeting_wavs
-            )
-            if reload_greeting:
-                resources = session.execute(
-                    select(RestaurantResource).where(
-                        RestaurantResource.restaurant_id == Config.RESTAURANT_ID,
-                        RestaurantResource.resource_type == "greeting_audio",
-                        RestaurantResource.enabled.is_(True),
-                    )
-                ).scalars().all()
-                values["greeting_wavs"] = _load_greeting_wavs(resources, _resource_reader(), dynamic=False, voice=voice)
-            elif dynamic:
-                values["greeting_wavs"] = {}
         if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
             values["reservation_duration_minutes"] = Config.RESERVATION_DURATION_OVERRIDE_MINUTES
         _runtime = replace(_runtime, **values)
         Config.RESTAURANT_TIMEZONE = _runtime.timezone
-        _apply_assistant_settings(_runtime)
         _last_scalar_refresh = clock.monotonic()
-
-
-def _apply_assistant_settings(config: RestaurantRuntimeConfig) -> None:
-    if config.assistant_voice is not None:
-        Config.LIVE_VOICE_NAME = config.assistant_voice
-    if config.assistant_dynamic_greeting is not None:
-        Config.SALUDO_GRABACION = config.assistant_dynamic_greeting
-    if config.assistant_transfer_phone is not None:
-        Config.TRANSFER_PHONE_NUMBER = config.assistant_transfer_phone
-    if config.assistant_transfer_enabled is not None:
-        Config.CALL_TRANSFER_ENABLED = config.assistant_transfer_enabled
-    Config.TRANSFER_ENABLED = Config.CALL_TRANSFER_ENABLED and bool(Config.TRANSFER_PHONE_NUMBER)
 
 
 def configure_restaurant(config: RestaurantRuntimeConfig) -> None:
@@ -400,7 +361,6 @@ def configure_restaurant(config: RestaurantRuntimeConfig) -> None:
         # Compatibilidad temporal para consumidores técnicos que aún leen la
         # zona desde Config; la fuente autoritativa sigue siendo la BD.
         Config.RESTAURANT_TIMEZONE = config.timezone
-        _apply_assistant_settings(config)
 
 
 def initialize_restaurant_config() -> RestaurantRuntimeConfig:

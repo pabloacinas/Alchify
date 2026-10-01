@@ -45,6 +45,20 @@ El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las 
 
 ## Cambios manuales SQL
 
+Voz (`GEMINI_LIVE_VOICE`), saludo (`SALUDO_GRABACION`) y transferencia se
+gestionan exclusivamente en Configuración → Infraestructura. Ya no se aplican
+los overrides históricos `assistant_*` de PostgreSQL ni se editan desde la
+aplicación de personal. Para activar transferencia, `CALL_TRANSFER_ENABLED=true`
+requiere un destino internacional completo en `TWILIO_TRANSFER_PHONE_NUMBER`.
+`TRANSFER_CALLER_ID` identifica al llamante ante el destinatario; vacío hereda
+el remitente del servicio y, si se indica, Twilio debe autorizarlo.
+
+El guardado rechaza destino ausente, teléfonos incompletos y bucles al número
+de entrada. La auditoría del entorno conserva un snapshot técnico de voz,
+modelo, región, saludo, temporizadores y transferencia antes/después, con
+teléfonos enmascarados y sin credenciales. Las revisiones de Cloud Run siguen
+permitiendo consultar los valores completos a operadores autorizados.
+
 Los planes se pueden modificar desde el panel o con SQL ejecutado por un operador con permisos de migración. Un cambio típico conserva los códigos únicos:
 
 ```sql
