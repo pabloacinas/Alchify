@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { completeBackendEnvironment } from './environment-catalog';
+import { validateCloudRunEnvironment } from './cloud-env-validation';
+
+describe('backend environment catalog', () => {
+  it('shows the assistant limit and preserves disabled settings, secrets, unknown variables and legacy fallbacks', () => {
+    const existing = [{ name: 'RESTAURANT_ID', value: 'alchi-burger' }, { name: 'APP_ENV', value: 'production' },
+      { name: 'MESSAGE_MODEL', value: 'sms' }, { name: 'TWILIO_VOICE_API_KEY_SECRET', value: 'private' },
+      { name: 'UNKNOWN_SETTING', value: 'keep' }];
+    const completed = completeBackendEnvironment(existing);
+    const values = Object.fromEntries(completed.map((row) => [row.name, row.value]));
+    expect(values).toMatchObject({ ASSISTANT_MAX_PARTY_SIZE: '20', MESSAGE_CHANNEL: 'sms', ALCHIFY_CLOUD_RUN_MEMORY_GIB: '0.5', TWILIO_VOICE_API_KEY_SECRET: 'private', UNKNOWN_SETTING: 'keep' });
+    expect(completeBackendEnvironment(completed)).toEqual(completed);
+    for (const value of ['', '0']) {
+      expect(completeBackendEnvironment([...existing, { name: 'ASSISTANT_MAX_PARTY_SIZE', value }])).toContainEqual({ name: 'ASSISTANT_MAX_PARTY_SIZE', value });
+    }
+  });
+  it('does not add restaurant settings to unrelated services and rejects invalid group limits', () => {
+    expect(completeBackendEnvironment([{ name: 'OTHER', value: '1' }])).toEqual([{ name: 'OTHER', value: '1' }]);
+    for (const value of ['-1', '1.5', 'invalid']) expect(validateCloudRunEnvironment([{ name: 'ASSISTANT_MAX_PARTY_SIZE', value }])).toContain('entero');
+    for (const value of ['', '0', '20']) expect(validateCloudRunEnvironment([{ name: 'ASSISTANT_MAX_PARTY_SIZE', value }])).toBeNull();
+  });
+});

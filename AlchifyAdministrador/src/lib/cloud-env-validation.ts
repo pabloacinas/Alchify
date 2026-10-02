@@ -7,6 +7,8 @@ export function validateCloudRunEnvironment(env: Array<{ name: string; value: st
   const destination = values.get('TWILIO_TRANSFER_PHONE_NUMBER');
   const callerId = values.get('TRANSFER_CALLER_ID');
   const phonePattern = /^\+[1-9][0-9]{6,14}$/;
+  const partySize = values.get('ASSISTANT_MAX_PARTY_SIZE');
+  if (partySize && !/^\d+$/.test(partySize)) return 'ASSISTANT_MAX_PARTY_SIZE debe ser un entero no negativo; 0 o vacío desactiva el límite.';
 
   if (transferFlag && !['true', 'false'].includes(transferFlag)) return 'CALL_TRANSFER_ENABLED debe ser true o false.';
   if (transferFlag === 'true' && !destination) {

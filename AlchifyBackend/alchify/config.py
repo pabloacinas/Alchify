@@ -274,8 +274,8 @@ class Config:
     TRANSFER_PHONE_NUMBER = _setting("TWILIO_TRANSFER_PHONE_NUMBER")
     TRANSFER_CALLER_ID = _setting("TRANSFER_CALLER_ID") or TWILIO_SMS_FROM_NUMBER
     TRANSFER_TIMEOUT_SECONDS = _integer("TRANSFER_TIMEOUT_SECONDS", 25)
-    # Valor inicial. Una edición autenticada de Ajustes → Asistente puede
-    # sustituirlo; nunca basta con que exista un número de destino.
+    # Solo se configura desde Infraestructura del administrador/Cloud Run.
+    # Nunca basta con que exista un número de destino.
     CALL_TRANSFER_ENABLED = _boolean("CALL_TRANSFER_ENABLED", False)
     TRANSFER_ENABLED = CALL_TRANSFER_ENABLED and bool(TRANSFER_PHONE_NUMBER)
     TWILIO_VALIDATE_SIGNATURES = _boolean("TWILIO_VALIDATE_SIGNATURES", APP_ENV == "production")

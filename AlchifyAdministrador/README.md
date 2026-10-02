@@ -43,6 +43,10 @@ La consulta de operaciones de despliegue requiere también `run.operations.get` 
 
 ## Pruebas de configuración
 
+Infraestructura muestra también las variables admitidas que no se hayan declarado todavía en Cloud Run, identificadas como pendientes. Sus propuestas proceden del catálogo del backend (`alchify/environment-catalog.json`), copiado en `src/lib/environment-catalog.json` y comprobado por las pruebas backend. Guardar completa el catálogo sin sustituir valores existentes, incluso los vacíos. El workflow backend realiza la misma operación en los tres servicios y sincroniza sus jobs económicos.
+
+`ASSISTANT_MAX_PARTY_SIZE=20` impide reservas automáticas desde 20 personas inclusive. `0` o vacío desactiva esta política. El máximo general se guarda en `restaurantes.max_party_size`; la variable histórica `MAX_PARTY_SIZE` ya no se consume. Las credenciales opcionales y las alternativas de conexión pueden estar declaradas vacías: esto conserva las reglas de herencia del runtime. `PORT` y `K_*` los proporciona Cloud Run; las credenciales iniciales de seed pertenecen al job de migraciones, no al runtime del restaurante.
+
 `npm test` incluye pruebas de validación, permisos, interfaz, Cloud Run y Storage simulados, además de SQL contra PostgreSQL efímero en memoria mediante PGlite. Su fixture reducido reproduce los contratos relevantes de las migraciones del backend y se crea únicamente en el esquema `alchify_configuration_test`; no es un segundo sistema de migración y nunca usa `DATABASE_URL`. Esta comprobación no sustituye las pruebas de Alembic ni la verificación operativa con Cloud SQL/Cloud Run reales.
 
 El despliegue de backend/migración se hace primero para que `EXPECTED_SCHEMA_REVISION` coincida con Alembic. Después despliega esta carpeta con `vercel --prod` y comprueba login, lectura de restaurantes, escritura auditada y permisos negativos.

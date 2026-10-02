@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { telephonyEnvironmentSnapshot, validateCloudRunEnvironment } from '@/lib/cloud-env-validation';
+import { completeBackendEnvironment } from '@/lib/environment-catalog';
 
 import {
   BILLING_COMPONENT_CODES,
@@ -80,6 +81,7 @@ export async function saveCloudRunEnvironmentAction(formData: FormData) {
   try { env = cloudEnvSchema.parse(JSON.parse(String(formData.get('env') ?? '[]'))); }
   catch { return { error: 'Hay nombres o valores de variables no válidos.' }; }
   if (new Set(env.map((item) => item.name)).size !== env.length) return { error: 'No puede haber variables duplicadas.' };
+  env = completeBackendEnvironment(env);
   const environmentError = validateCloudRunEnvironment(env);
   if (environmentError) return { error: environmentError };
 

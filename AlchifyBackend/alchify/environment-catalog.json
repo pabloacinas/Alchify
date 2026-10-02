@@ -1,0 +1,371 @@
+[
+  {
+    "name": "ALCHIFY_CLOUD_RUN_CONCURRENCY",
+    "defaultValue": "0"
+  },
+  {
+    "name": "ALCHIFY_CLOUD_RUN_CPU",
+    "defaultValue": "1"
+  },
+  {
+    "name": "ALCHIFY_CLOUD_RUN_MEMORY_GIB",
+    "defaultValue": "1",
+    "defaultByRestaurant": {
+      "alchi-burger": "0.5"
+    }
+  },
+  {
+    "name": "ALCHIFY_MODE",
+    "defaultValue": "complete"
+  },
+  {
+    "name": "ALCHI_ASTURIAN_MODE",
+    "defaultValue": "false"
+  },
+  {
+    "name": "APP_ENV",
+    "defaultValue": "development"
+  },
+  {
+    "name": "APP_JWT_SECRET",
+    "defaultValue": ""
+  },
+  {
+    "name": "ASSISTANT_MAX_PARTY_SIZE",
+    "defaultValue": "20"
+  },
+  {
+    "name": "AUDIO_OUTPUT_DEVICE",
+    "defaultValue": ""
+  },
+  {
+    "name": "AUTH_ACCESS_MINUTES",
+    "defaultValue": "15"
+  },
+  {
+    "name": "AUTH_COOKIE_SECURE",
+    "defaultValue": "false"
+  },
+  {
+    "name": "AUTH_REFRESH_HOURS",
+    "defaultValue": "12"
+  },
+  {
+    "name": "CALL_TRANSFER_ENABLED",
+    "defaultValue": "false"
+  },
+  {
+    "name": "COLGAR_LLAMADA",
+    "defaultValue": "false"
+  },
+  {
+    "name": "CORS_ALLOWED_ORIGINS",
+    "defaultValue": "http://localhost:8081,http://localhost:19006,http://localhost:3000,https://app.alchify.co"
+  },
+  {
+    "name": "COVERMANAGER_API_KEY",
+    "defaultValue": ""
+  },
+  {
+    "name": "COVERMANAGER_RESTAURANT_SLUG",
+    "defaultValue": ""
+  },
+  {
+    "name": "COVERMANAGER_TRANSPORT",
+    "defaultValue": ""
+  },
+  {
+    "name": "DATABASE_URL",
+    "defaultValue": ""
+  },
+  {
+    "name": "DB_MAX_OVERFLOW",
+    "defaultValue": "2"
+  },
+  {
+    "name": "DB_NAME",
+    "defaultValue": ""
+  },
+  {
+    "name": "DB_PASSWORD",
+    "defaultValue": ""
+  },
+  {
+    "name": "DB_POOL_RECYCLE",
+    "defaultValue": "1800"
+  },
+  {
+    "name": "DB_POOL_SIZE",
+    "defaultValue": "5"
+  },
+  {
+    "name": "DB_POOL_TIMEOUT",
+    "defaultValue": "10"
+  },
+  {
+    "name": "DB_USER",
+    "defaultValue": ""
+  },
+  {
+    "name": "DEBUG_RESERVAS",
+    "defaultValue": "false"
+  },
+  {
+    "name": "EXPO_ACCESS_TOKEN",
+    "defaultValue": ""
+  },
+  {
+    "name": "GCP_LOCATION",
+    "defaultValue": "europe-southwest1"
+  },
+  {
+    "name": "GCP_PROJECT_ID",
+    "defaultValue": ""
+  },
+  {
+    "name": "GEMINI_API_KEY",
+    "defaultValue": ""
+  },
+  {
+    "name": "GEMINI_LIVE_LANGUAGE",
+    "defaultValue": "es-ES"
+  },
+  {
+    "name": "GEMINI_LIVE_LOCATION",
+    "defaultValue": "europe-southwest1",
+    "fallbackVariable": "GCP_LOCATION"
+  },
+  {
+    "name": "GEMINI_LIVE_MODEL",
+    "defaultValue": "gemini-live-2.5-flash-native-audio"
+  },
+  {
+    "name": "GEMINI_LIVE_PROVIDER",
+    "defaultValue": "vertex"
+  },
+  {
+    "name": "GEMINI_LIVE_VOICE",
+    "defaultValue": "Umbriel"
+  },
+  {
+    "name": "GEMINI_MAX_TOKENS",
+    "defaultValue": "800"
+  },
+  {
+    "name": "GEMINI_TEMPERATURE",
+    "defaultValue": "0.7"
+  },
+  {
+    "name": "GEMINI_TEXT_LOCATION",
+    "defaultValue": "eu"
+  },
+  {
+    "name": "GEMINI_TEXT_MODEL",
+    "defaultValue": "gemini-3.5-flash-lite"
+  },
+  {
+    "name": "GEMINI_WHATSAPP_LOCATION",
+    "defaultValue": "eu"
+  },
+  {
+    "name": "GEMINI_WHATSAPP_MODEL",
+    "defaultValue": "gemini-3.5-flash"
+  },
+  {
+    "name": "INSTANCE_CONNECTION_NAME",
+    "defaultValue": ""
+  },
+  {
+    "name": "INTEGRATED_PROVIDER",
+    "defaultValue": ""
+  },
+  {
+    "name": "INTERNAL_DISPATCH_SECRET",
+    "defaultValue": ""
+  },
+  {
+    "name": "LIVE_MAX_UTTERANCE_SECONDS",
+    "defaultValue": "25"
+  },
+  {
+    "name": "LIVE_PREWARM_TIMEOUT_SECONDS",
+    "defaultValue": "1.25"
+  },
+  {
+    "name": "LIVE_PREWARM_TTL_SECONDS",
+    "defaultValue": "30"
+  },
+  {
+    "name": "LIVE_RESPONSE_TIMEOUT_SECONDS",
+    "defaultValue": "7"
+  },
+  {
+    "name": "LIVE_SILENCE_DURATION_MS",
+    "defaultValue": "1000"
+  },
+  {
+    "name": "LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS",
+    "defaultValue": "12"
+  },
+  {
+    "name": "LOG_CALL_CONTENT",
+    "defaultValue": "false"
+  },
+  {
+    "name": "MAX_MENSAJES_HISTORIAL",
+    "defaultValue": "20"
+  },
+  {
+    "name": "MESSAGE_CHANNEL",
+    "defaultValue": "none",
+    "fallbackVariable": "MESSAGE_MODEL"
+  },
+  {
+    "name": "MESSAGE_MODEL",
+    "defaultValue": "none"
+  },
+  {
+    "name": "RESERVATION_DURATION_HOURS",
+    "defaultValue": ""
+  },
+  {
+    "name": "RESERVATION_DURATION_MINUTES",
+    "defaultValue": ""
+  },
+  {
+    "name": "RESTAURANT_ASSETS_BUCKET",
+    "defaultValue": ""
+  },
+  {
+    "name": "RESTAURANT_ASSETS_DIR",
+    "defaultValue": ""
+  },
+  {
+    "name": "RESTAURANT_CONTACT_EMAIL",
+    "defaultValue": "admin@alchify.co"
+  },
+  {
+    "name": "RESTAURANT_ID",
+    "defaultValue": ""
+  },
+  {
+    "name": "RESTAURANT_TIMEZONE",
+    "defaultValue": "Europe/Madrid"
+  },
+  {
+    "name": "SALUDO_GRABACION",
+    "defaultValue": "false"
+  },
+  {
+    "name": "SMS_DEFAULT_COUNTRY_CODE",
+    "defaultValue": "+34"
+  },
+  {
+    "name": "SMS_ENABLED",
+    "defaultValue": "true"
+  },
+  {
+    "name": "TELEFONIA_PORT",
+    "defaultValue": "5050"
+  },
+  {
+    "name": "TELEFONIA_PUBLIC_HOST",
+    "defaultValue": ""
+  },
+  {
+    "name": "TRANSFER_CALLER_ID",
+    "defaultValue": ""
+  },
+  {
+    "name": "TRANSFER_TIMEOUT_SECONDS",
+    "defaultValue": "25"
+  },
+  {
+    "name": "TWILIO_ACCOUNT_SID",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_AUTH_TOKEN",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_SMS_FROM_NUMBER",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_TRANSFER_PHONE_NUMBER",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_VALIDATE_SIGNATURES",
+    "defaultValue": "true"
+  },
+  {
+    "name": "TWILIO_VOICE_ACCOUNT_SID",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_VOICE_API_KEY_SECRET",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_VOICE_API_KEY_SID",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_VOICE_EDGE",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_VOICE_REGION",
+    "defaultValue": "us1"
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT",
+    "defaultValue": ""
+  },
+  {
+    "name": "TWILIO_WHATSAPP_FROM_NUMBER",
+    "defaultValue": ""
+  },
+  {
+    "name": "VAPID_PRIVATE_KEY",
+    "defaultValue": ""
+  },
+  {
+    "name": "VAPID_PUBLIC_KEY",
+    "defaultValue": ""
+  },
+  {
+    "name": "VAPID_SUBJECT",
+    "defaultValue": ""
+  },
+  {
+    "name": "WHATSAPP_CHATBOT_ENABLED",
+    "defaultValue": "false"
+  },
+  {
+    "name": "WHATSAPP_DEFAULT_COUNTRY_CODE",
+    "defaultValue": "+34"
+  },
+  {
+    "name": "WHATSAPP_ENABLED",
+    "defaultValue": "true"
+  },
+  {
+    "name": "WHATSAPP_RATE_LIMIT",
+    "defaultValue": "50"
+  },
+  {
+    "name": "WHATSAPP_RATE_WINDOW_MINUTES",
+    "defaultValue": "60"
+  }
+]

@@ -4,6 +4,7 @@ import { Eye, EyeOff, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { refreshCloudRunEnvironmentAction, saveCloudRunEnvironmentAction } from '@/server/actions';
 import type { CloudRunServiceConfig } from '@/server/cloud-run';
+import { backendVariableNote, completeBackendEnvironment } from '@/lib/environment-catalog';
 
 const SENSITIVE_NAME = /(SECRET|TOKEN|PASSWORD|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY)/i;
 
@@ -16,7 +17,7 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
   const highlighted = useRef<HTMLDivElement>(null);
   useEffect(() => { highlighted.current?.scrollIntoView({ block: 'center' }); }, [serviceName, initialVariable]);
   const selected = useMemo(() => liveServices.find((service) => service.name === serviceName), [liveServices, serviceName]);
-  const [draftsByService, setDraftsByService] = useState<Record<string, DraftVar[]>>(() => Object.fromEntries(services.map((service) => [service.name, service.env.map((item) => ({ ...item }))])));
+  const [draftsByService, setDraftsByService] = useState<Record<string, DraftVar[]>>(() => Object.fromEntries(services.map((service) => [service.name, completeBackendEnvironment(service.env)])));
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
@@ -26,10 +27,10 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
   const update = (index: number, field: keyof DraftVar, value: string) => setRows(rows.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row));
   const remove = (index: number) => setRows(rows.filter((_, rowIndex) => rowIndex !== index));
   const add = () => setRows([...rows, { name: '', value: '' }]);
-  const reset = () => { if (selected) setRows(selected.env.map((item) => ({ ...item }))); setMessage(''); };
+  const reset = () => { if (selected) setRows(completeBackendEnvironment(selected.env)); setMessage(''); };
   const refresh = (afterSave = false) => {
     if (!selected) return;
-    if (!afterSave && JSON.stringify(rows) !== JSON.stringify(selected.env) && !window.confirm('Descartar los cambios sin guardar y cargar las variables actuales de Google Cloud?')) return;
+    if (!afterSave && JSON.stringify(rows) !== JSON.stringify(completeBackendEnvironment(selected.env)) && !window.confirm('Descartar los cambios sin guardar y cargar las variables actuales de Google Cloud?')) return;
     startTransition(async () => {
       const result = await refreshCloudRunEnvironmentAction(selected.name);
       if (!result.service) {
@@ -38,7 +39,7 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
       }
       const fresh = result.service;
       setLiveServices((current) => current.map((service) => service.name === fresh.name ? fresh : service));
-      setRows(fresh.env.map((item) => ({ ...item })));
+      setRows(completeBackendEnvironment(fresh.env));
       if (!afterSave) setMessage(`Variables actualizadas desde Google Cloud (${fresh.env.length}).`);
     });
   };
@@ -65,7 +66,7 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
     <div className="section-head">
       <div>
         <h2>Variables de entorno de Cloud Run</h2>
-        <p>Variables declaradas en Cloud Run. Actualizar consulta Google Cloud de nuevo; Guardar crea una nueva revisión.</p>
+        <p>Variables de Cloud Run y catálogo completo del backend. Las ausentes muestran su valor propuesto; Guardar las declara y crea una nueva revisión. Las opciones sin uso pueden quedar vacías.</p>
       </div>
       <div className="cloud-config-actions">
         <button type="button" className="button button-quiet button-small" onClick={() => refresh()} disabled={pending}><RefreshCw size={14} />Actualizar desde Google Cloud</button>
@@ -99,6 +100,7 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
       </div> : null}
 
     <p className="meta">Transferencia: activa CALL_TRANSFER_ENABLED y configura el destino en TWILIO_TRANSFER_PHONE_NUMBER. TRANSFER_CALLER_ID es el número que verá quien reciba la llamada; debe ser un remitente autorizado por Twilio. Vacío usa el remitente configurado del servicio.</p>
+    <p className="meta">PORT, K_SERVICE, K_REVISION y K_CONFIGURATION los proporciona Cloud Run automáticamente. Los límites generales de reservas se editan en la configuración del restaurante.</p>
     <div className="env-table">
       <div className="env-row env-head"><span>Variable</span><span>Valor</span><span /></div>
       {rows.map((row, index) => {
@@ -106,7 +108,10 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
         const sensitive = SENSITIVE_NAME.test(row.name);
         const show = !sensitive || revealed[key];
         return <div className={`env-row ${row.name === initialVariable ? 'env-row-highlight' : ''}`} ref={row.name === initialVariable ? highlighted : undefined} key={key}>
-          <input aria-label={`Nombre variable ${index + 1}`} value={row.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder="VARIABLE" />
+          <div><input aria-label={`Nombre variable ${index + 1}`} value={row.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder="VARIABLE" />
+            {!selected?.env.some((item) => item.name === row.name) ? <small>Pendiente de declarar en Cloud Run</small> : null}
+            {backendVariableNote(row.name) ? <small>{backendVariableNote(row.name)}</small> : null}
+          </div>
           <div className="env-value-wrap">
             <input aria-label={`Valor de ${row.name || `variable ${index + 1}`}`} type={show ? 'text' : 'password'} value={row.value} onChange={(event) => update(index, 'value', event.target.value)} autoComplete="off" />
             {sensitive ? <button type="button" className="icon-button" aria-label={show ? 'Ocultar valor' : 'Mostrar valor'} onClick={() => setRevealed((current) => ({ ...current, [key]: !show }))}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button> : null}

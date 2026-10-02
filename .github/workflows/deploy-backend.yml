@@ -206,24 +206,22 @@ jobs:
         if: steps.changes.outputs.deploy == 'true'
         run: |
           set -euo pipefail
+          CONFIG_DIR="$(mktemp -d)"
+          trap 'rm -rf "${CONFIG_DIR}"' EXIT
 
           for SERVICE in ${SERVICES}; do
             echo "Deploying ${SERVICE}"
-            if [[ "${SERVICE}" == "alchify-alchi-burger" ]]; then
-              CLOUD_RUN_MEMORY_GIB="0.5"
-              CLOUD_RUN_CONCURRENCY="80"
-            else
-              CLOUD_RUN_MEMORY_GIB="1"
-              CLOUD_RUN_CONCURRENCY="4"
-            fi
-
-            EXTRA_ENV_VARS="ALCHIFY_CLOUD_RUN_CPU=1,ALCHIFY_CLOUD_RUN_MEMORY_GIB=${CLOUD_RUN_MEMORY_GIB},ALCHIFY_CLOUD_RUN_CONCURRENCY=${CLOUD_RUN_CONCURRENCY},COLGAR_LLAMADA=false"
+            gcloud run services describe "${SERVICE}" \
+              --project="${PROJECT_ID}" --region="${REGION}" \
+              --format=json > "${CONFIG_DIR}/service.json"
+            python AlchifyBackend/scripts/complete_cloud_run_environment.py \
+              "${CONFIG_DIR}/service.json" "${CONFIG_DIR}/environment.json"
 
             gcloud run deploy "${SERVICE}" \
               --project="${PROJECT_ID}" \
               --region="${REGION}" \
               --image="${IMAGE_URI}" \
-              --update-env-vars="${EXTRA_ENV_VARS}" \
+              --env-vars-file="${CONFIG_DIR}/environment.json" \
               --quiet
 
             SERVICE_JSON="$(gcloud run services describe "${SERVICE}" \
@@ -312,7 +310,7 @@ jobs:
           # Cloud Run omite `value` al serializar variables cuyo valor es vacío.
           env = {item["name"]: item.get("value", "") for item in variables}
           required = {"RESTAURANT_ID", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"}
-          if "DATABASE_URL" not in env:
+          if not env.get("DATABASE_URL"):
               required.update({"DB_USER", "DB_PASSWORD", "DB_NAME", "INSTANCE_CONNECTION_NAME"})
           missing = required - env.keys()
           if missing:
