@@ -24,8 +24,13 @@ type RunService = {
   name?: string;
   uri?: string;
   latestReadyRevision?: string;
+  latestCreatedRevision?: string;
+  trafficStatuses?: Array<{ revision?: string; percent?: number }>;
+  reconciling?: boolean;
+  terminalCondition?: { state?: string; message?: string };
   etag?: string;
   template?: {
+    annotations?: Record<string, string>;
     containers?: Array<{
       name?: string;
       image?: string;
@@ -153,8 +158,14 @@ function toConfig(service: RunService): CloudRunServiceConfig {
 
 export async function listCloudRunServices(): Promise<CloudRunServiceConfig[]> {
   const parent = `projects/${projectId()}/locations/${location()}`;
-  const data = await request<{ services?: RunService[] }>(`https://run.googleapis.com/v2/${parent}/services`);
-  return (data.services ?? []).map(toConfig).sort((a, b) => a.name.localeCompare(b.name));
+  const services: RunService[] = [];
+  let token: string | undefined;
+  do {
+    const query = token ? `?pageToken=${encodeURIComponent(token)}` : '';
+    const data: { services?: RunService[]; nextPageToken?: string } = await request(`https://run.googleapis.com/v2/${parent}/services${query}`);
+    services.push(...data.services ?? []); token = data.nextPageToken;
+  } while (token);
+  return services.map(toConfig).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function getCloudRunService(serviceName: string): Promise<RunService> {
@@ -163,6 +174,48 @@ export async function getCloudRunService(serviceName: string): Promise<RunServic
 
 export async function getCloudRunServiceConfig(serviceName: string): Promise<CloudRunServiceConfig> {
   return toConfig(await getCloudRunService(serviceName));
+}
+
+export async function resolveRestaurantCloudRun(restaurantId: string) {
+  const services = await listCloudRunServices();
+  const matches = services.filter((service) => service.env.some((item) => item.name === 'RESTAURANT_ID' && item.value === restaurantId));
+  if (matches.length !== 1) throw new Error('No hay un único servicio Cloud Run con el RESTAURANT_ID de este restaurante.');
+  return matches[0];
+}
+
+export async function startRestaurantRevision(serviceName: string, restaurantId: string, batchId: string, expectedEtag: string | null) {
+  const service = await getCloudRunService(serviceName);
+  if (!service.template?.containers?.[0]?.env?.some((item) => item.name === 'RESTAURANT_ID' && item.value === restaurantId)) throw new Error('El servicio no pertenece a este restaurante.');
+  if (!expectedEtag || service.etag !== expectedEtag) throw new Error('Cloud Run cambió. Recarga la configuración antes de desplegar.');
+  const operation = await request<RunOperation>(`https://run.googleapis.com/v2/${service.name}?updateMask=template.annotations,traffic`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name: service.name, etag: service.etag,
+      template: { annotations: { ...service.template.annotations, 'alchify.co/configuration-batch': batchId } },
+      traffic: [{ type: 'TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST', percent: 100 }],
+    }),
+  });
+  if (!operation.name) throw new Error('Cloud Run no devolvió la operación. Consulta el servicio antes de reintentar.');
+  return operation.name;
+}
+
+export async function restaurantRevisionStatus(serviceName: string, restaurantId: string, operationName: string | null, batchId: string) {
+  if (operationName) {
+    const prefix = `projects/${projectId()}/locations/${location()}/operations/`;
+    if (!operationName.startsWith(prefix) || !/^[a-zA-Z0-9_-]+$/.test(operationName.slice(prefix.length))) throw new Error('Operación no válida.');
+    const operation = await request<RunOperation>(`https://run.googleapis.com/v2/${operationName}`);
+    if (!operation.done) return { status: 'pending' as const };
+    if (operation.error) return { status: 'failed' as const, error: operation.error.message || 'Cloud Run no aplicó la revisión.' };
+  }
+  const service = await getCloudRunService(serviceName);
+  if (!service.template?.containers?.[0]?.env?.some((item) => item.name === 'RESTAURANT_ID' && item.value === restaurantId)) throw new Error('El servicio ya no pertenece a este restaurante.');
+  if (service.template.annotations?.['alchify.co/configuration-batch'] !== batchId) return { status: 'failed' as const, error: 'Otra revisión reemplazó este despliegue. Recarga la configuración.' };
+  if (service.terminalCondition?.state === 'CONDITION_FAILED') return { status: 'failed' as const, error: service.terminalCondition.message || 'La revisión no está lista.' };
+  if (service.reconciling || !service.latestCreatedRevision || service.latestReadyRevision !== service.latestCreatedRevision) return { status: 'pending' as const };
+  if (!service.trafficStatuses?.some((target) => serviceId(target.revision) === serviceId(service.latestReadyRevision) && target.percent === 100)) return { status: 'pending' as const };
+  if (!service.uri?.startsWith('https://') || !new URL(service.uri).hostname.endsWith('.run.app')) throw new Error('La URL del servicio no es válida para comprobar su salud.');
+  const health = await fetch(`${service.uri}/health/ready`, { cache: 'no-store', signal: AbortSignal.timeout(8000), redirect: 'error' });
+  if (!health.ok) return { status: 'failed' as const, error: 'La revisión está lista, pero /health/ready no responde correctamente.' };
+  return { status: 'ready' as const, revision: serviceId(service.latestReadyRevision) };
 }
 
 export async function replaceCloudRunEnvironment(serviceName: string, env: CloudRunEnvVar[], expectedEtag?: string | null) {

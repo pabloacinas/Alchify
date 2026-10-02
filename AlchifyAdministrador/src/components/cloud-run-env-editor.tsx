@@ -1,7 +1,7 @@
 'use client';
 
 import { Eye, EyeOff, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { refreshCloudRunEnvironmentAction, saveCloudRunEnvironmentAction } from '@/server/actions';
 import type { CloudRunServiceConfig } from '@/server/cloud-run';
 
@@ -9,9 +9,12 @@ const SENSITIVE_NAME = /(SECRET|TOKEN|PASSWORD|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY)
 
 type DraftVar = { name: string; value: string };
 
-export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfig[] }) {
+export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable }: { services: CloudRunServiceConfig[]; initialRestaurant?: string; initialVariable?: string }) {
   const [liveServices, setLiveServices] = useState(services);
-  const [serviceName, setServiceName] = useState(services[0]?.name ?? '');
+  const matches = initialRestaurant ? services.filter((service) => service.env.some((item) => item.name === 'RESTAURANT_ID' && item.value === initialRestaurant)) : [];
+  const [serviceName, setServiceName] = useState(initialRestaurant ? matches.length === 1 ? matches[0].name : '' : services[0]?.name ?? '');
+  const highlighted = useRef<HTMLDivElement>(null);
+  useEffect(() => { highlighted.current?.scrollIntoView({ block: 'center' }); }, [serviceName, initialVariable]);
   const selected = useMemo(() => liveServices.find((service) => service.name === serviceName), [liveServices, serviceName]);
   const [draftsByService, setDraftsByService] = useState<Record<string, DraftVar[]>>(() => Object.fromEntries(services.map((service) => [service.name, service.env.map((item) => ({ ...item }))])));
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -73,11 +76,17 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
 
     <div className="form-grid cloud-service-meta">
       <div className="field"><label htmlFor="cloud-service">Servicio</label><select id="cloud-service" value={serviceName} disabled={pending} onChange={(event) => { setServiceName(event.target.value); setMessage(''); }}>
+        {!serviceName ? <option value="">Selecciona un servicio</option> : null}
         {liveServices.map((service) => <option key={service.name} value={service.name}>{service.name}</option>)}
       </select></div>
       <div className="detail-item"><label>Revisión lista</label><span>{selected?.latestReadyRevision ?? '—'}</span></div>
       <div className="detail-item"><label>Región</label><span>{selected?.location ?? '—'}</span></div>
     </div>
+
+    {initialRestaurant && matches.length !== 1 ? <div className="notice warning">No se encontró un único servicio para RESTAURANT_ID={initialRestaurant}. Selecciona y verifica el servicio antes de modificar sus variables.</div> : null}
+    {initialVariable && selected && !rows.some((row) => row.name === initialVariable) ? <div className="notice info">{initialVariable} no está declarada en este servicio.
+      {/^[A-Za-z_][A-Za-z0-9_]*$/.test(initialVariable) ? <button type="button" className="button button-quiet button-small" disabled={pending} onClick={() => setRows([...rows, { name: initialVariable, value: '' }])}>Añadir {initialVariable}</button> : null}
+    </div> : null}
 
     {message ? <div className={`notice ${message.startsWith('Configuración aplicada') ? 'success' : 'warning'}`} style={{ marginBottom: 16 }}>{message}</div> : null}
 
@@ -96,7 +105,7 @@ export function CloudRunEnvEditor({ services }: { services: CloudRunServiceConfi
         const key = `${serviceName}:${row.name}:${index}`;
         const sensitive = SENSITIVE_NAME.test(row.name);
         const show = !sensitive || revealed[key];
-        return <div className="env-row" key={key}>
+        return <div className={`env-row ${row.name === initialVariable ? 'env-row-highlight' : ''}`} ref={row.name === initialVariable ? highlighted : undefined} key={key}>
           <input aria-label={`Nombre variable ${index + 1}`} value={row.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder="VARIABLE" />
           <div className="env-value-wrap">
             <input aria-label={`Valor de ${row.name || `variable ${index + 1}`}`} type={show ? 'text' : 'password'} value={row.value} onChange={(event) => update(index, 'value', event.target.value)} autoComplete="off" />

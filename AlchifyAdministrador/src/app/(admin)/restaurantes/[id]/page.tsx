@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getRestaurantDetail, getCallsList, getCostOverview, getRestaurantActivity } from '@/server/data';
-import { formatMoney, formatDateTime, formatWeekday } from '@/lib/formatters';
-import { PERIOD_TYPE, RESOURCE_TYPE, CALL_STATUS } from '@/lib/constants';
+import { formatMoney, formatDateTime } from '@/lib/formatters';
+import { CALL_STATUS } from '@/lib/constants';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { listAdminDocuments } from '@/server/documents';
+import { getConfigurationEditorData } from '@/server/restaurant-configuration';
+import { RestaurantConfigurationEditor } from '@/components/restaurant-configuration-editor';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,105 +63,7 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
         </>
       )}
 
-      {tab === 'configuracion' && (
-        <>
-          <section className="section" style={{ marginTop: 0 }}>
-            <div className="section-head"><div><h2>Información del restaurante</h2><p>Campos disponibles en PostgreSQL. La edición completa estará disponible próximamente.</p></div></div>
-            <div className="detail-grid">
-              <div className="detail-item"><label>Nombre</label><span>{detail.name}</span></div>
-              <div className="detail-item"><label>Assistant name</label><span>{detail.assistant_name}</span></div>
-              <div className="detail-item"><label>Timezone</label><span>{detail.timezone}</span></div>
-              <div className="detail-item"><label>Idioma</label><span>{detail.language}</span></div>
-              <div className="detail-item"><label>Email contacto</label><span>{detail.contact_email}</span></div>
-              <div className="detail-item"><label>Duración reserva</label><span>{detail.reservation_duration_minutes} min</span></div>
-              <div className="detail-item"><label>Máx. comensales</label><span>{detail.max_party_size}</span></div>
-              <div className="detail-item"><label>Activo</label><span>{detail.active ? 'Sí' : 'No'}</span></div>
-            </div>
-          </section>
-
-          <section className="section">
-            <div className="section-head"><div><h2>Saludos y plantillas</h2></div></div>
-            <div className="detail-grid">
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}><label>Saludo inicial</label><span style={{ whiteSpace: 'pre-wrap' }}>{detail.initial_greeting || '—'}</span></div>
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}><label>Despedida reserva</label><span style={{ whiteSpace: 'pre-wrap' }}>{detail.reservation_farewell || '—'}</span></div>
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}><label>Despedida telefónica</label><span style={{ whiteSpace: 'pre-wrap' }}>{detail.phone_reservation_farewell || '—'}</span></div>
-            </div>
-          </section>
-
-          {detail.schedule.length > 0 && (
-            <section className="section">
-              <div className="section-head"><div><h2>Horarios</h2></div></div>
-              <div className="rule-table">
-                <div className="table-row table-head"><span>Día</span><span>Tipo</span><span>Inicio</span><span>Fin</span></div>
-                {detail.schedule.map((s: Record<string, unknown>) => (
-                  <div className="table-row" key={String(s.id)}>
-                    <span>{formatWeekday(Number(s.weekday))}</span>
-                    <span>{PERIOD_TYPE[String(s.period_type)] ?? String(s.period_type)}</span>
-                    <span>{String(s.start_time).slice(0, 5)}</span>
-                    <span>{String(s.end_time).slice(0, 5)}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {detail.locations.length > 0 && (
-            <section className="section">
-              <div className="section-head"><div><h2>Ubicaciones y mesas</h2></div></div>
-              {detail.locations.map((loc: Record<string, unknown>) => (
-                <div key={String(loc.id)} className="panel" style={{ marginBottom: 10 }}>
-                  <h3>{String(loc.nombre)}</h3>
-                  <div className="rule-table" style={{ marginTop: 8 }}>
-                    <div className="table-row table-head"><span>Mesa</span><span>Capacidad</span><span>Activa</span></div>
-                    {((loc.mesas as Array<Record<string, unknown>>) ?? []).map((mesa: Record<string, unknown>) => (
-                      <div className="table-row" key={String(mesa.id)}>
-                        <span>Mesa {String(mesa.id)}</span>
-                        <span>{String(mesa.capacidad)} pers.</span>
-                        <span>{mesa.activa ? 'Sí' : 'No'}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-
-          {detail.resources.length > 0 && (
-            <section className="section">
-              <div className="section-head"><div><h2>Recursos</h2></div></div>
-              <div className="rule-table">
-                <div className="table-row table-head"><span>Tipo</span><span>Ruta</span><span>Estado</span><span>Hash</span></div>
-                {detail.resources.map((res: Record<string, unknown>) => (
-                  <div className="table-row" key={String(res.id)}>
-                    <span>{RESOURCE_TYPE[String(res.resource_type)] ?? String(res.resource_type)}</span>
-                    <span style={{ fontFamily: 'var(--mono)', fontSize: 12, wordBreak: 'break-all' }}>{String(res.object_path)}</span>
-                    <span>{res.enabled ? 'Activo' : 'Inactivo'}{res.required ? ' · Requerido' : ''}</span>
-                    <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--muted)' }}>{res.sha256 ? String(res.sha256).slice(0, 12) : '—'}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {detail.exceptions && (detail.exceptions as Array<Record<string, unknown>>).length > 0 && (
-            <section className="section">
-              <div className="section-head"><div><h2>Excepciones de horario</h2></div></div>
-              <div className="rule-table">
-                <div className="table-row table-head"><span>Fecha</span><span>Tipo</span><span>Cerrado</span><span>Inicio</span><span>Fin</span></div>
-                {(detail.exceptions as Array<Record<string, unknown>>).map((ex: Record<string, unknown>) => (
-                  <div className="table-row" key={String(ex.id)}>
-                    <span>{String(ex.service_date)}</span>
-                    <span>{PERIOD_TYPE[String(ex.period_type)] ?? String(ex.period_type)}</span>
-                    <span>{ex.closed ? 'Sí' : 'No'}</span>
-                    <span>{ex.start_time ? String(ex.start_time).slice(0, 5) : '—'}</span>
-                    <span>{ex.end_time ? String(ex.end_time).slice(0, 5) : '—'}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
+      {tab === 'configuracion' && <ConfigurationSection restaurantId={id} />}
 
       {tab === 'plan' && (
         <section>
@@ -190,6 +94,11 @@ async function RestauranteContent({ id, tab }: { id: string; tab: string }) {
       )}
     </div>
   );
+}
+
+async function ConfigurationSection({ restaurantId }: { restaurantId: string }) {
+  const data = await getConfigurationEditorData(restaurantId);
+  return <RestaurantConfigurationEditor restaurantId={restaurantId} initialData={data} />;
 }
 
 async function DocumentsSection({ restaurantId }: { restaurantId: string }) {

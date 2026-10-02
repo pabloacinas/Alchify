@@ -14,7 +14,8 @@ const sections = [
   { icon: Cloud, title: 'Infraestructura', description: 'Cloud Run, Cloud Storage, variables de entorno' },
 ] as const;
 
-export default async function ConfiguracionPage() {
+export default async function ConfiguracionPage({ searchParams }: { searchParams: Promise<{ restaurant?: string; variable?: string }> }) {
+  const { restaurant, variable } = await searchParams;
   let services: CloudRunServiceConfig[] = [];
   let cloudError = '';
   try {
@@ -28,7 +29,7 @@ export default async function ConfiguracionPage() {
 
       {cloudError ? <div className="notice warning" style={{ marginBottom: 24 }}><strong>Cloud Run no está disponible desde esta identidad.</strong> {cloudError}</div> : null}
 
-      {!cloudError ? <CloudRunEnvEditor services={services} /> : null}
+      {!cloudError ? <CloudRunEnvEditor services={services} initialRestaurant={restaurant} initialVariable={variable} /> : null}
 
       <div className="grid grid-3" style={{ marginTop: 24 }}>
         {sections.map(({ icon: Icon, title, description }) => (

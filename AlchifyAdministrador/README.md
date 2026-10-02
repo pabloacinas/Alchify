@@ -4,6 +4,8 @@ Panel interno para gestionar planes, suscripciones, pools, consumo y configuraci
 
 ## Desarrollo local
 
+Utiliza Node.js 24, también declarado en `package.json` para el runtime de Vercel y la validación de PDF.
+
 1. Copia `.env.example` a `.env.local`.
 2. Para desarrollo rápido, define `DATABASE_URL` con una base de datos de pruebas y `ADMIN_SESSION_SECRET` con un secreto aleatorio de al menos 32 caracteres.
 3. Ejecuta `npm install` y `npm run dev`.
@@ -30,6 +32,18 @@ Variables esenciales: `GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDEN
 La sección **Configuración → Infraestructura** lee las variables declaradas directamente en los servicios de Cloud Run y permite actualizar la vista desde Google Cloud, añadir variables ausentes y sustituir el conjunto completo. Cada guardado crea una nueva revisión; WhatsApp activo exige un remitente configurado. Si el restaurante tiene un Job de reconciliación económica conocido, el panel sincroniza también su imagen y variables para que Twilio y la base de datos usen exactamente la misma configuración. La identidad WIF del administrador necesita permisos para `run.services.get`, `run.services.list`, `run.services.update`, `run.jobs.get` y `run.jobs.update`, además de `iam.serviceAccounts.actAs` sobre la cuenta de servicio del Job. La concesión limitada a la cuenta concreta se explica en [la guía operativa](docs/operacion.md); no se usa Secret Manager para este flujo.
 
 En **Restaurantes → Documentos** se pueden consultar los recursos `context_document`, abrir PDF, editar `.txt`/`.md`, crear `.txt` y eliminar documentos. El panel usa `restaurant_resources` y el bucket que declara el servicio Cloud Run del restaurante; cada cambio queda en `admin_audit_log` y se aplica a las nuevas conversaciones del asistente. La identidad WIF del administrador necesita `roles/storage.objectUser` en cada bucket de recursos que deba administrar. Limita el permiso a esos buckets.
+
+En **Restaurantes → Configuración** se editan los datos generales, saludos y plantillas SMS/WhatsApp, horarios semanales, excepciones por fecha, ubicaciones, mesas y recursos. **Guardar y desplegar** guarda todo el borrador con auditoría en una transacción y crea una revisión del servicio que declara el `RESTAURANT_ID` correspondiente. Conserva su imagen y variables, y dirige el tráfico a la nueva revisión; el panel confirma el resultado únicamente después de verificar revisión lista y `/health/ready`. Los cambios de datos generales y documentos pueden hacerse visibles antes de terminar la revisión. Si falla el despliegue, los datos siguen guardados y se puede consultar o reintentar, también después de recargar la página.
+
+Los recursos permiten editar TXT/Markdown, subir o sustituir PDF y WAV, y gestionar el WAV general y las tres variantes de la voz configurada. El conjunto de archivos y configuración admite 4 MiB por petición; los PDF deben ser legibles, sin contraseña y de hasta 200 páginas. El checksum y el tipo de contenido se calculan a partir del archivo. Quitar un recurso elimina su registro, pero conserva el objeto de Storage para recuperación. La edición usa generaciones de Storage para evitar sobrescrituras concurrentes y restaura los archivos si falla la transacción o la auditoría SQL.
+
+Voz, modo de saludo, transferencia, bucket, límite comercial de comensales del asistente y plantillas de Twilio enlazan a **Configuración → Infraestructura**, con el servicio seleccionado por `RESTAURANT_ID` y la variable destacada. Una duración declarada con `RESERVATION_DURATION_MINUTES` o, como respaldo, `RESERVATION_DURATION_HOURS`, bloquea el campo de PostgreSQL y enlaza a la variable efectiva. El saludo inicial y la despedida telefónica son editables, pero se indica que el flujo de voz actual no los consume. Las mesas con historial no se eliminan ni se trasladan; se pueden desactivar. Marcar un restaurante como inactivo guarda el estado sin desplegar ni detener las instancias existentes.
+
+La consulta de operaciones de despliegue requiere también `run.operations.get` si se utiliza un rol personalizado. La gestión de archivos exige un bucket y no admite servicios que carguen recursos locales con `RESTAURANT_ASSETS_DIR`. Estas funciones no cambian el esquema ni requieren nuevas migraciones.
+
+## Pruebas de configuración
+
+`npm test` incluye pruebas de validación, permisos, interfaz, Cloud Run y Storage simulados, además de SQL contra PostgreSQL efímero en memoria mediante PGlite. Su fixture reducido reproduce los contratos relevantes de las migraciones del backend y se crea únicamente en el esquema `alchify_configuration_test`; no es un segundo sistema de migración y nunca usa `DATABASE_URL`. Esta comprobación no sustituye las pruebas de Alembic ni la verificación operativa con Cloud SQL/Cloud Run reales.
 
 El despliegue de backend/migración se hace primero para que `EXPECTED_SCHEMA_REVISION` coincida con Alembic. Después despliega esta carpeta con `vercel --prod` y comprueba login, lectura de restaurantes, escritura auditada y permisos negativos.
 
