@@ -106,7 +106,7 @@ def test_comprobar_disponibilidad_guardrail(repository, db_session):
     )
 
     assert resultado.get("estado") == "datos_incompletos"
-    assert "el número de comensales" in resultado.get("datos_faltantes", [])
+    assert "personas" in resultado.get("datos_faltantes", [])
 
 
 def test_comprobar_disponibilidad_rechaza_dia_y_fecha_contradictorios(repository, db_session):

@@ -61,6 +61,11 @@ ledger almacena explícitamente su inversa (EUR por USD). Si ECB no responde,
 se conservan los importes USD y el resumen permanece parcial; un lote posterior
 rellena EUR sin volver a ejecutar la llamada.
 
+El selector intenta modelo/región exactos, modelo con región NULL, modelo NULL
+con región exacta y ambos NULL, en ese orden. Cada candidato debe pertenecer al
+mismo proveedor/servicio/métrica y estar vigente al cierre original de la llamada.
+Una región genérica no obliga a que el modelo también sea genérico.
+
 Las tablas oficiales de Vertex y Gemini Developer API publican tarifas
 separadas por modalidad. Los modelos sin una fila vigente en el catálogo no se
 valoran con la tarifa de otro proveedor o modelo: permanecen `partial` hasta
@@ -93,6 +98,13 @@ imagen y las variables del servicio con su Job económico y comprueba que
 coincidan. Los cambios de variables hechos desde el administrador también
 sincronizan el Job; si aparece un aviso de fallo en ese paso, las llamadas no
 se reconciliarán hasta corregir la configuración del Job.
+El workflow falla si falta alguno de los Jobs asociados a los servicios
+seleccionados; deben provisionarse antes de publicar. Cada Job usa una tarea,
+`python scripts/reconcile_call_economics.py --limit 200`, conexión Cloud SQL y
+cuenta de servicio con `roles/cloudsql.client`. Cloud Scheduler está en
+`europe-west1`, usa `*/5 * * * *` y `Europe/Madrid`, y llama por POST al endpoint
+`https://run.googleapis.com/v2/projects/PROJECT/locations/europe-southwest1/jobs/JOB:run`
+con OAuth de una cuenta autorizada con `roles/run.invoker` sobre el Job.
 
 Programmable Voice puede estar regionalizado. El reconciliador usa
 `TWILIO_VOICE_REGION`, `TWILIO_VOICE_EDGE`, `TWILIO_VOICE_ACCOUNT_SID`,
@@ -129,3 +141,49 @@ una sola vez con `python scripts/reconcile_call_economics.py
 
 Los estados son `pending`, `partial`, `provisional`, `final` y `error`; los
 fallos transitorios quedan en `last_error`/logs y son reintentables.
+
+## Reparar resúmenes existentes
+
+La metodología `call-economics-v3` valora Gemini desde los incrementos ya
+normalizados de `call_ai_usage_events`, tanto al cerrar la llamada como en la
+conciliación. No vuelve a calcular deltas desde `raw_usage`. Las líneas Gemini
+se actualizan por métrica/modelo/región, incluyendo claves históricas, para no
+duplicar costes cuando cambie una versión de tarifa. Se mantiene la atribución
+histórica de Cloud Run. Las consultas de importes ejecutan `flush()` dentro de
+la transacción porque las sesiones tienen `autoflush=False`.
+
+La reparación procesa exclusivamente `RESTAURANT_ID`, llamadas finalizadas y
+como máximo 200 por lote. Incluye los resúmenes existentes y crea los ausentes.
+No consulta Twilio ni realiza llamadas Live. Usa el catálogo y FX históricos
+guardados; un dato que falte queda parcial, nunca se estima consumo Gemini.
+
+```powershell
+python scripts/repair_call_economics.py --limit 200 --batch-id UUID
+python scripts/repair_call_economics.py --apply --limit 200 --batch-id UUID
+```
+
+Sin `--apply`, todas las escrituras se revierten y se imprime la comparación.
+Para continuar, pasar `--after-call-id` con el cursor del lote anterior hasta
+obtener menos de 200 registros. Repetir la aplicación conserva los mismos
+componentes e importes. Antes de una reparación completa se pausan las tres
+programaciones y se espera a que finalicen sus ejecuciones; después se valida
+que los resúmenes coincidan con el ledger y se reanudan. Cada llamada modificada
+guarda en `audit_metadata.economic_repairs` el lote, origen, instantánea anterior
+y posterior en la misma transacción. Estas instantáneas permiten restaurar las
+líneas/resumen afectados si hiciera falta revertir la operación; no modificar
+eventos de consumo ni tablas de tarifas durante la reparación.
+
+`audit_metadata.incomplete_reasons` separa tarifas, FX y precios Twilio pendientes
+de consumo/modalidades ausentes y SIDs inaccesibles. Los primeros conservan
+backoff; los segundos quedan parciales terminales cuando no hay otra dependencia
+recuperable. Un 404 histórico no se reabre automáticamente. `final` requiere
+precios Twilio definitivos (incluidos hijos y mensajes vinculados), consumo
+desglosado y valorado, y conversión disponible. Sigue siendo un ledger bruto
+operativo: `allocated_estimate` no pasa a ser una factura exacta de Cloud Run.
+
+Los eventos JSON `call_economics_reconciled`, `call_economics_reconcile_failed`,
+`call_economics_repair` y `call_economics_job` contienen restaurante, llamada,
+estado, intentos, siguiente ejecución y motivos. El evento del Job incluye
+contadores y backlog por estado/motivo; una ejecución exitosa con `claimed=0`
+no significa que todas las llamadas tengan coste completo. Estos logs no
+incluyen credenciales, teléfonos ni conversaciones.

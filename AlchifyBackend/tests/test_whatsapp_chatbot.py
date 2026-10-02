@@ -1289,16 +1289,20 @@ def test_messagesid_se_deduplica_en_postgresql(db_session):
 
 
 def test_reintento_del_messagesid_no_duplica_una_creacion(db_session, monkeypatch):
+    now = datetime.now(timezone.utc)
+    future_saturday = (now + timedelta(days=(5 - now.weekday()) % 7 or 7)).date().isoformat()
     reservations = FakeReservations([])
+    interpretations = iter([
+        _interpretation("create", name="Ana", date=future_saturday, time="22:00", people=2, location="Terraza"),
+        _interpretation("confirm"),
+    ])
     service = WhatsAppChatbotService(
         reservations,
-        interpreter=lambda *_: _interpretation(
-            "create", name="Ana", date="2026-09-05", time="22:00", people=2, location="Terraza"
-        ),
+        interpreter=lambda *_: next(interpretations),
     )
     monkeypatch.setattr("alchify.whatsapp_chatbot.reservation_flows.validar_fecha_live", lambda date: (True, date))
     monkeypatch.setattr("alchify.whatsapp_chatbot.reservation_flows.validar_fecha_hora_live", lambda date, time: (True, time))
-    service.process_message(
+    proposed = service.process_message(
         phone="whatsapp:+34600111222",
         body="Quiero reservar",
         message_sid="SM-propuesta",
@@ -1315,7 +1319,7 @@ def test_reintento_del_messagesid_no_duplica_una_creacion(db_session, monkeypatc
         message_sid="SM-confirmacion",
     )
 
-    assert len(reservations.create_calls) == 1
+    assert len(reservations.create_calls) == 1, (proposed, first)
     assert first["duplicate"] is False
     assert duplicate == {"response": first["response"], "duplicate": True}
 

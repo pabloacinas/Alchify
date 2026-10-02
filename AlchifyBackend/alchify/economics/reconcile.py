@@ -10,13 +10,13 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from alchify.config import Config
 from alchify.database.engine import get_db_session
 from alchify.database.models import CallCostComponent, CallEconomics, FxRate, Llamada, MessageDelivery, NotificationEvent
-from .service import EconomicsService, REPORTING_CURRENCY, _fx
+from .service import EconomicsService, REPORTING_CURRENCY, _fx, economic_diagnostic
 
 
 logger = logging.getLogger(__name__)
@@ -337,6 +337,7 @@ def _hydrate_reporting_amounts(session, summary: CallEconomics) -> bool:
     la reconciliación sea convergente en vez de dejar llamadas parciales.
     """
 
+    session.flush()
     missing = False
     rows = session.execute(
         select(CallCostComponent).where(
@@ -360,6 +361,7 @@ def _hydrate_reporting_amounts(session, summary: CallEconomics) -> bool:
 
 
 def _has_missing_reporting_amount(session, summary: CallEconomics) -> bool:
+    session.flush()
     return session.execute(
         select(CallCostComponent.id).where(
             CallCostComponent.call_id == summary.call_id,
@@ -370,7 +372,7 @@ def _has_missing_reporting_amount(session, summary: CallEconomics) -> bool:
     ).scalar_one_or_none() is not None
 
 
-def _reconcile_messages(session, summary, client) -> None:
+def _reconcile_messages(session, summary, client) -> bool:
     rows = session.execute(
         select(MessageDelivery).join(
             NotificationEvent,
@@ -382,12 +384,64 @@ def _reconcile_messages(session, summary, client) -> None:
             MessageDelivery.provider_sid.is_not(None),
         )
     ).scalars().all()
+    complete = True
     for delivery in rows:
         try:
+            if client is None:
+                complete = False
+                continue
             message = client.messages(delivery.provider_sid).fetch()
-            _add_twilio_component(session, summary=summary, sid=delivery.provider_sid, call_resource=message, component_type="messaging")
+            state = _add_twilio_component(session, summary=summary, sid=delivery.provider_sid, call_resource=message, component_type="messaging")
+            complete = complete and state == "actual"
         except Exception as error:
+            complete = False
             logger.warning("twilio_message_reconcile_failed call_id=%s sid=%s error=%s", summary.call_id, delivery.provider_sid, type(error).__name__)
+    return complete
+
+
+TERMINAL_REASONS = frozenset({
+    "usage_missing", "usage_modality_missing", "usage_events_missing",
+    "usage_service_missing", "duplicate_usage_components",
+    "twilio_call_not_found", "call_sid_missing",
+})
+
+
+def finish_reconciliation(session, summary: CallEconomics, provider_reasons: list[str]) -> str:
+    """Queue recoverable gaps; keep terminal partials explicit and visible."""
+    _hydrate_reporting_amounts(session, summary)
+    audit = dict(summary.audit_metadata or {})
+    reasons = set(audit.get("usage_incomplete_reasons") or []) | set(provider_reasons)
+    if _has_missing_reporting_amount(session, summary):
+        reasons.add("fx_missing")
+    if summary.twilio_duration_seconds is None and not reasons.intersection({"twilio_call_not_found", "call_sid_missing"}):
+        reasons.add("twilio_duration_missing")
+    audit.update({"provider_incomplete_reasons": sorted(set(provider_reasons)),
+        "incomplete_reasons": sorted(reasons)})
+    summary.audit_metadata = audit
+    now = datetime.now(timezone.utc)
+    summary.calculated_at = now
+    actionable = reasons - TERMINAL_REASONS
+    # A permanently unavailable Twilio call must not be polled merely because
+    # another component lacks a tariff. The repair can still value saved usage.
+    terminal_provider = reasons.intersection({"twilio_call_not_found", "call_sid_missing"})
+    if reasons:
+        summary.reconciled_at = None
+        summary.last_error = next(iter(sorted(terminal_provider)), None) or sorted(reasons)[0]
+        attempt = min(int(summary.reconciliation_attempts or 0), len(RETRY_DELAYS) - 1)
+        summary.next_attempt_at = now + timedelta(seconds=RETRY_DELAYS[attempt]) if actionable and not terminal_provider else None
+    else:
+        summary.last_error = None
+        summary.next_attempt_at = None
+        summary.reconciled_at = now
+    EconomicsService.recalculate_summary(session, summary)
+    if reasons:
+        summary.status = "partial"
+    economic_diagnostic("call_economics_reconciled", restaurant_id=summary.restaurant_id,
+        call_id=summary.call_id, status=summary.status, reasons=sorted(reasons),
+        attempts=summary.reconciliation_attempts, next_attempt_at=summary.next_attempt_at,
+        total_call_cost=summary.total_call_cost,
+        usage_event_count=audit.get("valued_usage_event_count", 0))
+    return "final" if summary.status == "final" else "pending"
 
 
 def reconcile_call(call_id: int, *, client=None) -> str:
@@ -399,16 +453,15 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             select(Llamada, CallEconomics).join(
                 CallEconomics,
                 (CallEconomics.call_id == Llamada.id) & (CallEconomics.restaurant_id == Llamada.restaurant_id),
-            ).where(Llamada.id == call_id, Llamada.restaurant_id == Config.RESTAURANT_ID)
+            ).where(Llamada.id == call_id, Llamada.restaurant_id == Config.RESTAURANT_ID).with_for_update(of=CallEconomics)
         ).one_or_none()
         if row is None:
             return "error"
 
         llamada, summary = row
+        EconomicsService.price_saved_usage(session, summary, llamada.finalizada_en or llamada.iniciada_en)
         if not llamada.call_sid:
-            summary.status = "partial"
-            summary.last_error = "call_sid_missing"
-            return "pending"
+            return finish_reconciliation(session, summary, ["call_sid_missing"])
         if not _voice_clients(override=client):
             summary.status = "error"
             summary.last_error = "twilio_voice_not_configured"
@@ -458,41 +511,34 @@ def reconcile_call(call_id: int, *, client=None) -> str:
                 )
                 if child_state != "actual":
                     children_complete = False
-            if messaging_client is not None:
-                _reconcile_messages(session, summary, messaging_client)
+            messages_complete = _reconcile_messages(session, summary, messaging_client)
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
-            summary.calculated_at = datetime.now(timezone.utc)
-            _hydrate_reporting_amounts(session, summary)
-            missing_reporting = _has_missing_reporting_amount(session, summary)
-            fully_actual = price_state == "actual" and children_complete and not missing_reporting
-            if fully_actual:
-                summary.next_attempt_at = None
-                summary.last_error = None
-                summary.reconciled_at = datetime.now(timezone.utc)
-            else:
-                attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
-                summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
-                summary.last_error = "twilio_price_provisional" if price_state == "provisional" else summary.last_error
-            EconomicsService.recalculate_summary(session, summary)
-            return "final" if fully_actual else "pending"
+            provider_reasons = []
+            if price_state != "actual":
+                provider_reasons.append("twilio_price_provisional" if price_state == "provisional" else "twilio_price_missing")
+            if not children_complete:
+                provider_reasons.append("twilio_children_incomplete")
+            if not messages_complete:
+                provider_reasons.append("twilio_messages_incomplete")
+            return finish_reconciliation(session, summary, provider_reasons)
         except Exception as error:
             # _fetch_call ya ha probado la Processing Region configurada y US1
             # histórico. Si ambas devuelven 404, el SID no está accesible con
             # las credenciales/account configurados.
             status_code = getattr(error, "status", None)
             if status_code == 404:
-                summary.status = "partial"
-                summary.last_error = "twilio_call_not_found"
-                summary.next_attempt_at = None
-                summary.calculated_at = datetime.now(timezone.utc)
-                EconomicsService.recalculate_summary(session, summary)
                 logger.warning("twilio_call_not_found call_id=%s sid=%s", call_id, llamada.call_sid)
-                return "pending"
+                return finish_reconciliation(session, summary, ["twilio_call_not_found"])
             summary.status = "error"
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
             summary.last_error = type(error).__name__
             attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
             summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
+            EconomicsService.recalculate_summary(session, summary)
+            summary.status = "error"
+            economic_diagnostic("call_economics_reconcile_failed", restaurant_id=summary.restaurant_id,
+                call_id=call_id, error_type=type(error).__name__, attempts=summary.reconciliation_attempts,
+                next_attempt_at=summary.next_attempt_at)
             logger.exception("twilio_call_reconcile_failed call_id=%s error=%s", call_id, type(error).__name__)
             return "error"
 
@@ -553,4 +599,15 @@ def reconcile_due(*, limit: int = 50) -> dict[str, int]:
     for call_id in ids:
         state = reconcile_call(call_id)
         result[state] = result.get(state, 0) + 1
+    with get_db_session() as session:
+        backlog = session.execute(select(CallEconomics.status, func.count(CallEconomics.call_id)).where(
+            CallEconomics.restaurant_id == Config.RESTAURANT_ID,
+            CallEconomics.status != "final",
+        ).group_by(CallEconomics.status)).all()
+        reasons = session.execute(select(CallEconomics.last_error, func.count(CallEconomics.call_id)).where(
+            CallEconomics.restaurant_id == Config.RESTAURANT_ID,
+            CallEconomics.status != "final",
+        ).group_by(CallEconomics.last_error)).all()
+    economic_diagnostic("call_economics_job", restaurant_id=Config.RESTAURANT_ID,
+        **result, backlog=dict(backlog), incomplete_reasons={reason or "unspecified": count for reason, count in reasons})
     return result

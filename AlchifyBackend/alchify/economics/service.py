@@ -33,9 +33,21 @@ from alchify.database.models import (
 
 
 logger = logging.getLogger(__name__)
-METHODOLOGY_VERSION = "call-economics-v2"
+METHODOLOGY_VERSION = "call-economics-v3"
 REPORTING_CURRENCY = "EUR"
 MICRO = Decimal("0.000000000001")
+USAGE_METRICS = (
+    "input_text_tokens", "output_text_tokens", "input_audio_tokens",
+    "output_audio_tokens", "input_video_tokens", "output_video_tokens",
+)
+
+
+def economic_diagnostic(event: str, *, restaurant_id: str, **fields) -> None:
+    """Only economic identifiers/counts; never provider payloads or secrets."""
+    print(json.dumps({
+        "severity": "INFO", "event": event, "restaurant_id": restaurant_id,
+        "timestamp": datetime.now(timezone.utc).isoformat(), **fields,
+    }, default=str, sort_keys=True), flush=True)
 
 
 class RuntimeCallTracker:
@@ -332,18 +344,21 @@ def _pricing_row(session, *, provider: str, service: str, model: str | None, reg
         PricingCatalog.metric == metric,
         and_(PricingCatalog.effective_from <= at, (PricingCatalog.effective_to.is_(None) | (PricingCatalog.effective_to > at))),
     ]
-    # Primero se intenta una tarifa específica de modelo/región; si el
-    # catálogo solo tiene una tarifa genérica (NULL), se usa como fallback.
-    exact = list(base)
-    exact.append(PricingCatalog.model == model if model is not None else PricingCatalog.model.is_(None))
-    exact.append(PricingCatalog.region == region if region is not None else PricingCatalog.region.is_(None))
-    row = session.execute(select(PricingCatalog).where(*exact).order_by(PricingCatalog.effective_from.desc(), PricingCatalog.id.desc()).limit(1)).scalar_one_or_none()
-    if row is not None:
-        return row
-    generic = list(base)
-    generic.append(PricingCatalog.model.is_(None))
-    generic.append(PricingCatalog.region.is_(None))
-    return session.execute(select(PricingCatalog).where(*generic).order_by(PricingCatalog.effective_from.desc(), PricingCatalog.id.desc()).limit(1)).scalar_one_or_none()
+    # Model specificity takes precedence over regional specificity. NULL is
+    # an explicit generic tariff, never a different model/region.
+    for candidate_model, candidate_region in dict.fromkeys(
+        ((model, region), (model, None), (None, region), (None, None))
+    ):
+        filters = [*base,
+            PricingCatalog.model == candidate_model if candidate_model is not None else PricingCatalog.model.is_(None),
+            PricingCatalog.region == candidate_region if candidate_region is not None else PricingCatalog.region.is_(None),
+        ]
+        row = session.execute(select(PricingCatalog).where(*filters).order_by(
+            PricingCatalog.effective_from.desc(), PricingCatalog.id.desc(),
+        ).limit(1)).scalar_one_or_none()
+        if row is not None:
+            return row
+    return None
 
 
 class EconomicsService:
@@ -373,7 +388,7 @@ class EconomicsService:
         try:
             with get_db_session() as session:
                 summary = session.execute(
-                    select(CallEconomics).where(CallEconomics.call_id == call_id, CallEconomics.restaurant_id == restaurant_id)
+                    select(CallEconomics).where(CallEconomics.call_id == call_id, CallEconomics.restaurant_id == restaurant_id).with_for_update()
                 ).scalar_one_or_none()
                 if summary is None:
                     summary = CallEconomics(call_id=call_id, restaurant_id=restaurant_id, methodology_version=METHODOLOGY_VERSION)
@@ -395,13 +410,9 @@ class EconomicsService:
                 summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0)
                 if recorder is not None:
                     self._persist_usage(session, recorder, finalizada_en)
-                    unpriced_metrics = self._persist_gemini_components(session, summary, recorder, finalizada_en)
                     self._persist_cloud_run_components(session, summary, recorder, finalizada_en)
-                    audit_metadata["usage_pricing_complete"] = recorder.pricing_complete and not unpriced_metrics
-                    audit_metadata["unpriced_gemini_metrics"] = sorted(unpriced_metrics)
-                else:
-                    audit_metadata["usage_pricing_complete"] = False
                 summary.audit_metadata = audit_metadata
+                self.price_saved_usage(session, summary, finalizada_en)
                 self.recalculate_summary(session, summary)
         except Exception as error:  # métricas nunca deben romper la llamada
             logger.exception("call_economics_persist_failed call_id=%s error=%s", call_id, type(error).__name__)
@@ -443,57 +454,95 @@ class EconomicsService:
                     raw_usage=raw,
                 ))
 
-    def _persist_gemini_components(self, session, summary: CallEconomics, recorder: CallEconomicsRecorder, observed_at: datetime) -> set[str]:
-        totals = {key: 0 for key in ("input_text_tokens", "output_text_tokens", "input_audio_tokens", "output_audio_tokens", "input_video_tokens", "output_video_tokens", "cached_tokens", "tool_use_prompt_tokens", "thoughts_tokens")}
-        for usage_session in recorder.sessions.values():
-            for event in usage_session.events:
-                for key in totals:
-                    totals[key] += int(event.get(key) or 0)
-        metric_names = {
-            "input_text_tokens": "input_text_tokens",
-            "output_text_tokens": "output_text_tokens",
-            "input_audio_tokens": "input_audio_tokens",
-            "output_audio_tokens": "output_audio_tokens",
-            "input_video_tokens": "input_video_tokens",
-            "output_video_tokens": "output_video_tokens",
-        }
-        unpriced_metrics: set[str] = set()
-        for key, metric in metric_names.items():
-            quantity = Decimal(totals[key])
-            if quantity <= 0:
+    @staticmethod
+    def price_saved_usage(session, summary: CallEconomics, observed_at: datetime) -> list[str]:
+        """Rebuild prices from persisted deltas, never re-normalize raw usage.
+
+        The original call end selects the historical tariff/FX, as at capture.
+        Legacy lines are matched by logical metric/model/region so changing a
+        pricing version cannot append another charge for the same consumption.
+        """
+        session.flush()
+        events = session.execute(select(CallAIUsageEvent).where(
+            CallAIUsageEvent.call_id == summary.call_id,
+            CallAIUsageEvent.restaurant_id == summary.restaurant_id,
+        )).scalars().all()
+        audit = dict(summary.audit_metadata or {})
+        capture = audit.get("usage_capture") or {}
+        service = capture.get("service")
+        reasons: set[str] = set()
+        if not events:
+            reasons.add("usage_missing")
+        if events and service not in {"vertex-ai-live", "gemini-api-live"}:
+            reasons.add("usage_service_missing")
+        if any(int(event.total_tokens or 0) > 0 and not any(
+            int(getattr(event, metric) or 0) for metric in USAGE_METRICS
+        ) for event in events):
+            reasons.add("usage_modality_missing")
+        expected = int((summary.runtime_snapshot or {}).get("usage_event_count") or 0)
+        if expected > len(events):
+            reasons.add("usage_events_missing")
+        totals: dict[tuple[str, str, str], int] = {}
+        for event in events:
+            for metric in USAGE_METRICS:
+                key = (event.model, event.region, metric)
+                totals[key] = totals.get(key, 0) + int(getattr(event, metric) or 0)
+        components = session.execute(select(CallCostComponent).where(
+            CallCostComponent.call_id == summary.call_id,
+            CallCostComponent.restaurant_id == summary.restaurant_id,
+            CallCostComponent.provider == "google",
+            CallCostComponent.service == service,
+            CallCostComponent.cost_basis == "gross",
+            CallCostComponent.accuracy == "usage_calculated",
+        )).scalars().all() if service in {"vertex-ai-live", "gemini-api-live"} else []
+        unpriced: set[str] = set()
+        for (model, region, metric), count in totals.items():
+            if count <= 0 or "usage_service_missing" in reasons:
                 continue
-            row = _pricing_row(session, provider="google", service=recorder.service, model=recorder.model, region=recorder.region, metric=metric, at=observed_at)
+            matches = [component for component in components if all(
+                (component.raw_metadata or {}).get(key) == value
+                for key, value in (("model", model), ("region", region), ("metric", metric))
+            )]
+            if len(matches) > 1:
+                reasons.add("duplicate_usage_components")
+                continue
+            row = _pricing_row(session, provider="google", service=service,
+                model=model, region=region, metric=metric, at=observed_at)
             if row is None:
-                unpriced_metrics.add(metric)
+                unpriced.add(metric)
                 continue
-            amount = (quantity / Decimal("1000000")) * Decimal(str(row.unit_rate))
-            idem = f"{recorder.service}:{recorder.call_id}:{metric}:{observed_at.date()}:{row.id}"
-            existing = session.execute(select(CallCostComponent.id).where(CallCostComponent.restaurant_id == summary.restaurant_id, CallCostComponent.idempotency_key == idem)).scalar_one_or_none()
-            if existing is not None:
-                continue
-            fx = _fx(session, observed_at, str(row.currency), REPORTING_CURRENCY)
-            session.add(CallCostComponent(
-                call_id=summary.call_id,
-                restaurant_id=summary.restaurant_id,
-                component_type="voice",
-                provider="google",
-                service=recorder.service,
+            component = matches[0] if matches else CallCostComponent(
+                call_id=summary.call_id, restaurant_id=summary.restaurant_id,
+                component_type="voice", provider="google", service=service,
                 source_reference=f"call_ai_usage:{summary.call_id}",
-                accuracy="usage_calculated",
-                quantity=quantity,
-                quantity_unit="token",
-                unit_rate=row.unit_rate,
-                native_amount=amount,
-                native_currency=row.currency,
-                reporting_amount=(amount * fx if fx is not None else None),
-                reporting_currency=REPORTING_CURRENCY,
-                cost_basis="gross",
-                pricing_version=f"pricing_catalog:{row.id}",
-                observed_at=observed_at,
-                raw_metadata={"metric": metric, "model": recorder.model, "region": recorder.region, "service": recorder.service, "source_url": row.source_url},
-                idempotency_key=idem,
-            ))
-        return unpriced_metrics
+                accuracy="usage_calculated", cost_basis="gross",
+                idempotency_key=f"usage:{service}:{summary.call_id}:{metric}:" +
+                    hashlib.sha256(f"{model}:{region}".encode()).hexdigest()[:24],
+            )
+            if not matches:
+                session.add(component)
+            amount = Decimal(count) / Decimal("1000000") * Decimal(str(row.unit_rate))
+            fx = _fx(session, observed_at, str(row.currency), REPORTING_CURRENCY)
+            component.quantity = Decimal(count)
+            component.quantity_unit = "token"
+            component.unit_rate = row.unit_rate
+            component.native_amount = amount
+            component.native_currency = row.currency
+            component.reporting_amount = amount * fx if fx is not None else None
+            component.reporting_currency = REPORTING_CURRENCY
+            component.pricing_version = f"pricing_catalog:{row.id}"
+            component.observed_at = observed_at
+            component.raw_metadata = {"metric": metric, "model": model,
+                "region": region, "service": service, "source_url": row.source_url}
+        if unpriced:
+            reasons.add("gemini_tariff_missing")
+        audit.update({"usage_pricing_complete": not reasons,
+            "unpriced_gemini_metrics": sorted(unpriced),
+            "usage_incomplete_reasons": sorted(reasons),
+            "valued_usage_event_count": len(events)})
+        summary.audit_metadata = audit
+        summary.methodology_version = METHODOLOGY_VERSION
+        return sorted(reasons)
 
     def _persist_cloud_run_components(self, session, summary: CallEconomics, recorder: CallEconomicsRecorder, observed_at: datetime) -> None:
         allocation = recorder.runtime_allocation or {}
@@ -555,7 +604,13 @@ class EconomicsService:
 
     @staticmethod
     def recalculate_summary(session, summary: CallEconomics) -> None:
-        rows = session.execute(select(CallCostComponent).where(CallCostComponent.call_id == summary.call_id, CallCostComponent.restaurant_id == summary.restaurant_id)).scalars().all()
+        # SessionLocal deliberately disables autoflush: SQL sums must see all
+        # components and usage inserted/updated in the current transaction.
+        session.flush()
+        rows = session.execute(select(CallCostComponent).where(
+            CallCostComponent.call_id == summary.call_id,
+            CallCostComponent.restaurant_id == summary.restaurant_id,
+        ).execution_options(populate_existing=True)).scalars().all()
         usage_count = session.execute(
             select(func.count(CallAIUsageEvent.id)).where(
                 CallAIUsageEvent.call_id == summary.call_id,
