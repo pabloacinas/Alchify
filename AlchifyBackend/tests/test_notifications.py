@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from alchify.config import Config
 from alchify.database.models import MessageDelivery, NotificationEvent, PushDelivery, PushSubscription
 from alchify.database.repository import PostgresRepository
 from alchify.notifications.push import PushResult
@@ -128,6 +129,8 @@ def test_operaciones_de_aplicacion_dejan_historial_sin_encolar_push(client, db_s
 
 
 def test_dispatch_reintenta_y_desactiva_destino_invalido(client, db_session, monkeypatch):
+    monkeypatch.setattr(Config, "MESSAGE_MODEL", "sms")
+    monkeypatch.setattr(Config, "SMS_ENABLED", True)
     subscription_id = _subscribe_web(client)
     _fecha, _hora, inicio = _future_open()
     result = PostgresRepository().crear_reserva_confirmada(
@@ -159,7 +162,9 @@ def test_dispatch_reintenta_y_desactiva_destino_invalido(client, db_session, mon
     assert message.provider_sid == "SM-test"
 
 
-def test_reserva_de_voz_encola_comprobante_transaccional(db_session):
+def test_reserva_de_voz_encola_comprobante_transaccional(db_session, monkeypatch):
+    monkeypatch.setattr(Config, "MESSAGE_MODEL", "sms")
+    monkeypatch.setattr(Config, "SMS_ENABLED", True)
     _fecha, _hora, inicio = _future_open()
     result = PostgresRepository().crear_reserva_confirmada(
         inicio, 2, "Outbox", "+34 684 633 443", "1", origen="voz"

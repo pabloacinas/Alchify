@@ -42,10 +42,10 @@ USAGE_METRICS = (
 )
 
 
-def economic_diagnostic(event: str, *, restaurant_id: str, **fields) -> None:
+def economic_diagnostic(event: str, *, restaurant_id: str, severity: str = "INFO", **fields) -> None:
     """Only economic identifiers/counts; never provider payloads or secrets."""
     print(json.dumps({
-        "severity": "INFO", "event": event, "restaurant_id": restaurant_id,
+        "severity": severity, "event": event, "restaurant_id": restaurant_id,
         "timestamp": datetime.now(timezone.utc).isoformat(), **fields,
     }, default=str, sort_keys=True), flush=True)
 

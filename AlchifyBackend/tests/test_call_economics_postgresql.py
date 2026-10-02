@@ -205,6 +205,17 @@ def test_irrecoverable_usage_is_explicit_terminal_partial(call):
     assert summary.total_call_cost == Decimal("0.008000000000")
 
 
+def test_provider_configuration_error_still_updates_known_costs(call, monkeypatch):
+    row, summary, _session = call
+    monkeypatch.setattr(reconcile, "_voice_clients", lambda **_kwargs: [])
+    monkeypatch.setattr(reconcile, "_twilio_pricing_client", lambda: None)
+    monkeypatch.setattr(reconcile, "_twilio_default_client", lambda: None)
+    assert reconcile.reconcile_call(row.id) == "error"
+    assert summary.total_call_cost == Decimal("0.000480000000")
+    assert summary.status == "error"
+    assert summary.next_attempt_at is not None
+
+
 def test_repair_preview_rolls_back_and_apply_is_idempotent(call):
     row, summary, session = call
     # Legacy Twilio-complete summary had no Gemini and a stale zero total.

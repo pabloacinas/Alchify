@@ -463,11 +463,15 @@ def reconcile_call(call_id: int, *, client=None) -> str:
         if not llamada.call_sid:
             return finish_reconciliation(session, summary, ["call_sid_missing"])
         if not _voice_clients(override=client):
-            summary.status = "error"
-            summary.last_error = "twilio_voice_not_configured"
             summary.reconciliation_attempts = int(summary.reconciliation_attempts or 0) + 1
-            attempt = min(summary.reconciliation_attempts, len(RETRY_DELAYS) - 1)
-            summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
+            # Saved Gemini lines must still be reflected in the summary when
+            # a provider configuration error prevents the Twilio lookup.
+            finish_reconciliation(session, summary, ["twilio_voice_not_configured"])
+            summary.status = "error"
+            economic_diagnostic("call_economics_reconcile_failed", severity="ERROR",
+                restaurant_id=summary.restaurant_id, call_id=call_id,
+                error_type="twilio_voice_not_configured", attempts=summary.reconciliation_attempts,
+                next_attempt_at=summary.next_attempt_at)
             return "error"
         try:
             region, voice_client, resource = _fetch_call(llamada.call_sid, override=client)
@@ -536,7 +540,7 @@ def reconcile_call(call_id: int, *, client=None) -> str:
             summary.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=RETRY_DELAYS[attempt])
             EconomicsService.recalculate_summary(session, summary)
             summary.status = "error"
-            economic_diagnostic("call_economics_reconcile_failed", restaurant_id=summary.restaurant_id,
+            economic_diagnostic("call_economics_reconcile_failed", severity="ERROR", restaurant_id=summary.restaurant_id,
                 call_id=call_id, error_type=type(error).__name__, attempts=summary.reconciliation_attempts,
                 next_attempt_at=summary.next_attempt_at)
             logger.exception("twilio_call_reconcile_failed call_id=%s error=%s", call_id, type(error).__name__)
