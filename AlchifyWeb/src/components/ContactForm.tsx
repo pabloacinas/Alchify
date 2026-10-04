@@ -2,12 +2,20 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Send, CheckCircle2, Building2, User, Mail, Phone, MapPin, Layers, Clock } from "lucide-react";
+import { Send, CheckCircle2, Building2, User, Mail, Phone, MapPin, Clock } from "lucide-react";
+
+import { buildProposalDetails, formatMoney, getMonthlyTotal } from "@/lib/pricing";
+import type { PlanId } from "@/lib/pricing";
+import ConsumptionFields from "./ConsumptionFields";
+import { usePlanSelection } from "./PlanSelectionProvider";
 
 // Keep the privacy notice available without blocking the form while hidden.
 const showPrivacyNotice = false;
 
 export default function ContactForm() {
+  const { selection, setSelection } = usePlanSelection();
+  const monthlyTotal = getMonthlyTotal(selection);
+  const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [privacyRead, setPrivacyRead] = useState(false);
@@ -18,8 +26,6 @@ export default function ContactForm() {
     city: "",
     email: "",
     phone: "",
-    currentSystem: "Agenda de papel",
-    interest: "Quiero que me recomendéis una configuración",
     needs: "",
   });
 
@@ -30,6 +36,7 @@ export default function ContactForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
 
     try {
       const response = await fetch("https://formsubmit.co/ajax/alchify.ai@gmail.com", {
@@ -44,10 +51,9 @@ export default function ContactForm() {
           Email: formData.email,
           Ciudad: formData.city,
           Telefono: formData.phone || "No especificado",
-          "Sistema de Reservas": formData.currentSystem,
-          "Plan o servicios de interés": formData.interest,
+          ...buildProposalDetails(selection),
           "Necesidades o Comentarios": formData.needs || "Sin comentarios adicionales",
-          _subject: `🔔 Nueva Solicitud de Demostración - ${formData.restaurantName}`,
+          _subject: `🔔 Nueva Solicitud de Propuesta - ${formData.restaurantName}`,
           _template: "table",
           _captcha: "false",
         }),
@@ -60,8 +66,7 @@ export default function ContactForm() {
       setSubmitted(true);
     } catch (err) {
       console.error("Error al enviar el formulario:", err);
-      // Even if offline/blocked by adblocker, ensure graceful state
-      setSubmitted(true);
+      setError("No hemos podido enviar la solicitud. Inténtalo de nuevo o escríbenos a alchify.ai@gmail.com.");
     } finally {
       setLoading(false);
     }
@@ -127,8 +132,6 @@ export default function ContactForm() {
                       city: "",
                       email: "",
                       phone: "",
-                      currentSystem: "Agenda de papel",
-                      interest: "Quiero que me recomendéis una configuración",
                       needs: "",
                     });
                   }}
@@ -221,72 +224,45 @@ export default function ContactForm() {
                   </div>
                 </div>
 
-                {/* Phone (Optional) & Current System */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className="space-y-1.5">
-                    <label htmlFor="contact-phone" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
-                      Teléfono Directo <span className="text-stone-400 font-normal">(Opcional)</span>
-                    </label>
-                    <div className="relative">
-                      <Phone className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
-                      <input
-                        id="contact-phone"
-                        type="tel"
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleChange}
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm text-stone-900 outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label htmlFor="contact-system" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
-                      Sistema de reservas *
-                    </label>
-                    <div className="relative">
-                      <Layers className="absolute left-3.5 top-3 w-4 h-4 text-stone-400 pointer-events-none" />
-                      <select
-                        id="contact-system"
-                        name="currentSystem"
-                        value={formData.currentSystem}
-                        onChange={handleChange}
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm font-semibold text-stone-800 outline-none transition-all appearance-none cursor-pointer"
-                      >
-                        <option value="Agenda de papel">Agenda de papel o libreta</option>
-                        <option value="Excel / Hojas de cálculo">Excel / Hojas de cálculo</option>
-                        <option value="Software especializado">Software especializado / App</option>
-                        <option value="Sin sistema propio">Otro / Sin sistema definido</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
                 <div className="space-y-1.5">
-                  <label htmlFor="proposal-interest" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
-                    Plan o servicios de interés *
+                  <label htmlFor="contact-phone" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
+                    Teléfono Directo <span className="text-stone-400 font-normal">(Opcional)</span>
                   </label>
                   <div className="relative">
-                    <Layers className="absolute left-3.5 top-3 w-4 h-4 text-stone-400 pointer-events-none" />
-                    <select
-                      id="proposal-interest"
-                      name="interest"
-                      value={formData.interest}
+                    <Phone className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
+                    <input
+                      id="contact-phone"
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
                       onChange={handleChange}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm font-semibold text-stone-800 outline-none transition-all appearance-none cursor-pointer"
-                    >
-                      <option>Quiero que me recomendéis una configuración</option>
-                      <option>Alchify App</option>
-                      <option>Alchify AI</option>
-                      <option>Plan Enterprise</option>
-                      <option>Automatizar un restaurante</option>
-                      <option>Grupo de restauración</option>
-                      <option>Integración con software existente</option>
-                      <option>WhatsApp IA</option>
-                      <option>Confirmaciones por SMS</option>
-                    </select>
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm text-stone-900 outline-none transition-all"
+                    />
                   </div>
                 </div>
+
+                <fieldset className="proposal-config">
+                  <legend>Plan y consumo solicitado</legend>
+                  <div className="consumption-field">
+                    <label htmlFor="contact-plan">Plan</label>
+                    <select
+                      id="contact-plan"
+                      name="plan"
+                      value={selection.plan}
+                      onChange={(event) => setSelection((current) => ({ ...current, plan: event.target.value as PlanId }))}
+                    >
+                      <option value="app">Alchify App · 49 €/mes</option>
+                      <option value="ai">Alchify AI · desde 99 €/mes</option>
+                      <option value="enterprise">Enterprise · Precio personalizado</option>
+                    </select>
+                  </div>
+                  {selection.plan === "enterprise" && <p className="proposal-custom-note">Indica los minutos, mensajes y necesidades a medida en los comentarios.</p>}
+                  <ConsumptionFields prefix="proposal" showVoice={selection.plan === "ai"} />
+                  <p className="proposal-total" aria-live="polite">
+                    <span>Tu configuración</span>
+                    <strong>{monthlyTotal === null ? "Precio personalizado" : `${formatMoney(monthlyTotal)}/mes`}</strong>
+                  </p>
+                </fieldset>
 
                 {/* Needs / Comments */}
                 <div className="space-y-1.5">
@@ -326,6 +302,8 @@ export default function ContactForm() {
                     <a href="mailto:alchify.ai@gmail.com">alchify.ai@gmail.com</a>.
                   </p>
                 </div>}
+
+                {error && <p role="alert" className="proposal-error">{error}</p>}
 
                 {/* Submit Button */}
                 <div className="pt-2">

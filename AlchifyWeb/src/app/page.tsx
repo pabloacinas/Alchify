@@ -6,6 +6,7 @@ import ServicesSection from "@/components/ServicesSection";
 import DemoHub from "@/components/DemoHub";
 import VoiceAudition from "@/components/VoiceAudition";
 import PlansSection from "@/components/PlansSection";
+import PlanSelectionProvider from "@/components/PlanSelectionProvider";
 import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
 import FaqAccordion from "@/components/FaqAccordion";
@@ -44,10 +45,12 @@ export default function Home() {
       <ServicesSection />
       <CurrentNumberSection />
       <OnboardingSection />
-      <PlansSection />
-      <GuaranteeSection />
-      <FaqAccordion />
-      <ContactForm />
+      <PlanSelectionProvider>
+        <PlansSection />
+        <GuaranteeSection />
+        <FaqAccordion />
+        <ContactForm />
+      </PlanSelectionProvider>
       <FinalCta />
     </main>
   );

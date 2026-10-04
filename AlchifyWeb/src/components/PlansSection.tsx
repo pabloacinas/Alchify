@@ -1,11 +1,13 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { useState } from "react";
+import { formatMoney, getMinutePackage, getWhatsappPackage, whatsappPackages } from "@/lib/pricing";
+import ConsumptionFields from "./ConsumptionFields";
+import { usePlanSelection } from "./PlanSelectionProvider";
 import {
   ArrowUpRight,
   Building2,
   Check,
+  ChevronDown,
   MessageCircle,
   Network,
   Phone,
@@ -41,20 +43,6 @@ const solutions = [
     cta: "Consultar integración",
   },
 ] as const;
-
-const minutePackages = [
-  { amount: 500, price: 99 },
-  { amount: 750, price: 119 },
-  { amount: 1000, price: 139 },
-  { amount: 1500, price: 179 },
-  { amount: 2000, price: 219 },
-  { amount: 3000, price: 299 },
-] as const;
-
-const whatsappPackages = Array.from({ length: 11 }, (_, index) => ({
-  amount: 500 + index * 250,
-  price: 20 + index * 5,
-}));
 
 const plans = [
   {
@@ -117,69 +105,10 @@ const enterprise = {
   ],
 } as const;
 
-const formatMoney = (value: number) =>
-  new Intl.NumberFormat("es-ES", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(value);
-
-function PlanConfigurator({
-  label,
-  unit,
-  packages,
-  selectedIndex,
-  overage,
-  onChange,
-}: {
-  label: string;
-  unit: string;
-  packages: readonly { amount: number; price: number }[];
-  selectedIndex: number;
-  overage: string;
-  onChange: (index: number) => void;
-}) {
-  const selected = packages[selectedIndex];
-  const maxIndex = packages.length - 1;
-
-  return (
-    <div className="plan-config">
-      <p className="plan-config-title">Configura tu consumo</p>
-      <label className="plan-range">
-        <span className="plan-range-heading">
-          <span>{label}</span>
-          <strong>{selected.amount.toLocaleString("es-ES")}</strong>
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={maxIndex}
-          step={1}
-          value={selectedIndex}
-          aria-label={label}
-          aria-valuetext={`${selected.amount.toLocaleString("es-ES")} ${unit}, ${formatMoney(selected.price)} al mes`}
-          onChange={(event) => onChange(Number(event.target.value))}
-          style={{ "--range-progress": `${(selectedIndex / maxIndex) * 100}%` } as CSSProperties}
-        />
-        <span className="plan-range-meta">
-          <span>{packages[0].amount.toLocaleString("es-ES")} {unit}</span>
-          <span>{packages[maxIndex].amount.toLocaleString("es-ES")} {unit}</span>
-        </span>
-      </label>
-      <div className="plan-overage">
-        <span>Exceso</span>
-        <strong>{overage}</strong>
-      </div>
-    </div>
-  );
-}
-
 export default function PlansSection() {
-  const [minuteIndex, setMinuteIndex] = useState(0);
-  const [whatsappIndex, setWhatsappIndex] = useState(0);
-  const minutePackage = minutePackages[minuteIndex];
-  const whatsappPackage = whatsappPackages[whatsappIndex];
+  const { selection, setSelection } = usePlanSelection();
+  const minutePackage = getMinutePackage(selection);
+  const whatsappPackage = getWhatsappPackage(selection) ?? whatsappPackages[0];
 
   return (
     <>
@@ -239,16 +168,7 @@ export default function PlansSection() {
                     <strong>{formatMoney(price)}</strong><span>/mes</span>
                   </div>
                   <p className="plan-description">{plan.description}</p>
-                  {isAI && (
-                    <PlanConfigurator
-                      label="Minutos mensuales"
-                      unit="min"
-                      packages={minutePackages}
-                      selectedIndex={minuteIndex}
-                      overage="0,20 €/minuto"
-                      onChange={setMinuteIndex}
-                    />
-                  )}
+                  {isAI && <p className="plan-consumption-note">Exceso: 0,20 €/minuto</p>}
                   <div className="plan-divider" />
                   <strong>Incluye</strong>
                   <ul>
@@ -258,6 +178,7 @@ export default function PlansSection() {
                   </ul>
                   <a
                     href="#contacto"
+                    onClick={() => setSelection((current) => ({ ...current, plan: isAI ? "ai" : "app" }))}
                     className={plan.recommended ? "button button-orange" : "button plan-button"}
                   >
                     {plan.cta} <ArrowUpRight size={17} />
@@ -278,11 +199,23 @@ export default function PlansSection() {
                   <li key={feature}><Check size={16} aria-hidden="true" /> <span>{feature}</span></li>
                 ))}
               </ul>
-              <a href="#contacto" className="button plan-button">
+              <a href="#contacto" className="button plan-button" onClick={() => setSelection((current) => ({ ...current, plan: "enterprise" }))}>
                 Hablar con Alchify <ArrowUpRight size={17} />
               </a>
             </article>
           </div>
+          <details className="consumption-packages">
+            <summary>
+              <span>¿Necesitas más minutos o mensajes? <strong>Ver paquetes</strong></span>
+              <ChevronDown size={20} aria-hidden="true" />
+            </summary>
+            <div className="consumption-packages-body">
+              <p>Configura los minutos de Alchify AI y añade WhatsApp IA o SMS a tu plan.</p>
+              <ConsumptionFields prefix="packages" showVoice />
+              <a href="#contacto" className="service-link">Solicitar esta configuración <ArrowUpRight size={17} /></a>
+            </div>
+          </details>
+
           <div className="plan-extras">
             <article className="phone-extra">
               <Phone size={25} aria-hidden="true" />
@@ -303,22 +236,15 @@ export default function PlansSection() {
               <p>Añade el asistente de WhatsApp y las confirmaciones por SMS a Alchify App o Alchify AI.</p>
             </div>
             <div className="addons-grid">
-              <article className="addon-configurable">
+              <article>
                 <MessageCircle size={24} aria-hidden="true" />
                 <div>
                   <h4>WhatsApp IA</h4>
                   <p>Asistente de WhatsApp y confirmaciones automáticas.</p>
                   <p>{whatsappPackage.amount.toLocaleString("es-ES")} mensajes incluidos</p>
+                  <p>Exceso: 0,04 €/mensaje</p>
                 </div>
                 <strong aria-live="polite">{formatMoney(whatsappPackage.price)}/mes</strong>
-                <PlanConfigurator
-                  label="Mensajes de WhatsApp mensuales"
-                  unit="mensajes"
-                  packages={whatsappPackages}
-                  selectedIndex={whatsappIndex}
-                  overage="0,04 €/mensaje"
-                  onChange={setWhatsappIndex}
-                />
               </article>
               <article>
                 <Phone size={24} aria-hidden="true" />

@@ -42,8 +42,11 @@ public website. Neither WhatsApp nor SMS is included in the base plans.
 
 ## Plans
 
-The public website displays prices and independent call-minute and WhatsApp
-message configurators in `src/components/PlansSection.tsx`.
+The public website displays prices in `src/components/PlansSection.tsx`. Cards
+contain no consumption sliders. A collapsed block beneath the cards provides
+call-minute, WhatsApp-message and optional 100-SMS package selectors. Shared
+pricing lives in `src/lib/pricing.ts`; `PlanSelectionProvider` carries the
+configuration into the contact form, where it can also be edited.
 
 - **Alchify App:** 49 EUR/month, full reservation management; no call-minute slider.
 - **Alchify AI:** recommended; App plus AI calls, full assistant personalization,
@@ -53,7 +56,7 @@ message configurators in `src/components/PlansSection.tsx`.
   operations, feasible external integrations and personalized support.
 - **WhatsApp IA:** assistant and automatic confirmations, from 500 messages at
   20 EUR/month. Each additional 250 messages adds 5 EUR, up to 3,000 at 70 EUR.
-  Overage: 0.04 EUR/message. The slider maximum is the largest public package,
+  Overage: 0.04 EUR/message. The selector maximum is the largest public package,
   not a service cap.
 - **SMS:** reservation confirmations, 100 SMS at 12.99 EUR/month; overage
   0.10 EUR/message. No SMS slider.
@@ -62,6 +65,13 @@ message configurators in `src/components/PlansSection.tsx`.
 
 These are public commercial descriptions. Website selectors do not change
 subscriptions, billing, backend modes or staff-app access restrictions.
+
+The proposal form sends the selected plan, applicable call minutes, optional
+WhatsApp and SMS packages and monthly quote through the existing FormSubmit
+endpoint. It no longer asks for the current reservation system or a generic
+interest category. App omits call minutes; Enterprise requests custom volumes
+in the comments and displays custom pricing. Failed submissions remain on the
+form with an error instead of displaying a success message.
 
 ## Website structure
 
