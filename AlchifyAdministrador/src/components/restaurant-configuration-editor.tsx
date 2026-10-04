@@ -231,7 +231,7 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
       </section>
 
       <section className="section"><div className="section-head"><h2>Ubicaciones y mesas</h2><button type="button" className="button button-quiet button-small" onClick={() => updateCollection('locations', [...draft.locations, { id: `zona-${crypto.randomUUID().slice(0, 8)}`, nombre: 'Nueva ubicación', mesas: [] }])}>+ Añadir ubicación</button></div>
-        <p className="helper">Las mesas con historial se desactivan. Sus identificadores se conservan para proteger las reservas.</p>
+        <p className="helper">Quitar una mesa y guardar la elimina del inventario y del plano, junto con sus asignaciones a reservas.</p>
         {draft.locations.map((location, index) => <div className="panel config-location" key={index}>
           <div className="form-grid"><Field label="Identificador de ubicación" path={`locations.${index}.id`} errors={errors}><input {...errorProps(`locations.${index}.id`)} value={location.id} disabled={data.configuration.locations.some((l) => l.id === location.id)} onChange={(event) => updateRow('locations', index, { id: event.target.value })} /></Field><Field label="Nombre de ubicación" path={`locations.${index}.nombre`} errors={errors}><input {...errorProps(`locations.${index}.nombre`)} value={location.nombre} onChange={(event) => updateRow('locations', index, { nombre: event.target.value })} required /></Field></div>
           {location.mesas.map((mesa, tableIndex) => {
@@ -242,7 +242,7 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
               <div className="field"><label htmlFor={`mesa-location-${index}-${tableIndex}`}>Ubicación</label><select id={`mesa-location-${index}-${tableIndex}`} value={index} onChange={(event) => {
                 const target = Number(event.target.value); updateCollection('locations', draft.locations.map((l, i) => i === index ? { ...l, mesas: l.mesas.filter((_, j) => j !== tableIndex) } : i === target ? { ...l, mesas: [...l.mesas, mesa] } : l));
               }}>{draft.locations.map((l, i) => <option key={i} value={i}>{l.nombre}</option>)}</select></div>
-              <button type="button" className="button button-quiet button-small" onClick={() => { if (window.confirm('¿Quitar esta mesa del borrador? Se rechazará al guardar si tiene historial.')) updateRow('locations', index, { mesas: location.mesas.filter((_, i) => i !== tableIndex) }); }}>Quitar mesa</button>
+              <button type="button" className="button button-quiet button-small" onClick={() => { if (window.confirm('¿Quitar esta mesa? Al guardar se eliminarán la mesa y sus asignaciones a reservas.')) updateRow('locations', index, { mesas: location.mesas.filter((_, i) => i !== tableIndex) }); }}>Quitar mesa</button>
             </div>;
           })}
           <div className="actions"><button type="button" className="button button-quiet button-small" onClick={() => updateRow('locations', index, { mesas: [...location.mesas, { id: null, capacidad: 4, activa: true }] })}>+ Añadir mesa</button><button type="button" className="button button-quiet button-small" onClick={() => removeRow('locations', index)}>Quitar ubicación</button></div>

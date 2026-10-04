@@ -21,6 +21,9 @@ Para sustituir el enrutamiento sin modificar código, define `EXPO_PUBLIC_RESTAU
 
 ## Plano de mesas
 
+Eliminar una mesa borra su registro y sus asignaciones a reservas. Desaparece
+del plano y del inventario de ambas aplicaciones; no se guarda como desactivada.
+
 La pantalla Mesas muestra un lienzo independiente por zona. En ordenador
 (web con ratón y ancho mínimo de 1024 px), **Editar plano** permite arrastrar
 mesas o mover la seleccionada con las flechas (Mayús mueve 10 unidades).

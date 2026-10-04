@@ -36,6 +36,11 @@ SQL administrativo y limpia posiciones al cambiar de zona. La renumeración
 desde la API conserva las coordenadas. El plano se lee de PostgreSQL en cada
 consulta: editarlo no requiere reiniciar Cloud Run.
 
+`DELETE /api/v1/mesas/{id}` elimina físicamente la mesa y sus asignaciones a
+reservas en una transacción, incluso si estaba desactivada o tenía reservas.
+Las reservas permanecen como registros sin esa mesa asignada. El administrador
+usa la misma política al quitar una mesa y guardar. Se admite inventario vacío.
+
 ## Fuentes de configuración
 
 - PostgreSQL: restaurantes, mensajes, horarios, ubicaciones, mesas y manifiesto de recursos.

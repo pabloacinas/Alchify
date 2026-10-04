@@ -80,21 +80,30 @@ describe('configuration against ephemeral PostgreSQL constraints', () => {
     const result = await saveRestaurantConfiguration('test-restaurant', input, new Map());
     expect(result.configuration.locations.map((l) => l.nombre)).toEqual(['Terraza', 'Interior']);
   });
-  it('preserves historical reservations and rejects removal of their table', async () => {
+  it('physically deletes the last table and assignments, preserves reservations and audits the change', async () => {
     await db.exec(`INSERT INTO reservas (restaurant_id, ubicacion_id, inicio, fin, estado) VALUES ('test-restaurant', 'interior', '2026-01-01 12:00Z', '2026-01-01 13:00Z', 'finalizada');
       INSERT INTO reservas_mesas VALUES ('test-restaurant', 1, 1, '2026-01-01 12:00Z', '2026-01-01 13:00Z');`);
     const input = await payload(); input.configuration.locations[0].mesas = [];
-    input.configuration.locations[1].mesas = [{ id: null, capacidad: 4, activa: true }];
-    await expect(saveRestaurantConfiguration('test-restaurant', input, new Map())).rejects.toThrow('historial');
-    expect((await db.query('SELECT * FROM reservas_mesas')).rows).toHaveLength(1); expect((await db.query('SELECT * FROM admin_audit_log')).rows).toHaveLength(0);
+    const saved = await saveRestaurantConfiguration('test-restaurant', input, new Map());
+    expect(saved.configuration.locations.every((l) => l.mesas.length === 0)).toBe(true);
+    expect((await db.query("SELECT * FROM mesas WHERE restaurant_id = 'test-restaurant'")).rows).toHaveLength(0);
+    expect((await db.query('SELECT * FROM reservas_mesas')).rows).toHaveLength(0);
+    expect((await db.query('SELECT * FROM reservas')).rows).toHaveLength(1);
+    expect((await db.query("SELECT * FROM mesas WHERE restaurant_id = 'other-test-restaurant'")).rows).toHaveLength(1);
+    const audit = await db.query<{ before_snapshot: RestaurantConfiguration; after_snapshot: RestaurantConfiguration }>('SELECT before_snapshot, after_snapshot FROM admin_audit_log');
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0].before_snapshot.locations[0].mesas).toHaveLength(1);
+    expect(audit.rows[0].after_snapshot.locations[0].mesas).toHaveLength(0);
   });
   it('rolls back database changes and restores Storage when PostgreSQL rejects the audit', async () => {
     await db.exec(`CREATE FUNCTION reject_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test audit failure'; END $$;
       CREATE TRIGGER audit_failure BEFORE INSERT ON admin_audit_log FOR EACH ROW EXECUTE FUNCTION reject_audit();`);
     const input = await payload(); input.configuration.information.name = 'Must roll back'; input.configuration.schedule[0].start_time = '12:00';
+    input.configuration.locations[0].mesas = [];
     input.uploads.push({ path: 'prompts/system.md', field: 'file_0', generation: '1' });
     await expect(saveRestaurantConfiguration('test-restaurant', input, new Map([['file_0', Buffer.from('Nuevo {restaurant_name}')]]))).rejects.toThrow('test audit failure');
     expect((await payload()).configuration.information.name).toBe('test-restaurant'); expect((await payload()).configuration.schedule[0].start_time).toBe('13:00');
+    expect((await payload()).configuration.locations[0].mesas).toHaveLength(1);
     expect(stored.bytes.toString()).toBe('Hola {restaurant_name}'); expect(mocks.write).toHaveBeenCalledTimes(2);
   });
 });

@@ -954,22 +954,17 @@ class PostgresRepository:
                 .where(
                     Mesa.restaurant_id == self.restaurant_id,
                     Mesa.id == mesa_id,
-                    Mesa.activa.is_(True),
                 )
                 .with_for_update()
             ).scalar_one_or_none()
             if mesa is None:
                 return {"ok": False, "reason": "mesa_no_encontrada"}
 
-            reservas = self._reservas_confirmadas_de_mesa(session, mesa_id)
-            if reservas:
-                return {
-                    "ok": False,
-                    "reason": "mesa_con_reservas_confirmadas",
-                    "reserva_ids": reservas,
-                }
-
-            mesa.activa = False
+            session.execute(delete(ReservaMesa).where(
+                ReservaMesa.restaurant_id == self.restaurant_id,
+                ReservaMesa.mesa_id == mesa_id,
+            ))
+            session.delete(mesa)
             session.flush()
             return {"ok": True}
 

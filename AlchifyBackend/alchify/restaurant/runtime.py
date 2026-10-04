@@ -271,8 +271,8 @@ def load_restaurant_config(
             )
         }
 
-    if Config.ALCHIFY_MODE != "integrated" and (not locations or not tables):
-        raise RestaurantRuntimeError("El restaurante debe tener ubicaciones y mesas configuradas")
+    if Config.ALCHIFY_MODE != "integrated" and not locations:
+        raise RestaurantRuntimeError("El restaurante debe tener ubicaciones configuradas")
     if Config.ALCHIFY_MODE != "integrated" and not any(period.period_type == "kitchen" for period in periods):
         raise RestaurantRuntimeError("El restaurante no tiene horario de cocina")
 

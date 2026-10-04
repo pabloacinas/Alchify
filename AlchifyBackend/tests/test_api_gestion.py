@@ -459,7 +459,7 @@ def test_disponibilidad_respeta_ubicacion_y_validacion(client, db_session):
     assert inexistente.json()["code"] == "ubicacion_no_encontrada"
 
 
-def test_inventario_mesas_permite_crear_modificar_y_retirar(client):
+def test_inventario_mesas_permite_crear_modificar_y_retirar(client, db_session):
     creada = client.post(
         "/api/v1/mesas",
         json={"id": 90, "capacidad": 2, "ubicacion_id": "1"},
@@ -477,9 +477,10 @@ def test_inventario_mesas_permite_crear_modificar_y_retirar(client):
     retirada = client.delete("/api/v1/mesas/91")
     assert retirada.status_code == 204, retirada.text
     assert all(mesa["id"] != 91 for mesa in client.get("/api/v1/mesas").json())
+    assert db_session.scalar(select(Mesa).where(Mesa.id == 91)) is None
 
 
-def test_retirar_mesa_indica_las_reservas_confirmadas_que_la_bloquean(client):
+def test_eliminar_mesa_borra_sus_asignaciones_y_permite_reutilizar_numero(client, db_session):
     creada_mesa = client.post(
         "/api/v1/mesas",
         json={"id": 92, "capacidad": 4, "ubicacion_id": "1"},
@@ -504,10 +505,30 @@ def test_retirar_mesa_indica_las_reservas_confirmadas_que_la_bloquean(client):
     reserva_id = creada_reserva.json()["id"]
 
     retirada = client.delete("/api/v1/mesas/92")
-    assert retirada.status_code == 409, retirada.text
-    assert retirada.json()["code"] == "mesa_con_reservas_confirmadas"
-    assert retirada.json()["details"] == {"reserva_ids": [reserva_id]}
-    assert f"#{reserva_id}" in retirada.json()["message"]
+    assert retirada.status_code == 204, retirada.text
+    assert db_session.scalar(select(Mesa).where(Mesa.id == 92)) is None
+    assert db_session.scalar(select(ReservaMesa).where(ReservaMesa.mesa_id == 92)) is None
+    assert db_session.get(Reserva, reserva_id) is not None
+    recreada = client.post('/api/v1/mesas', json={"id": 92, "capacidad": 2, "ubicacion_id": "2"})
+    assert recreada.status_code == 201, recreada.text
+    assert client.get(f'/api/v1/reservas/{reserva_id}').json()['mesas'] == []
+
+
+def test_eliminar_mesas_inactivas_y_ultima_mesa_admite_arranque_vacio(client, db_session):
+    from alchify.restaurant.runtime import load_restaurant_config
+    db_session.execute(update(Mesa).values(activa=False))
+    db_session.commit()
+    ids = db_session.scalars(select(Mesa.id)).all()
+    for mesa_id in ids:
+        response = client.delete(f'/api/v1/mesas/{mesa_id}')
+        assert response.status_code == 204, response.text
+    assert db_session.scalar(select(Mesa)) is None
+    assert client.get('/api/v1/mesas').json() == []
+    assert client.get('/api/v1/ubicaciones/1/plano').json()['posiciones'] == []
+    config = load_restaurant_config(resource_reader=lambda path: (
+        get_restaurant_config().greeting_wavs['buenos_dias'] if path.endswith('.wav') else b'Hola {restaurant_name}'
+    ))
+    assert config.tables == ()
 
 
 def test_api_rechaza_hora_pasada_del_dia_actual(client, db_session, monkeypatch):

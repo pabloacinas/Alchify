@@ -102,8 +102,9 @@ describe('audited restaurant configuration', () => {
     expect(data.environment).toMatchObject({ durationOverride: null, durationVariable: null, dynamicGreeting: true });
     await expect(saveRestaurantConfiguration(restaurantId, { version: data.version, etag: 'etag-1', configuration: data.configuration, uploads: [] }, new Map())).resolves.toBeTruthy();
   });
-  it('blocks deleting tables with reservation history', async () => {
-    const input = await payload(); input.configuration.locations[0].mesas[0].id = null;
+  it('blocks moving tables with reservation history', async () => {
+    configuration.locations.push({ id: 'other', nombre: 'Other', mesas: [] });
+    const input = await payload(); input.configuration.locations[1].mesas = input.configuration.locations[0].mesas; input.configuration.locations[0].mesas = [];
     const query = mocks.query.getMockImplementation()!;
     mocks.query.mockImplementation(async (sql, values) => sql.includes('FROM reservas_mesas') ? { rows: [{ used: 1 }] } : query(sql, values));
     await expect(saveRestaurantConfiguration(restaurantId, input, new Map())).rejects.toThrow('historial');

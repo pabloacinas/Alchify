@@ -109,9 +109,9 @@ async function savePhysicalLayout(client: PoolClient, id: string, before: Restau
   for (const location of before.locations) {
     for (const table of location.mesas) {
       const next = newTables.find((m) => m.id === table.id);
-      if (!next || next.ubicacion_id !== location.id) {
+      if (next && next.ubicacion_id !== location.id) {
         const used = await client.query('SELECT 1 FROM reservas_mesas WHERE restaurant_id = $1 AND mesa_id = $2 LIMIT 1', [id, table.id]);
-        if (used.rows.length) throw new Error(`La mesa ${table.id} tiene historial de reservas. Puedes desactivarla, pero no eliminarla ni trasladarla.`);
+        if (used.rows.length) throw new Error(`La mesa ${table.id} tiene historial de reservas y no se puede trasladar.`);
       }
       if (next && next.capacidad < table.capacidad) {
         const used = await client.query(`SELECT 1 FROM reservas_mesas rm JOIN reservas r ON r.restaurant_id = rm.restaurant_id AND r.id = rm.reserva_id
@@ -131,7 +131,10 @@ async function savePhysicalLayout(client: PoolClient, id: string, before: Restau
     else await client.query('INSERT INTO mesas (restaurant_id, ubicacion_id, capacidad, activa) VALUES ($1, $2, $3, $4)', [id, table.ubicacion_id, table.capacidad, table.activa]);
   }
   for (const location of before.locations) {
-    for (const table of location.mesas) if (!newTables.some((m) => m.id === table.id)) await client.query('DELETE FROM mesas WHERE restaurant_id = $1 AND id = $2', [id, table.id]);
+    for (const table of location.mesas) if (!newTables.some((m) => m.id === table.id)) {
+      await client.query('DELETE FROM reservas_mesas WHERE restaurant_id = $1 AND mesa_id = $2', [id, table.id]);
+      await client.query('DELETE FROM mesas WHERE restaurant_id = $1 AND id = $2', [id, table.id]);
+    }
     if (!after.locations.some((l) => l.id === location.id)) {
       const used = await client.query('SELECT 1 FROM reservas WHERE restaurant_id = $1 AND ubicacion_id = $2 LIMIT 1', [id, location.id]);
       if (used.rows.length) throw new Error(`La ubicación ${location.nombre} tiene historial de reservas y no se puede eliminar.`);
@@ -166,7 +169,7 @@ export async function saveRestaurantConfiguration(id: string, input: unknown, fi
   if (service.etag !== payload.etag) throw new Error('Cloud Run cambió desde que abriste la pestaña. Recarga antes de guardar.');
   const environment = environmentFromService(service), batch = randomUUID();
   const proposed = payload.configuration;
-  if (proposed.information.active && environment.mode !== 'integrated' && (!proposed.locations.length || !proposed.locations.some((l) => l.mesas.length) || !proposed.schedule.some((s) => s.period_type === 'kitchen'))) throw new Error('Un restaurante activo necesita ubicaciones, mesas y horario de cocina.');
+  if (proposed.information.active && environment.mode !== 'integrated' && (!proposed.locations.length || !proposed.schedule.some((s) => s.period_type === 'kitchen'))) throw new Error('Un restaurante activo necesita ubicaciones y horario de cocina.');
   const rollback: Array<{ path: string; generation: string; previous: PreviousObject | null }> = [];
   let storagePromise: ReturnType<typeof createDocumentStorage> | undefined;
   const storage = () => storagePromise ??= createDocumentStorage(id, service);

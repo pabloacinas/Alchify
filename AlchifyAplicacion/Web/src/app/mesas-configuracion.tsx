@@ -133,26 +133,26 @@ export default function TableConfigurationScreen() {
       setBlockingReservationIds([]);
       try {
         await api.deleteTable(table.id);
-        setSuccess(`Mesa ${table.id} retirada del inventario.`);
+        setSuccess(`Mesa ${table.id} eliminada del inventario.`);
         await load();
       } catch (reason) {
         const apiError = reason instanceof ApiError ? reason : null;
         const reservationIds = (apiError?.details as { reserva_ids?: number[] } | undefined)?.reserva_ids || [];
         setBlockingReservationIds(reservationIds);
-        setError(apiError?.message || 'No se pudo retirar la mesa.');
+        setError(apiError?.message || 'No se pudo eliminar la mesa.');
       } finally {
         setSaving(false);
       }
     };
 
-    const message = `La mesa ${table.id} dejará de aparecer en la sala y no podrá asignarse a nuevas reservas.`;
+    const message = `La mesa ${table.id} se eliminará del inventario y del plano, junto con sus asignaciones a reservas.`;
     if (Platform.OS === 'web') {
-      if (globalThis.confirm(`¿Retirar la mesa ${table.id}?\n\n${message}`)) execute();
+      if (globalThis.confirm(`¿Eliminar la mesa ${table.id}?\n\n${message}`)) execute();
       return;
     }
-    Alert.alert(`Retirar mesa ${table.id}`, message, [
+    Alert.alert(`Eliminar mesa ${table.id}`, message, [
       { text: 'Volver', style: 'cancel' },
-      { text: 'Retirar mesa', style: 'destructive', onPress: execute },
+      { text: 'Eliminar mesa', style: 'destructive', onPress: execute },
     ]);
   }
 
@@ -184,7 +184,7 @@ export default function TableConfigurationScreen() {
             title={blockingReservationIds.length ? 'La mesa sigue en uso' : 'No se pudo completar el cambio'}
             message={
               blockingReservationIds.length
-                ? `${error} Cancela, finaliza o cambia de mesa esas reservas antes de retirarla o moverla de zona.`
+                ? `${error} Cancela, finaliza o cambia de mesa esas reservas antes de moverla de zona.`
                 : error
             }
           />

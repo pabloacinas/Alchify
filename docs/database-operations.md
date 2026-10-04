@@ -42,9 +42,14 @@ la zona sigue siendo la misma.
 - Cambios estructurales, eliminación de ubicaciones, cambios de constraints o
   transformaciones que afecten datos se implementan como una nueva revisión
   Alembic revisada y reversible cuando sea posible.
-- El bootstrap no elimina mesas ni ubicaciones existentes, para no romper el
-  historial. Una baja funcional se representa mediante `activa` o una
-  modificación administrativa explícita.
+- El bootstrap no elimina mesas ni ubicaciones existentes. Eliminar una mesa
+  desde la aplicación o el administrador borra físicamente su fila y sus
+  asignaciones en `reservas_mesas`, en una sola transacción. Las reservas
+  permanecen registradas, pero pierden la asignación a esa mesa. No se conserva
+  una fila de mesa desactivada como resultado del borrado.
+- Se admite un inventario vacío. Las mesas antiguas que ya estaban desactivadas
+  se pueden eliminar con el mismo endpoint o desde el administrador; no hay
+  limpieza automática de datos existentes.
 - Antes de producción se ejecuta la migración en una base restaurada o de
   staging y se verifica `alembic current == alembic heads`.
 
