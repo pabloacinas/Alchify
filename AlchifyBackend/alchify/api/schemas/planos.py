@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class PlanoPosicion(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    id: int = Field(ge=1)
+    pk: int = Field(ge=1)
     x: float = Field(ge=0, allow_inf_nan=False)
     y: float = Field(ge=0, allow_inf_nan=False)
 

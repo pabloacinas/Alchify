@@ -18,7 +18,7 @@ def _bootstrap_manifest() -> dict:
         "id": "alchi-burger", "name": "Alchi Burger", "assistant_name": "Alchi",
         "timezone": "Europe/Madrid", "language": "es-ES",
         "reservation_duration_minutes": 60, "max_party_size": 40,
-        "contact_email": "admin@alchify.co", "active": True,
+        "contact_email": "admin@alchify.co", "active": True, "numeracion_por_zona": False,
         "messages": {
             "initial_greeting": "Hola", "reservation_farewell": "Adiós",
             "phone_reservation_farewell": "Adiós",

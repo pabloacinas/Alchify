@@ -106,7 +106,7 @@ def crear_mesa(
 
 
 @router.patch(
-    "/mesas/{mesa_id}",
+    "/mesas/por-pk/{mesa_id}",
     response_model=MesaInventarioLista,
     responses=ERROR_RESPONSES,
     summary="Modifica una mesa del inventario",
@@ -127,7 +127,7 @@ def actualizar_mesa(
 
 
 @router.delete(
-    "/mesas/{mesa_id}",
+    "/mesas/por-pk/{mesa_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses=ERROR_RESPONSES,
     summary="Retira una mesa del inventario",
@@ -140,3 +140,9 @@ def retirar_mesa(
 ) -> Response:
     service.retirar_mesa(mesa_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch("/mesas/{mesa_id}", responses=ERROR_RESPONSES)
+@router.delete("/mesas/{mesa_id}", responses=ERROR_RESPONSES)
+def mesa_ruta_obsoleta(mesa_id: int, _context=Depends(get_user_context)):
+    raise ReservationDomainError("cliente_obsoleto", "Actualiza la aplicación para gestionar mesas mediante su PK.")

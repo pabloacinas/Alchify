@@ -98,7 +98,7 @@ def test_party_needs_existing_table_combination_even_after_notice_passes(restaur
     assert result["alternatives"] == ["15:00", "15:30"]
     confirmed = create(restaurant, people=4)
     assert confirmed["ok"]
-    assert set(confirmed["mesa_ids"]) == {1, 2}
+    assert set(confirmed["mesa_pks"]) == {1, 2}
 
 
 def test_last_table_taken_after_offer_is_never_double_booked(restaurant):

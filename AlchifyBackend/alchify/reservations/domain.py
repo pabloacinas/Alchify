@@ -30,7 +30,7 @@ class CreateReservationCommand:
     telefono: str
     ubicacion_id: str
     modo_asignacion: str = "automatica"
-    mesa_ids: tuple[int, ...] = ()
+    mesa_pks: tuple[int, ...] = ()
     origen: str = "aplicacion"
     notificar: bool = False
 
@@ -44,7 +44,7 @@ class UpdateReservationCommand:
     nombre: str | None = None
     telefono: str | None = None
     modo_asignacion: str | None = None
-    mesa_ids: tuple[int, ...] | None = None
+    mesa_pks: tuple[int, ...] | None = None
     notificar: bool = False
 
 

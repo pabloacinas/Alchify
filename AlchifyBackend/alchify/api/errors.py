@@ -28,6 +28,7 @@ ERROR_RESPONSES = {
     400: {"model": ErrorResponse},
     404: {"model": ErrorResponse},
     409: {"model": ErrorResponse},
+    410: {"model": ErrorResponse},
     422: {"model": ErrorResponse},
     503: {"model": ErrorResponse},
 }
@@ -59,6 +60,8 @@ DOMAIN_ERROR_STATUS = {
     "mesa_inactiva": 409,
     "mesa_ubicacion_invalida": 400,
     "numero_mesa_duplicado": 409,
+    "numeracion_global_conflicto": 409,
+    "cliente_obsoleto": 410,
     "mesa_con_reservas_confirmadas": 409,
     "finalizacion_anticipada": 409,
     "notificacion_no_encontrada": 404,

@@ -153,7 +153,7 @@ def test_asignacion_manual_permite_deficit_y_bloquea_solapes(client, db_session)
             "telefono": "+34 600 100 210",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
-            "mesa_ids": [1],
+            "mesa_pks": [1],
         },
     )
     assert creada.status_code == 201, creada.text
@@ -196,7 +196,7 @@ def test_asignacion_manual_permite_deficit_y_bloquea_solapes(client, db_session)
             "telefono": "+34 600 100 211",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
-            "mesa_ids": [1],
+            "mesa_pks": [1],
         },
     )
     assert solapada.status_code == 409
@@ -214,14 +214,14 @@ def test_edicion_completa_y_finalizacion_liberan_mesas(client, db_session):
             "telefono": "+34 600 100 220",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
-            "mesa_ids": [2],
+            "mesa_pks": [2],
         },
     )
     assert creada.status_code == 201, creada.text
     reserva_id = creada.json()["id"]
     editada = client.patch(
         f"/api/v1/reservas/{reserva_id}",
-        json={"nombre": "Después", "telefono": "+34 600 100 221", "mesa_ids": [3]},
+        json={"nombre": "Después", "telefono": "+34 600 100 221", "mesa_pks": [3]},
     )
     assert editada.status_code == 200, editada.text
     assert editada.json()["nombre"] == "Después"
@@ -263,7 +263,7 @@ def test_editar_reserva_manual_conservando_mesa_no_colisiona_consigo_misma(clien
             "telefono": "+34 600 100 230",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
-            "mesa_ids": [2],
+            "mesa_pks": [2],
         },
     )
     assert creada.status_code == 201, creada.text
@@ -274,7 +274,7 @@ def test_editar_reserva_manual_conservando_mesa_no_colisiona_consigo_misma(clien
         json={
             "nombre": "Después",
             "modo_asignacion": "manual",
-            "mesa_ids": [2],
+            "mesa_pks": [2],
         },
     )
 
@@ -325,7 +325,7 @@ def test_consultar_agenda_finaliza_reservas_cuya_duracion_ha_terminado(client, d
             "telefono": "+34 600 100 222",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
-            "mesa_ids": [2],
+            "mesa_pks": [2],
         },
     )
     assert creada.status_code == 201, creada.text
@@ -368,7 +368,7 @@ def test_consultar_agenda_conserva_reserva_que_ya_empezo_pero_sigue_en_curso(cli
             "telefono": "+34 600 100 224",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
-            "mesa_ids": [2],
+            "mesa_pks": [2],
         },
     )
     assert creada.status_code == 201, creada.text
@@ -465,16 +465,17 @@ def test_inventario_mesas_permite_crear_modificar_y_retirar(client, db_session):
         json={"id": 90, "capacidad": 2, "ubicacion_id": "1"},
     )
     assert creada.status_code == 201, creada.text
-    assert creada.json() == {"id": 90, "capacidad": 2, "activa": True, "ubicacion_id": "1"}
+    pk = creada.json()["pk"]
+    assert creada.json() == {"pk": pk, "id": 90, "capacidad": 2, "activa": True, "ubicacion_id": "1"}
 
     modificada = client.patch(
-        "/api/v1/mesas/90",
+        f"/api/v1/mesas/por-pk/{pk}",
         json={"id": 91, "capacidad": 8, "ubicacion_id": "2"},
     )
     assert modificada.status_code == 200, modificada.text
-    assert modificada.json() == {"id": 91, "capacidad": 8, "activa": True, "ubicacion_id": "2"}
+    assert modificada.json() == {"pk": pk, "id": 91, "capacidad": 8, "activa": True, "ubicacion_id": "2"}
 
-    retirada = client.delete("/api/v1/mesas/91")
+    retirada = client.delete(f"/api/v1/mesas/por-pk/{pk}")
     assert retirada.status_code == 204, retirada.text
     assert all(mesa["id"] != 91 for mesa in client.get("/api/v1/mesas").json())
     assert db_session.scalar(select(Mesa).where(Mesa.id == 91)) is None
@@ -486,6 +487,7 @@ def test_eliminar_mesa_borra_sus_asignaciones_y_permite_reutilizar_numero(client
         json={"id": 92, "capacidad": 4, "ubicacion_id": "1"},
     )
     assert creada_mesa.status_code == 201, creada_mesa.text
+    pk = creada_mesa.json()["pk"]
 
     fecha, hora = _fecha_hora_abierta()
     creada_reserva = client.post(
@@ -498,16 +500,16 @@ def test_eliminar_mesa_borra_sus_asignaciones_y_permite_reutilizar_numero(client
             "telefono": "+34 600 100 292",
             "ubicacion_id": "1",
             "modo_asignacion": "manual",
-            "mesa_ids": [92],
+            "mesa_pks": [pk],
         },
     )
     assert creada_reserva.status_code == 201, creada_reserva.text
     reserva_id = creada_reserva.json()["id"]
 
-    retirada = client.delete("/api/v1/mesas/92")
+    retirada = client.delete(f"/api/v1/mesas/por-pk/{pk}")
     assert retirada.status_code == 204, retirada.text
     assert db_session.scalar(select(Mesa).where(Mesa.id == 92)) is None
-    assert db_session.scalar(select(ReservaMesa).where(ReservaMesa.mesa_id == 92)) is None
+    assert db_session.scalar(select(ReservaMesa).where(ReservaMesa.mesa_pk == pk)) is None
     assert db_session.get(Reserva, reserva_id) is not None
     recreada = client.post('/api/v1/mesas', json={"id": 92, "capacidad": 2, "ubicacion_id": "2"})
     assert recreada.status_code == 201, recreada.text
@@ -518,9 +520,9 @@ def test_eliminar_mesas_inactivas_y_ultima_mesa_admite_arranque_vacio(client, db
     from alchify.restaurant.runtime import load_restaurant_config
     db_session.execute(update(Mesa).values(activa=False))
     db_session.commit()
-    ids = db_session.scalars(select(Mesa.id)).all()
+    ids = db_session.scalars(select(Mesa.pk)).all()
     for mesa_id in ids:
-        response = client.delete(f'/api/v1/mesas/{mesa_id}')
+        response = client.delete(f'/api/v1/mesas/por-pk/{mesa_id}')
         assert response.status_code == 204, response.text
     assert db_session.scalar(select(Mesa)) is None
     assert client.get('/api/v1/mesas').json() == []

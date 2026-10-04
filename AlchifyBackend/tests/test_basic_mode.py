@@ -73,7 +73,7 @@ def test_basic_creation_uses_pending_request_repository_without_availability(mon
         "pendiente": True,
         "estado": "pendiente",
         "reserva_id": 42,
-        "mesa_ids": [],
+        "mesa_pks": [],
     }
     service = ServicioReservasReal(repository)
     monkeypatch.setattr(Config, "ALCHIFY_MODE", "basic")
@@ -85,7 +85,7 @@ def test_basic_creation_uses_pending_request_repository_without_availability(mon
     )
 
     assert result["estado"] == "pendiente"
-    assert result["mesa_ids"] == []
+    assert result["mesa_pks"] == []
     repository.crear_solicitud_pendiente.assert_called_once()
     repository.crear_reserva_confirmada.assert_not_called()
     repository.encontrar_combinacion_mesas_disponibles.assert_not_called()
@@ -196,7 +196,7 @@ def test_basic_api_decision_is_atomic_and_uses_configured_channel(
     )
     request_id = request["reserva_id"]
     assert request["estado"] == "pendiente"
-    assert request["mesa_ids"] == []
+    assert request["mesa_pks"] == []
     assert db_session.scalar(select(func.count()).select_from(ReservaMesa)) == 0
     assert db_session.scalar(select(func.count()).select_from(NotificationEvent)) == 1
 

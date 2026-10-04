@@ -73,7 +73,7 @@ def _seed_current_week(db_session):
             "hora": "14:30",
             "personas": 6,
             "ubicacion_id": "1",
-            "mesa_ids": [],
+            "mesa_pks": [],
             "capacidad_asignada": 0,
             "estado": "confirmada",
         },

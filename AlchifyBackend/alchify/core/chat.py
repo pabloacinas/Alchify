@@ -40,7 +40,7 @@ def procesar_turno(msg, cliente, carta_md, markdown_horario, gestor, historial, 
             historial.extend(({"role": "user", "content": pregunta}, {"role": "assistant", "content": texto}))
             return
 
-        mesas = gestor.datos.get("mesa_ids", [])
+        mesas = gestor.datos.get("mesa_pks", [])
         if not mesas and gestor.ultima_accion == "RESERVA_CONFIRMADA":
             mesas = gestor.ultima_mesas_asignadas
         log(f"\n[DEBUG] Datos: {gestor.datos}")

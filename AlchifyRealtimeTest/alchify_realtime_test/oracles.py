@@ -69,7 +69,7 @@ def deterministic_issues(result: SessionResult) -> list[Issue]:
                 issues.append(Issue("high", "invalid_interval", "Una reserva tiene un intervalo inválido.", str(reservation)))
         except (TypeError, ValueError):
             issues.append(Issue("high", "invalid_datetime", "Una reserva contiene fechas inválidas.", str(reservation)))
-        if reservation["personas"] < 1 or not reservation["mesa_ids"]:
+        if reservation["personas"] < 1 or not reservation["mesa_pks"]:
             issues.append(Issue("high", "invalid_reservation", "Una reserva confirmada no tiene personas o mesas válidas.", str(reservation)))
         if reservation["estado"] == "confirmada":
             active_keys[(reservation["telefono"], reservation["inicio"])] += 1

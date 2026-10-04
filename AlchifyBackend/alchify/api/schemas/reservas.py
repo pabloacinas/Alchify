@@ -30,6 +30,7 @@ class UbicacionResumen(APIModel):
 
 
 class MesaResponse(APIModel):
+    pk: int
     id: int
     capacidad: int
     activa: bool = True
@@ -47,7 +48,7 @@ class ReservaCrear(APIModel):
     telefono: str = Field(min_length=1, max_length=80)
     ubicacion_id: str = Field(min_length=1, max_length=80)
     modo_asignacion: Literal["automatica", "manual"] = "automatica"
-    mesa_ids: list[int] = Field(default_factory=list)
+    mesa_pks: list[int] = Field(default_factory=list)
     notificar: bool = False
 
     @field_validator("fecha")
@@ -73,11 +74,11 @@ class ReservaCrear(APIModel):
 
     @model_validator(mode="after")
     def validar_asignacion(self) -> "ReservaCrear":
-        if len(self.mesa_ids) != len(set(self.mesa_ids)):
+        if len(self.mesa_pks) != len(set(self.mesa_pks)):
             raise ValueError("No se puede seleccionar una mesa más de una vez.")
-        if self.modo_asignacion == "manual" and not self.mesa_ids:
+        if self.modo_asignacion == "manual" and not self.mesa_pks:
             raise ValueError("La asignación manual requiere al menos una mesa.")
-        if self.modo_asignacion == "automatica" and self.mesa_ids:
+        if self.modo_asignacion == "automatica" and self.mesa_pks:
             raise ValueError("La asignación automática no acepta mesas concretas.")
         return self
 
@@ -90,7 +91,7 @@ class ReservaActualizar(APIModel):
     nombre: str | None = Field(default=None, min_length=1, max_length=200)
     telefono: str | None = Field(default=None, min_length=1, max_length=80)
     modo_asignacion: Literal["automatica", "manual"] | None = None
-    mesa_ids: list[int] | None = None
+    mesa_pks: list[int] | None = None
     notificar: bool = False
 
     @field_validator("fecha")
@@ -122,7 +123,7 @@ class ReservaActualizar(APIModel):
     def validar_cambios(self) -> "ReservaActualizar":
         campos = (
             "fecha", "hora", "personas", "ubicacion_id", "nombre", "telefono",
-            "modo_asignacion", "mesa_ids",
+            "modo_asignacion", "mesa_pks",
         )
         nulos_explicitos = [
             campo
@@ -136,11 +137,11 @@ class ReservaActualizar(APIModel):
             for campo in campos
         ):
             raise ValueError("Debe indicar al menos un campo modificable.")
-        if self.mesa_ids is not None and len(self.mesa_ids) != len(set(self.mesa_ids)):
+        if self.mesa_pks is not None and len(self.mesa_pks) != len(set(self.mesa_pks)):
             raise ValueError("No se puede seleccionar una mesa más de una vez.")
-        if self.modo_asignacion == "manual" and not self.mesa_ids:
+        if self.modo_asignacion == "manual" and not self.mesa_pks:
             raise ValueError("La asignación manual requiere al menos una mesa.")
-        if self.modo_asignacion == "automatica" and self.mesa_ids:
+        if self.modo_asignacion == "automatica" and self.mesa_pks:
             raise ValueError("La asignación automática no acepta mesas concretas.")
         return self
 

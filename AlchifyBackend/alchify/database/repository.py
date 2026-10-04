@@ -33,6 +33,7 @@ from alchify.database.models import (
     PushSubscription,
     Reserva,
     ReservaMesa,
+    Restaurant,
     Ubicacion,
 )
 from alchify.restaurant.runtime import get_restaurant_config
@@ -146,7 +147,8 @@ class PostgresRepository:
             "timezone": str(self._timezone),
             "personas": reserva.personas,
             "ubicacion_id": reserva.ubicacion_id,
-            "mesa_ids": [mesa.id for mesa in mesas],
+            "mesa_pks": [mesa.pk for mesa in mesas],
+            "mesas": [{"pk": mesa.pk, "id": mesa.id, "ubicacion_id": mesa.ubicacion_id} for mesa in mesas],
             "capacidad_asignada": sum(mesa.capacidad for mesa in mesas),
             "estado": reserva.estado,
         }
@@ -265,13 +267,13 @@ class PostgresRepository:
             query = query.with_for_update()
 
         mesas_candidatas = session.execute(query).scalars().all()
-        ocupadas = select(ReservaMesa.mesa_id).where(
+        ocupadas = select(ReservaMesa.mesa_pk).where(
             and_(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.inicio < fin, ReservaMesa.fin > inicio)
         )
         if exclude_reserva_id is not None:
             ocupadas = ocupadas.where(ReservaMesa.reserva_id != exclude_reserva_id)
         ocupadas_ids = set(session.execute(ocupadas).scalars().all())
-        mesas_libres = [mesa for mesa in mesas_candidatas if mesa.id not in ocupadas_ids]
+        mesas_libres = [mesa for mesa in mesas_candidatas if mesa.pk not in ocupadas_ids]
 
         mejor: List[Mesa] = []
         mejor_score = None
@@ -291,15 +293,15 @@ class PostgresRepository:
     def _seleccionar_mesas_manuales(
         self,
         session: Session,
-        mesa_ids: List[int],
+        mesa_pks: List[int],
         *,
         ubicacion_id: str,
         bloquear: bool,
     ) -> tuple[List[Mesa], Optional[str]]:
-        ids = list(dict.fromkeys(int(mesa_id) for mesa_id in mesa_ids))
+        ids = list(dict.fromkeys(int(mesa_id) for mesa_id in mesa_pks))
         if not ids:
             return [], "mesas_obligatorias"
-        query = select(Mesa).where(Mesa.restaurant_id == self.restaurant_id, Mesa.id.in_(ids)).order_by(Mesa.id.asc())
+        query = select(Mesa).where(Mesa.restaurant_id == self.restaurant_id, Mesa.pk.in_(ids)).order_by(Mesa.id.asc())
         if bloquear:
             query = query.with_for_update()
         mesas = session.execute(query).scalars().all()
@@ -332,7 +334,7 @@ class PostgresRepository:
                 ubicacion_id=ubicacion_id,
                 bloquear=False,
             )
-            return [{"id": mesa.id, "capacidad": mesa.capacidad} for mesa in mesas]
+            return [{"pk": mesa.pk, "id": mesa.id, "capacidad": mesa.capacidad} for mesa in mesas]
 
     def _normalizar_creacion_args(self, fecha_or_inicio, hora_or_personas, personas_or_nombre, nombre_or_telefono, telefono_or_ubicacion, codigo_confirmacion, ubicacion_id):
         # Compatibilidad con los dos contratos que han existido durante la
@@ -356,7 +358,7 @@ class PostgresRepository:
         ubicacion_id: Optional[str] = None,
         *,
         modo_asignacion: str = "automatica",
-        mesa_ids: Optional[List[int]] = None,
+        mesa_pks: Optional[List[int]] = None,
         origen: str = "asistente_textual",
         observaciones: Optional[str] = None,
         _write_guard=None,
@@ -373,12 +375,12 @@ class PostgresRepository:
         fin = self._a_hora_fin(inicio)
         telefono_normalizado = self._normalizar_telefono(telefono)
         ultima_colision = None
-        mesas_solicitadas = list(mesa_ids or [])
+        mesas_solicitadas = list(mesa_pks or [])
 
         for _ in range(5):
             codigo_intento = codigo or self._generar_codigo()
             sin_disponibilidad = False
-            mesa_ids_asignadas: List[int] = []
+            mesa_pks_asignadas: List[int] = []
             capacidad_asignada = 0
             reserva_id = None
             colision = None
@@ -432,14 +434,14 @@ class PostgresRepository:
                             session.add(reserva)
                             session.flush()
                             reserva_id = reserva.id
-                            mesa_ids_asignadas = [mesa.id for mesa in mesas]
+                            mesa_pks_asignadas = [mesa.pk for mesa in mesas]
                             capacidad_asignada = sum(mesa.capacidad for mesa in mesas)
                             session.add_all(
                                 [
                                     ReservaMesa(
                                         restaurant_id=self.restaurant_id,
                                         reserva_id=reserva.id,
-                                        mesa_id=mesa.id,
+                                        mesa_pk=mesa.pk,
                                         inicio=inicio,
                                         fin=fin,
                                     )
@@ -485,7 +487,7 @@ class PostgresRepository:
                 "personas": personas,
                 "nombre": nombre,
                 "telefono": telefono,
-                "mesa_ids": mesa_ids_asignadas,
+                "mesa_pks": mesa_pks_asignadas,
                 "capacidad_asignada": capacidad_asignada,
                 "codigo_confirmacion": codigo_intento,
             }
@@ -556,7 +558,7 @@ class PostgresRepository:
             "personas": personas,
             "nombre": nombre,
             "telefono": telefono,
-            "mesa_ids": [],
+            "mesa_pks": [],
             "capacidad_asignada": 0,
             "codigo_confirmacion": None,
         }
@@ -655,10 +657,10 @@ class PostgresRepository:
             resultado["ubicacion"] = {"id": ubicacion.id, "nombre": ubicacion.nombre}
         if mesas is not None:
             resultado["mesas"] = [
-                {"id": mesa.id, "capacidad": mesa.capacidad, "activa": mesa.activa}
+                {"pk": mesa.pk, "id": mesa.id, "capacidad": mesa.capacidad, "activa": mesa.activa}
                 for mesa in mesas
             ]
-            resultado["mesa_ids"] = [mesa.id for mesa in mesas]
+            resultado["mesa_pks"] = [mesa.pk for mesa in mesas]
             capacidad = sum(mesa.capacidad for mesa in mesas)
             resultado["capacidad_asignada"] = capacidad
             resultado["saldo_capacidad"] = capacidad - reserva.personas
@@ -668,6 +670,7 @@ class PostgresRepository:
     @staticmethod
     def _mesa_to_dict(mesa: Mesa) -> Dict[str, Any]:
         return {
+            "pk": mesa.pk,
             "id": mesa.id,
             "ubicacion_id": mesa.ubicacion_id,
             "capacidad": mesa.capacidad,
@@ -677,7 +680,7 @@ class PostgresRepository:
     def _mesas_de_reserva(self, session: Session, reserva_id: int) -> List[Mesa]:
         return session.execute(
             select(Mesa)
-            .join(ReservaMesa, and_(ReservaMesa.restaurant_id == Mesa.restaurant_id, ReservaMesa.mesa_id == Mesa.id))
+            .join(ReservaMesa, and_(ReservaMesa.restaurant_id == Mesa.restaurant_id, ReservaMesa.mesa_pk == Mesa.pk))
             .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id)
             .order_by(Mesa.id.asc())
         ).scalars().all()
@@ -753,7 +756,7 @@ class PostgresRepository:
             if reserva_ids:
                 relaciones = session.execute(
                     select(ReservaMesa.reserva_id, Mesa)
-                    .join(Mesa, and_(Mesa.restaurant_id == ReservaMesa.restaurant_id, Mesa.id == ReservaMesa.mesa_id))
+                    .join(Mesa, and_(Mesa.restaurant_id == ReservaMesa.restaurant_id, Mesa.pk == ReservaMesa.mesa_pk))
                     .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id.in_(reserva_ids))
                     .order_by(Mesa.id.asc())
                 ).all()
@@ -835,134 +838,80 @@ class PostgresRepository:
                 )
                 .where(
                     Reserva.restaurant_id == self.restaurant_id,
-                    ReservaMesa.mesa_id == mesa_id,
+                    ReservaMesa.mesa_pk == mesa_id,
                     Reserva.estado == "confirmada",
                 )
                 .order_by(Reserva.id.asc())
             ).scalars().all()
         )
 
+    def _bloquear_inventario(self, session):
+        return session.execute(select(Restaurant).where(
+            Restaurant.id == self.restaurant_id,
+        ).with_for_update()).scalar_one()
+
+    def _numero_existe(self, session, numero, ubicacion_id, *, excluir_pk=None):
+        restaurante = self._bloquear_inventario(session)
+        query = select(Mesa.pk).where(Mesa.restaurant_id == self.restaurant_id, Mesa.id == numero)
+        if restaurante.numeracion_por_zona:
+            query = query.where(Mesa.ubicacion_id == ubicacion_id)
+        if excluir_pk is not None:
+            query = query.where(Mesa.pk != excluir_pk)
+        return session.execute(query).first() is not None
+
     def crear_mesa(self, *, mesa_id: int, capacidad: int, ubicacion_id: str) -> Dict[str, Any]:
-        with self._session_scope() as session:
-            existente = session.execute(
-                select(Mesa)
-                .where(Mesa.restaurant_id == self.restaurant_id, Mesa.id == mesa_id)
-                .with_for_update()
-            ).scalar_one_or_none()
-            if existente is not None and existente.activa:
-                return {"ok": False, "reason": "numero_mesa_duplicado"}
-            if existente is not None:
-                reservas = self._reservas_confirmadas_de_mesa(session, mesa_id)
-                if reservas:
-                    return {
-                        "ok": False,
-                        "reason": "mesa_con_reservas_confirmadas",
-                        "reserva_ids": reservas,
-                    }
-                existente.capacidad = capacidad
-                existente.plano_x = existente.plano_y = None
-                existente.ubicacion_id = ubicacion_id
-                existente.activa = True
-                session.flush()
-                return {"ok": True, "mesa": self._mesa_to_dict(existente)}
-
-            mesa = Mesa(
-                restaurant_id=self.restaurant_id,
-                id=mesa_id,
-                capacidad=capacidad,
-                ubicacion_id=ubicacion_id,
-                activa=True,
-            )
-            session.add(mesa)
-            session.flush()
-            return {"ok": True, "mesa": self._mesa_to_dict(mesa)}
-
-    def actualizar_mesa(
-        self,
-        mesa_id: int,
-        *,
-        nuevo_id: int,
-        capacidad: int,
-        ubicacion_id: str,
-    ) -> Dict[str, Any]:
-        with self._session_scope() as session:
-            mesa = session.execute(
-                select(Mesa)
-                .where(
-                    Mesa.restaurant_id == self.restaurant_id,
-                    Mesa.id == mesa_id,
-                    Mesa.activa.is_(True),
-                )
-                .with_for_update()
-            ).scalar_one_or_none()
-            if mesa is None:
-                return {"ok": False, "reason": "mesa_no_encontrada"}
-
-            reservas_confirmadas = self._reservas_confirmadas_de_mesa(session, mesa_id)
-            if ubicacion_id != mesa.ubicacion_id and reservas_confirmadas:
-                return {
-                    "ok": False,
-                    "reason": "mesa_con_reservas_confirmadas",
-                    "reserva_ids": reservas_confirmadas,
-                }
-
-            if nuevo_id != mesa_id:
-                destino = session.execute(
-                    select(Mesa).where(
-                        Mesa.restaurant_id == self.restaurant_id,
-                        Mesa.id == nuevo_id,
-                    )
-                ).scalar_one_or_none()
-                if destino is not None:
+        try:
+            with self._session_scope() as session:
+                if self._numero_existe(session, mesa_id, ubicacion_id):
                     return {"ok": False, "reason": "numero_mesa_duplicado"}
-
-                reemplazo = Mesa(
-                    restaurant_id=self.restaurant_id,
-                    id=nuevo_id,
-                    capacidad=capacidad,
-                    ubicacion_id=ubicacion_id,
-                    activa=True,
-                    plano_x=mesa.plano_x if ubicacion_id == mesa.ubicacion_id else None,
-                    plano_y=mesa.plano_y if ubicacion_id == mesa.ubicacion_id else None,
-                )
-                session.add(reemplazo)
+                mesa = Mesa(restaurant_id=self.restaurant_id, id=mesa_id,
+                            capacidad=capacidad, ubicacion_id=ubicacion_id, activa=True)
+                session.add(mesa)
                 session.flush()
-                session.execute(
-                    update(ReservaMesa)
-                    .where(
-                        ReservaMesa.restaurant_id == self.restaurant_id,
-                        ReservaMesa.mesa_id == mesa_id,
-                    )
-                    .values(mesa_id=nuevo_id)
-                )
-                session.flush()
-                session.delete(mesa)
-                session.flush()
-                return {"ok": True, "mesa": self._mesa_to_dict(reemplazo)}
+                return {"ok": True, "mesa": self._mesa_to_dict(mesa)}
+        except IntegrityError as error:
+            if self._constraint_name(error) in {"uq_mesas_restaurant_zona_numero", "uq_mesas_restaurant_global_numero"}:
+                return {"ok": False, "reason": "numero_mesa_duplicado"}
+            raise
 
-            mesa.capacidad = capacidad
-            if ubicacion_id != mesa.ubicacion_id:
-                mesa.plano_x = mesa.plano_y = None
-            mesa.ubicacion_id = ubicacion_id
-            session.flush()
-            return {"ok": True, "mesa": self._mesa_to_dict(mesa)}
+    def actualizar_mesa(self, mesa_pk: int, *, nuevo_id: int,
+                        capacidad: int, ubicacion_id: str) -> Dict[str, Any]:
+        try:
+            with self._session_scope() as session:
+                self._bloquear_inventario(session)
+                mesa = session.execute(select(Mesa).where(
+                    Mesa.restaurant_id == self.restaurant_id, Mesa.pk == mesa_pk,
+                    Mesa.activa.is_(True),
+                ).with_for_update()).scalar_one_or_none()
+                if mesa is None:
+                    return {"ok": False, "reason": "mesa_no_encontrada"}
+                reservas = self._reservas_confirmadas_de_mesa(session, mesa_pk)
+                if ubicacion_id != mesa.ubicacion_id and reservas:
+                    return {"ok": False, "reason": "mesa_con_reservas_confirmadas", "reserva_ids": reservas}
+                if self._numero_existe(session, nuevo_id, ubicacion_id, excluir_pk=mesa.pk):
+                    return {"ok": False, "reason": "numero_mesa_duplicado"}
+                if ubicacion_id != mesa.ubicacion_id:
+                    mesa.plano_x = mesa.plano_y = None
+                mesa.id = nuevo_id
+                mesa.capacidad = capacidad
+                mesa.ubicacion_id = ubicacion_id
+                session.flush()
+                return {"ok": True, "mesa": self._mesa_to_dict(mesa)}
+        except IntegrityError as error:
+            if self._constraint_name(error) in {"uq_mesas_restaurant_zona_numero", "uq_mesas_restaurant_global_numero"}:
+                return {"ok": False, "reason": "numero_mesa_duplicado"}
+            raise
 
-    def retirar_mesa(self, mesa_id: int) -> Dict[str, Any]:
+    def retirar_mesa(self, mesa_pk: int) -> Dict[str, Any]:
         with self._session_scope() as session:
-            mesa = session.execute(
-                select(Mesa)
-                .where(
-                    Mesa.restaurant_id == self.restaurant_id,
-                    Mesa.id == mesa_id,
-                )
-                .with_for_update()
-            ).scalar_one_or_none()
+            self._bloquear_inventario(session)
+            mesa = session.execute(select(Mesa).where(
+                Mesa.restaurant_id == self.restaurant_id, Mesa.pk == mesa_pk,
+            ).with_for_update()).scalar_one_or_none()
             if mesa is None:
                 return {"ok": False, "reason": "mesa_no_encontrada"}
-
             session.execute(delete(ReservaMesa).where(
-                ReservaMesa.restaurant_id == self.restaurant_id,
-                ReservaMesa.mesa_id == mesa_id,
+                ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.mesa_pk == mesa_pk,
             ))
             session.delete(mesa)
             session.flush()
@@ -994,10 +943,10 @@ class PostgresRepository:
                 .join(Reserva, and_(Reserva.restaurant_id == ReservaMesa.restaurant_id, Reserva.id == ReservaMesa.reserva_id))
                 .where(
                     ReservaMesa.restaurant_id == self.restaurant_id,
-                    ReservaMesa.mesa_id.in_([mesa.id for mesa in mesas]),
+                    ReservaMesa.mesa_pk.in_([mesa.pk for mesa in mesas]),
                     *condiciones_temporales,
                 )
-                .order_by(ReservaMesa.mesa_id.asc(), ReservaMesa.inicio.asc())
+                .order_by(ReservaMesa.mesa_pk.asc(), ReservaMesa.inicio.asc())
             )
             if exclude_reserva_id is not None:
                 conflictos_query = conflictos_query.where(ReservaMesa.reserva_id != exclude_reserva_id)
@@ -1006,10 +955,10 @@ class PostgresRepository:
                 # Una ventana de reserva puede alcanzar varios turnos de la
                 # misma mesa. Mostramos siempre el primero para que el equipo
                 # entienda qué reserva impide utilizarla.
-                conflictos.setdefault(reserva_mesa.mesa_id, (reserva_mesa, reserva))
+                conflictos.setdefault(reserva_mesa.mesa_pk, (reserva_mesa, reserva))
             resultado = []
             for mesa in mesas:
-                conflicto = conflictos.get(mesa.id)
+                conflicto = conflictos.get(mesa.pk)
                 reserva_mesa, reserva = conflicto if conflicto is not None else (None, None)
                 resultado.append(
                     {
@@ -1255,7 +1204,7 @@ class PostgresRepository:
         nombre: Optional[str] = None,
         telefono: Optional[str] = None,
         modo_asignacion: str = "automatica",
-        mesa_ids: Optional[List[int]] = None,
+        mesa_pks: Optional[List[int]] = None,
         origen: str = "asistente_textual",
         version_esperada=None,
         _write_guard=None,
@@ -1269,12 +1218,12 @@ class PostgresRepository:
             personas = nuevas_personas_or_codigo
             codigo = nuevo_codigo
         fin = self._a_hora_fin(inicio)
-        mesas_solicitadas = list(mesa_ids or [])
+        mesas_solicitadas = list(mesa_pks or [])
 
         ultima_colision = None
         for _ in range(5):
             codigo_intento = codigo or self._generar_codigo()
-            mesa_ids_asignadas: List[int] = []
+            mesa_pks_asignadas: List[int] = []
             capacidad_asignada = 0
             colision = None
             with self._session_scope() as session:
@@ -1336,11 +1285,11 @@ class PostgresRepository:
                         session.flush()
                         session.add_all(
                             [
-                                ReservaMesa(restaurant_id=self.restaurant_id, reserva_id=reserva_id, mesa_id=mesa.id, inicio=inicio, fin=fin)
+                                ReservaMesa(restaurant_id=self.restaurant_id, reserva_id=reserva_id, mesa_pk=mesa.pk, inicio=inicio, fin=fin)
                                 for mesa in mesas
                             ]
                         )
-                        mesa_ids_asignadas = [mesa.id for mesa in mesas]
+                        mesa_pks_asignadas = [mesa.pk for mesa in mesas]
                         capacidad_asignada = sum(mesa.capacidad for mesa in mesas)
                         session.flush()
                         self._crear_evento_notificacion(
@@ -1367,7 +1316,7 @@ class PostgresRepository:
             return {
                 "ok": True,
                 "reserva_id": reserva_id,
-                "mesa_ids": mesa_ids_asignadas,
+                "mesa_pks": mesa_pks_asignadas,
                 "capacidad_asignada": capacidad_asignada,
                 "codigo_confirmacion": codigo_intento,
             }

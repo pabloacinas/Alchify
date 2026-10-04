@@ -91,7 +91,7 @@ def test_crear_reserva_con_varias_mesas_bloquea_franja(repository, db_session):
     )
 
     assert reserva["ok"] is True
-    assert len(reserva["mesa_ids"]) == 4
+    assert len(reserva["mesa_pks"]) == 4
     assert repository.encontrar_combinacion_mesas_disponibles(
         fecha_iso, "14:00", 17, ubicacion_id="1"
     ) == []

@@ -37,7 +37,7 @@ def test_rejects_invalid_images(raw):
 
 def test_geometry_rejects_non_finite_coordinates():
     with pytest.raises(ValidationError):
-        PlanoGuardar(version=0, ancho=1600, alto=1000, posiciones=[{"id": 1, "x": float("inf"), "y": 0}])
+        PlanoGuardar(version=0, ancho=1600, alto=1000, posiciones=[{"pk": 1, "x": float("inf"), "y": 0}])
 
 
 @pytest.fixture
@@ -63,7 +63,7 @@ def put(client, payload, image=None, location="1"):
 def test_batch_save_is_shared_and_preserves_availability_contract(plan_client):
     plan = plan_client.get("/api/v1/ubicaciones/1/plano").json()
     assert len(plan["posiciones"]) == 10
-    positions = [{**position, "x": 420, "y": 550} if position["id"] == 1 else position for position in plan["posiciones"]]
+    positions = [{**position, "x": 420, "y": 550} if position["pk"] == 1 else position for position in plan["posiciones"]]
     saved = put(plan_client, input_for(plan, posiciones=positions))
     assert saved.status_code == 200, saved.text
     assert saved.json()["version"] == plan["version"] + 1
@@ -108,7 +108,7 @@ def test_invalid_geometry_and_cross_zone_ids_cannot_write(plan_client):
         [{**p, "x": 1600} for p in plan["posiciones"]],
         plan["posiciones"][:-1],
         plan["posiciones"] + [plan["posiciones"][0]],
-        [{**p, "id": 11} if p["id"] == 1 else p for p in plan["posiciones"]],
+        [{**p, "pk": 11} if p["pk"] == 1 else p for p in plan["posiciones"]],
     ):
         assert put(plan_client, input_for(plan, posiciones=positions)).status_code == 400
     assert plan_client.get("/api/v1/ubicaciones/1/plano").json() == plan
@@ -117,23 +117,24 @@ def test_invalid_geometry_and_cross_zone_ids_cannot_write(plan_client):
 
 def test_inventory_changes_invalidate_drafts_and_preserve_renumbered_position(plan_client):
     plan = plan_client.get("/api/v1/ubicaciones/1/plano").json()
-    positions = [{**p, "x": 800, "y": 700} if p["id"] == 1 else p for p in plan["posiciones"]]
+    positions = [{**p, "x": 800, "y": 700} if p["pk"] == 1 else p for p in plan["posiciones"]]
     saved = put(plan_client, input_for(plan, posiciones=positions)).json()
-    renamed = plan_client.patch("/api/v1/mesas/1", json={"id": 30, "capacidad": 4, "ubicacion_id": "1"})
+    renamed = plan_client.patch("/api/v1/mesas/por-pk/1", json={"id": 30, "capacidad": 4, "ubicacion_id": "1"})
     assert renamed.status_code == 200, renamed.text
     next_plan = plan_client.get("/api/v1/ubicaciones/1/plano").json()
-    assert {"id": 30, "x": 800, "y": 700} in next_plan["posiciones"]
+    assert {"pk": 1, "x": 800, "y": 700} in next_plan["posiciones"]
     assert put(plan_client, input_for(saved)).status_code == 409
-    assert plan_client.patch("/api/v1/mesas/30", json={"id": 30, "capacidad": 4, "ubicacion_id": "2"}).status_code == 200
+    assert plan_client.patch("/api/v1/mesas/por-pk/1", json={"id": 30, "capacidad": 4, "ubicacion_id": "2"}).status_code == 200
     other = plan_client.get("/api/v1/ubicaciones/2/plano").json()
-    assert next(p for p in other["posiciones"] if p["id"] == 30) != {"id": 30, "x": 800, "y": 700}
+    assert next(p for p in other["posiciones"] if p["pk"] == 1) != {"pk": 1, "x": 800, "y": 700}
     before_add = plan_client.get("/api/v1/ubicaciones/1/plano").json()
-    assert plan_client.post("/api/v1/mesas", json={"id": 31, "capacidad": 2, "ubicacion_id": "1"}).status_code == 201
+    created = plan_client.post("/api/v1/mesas", json={"id": 31, "capacidad": 2, "ubicacion_id": "1"})
+    assert created.status_code == 201
     assert put(plan_client, input_for(before_add)).status_code == 409
     added = plan_client.get("/api/v1/ubicaciones/1/plano").json()
     assert all(p in added["posiciones"] for p in before_add["posiciones"])
-    assert plan_client.delete("/api/v1/mesas/31").status_code == 204
-    assert all(p["id"] != 31 for p in plan_client.get("/api/v1/ubicaciones/1/plano").json()["posiciones"])
+    assert plan_client.delete(f"/api/v1/mesas/por-pk/{created.json()['pk']}").status_code == 204
+    assert all(p["pk"] != created.json()["pk"] for p in plan_client.get("/api/v1/ubicaciones/1/plano").json()["posiciones"])
 
 
 def test_administrative_sql_invalidates_open_plan(plan_client, db_session):

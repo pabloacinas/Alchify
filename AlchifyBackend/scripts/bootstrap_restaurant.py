@@ -48,6 +48,8 @@ def bootstrap(manifest: dict) -> None:
             "reservation_duration_minutes", "max_party_size", "contact_email",
         ):
             setattr(restaurant, field, _required(manifest, field))
+        if "numeracion_por_zona" in manifest:
+            restaurant.numeracion_por_zona = bool(manifest["numeracion_por_zona"])
         restaurant.active = bool(manifest.get("active", True))
         for field in (
             "initial_greeting", "reservation_farewell", "phone_reservation_farewell",
@@ -71,6 +73,7 @@ def bootstrap(manifest: dict) -> None:
             table = session.execute(select(Mesa).where(
                 Mesa.restaurant_id == restaurant_id,
                 Mesa.id == int(_required(item, "id")),
+                Mesa.ubicacion_id == str(_required(item, "location_id")),
             )).scalar_one_or_none()
             if table is None:
                 table = Mesa(restaurant_id=restaurant_id, id=int(item["id"]))

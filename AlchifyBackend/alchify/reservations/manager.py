@@ -36,7 +36,7 @@ class GestorReservas:
             "nombre": None,
             "telefono": None,
             "observaciones": None,
-            "mesa_ids": [],
+            "mesa_pks": [],
             "codigo_confirmacion": None
         }
         self.datos_confirmados_por_usuario = False
@@ -249,7 +249,7 @@ class GestorReservas:
                 respuesta += get_restaurant_config().reservation_farewell
                 self.reset()
                 self.ultimo_codigo_confirmacion = codigo_confirmacion
-                self.ultima_mesas_asignadas = resultado.get("mesa_ids", [])
+                self.ultima_mesas_asignadas = resultado.get("mesa_pks", [])
                 self.ultima_respuesta_sistema = respuesta
                 self.ultima_accion = "RESERVA_CONFIRMADA"
                 return respuesta
@@ -258,7 +258,7 @@ class GestorReservas:
             if reason == "antelacion_insuficiente":
                 self.bloqueo_antelacion = resultado
                 self.alternativas = resultado.get("alternativas", [])
-                self.datos["mesa_ids"] = []
+                self.datos["mesa_pks"] = []
                 self.datos_confirmados_por_usuario = False
                 self.estado = "OFRECIENDO_ALTERNATIVAS"
                 return self.generar_respuesta_controlada()
@@ -1295,7 +1295,7 @@ Mensaje del cliente:
         return nombre.title()
 
     def _reset_disponibilidad(self):
-        self.datos["mesa_ids"] = []
+        self.datos["mesa_pks"] = []
         self.disponibilidad_comprobada = False
         self.alternativas = []
 
@@ -1320,7 +1320,7 @@ Mensaje del cliente:
         elif not self.disponibilidad_comprobada:
             self.estado = "COMPROBANDO_DISPONIBILIDAD"
             self.ultima_accion = "COMPROBAR_DISPONIBILIDAD"
-        elif Config.ALCHIFY_MODE != "basic" and not self.datos["mesa_ids"]:
+        elif Config.ALCHIFY_MODE != "basic" and not self.datos["mesa_pks"]:
             self.estado = "OFRECIENDO_ALTERNATIVAS"
             self.ultima_accion = "OFRECER_ALTERNATIVAS"
         elif not self.datos["nombre"]:
@@ -1343,7 +1343,7 @@ Mensaje del cliente:
 
         if Config.ALCHIFY_MODE == "basic":
             self.disponibilidad_comprobada = True
-            self.datos["mesa_ids"] = []
+            self.datos["mesa_pks"] = []
             self.alternativas = []
             return
 
@@ -1355,7 +1355,7 @@ Mensaje del cliente:
             if check.get("reason") == "antelacion_insuficiente":
                 self.bloqueo_antelacion = check
                 self.disponibilidad_comprobada = True
-                self.datos["mesa_ids"] = []
+                self.datos["mesa_pks"] = []
                 self.alternativas = check.get("alternatives", [])
                 return
 
@@ -1369,10 +1369,10 @@ Mensaje del cliente:
         self.disponibilidad_comprobada = True
 
         if mesas:
-            self.datos["mesa_ids"] = [mesa["id"] for mesa in mesas]
+            self.datos["mesa_pks"] = [mesa["pk"] for mesa in mesas]
             self.alternativas = []
         else:
-            self.datos["mesa_ids"] = []
+            self.datos["mesa_pks"] = []
             
             # Buscar alternativas cross-ubicacion primero
             otras_mesas = []

@@ -151,7 +151,7 @@ class Config:
     # del restaurante. En runtime la zona autoritativa procede de PostgreSQL.
     RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La duración autoritativa procede exclusivamente de PostgreSQL.
-    EXPECTED_SCHEMA_REVISION = "f5b8c9d0e1f2"
+    EXPECTED_SCHEMA_REVISION = "ab13c4d5e6f7"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)

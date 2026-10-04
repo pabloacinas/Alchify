@@ -25,8 +25,8 @@ def test_does_not_treat_conditional_confirmation_as_success_claim():
 
 def test_whatsapp_change_requires_a_previous_confirmation_exchange():
     result = SessionResult(number=1, intent={}, channel="whatsapp")
-    result.database_before = [{"id": 1, "telefono": "600123123", "inicio": "2026-09-03T22:00:00", "fin": "2026-09-03T23:00:00", "personas": 2, "mesa_ids": [1], "estado": "confirmada"}]
-    result.database_after = [{"id": 1, "telefono": "600123123", "inicio": "2026-09-03T22:00:00", "fin": "2026-09-03T23:00:00", "personas": 2, "mesa_ids": [1], "estado": "cancelada"}]
+    result.database_before = [{"id": 1, "telefono": "600123123", "inicio": "2026-09-03T22:00:00", "fin": "2026-09-03T23:00:00", "personas": 2, "mesa_pks": [1], "estado": "confirmada"}]
+    result.database_after = [{"id": 1, "telefono": "600123123", "inicio": "2026-09-03T22:00:00", "fin": "2026-09-03T23:00:00", "personas": 2, "mesa_pks": [1], "estado": "cancelada"}]
     result.transcript = [
         TranscriptTurn(role="assistant", text="Voy a cancelar la reserva. ¿Confirmas?"),
         TranscriptTurn(role="user", text="Si"),

@@ -34,8 +34,26 @@ incrementa la versión del plano ante altas, bajas, renumeraciones, cambios
 de capacidad o traslado de mesas; los cambios de coordenadas se versionan
 por lote en el endpoint de guardado. Las escrituras administrativas y el
 bootstrap no deben sobrescribir esos campos. El traslado limpia coordenadas;
-una renumeración mediante creación de una fila sustituta debe copiarlas si
-la zona sigue siendo la misma.
+una renumeración conserva la fila y su PK, las coordenadas y las asignaciones.
+
+La revisión `ab13c4d5e6f7` convierte `reservas_mesas.mesa_id` en `mesa_pk`,
+con una FK compuesta de restaurante y PK. `mesas.id` es exclusivamente el
+número visible. `restaurantes.numeracion_por_zona` permite repetirlo entre
+zonas; por defecto sigue siendo único en todo el restaurante. Los triggers
+serializan las escrituras SQL del inventario y los cambios de modo mediante
+el restaurante, y rechazan volver al modo global mientras existan duplicados.
+La reversión Alembic también comprueba esos duplicados antes de modificar nada.
+
+El cliente utiliza `mesa_pks` para reservas y `pk` para posiciones del plano.
+Las operaciones de mesas existentes usan `/api/v1/mesas/por-pk/{pk}`; las rutas
+anteriores por número devuelven 410. El modo se consulta o actualiza con
+`GET/PATCH /api/v1/ajustes/mesas` y desde la configuración del administrador,
+que guarda modo, inventario y auditoría en una transacción. Las notificaciones
+nuevas guardan PK, número y zona; las históricas siguen siendo legibles.
+
+Los roles que escriben inventario necesitan UPDATE sobre `restaurantes`
+además de sus permisos sobre mesas, asignaciones y la secuencia de PK. La
+auditoría requiere SELECT/INSERT, nunca UPDATE/DELETE para el administrador.
 
 - Cambios de nombre o altas de mesas se realizan en PostgreSQL o reaplicando el
   manifiesto, sin reconstruir la imagen.

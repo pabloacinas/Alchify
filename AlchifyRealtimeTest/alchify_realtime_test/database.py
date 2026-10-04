@@ -65,6 +65,7 @@ class TestDatabase:
                     language="es-ES",
                     reservation_duration_minutes=60,
                     max_party_size=max(40, max(table.capacidad for table in self.snapshot.tables)),
+                    numeracion_por_zona=len({table.id for table in self.snapshot.tables}) < len(self.snapshot.tables),
                     contact_email="realtime-test@invalid.local",
                     initial_greeting=f"Bienvenido a {self.profile.name}.",
                     reservation_farewell="Gracias por reservar. Hasta pronto.",
@@ -207,7 +208,7 @@ class TestDatabase:
             ).scalars().all()
         tables_by_reservation: dict[int, list[int]] = {}
         for assignment in assignments:
-            tables_by_reservation.setdefault(assignment.reserva_id, []).append(assignment.mesa_id)
+            tables_by_reservation.setdefault(assignment.reserva_id, []).append(assignment.mesa_pk)
         return [
             {
                 "id": item.id,
@@ -219,7 +220,7 @@ class TestDatabase:
                 "nombre": item.nombre,
                 "telefono": item.telefono,
                 "ubicacion_id": item.ubicacion_id,
-                "mesa_ids": sorted(tables_by_reservation.get(item.id, [])),
+                "mesa_pks": sorted(tables_by_reservation.get(item.id, [])),
             }
             for item in reservations
         ]

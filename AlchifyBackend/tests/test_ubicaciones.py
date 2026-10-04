@@ -37,7 +37,7 @@ def test_cambio_ubicacion_al_modificar(repository, db_session):
 
     mesas_asignadas = set(
         db_session.execute(
-            select(ReservaMesa.mesa_id).where(
+            select(ReservaMesa.mesa_pk).where(
                 ReservaMesa.reserva_id == reserva["reserva_id"]
             )
         ).scalars()

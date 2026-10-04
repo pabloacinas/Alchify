@@ -314,7 +314,7 @@ def load_restaurant_config(
     return RestaurantRuntimeConfig(
         restaurant_id=restaurant_id,
         locations=tuple({"id": item.id, "nombre": item.nombre} for item in locations),
-        tables=tuple({"id": item.id, "ubicacion_id": item.ubicacion_id, "capacidad": item.capacidad, "activa": item.activa} for item in tables),
+        tables=tuple({"pk": item.pk, "id": item.id, "ubicacion_id": item.ubicacion_id, "capacidad": item.capacidad, "activa": item.activa} for item in tables),
         schedule_periods=tuple(SchedulePeriod(p.weekday, p.period_type, p.start_time, p.end_time) for p in periods),
         schedule_exceptions=tuple(ScheduleException(e.service_date, e.period_type, e.closed, e.start_time, e.end_time) for e in exceptions),
         system_prompt_template=prompt,

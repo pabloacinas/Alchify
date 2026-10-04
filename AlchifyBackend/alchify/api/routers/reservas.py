@@ -75,7 +75,7 @@ def crear_reserva(
             telefono=payload.telefono,
             ubicacion_id=payload.ubicacion_id,
             modo_asignacion=payload.modo_asignacion,
-            mesa_ids=tuple(payload.mesa_ids),
+            mesa_pks=tuple(payload.mesa_pks),
             notificar=payload.notificar,
         )
     )
@@ -89,8 +89,8 @@ def modificar_reserva(
     service: ManagementService = Depends(get_management_service),
 ) -> dict:
     cambios = payload.model_dump(exclude_unset=True)
-    if "mesa_ids" in cambios:
-        cambios["mesa_ids"] = tuple(cambios["mesa_ids"])
+    if "mesa_pks" in cambios:
+        cambios["mesa_pks"] = tuple(cambios["mesa_pks"])
     return service.modificar_reserva(
         reserva_id,
         UpdateReservationCommand(**cambios),

@@ -81,11 +81,11 @@ def _summary(location, tables):
         if table.plano_x is not None and table.plano_y is not None:
             x = min(max(0, table.plano_x), width - table_width(table.capacidad))
             y = min(max(0, table.plano_y), height - 92)
-            positions[table.id] = {"id": table.id, "x": x, "y": y}
+            positions[table.pk] = {"pk": table.pk, "x": x, "y": y}
             placed.append((x, y, table_width(table.capacidad)))
     columns = max(1, (width - 32) // 202)
     for table in tables:
-        if table.id in positions:
+        if table.pk in positions:
             continue
         for slot in range(10000):
             x, y = 24 + (slot % columns) * 202, 24 + (slot // columns) * 108
@@ -94,13 +94,13 @@ def _summary(location, tables):
                 _invalid("No quedan posiciones libres en el lienzo.")
             if not any(_overlaps(candidate, other) for other in placed):
                 placed.append(candidate)
-                positions[table.id] = {"id": table.id, "x": x, "y": y}
+                positions[table.pk] = {"pk": table.pk, "x": x, "y": y}
                 height = max(height, y + 116)
                 break
     return {
         "ubicacion_id": location.id, "version": location.plano_version,
         "ancho": width, "alto": min(10000, height),
-        "posiciones": [positions[table.id] for table in tables], "tiene_fondo": bool(location.plano_fondo),
+        "posiciones": [positions[table.pk] for table in tables], "tiene_fondo": bool(location.plano_fondo),
     }
 
 
@@ -159,12 +159,12 @@ def save_plan(location_id: str, payload: PlanoGuardar, image: bytes | None = Non
             if location.plano_version != payload.version:
                 raise ReservationDomainError("conflicto_concurrencia", "El plano o el inventario ha cambiado. Recarga antes de guardar.")
             tables = _tables(session, location_id)
-            by_id = {table.id: table for table in tables}
-            ids = [position.id for position in payload.posiciones]
+            by_id = {table.pk: table for table in tables}
+            ids = [position.pk for position in payload.posiciones]
             if len(ids) != len(set(ids)) or set(ids) != set(by_id):
                 _invalid("Las posiciones deben incluir exactamente las mesas activas de esta zona.")
             for position in payload.posiciones:
-                table = by_id[position.id]
+                table = by_id[position.pk]
                 if position.x + table_width(table.capacidad) > payload.ancho or position.y + 92 > payload.alto:
                     _invalid("Las mesas deben quedar dentro del lienzo.")
                 table.plano_x, table.plano_y = position.x, position.y

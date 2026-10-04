@@ -415,7 +415,7 @@ class ManagementService:
             command.telefono,
             ubicacion["id"],
             modo_asignacion=command.modo_asignacion,
-            mesa_ids=list(command.mesa_ids),
+            mesa_pks=list(command.mesa_pks),
             origen=command.origen,
         )
         if not resultado.get("ok"):
@@ -441,14 +441,14 @@ class ManagementService:
         nombre = command.nombre if command.nombre is not None else actual["nombre"]
         telefono = command.telefono if command.telefono is not None else actual["telefono"]
         modo_asignacion = command.modo_asignacion or (
-            "manual" if command.mesa_ids is not None else actual["modo_asignacion"]
+            "manual" if command.mesa_pks is not None else actual["modo_asignacion"]
         )
-        mesa_ids = (
-            list(command.mesa_ids)
-            if command.mesa_ids is not None
-            else list(actual.get("mesa_ids", [])) if modo_asignacion == "manual" else []
+        mesa_pks = (
+            list(command.mesa_pks)
+            if command.mesa_pks is not None
+            else list(actual.get("mesa_pks", [])) if modo_asignacion == "manual" else []
         )
-        if modo_asignacion == "manual" and command.ubicacion_id is not None and command.mesa_ids is None:
+        if modo_asignacion == "manual" and command.ubicacion_id is not None and command.mesa_pks is None:
             self._raise(
                 "mesas_obligatorias",
                 "Al cambiar de ubicación con asignación manual debe volver a elegir las mesas.",
@@ -466,7 +466,7 @@ class ManagementService:
             nombre=nombre,
             telefono=telefono,
             modo_asignacion=modo_asignacion,
-            mesa_ids=mesa_ids,
+            mesa_pks=mesa_pks,
             origen="aplicacion",
         )
         if not resultado.get("ok"):

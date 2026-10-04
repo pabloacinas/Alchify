@@ -86,7 +86,7 @@ def test_unique_y_fk_de_reserva_mesa_se_aplican(db_session):
     with pytest.raises(IntegrityError):
         db_session.execute(
             text(
-                "INSERT INTO reservas_mesas (reserva_id, mesa_id, inicio, fin) "
+                "INSERT INTO reservas_mesas (reserva_id, mesa_pk, inicio, fin) "
                 "VALUES (999999, 1, :inicio, :fin)"
             ),
             {"inicio": futuro(), "fin": futuro(15)},
@@ -131,7 +131,7 @@ def test_exclusion_postgresql_impide_solapamiento_y_permite_periodos_contiguos(
     primera = repository.crear_reserva_confirmada(
         inicio, 2, "Primera", "600100010", "1", "810010"
     )
-    mesa_id = primera["mesa_ids"][0]
+    mesa_id = primera["mesa_pks"][0]
     solapada = Reserva(
         ubicacion_id="1",
         inicio=inicio + timedelta(minutes=30),
@@ -148,7 +148,7 @@ def test_exclusion_postgresql_impide_solapamiento_y_permite_periodos_contiguos(
     db_session.flush()
     db_session.add(
         ReservaMesa(
-            reserva_id=solapada.id, mesa_id=mesa_id,
+            reserva_id=solapada.id, mesa_pk=mesa_id,
             inicio=solapada.inicio, fin=solapada.fin,
         )
     )
@@ -213,7 +213,7 @@ def test_modificacion_pierde_carrera_y_conserva_asignacion_previa(repository, db
                 session.flush()
                 session.add(
                     ReservaMesa(
-                        reserva_id=reserva.id, mesa_id=mesa.id,
+                        reserva_id=reserva.id, mesa_pk=mesa.pk,
                         inicio=reserva.inicio, fin=reserva.fin,
                     )
                 )

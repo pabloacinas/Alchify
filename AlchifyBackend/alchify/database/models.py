@@ -2,7 +2,7 @@ from datetime import datetime
 from sqlalchemy import (
     Column, String, Integer, Boolean, BigInteger, Date, Time, DateTime, Text,
     ForeignKey, ForeignKeyConstraint, CheckConstraint, Index, func, text,
-    PrimaryKeyConstraint, Computed, Identity, Numeric, UniqueConstraint, Float,
+    PrimaryKeyConstraint, Computed, Identity, Numeric, UniqueConstraint, Float, FetchedValue,
 )
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint
@@ -26,6 +26,7 @@ class Restaurant(Base):
     timezone = Column(String(64), nullable=False, server_default=text("'Europe/Madrid'"))
     language = Column(String(16), nullable=False, server_default=text("'es-ES'"))
     reservation_duration_minutes = Column(Integer, nullable=False, server_default=text("60"))
+    numeracion_por_zona = Column(Boolean, nullable=False, server_default=text("false"))
     max_party_size = Column(Integer, nullable=False, server_default=text("40"))
     contact_email = Column(String(255), nullable=False)
     # NULL conserva la configuración de la revisión hasta que el restaurante la edite.
@@ -270,7 +271,7 @@ class Mesa(Base):
     __tablename__ = "mesas"
 
     pk = Column(BigInteger, Identity(always=False), primary_key=True)
-    id = Column(BigInteger, nullable=False, server_default=text("next_restaurant_table_id()"))
+    id = Column(BigInteger, nullable=False, server_default=FetchedValue())
     restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
     ubicacion_id = Column(String, nullable=False)
     capacidad = Column(Integer, nullable=False)
@@ -281,7 +282,9 @@ class Mesa(Base):
     __table_args__ = (
         CheckConstraint("capacidad > 0", name="mesas_capacidad_check"),
         CheckConstraint("(plano_x IS NULL AND plano_y IS NULL) OR (plano_x IS NOT NULL AND plano_y IS NOT NULL AND plano_x >= 0 AND plano_y >= 0)", name="mesas_plano_posicion"),
-        UniqueConstraint("restaurant_id", "id", name="uq_mesas_restaurant_id"),
+        UniqueConstraint("restaurant_id", "pk", name="uq_mesas_restaurant_pk"),
+        UniqueConstraint("restaurant_id", "ubicacion_id", "id", name="uq_mesas_restaurant_zona_numero"),
+        CheckConstraint("id > 0", name="mesas_numero_positivo"),
         ForeignKeyConstraint(
             ["restaurant_id", "ubicacion_id"],
             ["ubicaciones.restaurant_id", "ubicaciones.id"],
@@ -355,7 +358,7 @@ class ReservaMesa(Base):
 
     restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
     reserva_id = Column(BigInteger, nullable=False)
-    mesa_id = Column(BigInteger, nullable=False)
+    mesa_pk = Column(BigInteger, nullable=False)
     inicio = Column(DateTime(timezone=True), nullable=False)
     fin = Column(DateTime(timezone=True), nullable=False)
 
@@ -364,7 +367,7 @@ class ReservaMesa(Base):
     periodo = Column(TSTZRANGE, Computed("tstzrange(inicio, fin, '[)')"))
 
     __table_args__ = (
-        PrimaryKeyConstraint("restaurant_id", "reserva_id", "mesa_id"),
+        PrimaryKeyConstraint("restaurant_id", "reserva_id", "mesa_pk"),
         ForeignKeyConstraint(
             ["restaurant_id", "reserva_id"],
             ["reservas.restaurant_id", "reservas.id"],
@@ -372,14 +375,14 @@ class ReservaMesa(Base):
             ondelete="CASCADE",
         ),
         ForeignKeyConstraint(
-            ["restaurant_id", "mesa_id"],
-            ["mesas.restaurant_id", "mesas.id"],
+            ["restaurant_id", "mesa_pk"],
+            ["mesas.restaurant_id", "mesas.pk"],
             name="fk_reservas_mesas_restaurant_mesa",
         ),
         CheckConstraint("fin > inicio", name="reservas_mesas_fin_mayor_inicio"),
         ExcludeConstraint(
             ("restaurant_id", "="),
-            ("mesa_id", "="),
+            ("mesa_pk", "="),
             ("periodo", "&&"),
             name="uq_mesas_sin_solapamiento"
         )

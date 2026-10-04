@@ -20,7 +20,7 @@ class PushResult:
 
 def _payload(event, *, sound: bool) -> dict:
     data = event.snapshot
-    mesas = ", ".join(str(value) for value in data.get("mesa_ids", [])) or "sin asignar"
+    mesas = ", ".join(str(item["id"]) for item in data["mesas"]) if data.get("mesas") else ", ".join(str(value) for value in data.get("mesa_ids", [])) or "sin asignar"
     titles = {
         "alta": "Nueva reserva de Alchify",
         "modificacion": "Reserva modificada por Alchify",
