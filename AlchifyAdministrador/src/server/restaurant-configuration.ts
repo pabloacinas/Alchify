@@ -203,7 +203,12 @@ export async function saveRestaurantConfiguration(id: string, input: unknown, fi
         if (!object && (resource.enabled || old?.object_path !== resource.object_path)) {
           const previous = await readObject(resource.object_path);
           if (!previous) {
-            if (resource.required || resource.resource_type === 'system_prompt' || (resource.resource_type === 'greeting_audio' && !environment.dynamicGreeting)) throw new Error(`No existe el recurso ${resource.object_path}. Selecciona un archivo para subirlo.`);
+            // Generated greetings do not consume WAV resources, even if a legacy
+            // resource still carries the required flag. Match backend readiness.
+            const required = resource.resource_type === 'greeting_audio'
+              ? !environment.dynamicGreeting
+              : resource.required || resource.resource_type === 'system_prompt';
+            if (required) throw new Error(`No existe el recurso ${resource.object_path}. Selecciona un archivo para subirlo.`);
             continue;
           }
           const validated = await validateResourceBytes(resource, previous.bytes);

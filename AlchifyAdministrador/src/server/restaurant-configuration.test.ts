@@ -108,6 +108,26 @@ describe('audited restaurant configuration', () => {
     mocks.query.mockImplementation(async (sql, values) => sql.includes('FROM reservas_mesas') ? { rows: [{ used: 1 }] } : query(sql, values));
     await expect(saveRestaurantConfiguration(restaurantId, input, new Map())).rejects.toThrow('historial');
   });
+  it('allows unrelated edits with missing required WAV when greetings are generated', async () => {
+    configuration.resources.push({ id: '2', resource_type: 'greeting_audio', object_path: 'audio/greeting.wav', content_type: 'audio/wav', required: true, enabled: true, sort_order: 1, sha256: null });
+    const input = await payload(); input.configuration.schedule[0].end_time = '15:45';
+    await expect(saveRestaurantConfiguration(restaurantId, input, new Map())).resolves.toBeTruthy();
+    expect(entries).toHaveLength(1); expect(entries[0].action).toBe('restaurant.configuration_saved');
+    expect(mocks.write).not.toHaveBeenCalled(); expect(mocks.remove).not.toHaveBeenCalled();
+  });
+  it('still requires the missing WAV when switching to recorded greetings', async () => {
+    configuration.resources.push({ id: '2', resource_type: 'greeting_audio', object_path: 'audio/greeting.wav', content_type: 'audio/wav', required: false, enabled: true, sort_order: 1, sha256: null });
+    mocks.resolve.mockResolvedValue({ ...service, env: [{ name: 'RESTAURANT_ID', value: restaurantId }, { name: 'SALUDO_GRABACION', value: 'false' }] });
+    const input = await payload(); input.configuration.schedule[0].end_time = '15:45';
+    await expect(saveRestaurantConfiguration(restaurantId, input, new Map())).rejects.toThrow('audio/greeting.wav');
+    expect(entries).toEqual([]); expect(mocks.write).not.toHaveBeenCalled();
+  });
+  it('validates a new WAV upload even when greetings are generated', async () => {
+    configuration.resources.push({ id: '2', resource_type: 'greeting_audio', object_path: 'audio/greeting.wav', content_type: 'audio/wav', required: true, enabled: true, sort_order: 1, sha256: null });
+    const input = await payload(); input.uploads = [{ path: 'audio/greeting.wav', field: 'file_0', generation: '0' }];
+    await expect(saveRestaurantConfiguration(restaurantId, input, new Map([['file_0', Buffer.from('not a WAV')]]))).rejects.toThrow('WAV PCM');
+    expect(entries).toEqual([]); expect(mocks.write).not.toHaveBeenCalled();
+  });
   it('compensates an uploaded file and rolls back SQL when the audit fails', async () => {
     const input = await payload(); input.configuration.information.name = 'No persistir';
     input.uploads = [{ path: 'prompts/system.md', field: 'file_0', generation: '1' }];

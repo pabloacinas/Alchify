@@ -46,6 +46,21 @@ async function payload() {
 }
 
 describe('configuration against ephemeral PostgreSQL constraints', () => {
+  it('persists split dinner hours without a WAV in generated mode and audits the schedule', async () => {
+    await db.query("INSERT INTO restaurant_resources (restaurant_id, resource_type, object_path, content_type, required, enabled) VALUES ('test-restaurant', 'greeting_audio', 'audio/greeting.wav', 'audio/wav', true, true)");
+    const input = await payload(); input.configuration.schedule[0].end_time = '15:45';
+    input.configuration.schedule.push(
+      { id: null, weekday: 0, period_type: 'kitchen', start_time: '20:00', end_time: '21:30' },
+      { id: null, weekday: 0, period_type: 'kitchen', start_time: '22:45', end_time: '23:30' },
+    );
+    const result = await saveRestaurantConfiguration('test-restaurant', input, new Map());
+    expect(result.configuration.schedule.map(({ start_time, end_time }) => [start_time, end_time])).toEqual([['13:00', '15:45'], ['20:00', '21:30'], ['22:45', '23:30']]);
+    const audit = await db.query<{ before_snapshot: RestaurantConfiguration; after_snapshot: RestaurantConfiguration }>('SELECT before_snapshot, after_snapshot FROM admin_audit_log');
+    expect(audit.rows).toHaveLength(1); expect(audit.rows[0].before_snapshot.schedule).toHaveLength(1);
+    expect(audit.rows[0].after_snapshot.schedule).toHaveLength(3);
+    expect((await db.query("SELECT * FROM restaurant_schedule_periods WHERE restaurant_id = 'other-test-restaurant'")).rows).toHaveLength(1);
+    expect(mocks.write).not.toHaveBeenCalled(); expect(mocks.remove).not.toHaveBeenCalled();
+  });
   it('persists a complete configuration with tenant-local new table numbers and a single audited batch', async () => {
     const input = await payload(); input.configuration.information.name = 'Updated';
     input.configuration.schedule[0].start_time = '12:30';

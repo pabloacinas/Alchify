@@ -32,6 +32,11 @@ vercel domains add admin.alchify.co alchify-administrador
 
 ## Gestión diaria
 
+Con saludo generado, la ausencia del WAV de saludo no bloquea el guardado de
+horarios ni de otros ajustes, aunque el recurso antiguo figure como obligatorio.
+El modo grabado sigue exigiendo su audio, y cualquier WAV que se suba se valida
+antes de guardar. El guardado mantiene la transacción y la auditoría habituales.
+
 - **Resumen** muestra restaurantes, plan activo, cuota mensual y eventos.
 - **Planes** edita componentes y ofrece duplicar antes de tocar un plan reutilizado.
 - **Suscripciones y pools** asigna uno o varios restaurantes; al guardar se mueve la membresía para mantener la unicidad.
