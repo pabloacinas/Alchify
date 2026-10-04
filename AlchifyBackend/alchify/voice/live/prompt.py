@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt, recordatorio_estilo_live
+from alchify.restaurant.schedule import opening_status_context
 
 
 def _caller_phone_context(caller_phone: str | None) -> str:
@@ -91,6 +92,7 @@ def build_live_system_instruction(
     restaurant,
     caller_phone: str | None,
     dynamic_greeting: bool,
+    opening_context: str | None = None,
 ) -> str:
     """Compone una única instrucción para Gemini Live, ordenada por prioridad."""
     greeting = (
@@ -166,6 +168,7 @@ def build_live_system_instruction(
     sections = [
         crear_system_prompt(carta_md, horario_md).strip(),
         "[CANAL TELEFÓNICO LIVE]",
+        opening_context if opening_context is not None else opening_status_context(),
         greeting,
         (f"Zonas reservables: {locations}." if locations else "Las zonas reservables las determina el proveedor externo durante la consulta."),
         _caller_phone_context(caller_phone),

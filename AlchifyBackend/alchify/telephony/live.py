@@ -28,6 +28,7 @@ from alchify.voice.live.session import (
 from alchify.voice.live.tools import obtener_herramientas_live
 from alchify.voice.live.tooling import TERMINAL_RESERVATION_TOOLS
 from alchify.restaurant.runtime import get_restaurant_config
+from alchify.restaurant.schedule import opening_status_context
 
 from .audio import (
     LiveToTwilioAudio,
@@ -224,12 +225,14 @@ class ControladorTelefoniaLive:
                 service=economics_service,
             )
         
+        opening_context = opening_status_context()
         system_instruction = build_live_system_instruction(
             carta_md=carta_md,
             horario_md=horario_md,
             restaurant=self.restaurant,
             caller_phone=_telefono_llamante,
             dynamic_greeting=self._saludo_dinamico,
+            opening_context=opening_context,
         )
         
         config = crear_configuracion_live(
@@ -243,6 +246,8 @@ class ControladorTelefoniaLive:
             orchestrator=self.orchestrator,
             require_tool_before_audio=False,
             output_correction=self._correccion_salida_insegura,
+            input_context=opening_status_context,
+            initial_input_context=opening_context,
         )
 
     def _contar_audio(self, name, count=1):

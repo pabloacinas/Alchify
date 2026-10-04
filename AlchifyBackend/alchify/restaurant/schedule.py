@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from alchify.restaurant.runtime import get_restaurant_config
 
@@ -37,10 +38,31 @@ def periods_for(service_date: date, period_type: str) -> tuple[tuple[time, time]
 
 
 def is_service_open(service_date: date, value: time, period_type: str = "kitchen") -> bool:
-    if any(_contains(value, start, end) for start, end in periods_for(service_date, period_type)):
+    def contains(start, end):
+        if period_type == "opening":
+            return start <= value if end <= start else start <= value < end
+        return _contains(value, start, end)
+
+    if any(contains(start, end) for start, end in periods_for(service_date, period_type)):
         return True
     previous = periods_for(service_date - timedelta(days=1), period_type)
-    return any(end <= start and value <= end for start, end in previous)
+    return any(end <= start and (value < end if period_type == "opening" else value <= end)
+               for start, end in previous)
+
+
+def opening_status_context(now: datetime | None = None) -> str:
+    """Backend fact for the call; no clock tool or spoken time is needed."""
+    config = get_restaurant_config()
+    local = (now or datetime.now(ZoneInfo(config.timezone))).astimezone(ZoneInfo(config.timezone))
+    known = any(p.period_type == "opening" for p in config.schedule_periods + config.schedule_exceptions)
+    state = ("abierto" if is_service_open(local.date(), local.time(), "opening") else "cerrado") if known else "desconocido"
+    return (
+        f"Estado actual del restaurante: {state}. "
+        "Para preguntas sobre si está abierto ahora, usa este estado calculado por el sistema; "
+        "no lo deduzcas de los horarios ni consultes la herramienta de hora. "
+        "Si es desconocido, indica que no puedes confirmar la apertura. "
+        "Es contexto interno: no anuncies la hora ni lo menciones salvo que el cliente pregunte por la apertura."
+    )
 
 
 def is_open_day(service_date: date, period_type: str = "kitchen") -> bool:

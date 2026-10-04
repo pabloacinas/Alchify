@@ -90,6 +90,11 @@ declara ni se carga ningún recurso `greeting_audio`. Esta variable y las de
 voz y transferencia se configuran desde el administrador. Para cambiar al
 saludo grabado debe existir un recurso WAV registrado y legible.
 
+Live recibe el estado abierto/cerrado calculado con los horarios de apertura,
+excepciones y zona del restaurante. Se actualiza al cambiar el estado durante
+la llamada, sin herramientas ni anuncios de la hora. El cierre de apertura es
+exclusivo; los límites de los horarios reservables de cocina se conservan.
+
 ## Diagnóstico de llamadas
 
 Los eventos estructurados en Cloud Logging incluyen `restaurant_id`,

@@ -36,6 +36,8 @@ class GeminiLiveSession:
         orchestrator=None,
         require_tool_before_audio=False,
         output_correction=None,
+        input_context=None,
+        initial_input_context=None,
     ):
         self.cliente = cliente
         self.model = model
@@ -44,6 +46,8 @@ class GeminiLiveSession:
         self.session_handle = None
         self.require_tool_before_audio = require_tool_before_audio
         self.output_correction = output_correction
+        self.input_context = input_context
+        self._last_input_context = initial_input_context
         self._audio_authorized = not require_tool_before_audio
         self._retener_audio_hasta_herramienta = False
         self._audio_retenido = []
@@ -107,6 +111,11 @@ class GeminiLiveSession:
                 )
                 logger.info("[LIVE] activity_start enviado realmente a Gemini.")
             elif pcm_bytes is AUDIO_STREAM_END:
+                if self.input_context is not None:
+                    context = self.input_context()
+                    if context != self._last_input_context:
+                        await session.send_realtime_input(text=f"[ACTUALIZACIÓN DE CONTEXTO INTERNO]\n{context}")
+                        self._last_input_context = context
                 await session.send_realtime_input(
                     activity_end=types.ActivityEnd()
                 )

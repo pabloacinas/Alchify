@@ -185,7 +185,7 @@ def _hora_para_voz(hora):
             21: "veintiuno", 31: "treinta y uno", 41: "cuarenta y uno", 51: "cincuenta y uno",
         }.get(minutos, _NUMEROS_PARA_VOZ[minutos])
         minutos_voz = f" y {minutos_hablados}"
-    franja = "de la tarde" if 13 <= horas < 20 else "de la noche" if horas >= 20 else "de la mañana"
+    franja = "de la madrugada" if horas < 6 else "de la tarde" if 13 <= horas < 20 else "de la noche" if horas >= 20 else "de la mañana"
     return f"{articulo} {_NUMEROS_PARA_VOZ[hora_12]}{minutos_voz} {franja}"
 
 
