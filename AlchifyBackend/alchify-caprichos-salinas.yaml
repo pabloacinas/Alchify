@@ -95,10 +95,6 @@ spec:
           value: Alchi
         - name: RESTAURANT_CONTACT_EMAIL
           value: alchify.ai@gmail.com
-        - name: RESERVATION_DURATION_HOURS
-          value: '2'
-        - name: MAX_PARTY_SIZE
-          value: '40'
         - name: ASSISTANT_MAX_PARTY_SIZE
           value: '20'
         - name: AUTH_ACCESS_MINUTES

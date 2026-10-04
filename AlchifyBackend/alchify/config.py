@@ -7,7 +7,6 @@ el desarrollo local y nunca se incluye en las imágenes Docker.
 
 import os
 import re
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -77,29 +76,6 @@ def _boolean(name: str, default: bool) -> bool:
     raise ValueError(f"{name} debe ser true o false.")
 
 
-def _reservation_duration_override_minutes() -> int | None:
-    """Lee la duración operativa, manteniendo la variable histórica en horas.
-
-    La configuración multirrestaurante guarda una duración base en PostgreSQL,
-    pero los servicios ya desplegados siguen declarando
-    ``RESERVATION_DURATION_HOURS``. Cuando existe una variable de entorno, debe
-    prevalecer sobre esa base para que cambiar la revisión del servicio tenga
-    efecto real.
-    """
-    raw_minutes = _setting("RESERVATION_DURATION_MINUTES")
-    raw_hours = _setting("RESERVATION_DURATION_HOURS")
-    if not raw_minutes and not raw_hours:
-        return None
-    try:
-        minutes = Decimal(raw_minutes) if raw_minutes else Decimal(raw_hours) * 60
-    except InvalidOperation as error:
-        name = "RESERVATION_DURATION_MINUTES" if raw_minutes else "RESERVATION_DURATION_HOURS"
-        raise ValueError(f"{name} debe ser un número válido.") from error
-    if minutes <= 0 or minutes != minutes.to_integral_value():
-        raise ValueError("La duración de reserva debe equivaler a un número entero positivo de minutos.")
-    return int(minutes)
-
-
 def _database_url() -> str | None:
     """Construye una URL PostgreSQL local o por socket de Cloud SQL."""
     explicit_url = _setting("DATABASE_URL")
@@ -159,16 +135,13 @@ class Config:
 
     TEMPERATURE = float(_setting("GEMINI_TEMPERATURE", "0.7"))
     MAX_TOKENS = _integer("GEMINI_MAX_TOKENS", 800)
-    MAX_MENSAJES_HISTORIAL = _integer("MAX_MENSAJES_HISTORIAL", 20)
 
     # PostgreSQL.
     DATABASE_URL = _database_url()
     # Compatibilidad para código ejecutado antes de cargar la configuración
     # del restaurante. En runtime la zona autoritativa procede de PostgreSQL.
     RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
-    # Si no se declara, la duración autoritativa sigue siendo la configurada
-    # para el restaurante en PostgreSQL.
-    RESERVATION_DURATION_OVERRIDE_MINUTES = _reservation_duration_override_minutes()
+    # La duración autoritativa procede exclusivamente de PostgreSQL.
     EXPECTED_SCHEMA_REVISION = "e4a7b8c9d0e1"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
@@ -233,7 +206,7 @@ class Config:
     AUDIO_OUTPUT_DEVICE = _setting("AUDIO_OUTPUT_DEVICE")
 
     # Twilio SMS / WhatsApp.
-    MESSAGE_MODEL = _setting("MESSAGE_CHANNEL", _setting("MESSAGE_MODEL", "none")).lower()
+    MESSAGE_CHANNEL = _setting("MESSAGE_CHANNEL", "none").lower()
     TWILIO_ACCOUNT_SID = _setting("TWILIO_ACCOUNT_SID")
     TWILIO_AUTH_TOKEN = _setting("TWILIO_AUTH_TOKEN")
     # Programmable Voice puede vivir en una Processing Region distinta de
@@ -331,13 +304,13 @@ class Config:
             required["TWILIO_VOICE_EDGE"] = cls.TWILIO_VOICE_EDGE
             required["TWILIO_VOICE_API_KEY_SID"] = cls.TWILIO_VOICE_API_KEY_SID
             required["TWILIO_VOICE_API_KEY_SECRET"] = cls.TWILIO_VOICE_API_KEY_SECRET
-        if cls.MESSAGE_MODEL == "sms":
+        if cls.MESSAGE_CHANNEL == "sms":
             required["TWILIO_SMS_FROM_NUMBER"] = cls.TWILIO_SMS_FROM_NUMBER
             required["TELEFONIA_PUBLIC_HOST"] = cls.TELEFONIA_PUBLIC_HOST
-        elif cls.MESSAGE_MODEL == "whatsapp":
+        elif cls.MESSAGE_CHANNEL == "whatsapp":
             required["TWILIO_WHATSAPP_FROM_NUMBER"] = cls.TWILIO_WHATSAPP_FROM_NUMBER
             required["TELEFONIA_PUBLIC_HOST"] = cls.TELEFONIA_PUBLIC_HOST
-        elif cls.MESSAGE_MODEL not in {"none", "off", "disabled", ""}:
+        elif cls.MESSAGE_CHANNEL not in {"none", "off", "disabled", ""}:
             raise RuntimeError("MESSAGE_CHANNEL debe ser 'sms', 'whatsapp' o 'none'.")
 
         if cls.WHATSAPP_CHATBOT_ENABLED:

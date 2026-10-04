@@ -1,371 +1,702 @@
 [
   {
     "name": "ALCHIFY_CLOUD_RUN_CONCURRENCY",
-    "defaultValue": "0"
+    "defaultValue": "0",
+    "group": "Google Cloud y recursos",
+    "label": "Concurrencia del servicio",
+    "description": "Concurrencia declarada para registrar la atribución de costes; no cambia por sí sola la capacidad de Cloud Run.",
+    "scope": "production"
   },
   {
     "name": "ALCHIFY_CLOUD_RUN_CPU",
-    "defaultValue": "1"
+    "defaultValue": "1",
+    "group": "Google Cloud y recursos",
+    "label": "CPU del servicio",
+    "description": "CPU usada para estimar el coste de infraestructura de las llamadas; debe coincidir con Cloud Run.",
+    "scope": "production"
   },
   {
     "name": "ALCHIFY_CLOUD_RUN_MEMORY_GIB",
     "defaultValue": "1",
     "defaultByRestaurant": {
       "alchi-burger": "0.5"
-    }
+    },
+    "group": "Google Cloud y recursos",
+    "label": "Memoria del servicio",
+    "description": "Memoria en GiB usada para estimar costes; debe coincidir con la memoria asignada en Cloud Run.",
+    "scope": "production"
   },
   {
     "name": "ALCHIFY_MODE",
-    "defaultValue": "complete"
+    "defaultValue": "complete",
+    "group": "Integraciones de reservas",
+    "label": "Modo de reservas",
+    "description": "basic registra solicitudes; complete gestiona reservas propias; integrated utiliza un proveedor externo.",
+    "scope": "production"
   },
   {
     "name": "ALCHI_ASTURIAN_MODE",
-    "defaultValue": "false"
+    "defaultValue": "false",
+    "group": "Voz y conversación",
+    "label": "Personalidad asturiana",
+    "description": "Activa la personalidad asturiana opcional del asistente de voz.",
+    "scope": "production"
   },
   {
     "name": "APP_ENV",
-    "defaultValue": "development"
+    "defaultValue": "development",
+    "group": "Aplicación y acceso",
+    "label": "Entorno de ejecución",
+    "description": "production activa las validaciones de configuración productiva; development permite el entorno local.",
+    "scope": "production"
   },
   {
     "name": "APP_JWT_SECRET",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Aplicación y acceso",
+    "label": "Secreto de acceso de la aplicación",
+    "description": "Firma los tokens de acceso del personal. Debe ser secreto y no utilizar el valor de desarrollo.",
+    "scope": "production"
   },
   {
     "name": "ASSISTANT_MAX_PARTY_SIZE",
-    "defaultValue": "20"
+    "defaultValue": "20",
+    "group": "Restaurante y reservas",
+    "label": "Límite de comensales del asistente",
+    "description": "Desde este número inclusive, el bot deriva al restaurante. 0 o vacío desactiva el bloqueo.",
+    "scope": "production"
   },
   {
     "name": "AUDIO_OUTPUT_DEVICE",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Voz y conversación",
+    "label": "Dispositivo de audio local",
+    "description": "Selecciona los altavoces para reproducción local. Vacío utiliza el dispositivo predeterminado; no afecta a Twilio.",
+    "scope": "development"
   },
   {
     "name": "AUTH_ACCESS_MINUTES",
-    "defaultValue": "15"
+    "defaultValue": "15",
+    "group": "Aplicación y acceso",
+    "label": "Duración del acceso",
+    "description": "Minutos de validez del token de acceso de la aplicación.",
+    "scope": "production"
   },
   {
     "name": "AUTH_COOKIE_SECURE",
-    "defaultValue": "false"
+    "defaultValue": "false",
+    "group": "Aplicación y acceso",
+    "label": "Cookies seguras",
+    "description": "Envía las cookies de autenticación únicamente por HTTPS. Obligatorio en producción.",
+    "scope": "production"
   },
   {
     "name": "AUTH_REFRESH_HOURS",
-    "defaultValue": "12"
+    "defaultValue": "12",
+    "group": "Aplicación y acceso",
+    "label": "Duración de la sesión renovable",
+    "description": "Horas de validez de la sesión utilizada para renovar el acceso.",
+    "scope": "production"
   },
   {
     "name": "CALL_TRANSFER_ENABLED",
-    "defaultValue": "false"
+    "defaultValue": "false",
+    "group": "Transferencias",
+    "label": "Activar transferencias",
+    "description": "Permite transferir llamadas cuando también existe un teléfono de destino configurado.",
+    "scope": "production"
   },
   {
     "name": "COLGAR_LLAMADA",
-    "defaultValue": "false"
+    "defaultValue": "false",
+    "group": "Voz y conversación",
+    "label": "Colgar después de una gestión",
+    "description": "true cierra tras una gestión; false permite preguntar si el cliente necesita algo más.",
+    "scope": "production"
   },
   {
     "name": "CORS_ALLOWED_ORIGINS",
-    "defaultValue": "http://localhost:8081,http://localhost:19006,http://localhost:3000,https://app.alchify.co"
+    "defaultValue": "http://localhost:8081,http://localhost:19006,http://localhost:3000,https://app.alchify.co",
+    "group": "Aplicación y acceso",
+    "label": "Orígenes permitidos de la aplicación",
+    "description": "Direcciones web autorizadas para acceder al backend desde el navegador, separadas por comas.",
+    "scope": "production"
   },
   {
     "name": "COVERMANAGER_API_KEY",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Integraciones de reservas",
+    "label": "Clave de CoverManager",
+    "description": "Credencial para el transporte HTTP de CoverManager; necesaria únicamente con esa integración activa.",
+    "scope": "production"
   },
   {
     "name": "COVERMANAGER_RESTAURANT_SLUG",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Integraciones de reservas",
+    "label": "Restaurante en CoverManager",
+    "description": "Identificador del restaurante dentro de CoverManager.",
+    "scope": "production"
   },
   {
     "name": "COVERMANAGER_TRANSPORT",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Integraciones de reservas",
+    "label": "Conexión con CoverManager",
+    "description": "http utiliza la API real; mock utiliza el simulador y está prohibido en producción.",
+    "scope": "production"
   },
   {
     "name": "DATABASE_URL",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Base de datos",
+    "label": "Conexión directa a PostgreSQL",
+    "description": "URL de conexión para desarrollo y pruebas. Vacío construye la conexión con DB_* e INSTANCE_CONNECTION_NAME.",
+    "scope": "development"
   },
   {
     "name": "DB_MAX_OVERFLOW",
-    "defaultValue": "2"
+    "defaultValue": "2",
+    "group": "Base de datos",
+    "label": "Conexiones adicionales",
+    "description": "Número máximo de conexiones que pueden añadirse temporalmente al pool de PostgreSQL.",
+    "scope": "production"
   },
   {
     "name": "DB_NAME",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Base de datos",
+    "label": "Nombre de la base de datos",
+    "description": "Base PostgreSQL a la que se conecta este servicio.",
+    "scope": "production"
   },
   {
     "name": "DB_PASSWORD",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Base de datos",
+    "label": "Contraseña de la base de datos",
+    "description": "Contraseña del usuario PostgreSQL del backend.",
+    "scope": "production"
   },
   {
     "name": "DB_POOL_RECYCLE",
-    "defaultValue": "1800"
+    "defaultValue": "1800",
+    "group": "Base de datos",
+    "label": "Renovación de conexiones",
+    "description": "Segundos después de los cuales se renueva una conexión del pool al reutilizarla.",
+    "scope": "production"
   },
   {
     "name": "DB_POOL_SIZE",
-    "defaultValue": "5"
+    "defaultValue": "5",
+    "group": "Base de datos",
+    "label": "Conexiones habituales",
+    "description": "Número de conexiones que mantiene el pool de PostgreSQL.",
+    "scope": "production"
   },
   {
     "name": "DB_POOL_TIMEOUT",
-    "defaultValue": "10"
+    "defaultValue": "10",
+    "group": "Base de datos",
+    "label": "Espera de conexión",
+    "description": "Segundos máximos para obtener una conexión disponible del pool.",
+    "scope": "production"
   },
   {
     "name": "DB_USER",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Base de datos",
+    "label": "Usuario de la base de datos",
+    "description": "Usuario PostgreSQL utilizado por este servicio.",
+    "scope": "production"
   },
   {
     "name": "DEBUG_RESERVAS",
-    "defaultValue": "false"
+    "defaultValue": "false",
+    "group": "Diagnóstico",
+    "label": "Depuración de reservas",
+    "description": "Activa los registros adicionales de depuración de reservas.",
+    "scope": "production"
   },
   {
     "name": "EXPO_ACCESS_TOKEN",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Notificaciones",
+    "label": "Token de notificaciones móviles",
+    "description": "Autentica el envío y la consulta de notificaciones Expo. Vacío omite el token; no desactiva el envío.",
+    "scope": "optional"
   },
   {
     "name": "GCP_LOCATION",
-    "defaultValue": "europe-southwest1"
+    "defaultValue": "europe-southwest1",
+    "group": "Google Cloud y recursos",
+    "label": "Región general de Google Cloud",
+    "description": "Región de referencia para costes y respaldo de Gemini Live; las regiones específicas tienen prioridad.",
+    "scope": "production"
   },
   {
     "name": "GCP_PROJECT_ID",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Google Cloud y recursos",
+    "label": "Proyecto de Google Cloud",
+    "description": "Proyecto utilizado por los clientes de Google Cloud y Vertex AI.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_API_KEY",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Clave de Gemini API",
+    "description": "Necesaria si el proveedor Live es gemini_api; Vertex utiliza la identidad del servicio.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_LIVE_LANGUAGE",
-    "defaultValue": "es-ES"
+    "defaultValue": "es-ES",
+    "group": "Voz y conversación",
+    "label": "Idioma de la voz",
+    "description": "Idioma solicitado a Gemini Live cuando el proveedor admite configurarlo.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_LIVE_LOCATION",
     "defaultValue": "europe-southwest1",
-    "fallbackVariable": "GCP_LOCATION"
+    "fallbackVariable": "GCP_LOCATION",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Región del modelo de voz",
+    "description": "Región de Vertex AI para Gemini Live. Si no se declara, hereda GCP_LOCATION.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_LIVE_MODEL",
-    "defaultValue": "gemini-live-2.5-flash-native-audio"
+    "defaultValue": "gemini-live-2.5-flash-native-audio",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Modelo de voz",
+    "description": "Modelo Gemini que mantiene la conversación de audio en tiempo real.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_LIVE_PROVIDER",
-    "defaultValue": "vertex"
+    "defaultValue": "vertex",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Proveedor de voz",
+    "description": "vertex utiliza Vertex AI; gemini_api utiliza Gemini Developer API con su clave.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_LIVE_VOICE",
-    "defaultValue": "Umbriel"
+    "defaultValue": "Umbriel",
+    "group": "Voz y conversación",
+    "label": "Voz del asistente",
+    "description": "Nombre de la voz utilizada por Gemini Live y de las variantes de saludo grabado.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_MAX_TOKENS",
-    "defaultValue": "800"
+    "defaultValue": "800",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Límite de respuesta de texto",
+    "description": "Máximo de tokens de salida del cliente de generación de texto. No limita la duración de llamadas Live.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_TEMPERATURE",
-    "defaultValue": "0.7"
+    "defaultValue": "0.7",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Variabilidad de las respuestas",
+    "description": "Controla la variabilidad en generación de texto y Live; valores menores favorecen respuestas uniformes.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_TEXT_LOCATION",
-    "defaultValue": "eu"
+    "defaultValue": "eu",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Región del modelo de texto",
+    "description": "Región de Vertex AI utilizada por el cliente de texto.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_TEXT_MODEL",
-    "defaultValue": "gemini-3.5-flash-lite"
+    "defaultValue": "gemini-3.5-flash-lite",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Modelo de texto",
+    "description": "Modelo Gemini utilizado por el cliente general de generación de texto.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_WHATSAPP_LOCATION",
-    "defaultValue": "eu"
+    "defaultValue": "eu",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Región del modelo de WhatsApp",
+    "description": "Región de Vertex AI utilizada por el chatbot de WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "GEMINI_WHATSAPP_MODEL",
-    "defaultValue": "gemini-3.5-flash"
+    "defaultValue": "gemini-3.5-flash",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Modelo de WhatsApp",
+    "description": "Modelo Gemini utilizado para interpretar y responder en el chatbot de WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "INSTANCE_CONNECTION_NAME",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Base de datos",
+    "label": "Instancia de Cloud SQL",
+    "description": "Identificador proyecto:región:instancia para construir la conexión PostgreSQL por socket.",
+    "scope": "production"
   },
   {
     "name": "INTEGRATED_PROVIDER",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Integraciones de reservas",
+    "label": "Proveedor externo de reservas",
+    "description": "Proveedor utilizado con ALCHIFY_MODE=integrated; actualmente se admite covermanager.",
+    "scope": "production"
   },
   {
     "name": "INTERNAL_DISPATCH_SECRET",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Aplicación y acceso",
+    "label": "Secreto de tareas internas",
+    "description": "Autentica las solicitudes internas de ejecución de tareas del backend.",
+    "scope": "production"
   },
   {
     "name": "LIVE_MAX_UTTERANCE_SECONDS",
-    "defaultValue": "25"
+    "defaultValue": "25",
+    "group": "Voz y conversación",
+    "label": "Duración máxima de una intervención",
+    "description": "Límite en segundos de una intervención del cliente para evitar una escucha indefinida.",
+    "scope": "production"
   },
   {
     "name": "LIVE_PREWARM_TIMEOUT_SECONDS",
-    "defaultValue": "1.25"
+    "defaultValue": "1.25",
+    "group": "Voz y conversación",
+    "label": "Espera de preparación anticipada",
+    "description": "Segundos que espera el webhook inicial al preparar Gemini en el flujo de saludo dinámico.",
+    "scope": "production"
   },
   {
     "name": "LIVE_PREWARM_TTL_SECONDS",
-    "defaultValue": "30"
+    "defaultValue": "30",
+    "group": "Voz y conversación",
+    "label": "Vigencia de la sesión preparada",
+    "description": "Segundos que se conserva una sesión preparada mientras espera el stream de audio.",
+    "scope": "production"
   },
   {
     "name": "LIVE_RESPONSE_TIMEOUT_SECONDS",
-    "defaultValue": "7"
+    "defaultValue": "7",
+    "group": "Voz y conversación",
+    "label": "Espera de respuesta del cliente",
+    "description": "Segundos para empezar a responder después de abrirse la escucha.",
+    "scope": "production"
   },
   {
     "name": "LIVE_SILENCE_DURATION_MS",
-    "defaultValue": "1000"
+    "defaultValue": "1000",
+    "group": "Voz y conversación",
+    "label": "Silencio que termina una intervención",
+    "description": "Milisegundos de silencio utilizados para considerar que el cliente ha terminado de hablar.",
+    "scope": "production"
   },
   {
     "name": "LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS",
-    "defaultValue": "12"
+    "defaultValue": "12",
+    "group": "Voz y conversación",
+    "label": "Espera ante audio ininteligible",
+    "description": "Segundos de actividad sin transcripción comprensible antes de pedir que se repita.",
+    "scope": "production"
   },
   {
     "name": "LOG_CALL_CONTENT",
-    "defaultValue": "false"
-  },
-  {
-    "name": "MAX_MENSAJES_HISTORIAL",
-    "defaultValue": "20"
+    "defaultValue": "false",
+    "group": "Diagnóstico",
+    "label": "Registrar contenido de llamadas",
+    "description": "Permite los registros de contenido de llamadas; no es necesario para los diagnósticos estructurados.",
+    "scope": "production"
   },
   {
     "name": "MESSAGE_CHANNEL",
     "defaultValue": "none",
-    "fallbackVariable": "MESSAGE_MODEL"
-  },
-  {
-    "name": "MESSAGE_MODEL",
-    "defaultValue": "none"
-  },
-  {
-    "name": "RESERVATION_DURATION_HOURS",
-    "defaultValue": ""
-  },
-  {
-    "name": "RESERVATION_DURATION_MINUTES",
-    "defaultValue": ""
+    "group": "SMS y WhatsApp",
+    "label": "Canal de comprobantes",
+    "description": "sms, whatsapp o none. Selecciona el canal de los mensajes asociados a las reservas.",
+    "scope": "production"
   },
   {
     "name": "RESTAURANT_ASSETS_BUCKET",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Google Cloud y recursos",
+    "label": "Bucket de recursos",
+    "description": "Bucket de Cloud Storage con instrucciones, documentos y audios del restaurante.",
+    "scope": "production"
   },
   {
     "name": "RESTAURANT_ASSETS_DIR",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Google Cloud y recursos",
+    "label": "Carpeta de recursos locales",
+    "description": "Carpeta de recursos para desarrollo y simulación. Vacío utiliza el bucket configurado.",
+    "scope": "development"
   },
   {
     "name": "RESTAURANT_CONTACT_EMAIL",
-    "defaultValue": "admin@alchify.co"
+    "defaultValue": "admin@alchify.co",
+    "group": "Restaurante y reservas",
+    "label": "Correo de contacto de respaldo",
+    "description": "Correo de respaldo utilizado, entre otros ajustes, para el contacto VAPID predeterminado.",
+    "scope": "production"
   },
   {
     "name": "RESTAURANT_ID",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Restaurante y reservas",
+    "label": "Identificador del restaurante",
+    "description": "Identidad fija de este servicio; determina el aislamiento de datos del restaurante.",
+    "scope": "production"
   },
   {
     "name": "RESTAURANT_TIMEZONE",
-    "defaultValue": "Europe/Madrid"
+    "defaultValue": "Europe/Madrid",
+    "group": "Restaurante y reservas",
+    "label": "Zona horaria de respaldo",
+    "description": "Zona inicial de compatibilidad; en runtime prevalece la zona guardada en PostgreSQL.",
+    "scope": "production"
   },
   {
     "name": "SALUDO_GRABACION",
-    "defaultValue": "false"
+    "defaultValue": "false",
+    "group": "Voz y conversación",
+    "label": "Saludo generado por Gemini",
+    "description": "true genera el saludo con Gemini Live; false utiliza los archivos de saludo grabado.",
+    "scope": "production"
   },
   {
     "name": "SMS_DEFAULT_COUNTRY_CODE",
-    "defaultValue": "+34"
+    "defaultValue": "+34",
+    "group": "SMS y WhatsApp",
+    "label": "Prefijo de teléfonos SMS",
+    "description": "Prefijo internacional predeterminado para normalizar teléfonos de SMS, por ejemplo +34.",
+    "scope": "production"
   },
   {
     "name": "SMS_ENABLED",
-    "defaultValue": "true"
+    "defaultValue": "true",
+    "group": "SMS y WhatsApp",
+    "label": "Activar SMS",
+    "description": "Habilita el envío de mensajes SMS cuando corresponde al canal configurado.",
+    "scope": "production"
   },
   {
     "name": "TELEFONIA_PORT",
-    "defaultValue": "5050"
+    "defaultValue": "5050",
+    "group": "Voz y conversación",
+    "label": "Puerto telefónico local",
+    "description": "Puerto del arranque Python directo. Cloud Run utiliza PORT proporcionado por la plataforma.",
+    "scope": "development"
   },
   {
     "name": "TELEFONIA_PUBLIC_HOST",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Voz y conversación",
+    "label": "Dirección pública de telefonía",
+    "description": "Dirección pública usada para construir callbacks y validar las solicitudes de Twilio.",
+    "scope": "production"
   },
   {
     "name": "TRANSFER_CALLER_ID",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Transferencias",
+    "label": "Número mostrado en la transferencia",
+    "description": "Número autorizado que verá el destino de la transferencia. Vacío usa el remitente del servicio.",
+    "scope": "production"
   },
   {
     "name": "TRANSFER_TIMEOUT_SECONDS",
-    "defaultValue": "25"
+    "defaultValue": "25",
+    "group": "Transferencias",
+    "label": "Espera de transferencia",
+    "description": "Segundos que Twilio espera a que el restaurante atienda la transferencia.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_ACCOUNT_SID",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Twilio: cuenta y región",
+    "label": "Cuenta de Twilio",
+    "description": "Identificador de la cuenta general utilizada por la integración Twilio.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_AUTH_TOKEN",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Twilio: cuenta y región",
+    "label": "Token de Twilio",
+    "description": "Credencial general de Twilio y validación de firmas de webhooks cuando está habilitada.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_SMS_FROM_NUMBER",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "SMS y WhatsApp",
+    "label": "Remitente de SMS",
+    "description": "Número Twilio utilizado como remitente para mensajes SMS.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_TRANSFER_PHONE_NUMBER",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Transferencias",
+    "label": "Destino de transferencia",
+    "description": "Teléfono internacional del restaurante al que se transfieren las llamadas.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_VALIDATE_SIGNATURES",
-    "defaultValue": "true"
+    "defaultValue": "true",
+    "group": "Twilio: cuenta y región",
+    "label": "Validar firmas de Twilio",
+    "description": "Comprueba la autenticidad de los webhooks con el token y la dirección pública configurados.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_VOICE_ACCOUNT_SID",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Twilio: cuenta y región",
+    "label": "Cuenta específica de voz",
+    "description": "Permite una cuenta distinta para Voice. Vacío hereda TWILIO_ACCOUNT_SID.",
+    "scope": "optional"
   },
   {
     "name": "TWILIO_VOICE_API_KEY_SECRET",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Twilio: cuenta y región",
+    "label": "Secreto regional de voz",
+    "description": "Secreto asociado a la API key de la región de Twilio Voice configurada.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_VOICE_API_KEY_SID",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Twilio: cuenta y región",
+    "label": "Identificador de clave regional de voz",
+    "description": "API key de la cuenta y región utilizadas para las operaciones de Twilio Voice.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_VOICE_EDGE",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Twilio: cuenta y región",
+    "label": "Punto de acceso de voz",
+    "description": "Punto de entrada de red de Twilio Voice; por ejemplo dublin para la configuración de Irlanda.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_VOICE_REGION",
-    "defaultValue": "us1"
+    "defaultValue": "us1",
+    "group": "Twilio: cuenta y región",
+    "label": "Región de Twilio Voice",
+    "description": "Región de procesamiento utilizada para Voice: us1 o la región configurada, por ejemplo ie1.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "SMS y WhatsApp",
+    "label": "Plantilla Twilio de cancelación",
+    "description": "Identificador de la plantilla aprobada para enviar cancelaciones por WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "SMS y WhatsApp",
+    "label": "Plantilla Twilio de comprobante",
+    "description": "Identificador de la plantilla aprobada de comprobantes de reserva por WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "SMS y WhatsApp",
+    "label": "Plantilla del chatbot de WhatsApp",
+    "description": "Plantilla específica del chatbot; vacía utiliza la plantilla general de comprobantes.",
+    "scope": "production"
   },
   {
     "name": "TWILIO_WHATSAPP_FROM_NUMBER",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "SMS y WhatsApp",
+    "label": "Remitente de WhatsApp",
+    "description": "Remitente Twilio autorizado para enviar y recibir mensajes de WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "VAPID_PRIVATE_KEY",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Notificaciones",
+    "label": "Clave privada de notificaciones web",
+    "description": "Firma las notificaciones web push. Debe mantenerse secreta.",
+    "scope": "production"
   },
   {
     "name": "VAPID_PUBLIC_KEY",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Notificaciones",
+    "label": "Clave pública de notificaciones web",
+    "description": "Identifica el servicio al registrar suscripciones de notificaciones web push.",
+    "scope": "production"
   },
   {
     "name": "VAPID_SUBJECT",
-    "defaultValue": ""
+    "defaultValue": "",
+    "group": "Notificaciones",
+    "label": "Contacto de notificaciones web",
+    "description": "Contacto VAPID; vacío utiliza mailto:RESTAURANT_CONTACT_EMAIL.",
+    "scope": "production"
   },
   {
     "name": "WHATSAPP_CHATBOT_ENABLED",
-    "defaultValue": "false"
+    "defaultValue": "false",
+    "group": "SMS y WhatsApp",
+    "label": "Activar chatbot de WhatsApp",
+    "description": "Habilita la conversación automática de WhatsApp; requiere WhatsApp activo y un remitente.",
+    "scope": "production"
   },
   {
     "name": "WHATSAPP_DEFAULT_COUNTRY_CODE",
-    "defaultValue": "+34"
+    "defaultValue": "+34",
+    "group": "SMS y WhatsApp",
+    "label": "Prefijo de teléfonos WhatsApp",
+    "description": "Prefijo internacional predeterminado para normalizar teléfonos de WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "WHATSAPP_ENABLED",
-    "defaultValue": "true"
+    "defaultValue": "true",
+    "group": "SMS y WhatsApp",
+    "label": "Activar WhatsApp",
+    "description": "Habilita la integración de mensajería WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "WHATSAPP_RATE_LIMIT",
-    "defaultValue": "50"
+    "defaultValue": "50",
+    "group": "SMS y WhatsApp",
+    "label": "Límite de mensajes del chatbot",
+    "description": "Número de solicitudes permitidas en la ventana del limitador de WhatsApp.",
+    "scope": "production"
   },
   {
     "name": "WHATSAPP_RATE_WINDOW_MINUTES",
-    "defaultValue": "60"
+    "defaultValue": "60",
+    "group": "SMS y WhatsApp",
+    "label": "Ventana del limitador de WhatsApp",
+    "description": "Duración en minutos de la ventana utilizada para limitar solicitudes del chatbot.",
+    "scope": "production"
   }
 ]

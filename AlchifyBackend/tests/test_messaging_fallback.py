@@ -16,7 +16,7 @@ RESERVATION_ARGS = (
 
 
 def test_sms_falla_y_hace_fallback_a_whatsapp(monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "sms")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "sms")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)
     monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
 
@@ -34,7 +34,7 @@ def test_sms_falla_y_hace_fallback_a_whatsapp(monkeypatch):
 
 
 def test_whatsapp_falla_y_hace_fallback_a_sms(monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "whatsapp")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "whatsapp")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)
     monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
 
@@ -52,7 +52,7 @@ def test_whatsapp_falla_y_hace_fallback_a_sms(monkeypatch):
 
 
 def test_fallback_deshabilitado_no_se_intenta(monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "sms")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "sms")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)
     monkeypatch.setattr(Config, "WHATSAPP_ENABLED", False)
 
@@ -68,7 +68,7 @@ def test_fallback_deshabilitado_no_se_intenta(monkeypatch):
 
 
 def test_un_fallo_temporal_conserva_el_reintento_si_tambien_falla_el_fallback(monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "whatsapp")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "whatsapp")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)
     monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
 
@@ -92,7 +92,7 @@ def test_un_fallo_temporal_conserva_el_reintento_si_tambien_falla_el_fallback(mo
 
 
 def test_sin_canal_no_intenta_envios_ni_anuncia_aviso(monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "none")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "none")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)
     monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
 

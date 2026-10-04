@@ -41,14 +41,26 @@ def test_catalog_covers_every_runtime_config_setting_and_matches_administrator()
 def test_completing_production_settings_preserves_effective_config_and_is_idempotent():
     for restaurant in ['alchi-burger', 'caprichos-oviedo', 'caprichos-salinas']:
         for overrides in [{}, {'ASSISTANT_MAX_PARTY_SIZE': ''}, {'ASSISTANT_MAX_PARTY_SIZE': '0'},
-                          {'MESSAGE_MODEL': 'sms', 'GCP_LOCATION': 'different-region'},
+                          {'MESSAGE_CHANNEL': 'sms', 'GCP_LOCATION': 'different-region'},
                           {'TWILIO_VOICE_REGION': 'ie1', 'TWILIO_VOICE_API_KEY_SECRET': 'existing-secret'}]:
             values = {'APP_ENV': 'production', 'RESTAURANT_ID': restaurant,
                       'TWILIO_ACCOUNT_SID': 'existing-account', 'RESTAURANT_CONTACT_EMAIL': 'contact@example.com',
-                      'RESERVATION_DURATION_HOURS': '2', 'CALL_TRANSFER_ENABLED': 'false',
+                      'CALL_TRANSFER_ENABLED': 'false',
                       'TWILIO_TRANSFER_PHONE_NUMBER': '', 'TRANSFER_CALLER_ID': '', **overrides}
             completed = complete_environment(values)
             assert config_values(values) == config_values(completed)
             assert all(completed[name] == value for name, value in values.items())
             assert complete_environment(completed) == completed
             assert completed['ALCHIFY_CLOUD_RUN_MEMORY_GIB'] == ('0.5' if restaurant == 'alchi-burger' else '1')
+
+
+def test_cleanup_preserves_optional_credentials_and_legacy_channel():
+    values = {'RESTAURANT_ID': 'alchi-burger', 'APP_ENV': 'production', 'MESSAGE_CHANNEL': '', 'MESSAGE_MODEL': 'sms', 'MAX_PARTY_SIZE': '40', 'MAX_MENSAJES_HISTORIAL': '20', 'RESERVATION_DURATION_HOURS': '2', 'DATABASE_URL': '', 'AUDIO_OUTPUT_DEVICE': '', 'RESTAURANT_ASSETS_DIR': '', 'TELEFONIA_PORT': '5050', 'EXPO_ACCESS_TOKEN': '', 'TWILIO_VOICE_ACCOUNT_SID': ''}
+    completed = complete_environment(values)
+    assert completed['MESSAGE_CHANNEL'] == 'sms'
+    assert not set(values).intersection({'MESSAGE_MODEL', 'MAX_PARTY_SIZE', 'MAX_MENSAJES_HISTORIAL', 'RESERVATION_DURATION_HOURS', 'DATABASE_URL', 'AUDIO_OUTPUT_DEVICE', 'RESTAURANT_ASSETS_DIR', 'TELEFONIA_PORT', 'EXPO_ACCESS_TOKEN', 'TWILIO_VOICE_ACCOUNT_SID'}).intersection(completed)
+    assert complete_environment(completed) == completed
+    preserved = complete_environment({**values, 'EXPO_ACCESS_TOKEN': 'secret', 'TWILIO_VOICE_ACCOUNT_SID': 'specific-account'})
+    assert preserved['EXPO_ACCESS_TOKEN'] == 'secret'
+    assert preserved['TWILIO_VOICE_ACCOUNT_SID'] == 'specific-account'
+    assert all(item['label'] and item['description'] and item['group'] for item in CATALOG)

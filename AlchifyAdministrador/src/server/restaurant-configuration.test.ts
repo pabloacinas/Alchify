@@ -86,20 +86,20 @@ describe('audited restaurant configuration', () => {
     await expect(saveRestaurantConfiguration(restaurantId, fresh, new Map())).rejects.toThrow('no pertenece');
     expect(mocks.write).not.toHaveBeenCalled();
   });
-  it('rejects removal of the mandatory prompt and edits to an environment-locked duration', async () => {
+  it('rejects removal of the mandatory prompt and permits PostgreSQL duration edits', async () => {
     const input = await payload(); input.configuration.resources = [];
     await expect(saveRestaurantConfiguration(restaurantId, input, new Map())).rejects.toThrow('prompt');
     mocks.resolve.mockResolvedValue({ ...service, env: [...service.env, { name: 'RESERVATION_DURATION_MINUTES', value: '90' }] });
     const fresh = await payload(); fresh.configuration.information.reservation_duration_minutes = 120;
-    await expect(saveRestaurantConfiguration(restaurantId, fresh, new Map())).rejects.toThrow('RESERVATION_DURATION_MINUTES');
+    await expect(saveRestaurantConfiguration(restaurantId, fresh, new Map())).resolves.toBeTruthy();
   });
-  it('uses the current backend duration precedence and accepted boolean spellings', async () => {
+  it('ignores retired duration overrides and accepts boolean spellings', async () => {
     mocks.resolve.mockResolvedValue({ ...service, env: [
       { name: 'RESTAURANT_ID', value: restaurantId }, { name: 'SALUDO_GRABACION', value: 'on' },
       { name: 'RESERVATION_DURATION_HOURS', value: '1.5' }, { name: 'RESERVATION_DURATION_MINUTES', value: '' },
     ] });
     const data = await getConfigurationEditorData(restaurantId);
-    expect(data.environment).toMatchObject({ durationOverride: 90, durationVariable: 'RESERVATION_DURATION_HOURS', dynamicGreeting: true });
+    expect(data.environment).toMatchObject({ durationOverride: null, durationVariable: null, dynamicGreeting: true });
     await expect(saveRestaurantConfiguration(restaurantId, { version: data.version, etag: 'etag-1', configuration: data.configuration, uploads: [] }, new Map())).resolves.toBeTruthy();
   });
   it('blocks deleting tables with reservation history', async () => {

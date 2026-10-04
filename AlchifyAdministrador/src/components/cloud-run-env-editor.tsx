@@ -4,7 +4,7 @@ import { Eye, EyeOff, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { refreshCloudRunEnvironmentAction, saveCloudRunEnvironmentAction } from '@/server/actions';
 import type { CloudRunServiceConfig } from '@/server/cloud-run';
-import { backendVariableNote, completeBackendEnvironment } from '@/lib/environment-catalog';
+import { backendVariableNote, completeBackendEnvironment, GROUPS, optionalVariables, variableMetadata } from '@/lib/environment-catalog';
 
 const SENSITIVE_NAME = /(SECRET|TOKEN|PASSWORD|API[_-]?KEY|AUTH|PRIVATE[_-]?KEY)/i;
 
@@ -15,11 +15,16 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
   const matches = initialRestaurant ? services.filter((service) => service.env.some((item) => item.name === 'RESTAURANT_ID' && item.value === initialRestaurant)) : [];
   const [serviceName, setServiceName] = useState(initialRestaurant ? matches.length === 1 ? matches[0].name : '' : services[0]?.name ?? '');
   const highlighted = useRef<HTMLDivElement>(null);
-  useEffect(() => { highlighted.current?.scrollIntoView({ block: 'center' }); }, [serviceName, initialVariable]);
+  useEffect(() => {
+    const group = highlighted.current?.closest('details'); if (group) group.open = true;
+    highlighted.current?.scrollIntoView({ block: 'center' });
+  }, [serviceName, initialVariable]);
   const selected = useMemo(() => liveServices.find((service) => service.name === serviceName), [liveServices, serviceName]);
   const [draftsByService, setDraftsByService] = useState<Record<string, DraftVar[]>>(() => Object.fromEntries(services.map((service) => [service.name, completeBackendEnvironment(service.env)])));
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState('');
+  const [search, setSearch] = useState('');
+  const [optionalName, setOptionalName] = useState('');
   const [pending, startTransition] = useTransition();
   const rows = draftsByService[serviceName] ?? [];
 
@@ -66,7 +71,7 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
     <div className="section-head">
       <div>
         <h2>Variables de entorno de Cloud Run</h2>
-        <p>Variables de Cloud Run y catálogo completo del backend. Las ausentes muestran su valor propuesto; Guardar las declara y crea una nueva revisión. Las opciones sin uso pueden quedar vacías.</p>
+        <p>Ajustes agrupados por ámbito. Las variables pendientes se declaran al guardar; las opciones avanzadas se añaden solo cuando se configuran.</p>
       </div>
       <div className="cloud-config-actions">
         <button type="button" className="button button-quiet button-small" onClick={() => refresh()} disabled={pending}><RefreshCw size={14} />Actualizar desde Google Cloud</button>
@@ -101,14 +106,28 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
 
     <p className="meta">Transferencia: activa CALL_TRANSFER_ENABLED y configura el destino en TWILIO_TRANSFER_PHONE_NUMBER. TRANSFER_CALLER_ID es el número que verá quien reciba la llamada; debe ser un remitente autorizado por Twilio. Vacío usa el remitente configurado del servicio.</p>
     <p className="meta">PORT, K_SERVICE, K_REVISION y K_CONFIGURATION los proporciona Cloud Run automáticamente. Los límites generales de reservas se editan en la configuración del restaurante.</p>
-    <div className="env-table">
+    <div className="field" style={{ marginBottom: 16 }}><label htmlFor="env-search">Buscar variable</label><input id="env-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre, clave o descripción" /></div>
+    <div className="field" style={{ marginBottom: 16 }}><label htmlFor="optional-variable">Opciones avanzadas</label><select id="optional-variable" value={optionalName} onChange={(event) => setOptionalName(event.target.value)}>
+      <option value="">Selecciona una opción para configurar</option>
+      {optionalVariables.filter((item) => !rows.some((row) => row.name === item.name)).map((item) => <option key={item.name} value={item.name}>{item.label}</option>)}
+    </select><button type="button" className="button button-quiet button-small" disabled={!optionalName || pending} onClick={() => { setRows([...rows, { name: optionalName, value: '' }]); setOptionalName(''); }}>Añadir opción avanzada</button></div>
+    <p className="meta">La duración y el máximo general se guardan en PostgreSQL. <a href={initialRestaurant || selected?.env.find((item) => item.name === 'RESTAURANT_ID')?.value ? `/restaurantes/${encodeURIComponent(initialRestaurant || selected?.env.find((item) => item.name === 'RESTAURANT_ID')?.value || '')}` : '/restaurantes'}>Editar configuración del restaurante</a>.</p>
+    {GROUPS.map((group) => {
+      const entries = rows.map((row, index) => ({ row, index })).filter(({ row }) => {
+        const metadata = variableMetadata(row.name);
+        const matchesGroup = (metadata?.group || 'Variables adicionales') === group;
+        const haystack = `${row.name} ${metadata?.label || ''} ${backendVariableNote(row.name)}`.toLocaleLowerCase('es');
+        return matchesGroup && (!search || haystack.includes(search.toLocaleLowerCase('es')));
+      });
+      if (!entries.length) return null;
+      return <details className="env-group" key={group} open><summary>{group} <span className="meta">({entries.length})</span></summary><div className="env-table">
       <div className="env-row env-head"><span>Variable</span><span>Valor</span><span /></div>
-      {rows.map((row, index) => {
+      {entries.map(({ row, index }) => {
         const key = `${serviceName}:${row.name}:${index}`;
         const sensitive = SENSITIVE_NAME.test(row.name);
         const show = !sensitive || revealed[key];
         return <div className={`env-row ${row.name === initialVariable ? 'env-row-highlight' : ''}`} ref={row.name === initialVariable ? highlighted : undefined} key={key}>
-          <div><input aria-label={`Nombre variable ${index + 1}`} value={row.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder="VARIABLE" />
+          <div className="env-variable-info"><strong>{variableMetadata(row.name)?.label || row.name || 'Nueva variable'}</strong><input aria-label={`Nombre variable ${index + 1}`} value={row.name} onChange={(event) => update(index, 'name', event.target.value)} placeholder="VARIABLE" />
             {!selected?.env.some((item) => item.name === row.name) ? <small>Pendiente de declarar en Cloud Run</small> : null}
             {backendVariableNote(row.name) ? <small>{backendVariableNote(row.name)}</small> : null}
           </div>
@@ -119,7 +138,8 @@ export function CloudRunEnvEditor({ services, initialRestaurant, initialVariable
           <button type="button" className="icon-button danger" aria-label={`Eliminar ${row.name || 'variable'}`} onClick={() => remove(index)}><Trash2 size={15} /></button>
         </div>;
       })}
-    </div>
+    </div></details>;
+    })}
     <button type="button" className="button button-quiet button-small" style={{ marginTop: 12 }} onClick={add}><Plus size={14} />Añadir variable</button>
   </section>;
 }

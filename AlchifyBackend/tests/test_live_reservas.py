@@ -44,7 +44,7 @@ def _orchestrator(repository, db_session):
 
 
 def test_flujo_reserva_live_tool_calling(repository, db_session, monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "SMS")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "SMS")
     orchestrator = _orchestrator(repository, db_session)
     fecha = proximo_dia_abierto()
     orchestrator.registrar_turno_cliente(

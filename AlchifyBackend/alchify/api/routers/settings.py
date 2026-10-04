@@ -47,7 +47,7 @@ class RestaurantSettingsUpdate(BaseModel):
 def settings(_context: UserContext = Depends(get_user_context)) -> dict:
     return {
         "restaurant": general_settings(),
-        "reservation_duration_locked": Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None,
+        "reservation_duration_locked": False,
         "assistant": assistant_settings(),
     }
 

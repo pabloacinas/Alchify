@@ -35,7 +35,6 @@ def test_restaurant_settings_are_persisted_for_service_tenant(monkeypatch):
     refreshed = []
     monkeypatch.setattr(settings, "get_db_session", session)
     monkeypatch.setattr(settings, "refresh_restaurant_scalars", lambda **kwargs: refreshed.append(kwargs))
-    monkeypatch.setattr(Config, "RESERVATION_DURATION_OVERRIDE_MINUTES", None)
     values = {
         "name": "Nuevo nombre", "timezone": "Europe/London", "contact_email": "hola@example.com",
         "reservation_duration_minutes": 90, "max_party_size": 12,
@@ -47,7 +46,7 @@ def test_restaurant_settings_are_persisted_for_service_tenant(monkeypatch):
     assert all(Config.RESTAURANT_ID not in query for query in queries)  # Tenant como parámetro SQL.
 
 
-def test_invalid_timezone_and_service_override_are_rejected(monkeypatch):
+def test_invalid_timezone_is_rejected(monkeypatch):
     values = {
         "name": "Local", "timezone": "No/Existe", "contact_email": "hola@example.com",
         "reservation_duration_minutes": 90, "max_party_size": 12,
@@ -56,14 +55,9 @@ def test_invalid_timezone_and_service_override_are_rejected(monkeypatch):
         settings.update_general_settings(values)
     assert invalid.value.code == "ajustes_invalidos"
 
-    monkeypatch.setattr(Config, "RESERVATION_DURATION_OVERRIDE_MINUTES", 60)
-    values["timezone"] = "Europe/Madrid"
-    with pytest.raises(ReservationDomainError) as locked:
-        settings.update_general_settings(values)
-    assert locked.value.code == "ajustes_invalidos"
 
 
-def test_editing_other_fields_preserves_duration_behind_override(monkeypatch):
+def test_editing_duration_updates_postgresql(monkeypatch):
     row = SimpleNamespace(
         name="Antes", timezone="Europe/Madrid", contact_email="antes@example.com",
         reservation_duration_minutes=90, max_party_size=20,
@@ -82,13 +76,12 @@ def test_editing_other_fields_preserves_duration_behind_override(monkeypatch):
 
     monkeypatch.setattr(settings, "get_db_session", session)
     monkeypatch.setattr(settings, "refresh_restaurant_scalars", lambda **_kwargs: None)
-    monkeypatch.setattr(Config, "RESERVATION_DURATION_OVERRIDE_MINUTES", 60)
     result = settings.update_general_settings({
         "name": "Después", "timezone": "Europe/Madrid", "contact_email": "hola@example.com",
         "reservation_duration_minutes": 60, "max_party_size": 20,
     })
     assert row.name == "Después"
-    assert row.reservation_duration_minutes == 90
+    assert row.reservation_duration_minutes == 60
     assert result["reservation_duration_minutes"] == 60
 
 

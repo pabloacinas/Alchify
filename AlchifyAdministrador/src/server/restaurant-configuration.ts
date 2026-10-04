@@ -40,11 +40,8 @@ async function readConfiguration(client: PoolClient, id: string, lock = false): 
 function environmentFromService(service: Awaited<ReturnType<typeof resolveRestaurantCloudRun>>): RestaurantEnvironment {
   const value = (name: string) => service.env.find((item) => item.name === name)?.value.trim();
   const boolean = (name: string) => ['1', 'true', 'yes', 'on'].includes(value(name)?.toLowerCase() || 'false');
-  const durationVariable = value('RESERVATION_DURATION_MINUTES') ? 'RESERVATION_DURATION_MINUTES' : value('RESERVATION_DURATION_HOURS') ? 'RESERVATION_DURATION_HOURS' : null;
-  const durationOverride = durationVariable ? Number(value(durationVariable)) * (durationVariable === 'RESERVATION_DURATION_HOURS' ? 60 : 1) : null;
-  if (durationOverride !== null && (!Number.isInteger(durationOverride) || durationOverride <= 0)) throw new Error('La duración de reserva declarada en Cloud Run no equivale a minutos enteros positivos. Revisa Infraestructura.');
   return { serviceName: service.name, etag: service.etag, mode: value('ALCHIFY_MODE')?.toLowerCase() || 'complete', voice: value('GEMINI_LIVE_VOICE') || 'Umbriel',
-    dynamicGreeting: boolean('SALUDO_GRABACION'), durationOverride, durationVariable, transferEnabled: boolean('CALL_TRANSFER_ENABLED') };
+    dynamicGreeting: boolean('SALUDO_GRABACION'), durationOverride: null, durationVariable: null, transferEnabled: boolean('CALL_TRANSFER_ENABLED') };
 }
 
 export async function getConfigurationEditorData(id: string): Promise<ConfigurationEditorData> {
@@ -178,7 +175,6 @@ export async function saveRestaurantConfiguration(id: string, input: unknown, fi
       const before = await readConfiguration(client, id, true);
       if (digest(before) !== payload.version) throw new Error('La configuración cambió en otra ventana. Recarga antes de guardar.');
       checkIds(before, proposed);
-      if (environment.durationOverride !== null && proposed.information.reservation_duration_minutes !== before.information.reservation_duration_minutes) throw new Error(`La duración está fijada por ${environment.durationVariable}. Modifica esa variable en Infraestructura.`);
       const allowedPaths = new Set(proposed.resources.map((r) => r.object_path));
       for (const resource of proposed.resources.filter((r) => r.resource_type === 'greeting_audio')) for (const period of GREETING_PERIODS) {
         const path = greetingVariantPath(resource.object_path, environment.voice, period); if (path) allowedPaths.add(path);

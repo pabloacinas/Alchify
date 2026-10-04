@@ -21,8 +21,6 @@ def general_settings() -> dict:
     with get_db_session() as session:
         row = session.execute(select(Restaurant).where(Restaurant.id == Config.RESTAURANT_ID)).scalar_one()
         values = {field: getattr(row, field) for field in FIELDS}
-    if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
-        values["reservation_duration_minutes"] = Config.RESERVATION_DURATION_OVERRIDE_MINUTES
     return values
 
 
@@ -31,17 +29,11 @@ def update_general_settings(values: dict) -> dict:
         ZoneInfo(values["timezone"])
     except (ZoneInfoNotFoundError, ValueError) as error:
         raise ReservationDomainError("ajustes_invalidos", "La zona horaria no es válida.") from error
-    if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None and (
-        values["reservation_duration_minutes"] != Config.RESERVATION_DURATION_OVERRIDE_MINUTES
-    ):
-        raise ReservationDomainError("ajustes_invalidos", "La duración de reserva está fijada por el servicio.")
     with get_db_session() as session:
         row = session.execute(
             select(Restaurant).where(Restaurant.id == Config.RESTAURANT_ID).with_for_update()
         ).scalar_one()
         for field in FIELDS:
-            if field == "reservation_duration_minutes" and Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
-                continue
             setattr(row, field, values[field])
     refresh_restaurant_scalars(force=True)
     return general_settings()

@@ -1,0 +1,119 @@
+[
+  {
+    "restaurant_id": "alchi-burger",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 60
+    },
+    "after": {
+      "reservation_duration_minutes": 120
+    },
+    "changed": true,
+    "applied": false,
+    "phase": "preview"
+  },
+  {
+    "restaurant_id": "caprichos-oviedo",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 90
+    },
+    "after": {
+      "reservation_duration_minutes": 60
+    },
+    "changed": true,
+    "applied": false,
+    "phase": "preview"
+  },
+  {
+    "restaurant_id": "caprichos-salinas",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 90
+    },
+    "after": {
+      "reservation_duration_minutes": 120
+    },
+    "changed": true,
+    "applied": false,
+    "phase": "preview"
+  },
+  {
+    "restaurant_id": "alchi-burger",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 60
+    },
+    "after": {
+      "reservation_duration_minutes": 120
+    },
+    "changed": true,
+    "applied": true,
+    "phase": "apply"
+  },
+  {
+    "restaurant_id": "caprichos-oviedo",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 90
+    },
+    "after": {
+      "reservation_duration_minutes": 60
+    },
+    "changed": true,
+    "applied": true,
+    "phase": "apply"
+  },
+  {
+    "restaurant_id": "caprichos-salinas",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 90
+    },
+    "after": {
+      "reservation_duration_minutes": 120
+    },
+    "changed": true,
+    "applied": true,
+    "phase": "apply"
+  },
+  {
+    "restaurant_id": "alchi-burger",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 120
+    },
+    "after": {
+      "reservation_duration_minutes": 120
+    },
+    "changed": false,
+    "applied": true,
+    "phase": "repeat"
+  },
+  {
+    "restaurant_id": "caprichos-oviedo",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 60
+    },
+    "after": {
+      "reservation_duration_minutes": 60
+    },
+    "changed": false,
+    "applied": true,
+    "phase": "repeat"
+  },
+  {
+    "restaurant_id": "caprichos-salinas",
+    "batch_id": "af96edbf-1ca9-4bb9-9a74-6585ac50508e",
+    "before": {
+      "reservation_duration_minutes": 120
+    },
+    "after": {
+      "reservation_duration_minutes": 120
+    },
+    "changed": false,
+    "applied": true,
+    "phase": "repeat"
+  }
+]

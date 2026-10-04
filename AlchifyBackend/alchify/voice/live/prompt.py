@@ -61,7 +61,7 @@ def _service_mode_rule() -> str:
         return ""
     delivery = (
         "que recibirá la decisión posteriormente por el canal configurado."
-        if str(Config.MESSAGE_MODEL or "").lower() in {"sms", "whatsapp"}
+        if str(Config.MESSAGE_CHANNEL or "").lower() in {"sms", "whatsapp"}
         else "que el restaurante debe revisarla; no prometas un mensaje posterior."
     )
     return (

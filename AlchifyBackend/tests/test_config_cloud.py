@@ -51,20 +51,6 @@ def test_construye_database_url_para_socket_cloud_sql(monkeypatch):
     assert "host=%2Fcloudsql%2Fproject%3Aeurope-southwest1%3Ainstance" in url
 
 
-def test_duracion_historica_en_horas_se_convierte_a_minutos(monkeypatch):
-    monkeypatch.delenv("RESERVATION_DURATION_MINUTES", raising=False)
-    monkeypatch.setenv("RESERVATION_DURATION_HOURS", "3")
-
-    assert config_module._reservation_duration_override_minutes() == 180
-
-
-def test_duracion_en_minutos_tiene_precedencia(monkeypatch):
-    monkeypatch.setenv("RESERVATION_DURATION_MINUTES", "150")
-    monkeypatch.setenv("RESERVATION_DURATION_HOURS", "3")
-
-    assert config_module._reservation_duration_override_minutes() == 150
-
-
 def _configurar_produccion_whatsapp(monkeypatch, *, chatbot_enabled: bool) -> None:
     monkeypatch.setattr(Config, "APP_ENV", "production")
     monkeypatch.setattr(Config, "DATABASE_URL", "postgresql+psycopg://configured")
@@ -75,7 +61,7 @@ def _configurar_produccion_whatsapp(monkeypatch, *, chatbot_enabled: bool) -> No
     monkeypatch.setattr(Config, "TWILIO_AUTH_TOKEN", "configured")
     monkeypatch.setattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "+34123456789")
     monkeypatch.setattr(Config, "TELEFONIA_PUBLIC_HOST", "https://example.com")
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "whatsapp")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "whatsapp")
     monkeypatch.setattr(Config, "APP_JWT_SECRET", "production-jwt")
     monkeypatch.setattr(Config, "INTERNAL_DISPATCH_SECRET", "production-dispatch")
     monkeypatch.setattr(Config, "AUTH_COOKIE_SECURE", True)

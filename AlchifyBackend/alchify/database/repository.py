@@ -166,7 +166,7 @@ class PostgresRepository:
                     Ubicacion.id == reserva.ubicacion_id,
                 )
             ).scalar_one_or_none()
-            channel = str(Config.MESSAGE_MODEL or "").lower()
+            channel = str(Config.MESSAGE_CHANNEL or "").lower()
             if channel in {"sms", "whatsapp"}:
                 session.add(MessageDelivery(
                     restaurant_id=self.restaurant_id,
@@ -1195,7 +1195,7 @@ class PostgresRepository:
                 mesas=[],
                 encolar_mensaje_cliente=True,
             )
-            channel = str(Config.MESSAGE_MODEL or "").lower()
+            channel = str(Config.MESSAGE_CHANNEL or "").lower()
         return {
             "ok": True,
             "channel": channel if channel in {"sms", "whatsapp"} else None,

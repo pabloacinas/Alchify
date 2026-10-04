@@ -189,7 +189,7 @@ def test_basic_api_decision_is_atomic_and_uses_configured_channel(
     db_session, monkeypatch, channel, expected_deliveries,
 ):
     monkeypatch.setattr(Config, "ALCHIFY_MODE", "basic")
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", channel)
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", channel)
     request = PostgresRepository().crear_solicitud_pendiente(
         _future_request_time(), 4, "Solicitud basic", "+34 600 100 100", "2",
         origen="whatsapp",

@@ -357,3 +357,10 @@ h3 { font-size: 15px; margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.env-group { margin: 14px 0; }
+.env-group > summary { cursor: pointer; font-weight: 700; padding: 12px 0; }
+.env-variable-info strong, .env-variable-info small { display: block; }
+.env-variable-info small { color: var(--muted); font-size: 12px; margin-top: 5px; line-height: 1.4; }
+.env-variable-info strong { margin-bottom: 5px; font-size: 13px; }
+@media (max-width: 650px) { .env-variable-info { grid-column: 1; } }

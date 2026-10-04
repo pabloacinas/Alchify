@@ -131,3 +131,9 @@ Consulta [build.md](../docs/build.md) para publicar producción mediante la skil
 Consulta [planes-y-consumo.md](../docs/planes-y-consumo.md) para configurar planes,
 ciclos, add-ons, mediciones y pools compartidos. Los planes son informativos y
 no bloquean voz ni mensajería; la capa no procesa pagos.
+
+## Configuración agrupada y duración
+
+El catálogo de entorno distingue producción, desarrollo y opciones avanzadas. El administrador muestra etiquetas y descripciones en español. MESSAGE_CHANNEL es el único ajuste del canal de comprobantes; MESSAGE_MODEL y MAX_MENSAJES_HISTORIAL se han retirado. La duración y el máximo general de reservas proceden exclusivamente de PostgreSQL; ASSISTANT_MAX_PARTY_SIZE mantiene el límite independiente del bot.
+
+Para trasladar la duración histórica antes de retirar sus variables, scripts/transfer_reservation_duration.py ofrece vista previa por defecto y --apply, con --operator, --source-revision y --batch-id. Usa exclusivamente Config.RESTAURANT_ID, bloquea el restaurante y audita antes/después en la misma transacción. No crea tablas ni modifica reservas existentes.

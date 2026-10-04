@@ -61,12 +61,12 @@ describe('restaurant editor interactions', () => {
     await waitFor(() => expect(screen.getByText(/Configuración aplicada/)).toBeTruthy());
     expect(fetchMock.mock.calls.some(([url, options]) => url.endsWith('/configuration') && options?.method === 'POST')).toBe(false);
   });
-  it('locks overridden duration and saves inactive data without deploying', async () => {
+  it('edits PostgreSQL duration and saves inactive data without deploying', async () => {
     const data = initialData(); data.environment!.durationOverride = 90;
     fetchMock.mockResolvedValue(Response.json({ ...data, batchId: 'saved', inactive: true }));
     render(<RestaurantConfigurationEditor restaurantId="test" initialData={data} />);
-    expect((screen.getByLabelText('Duración de reserva (minutos)') as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText('Editar variable').getAttribute('href')).toContain('RESERVATION_DURATION_MINUTES');
+    expect((screen.getByLabelText('Duración de reserva (minutos)') as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByText('Guardada en PostgreSQL; se aplica a las nuevas reservas.')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Restaurante activo')); fireEvent.click(screen.getByText('Guardar como inactivo'));
     await waitFor(() => expect(screen.getByText(/Configuración guardada. Restaurante inactivo:/)).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledTimes(1);

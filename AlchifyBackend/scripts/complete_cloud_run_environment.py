@@ -26,7 +26,7 @@ def main():
     with open(args.output, "w", encoding="utf-8") as output:
         os.chmod(args.output, 0o600)
         json.dump(completed, output)
-    print(json.dumps({"service": service["metadata"]["name"], "added_variables": sorted(completed.keys() - values.keys()), "total": len(completed)}))
+    print(json.dumps({"service": service["metadata"]["name"], "added_variables": sorted(completed.keys() - values.keys()), "removed_variables": sorted(values.keys() - completed.keys()), "total": len(completed)}))
 
 
 if __name__ == "__main__":

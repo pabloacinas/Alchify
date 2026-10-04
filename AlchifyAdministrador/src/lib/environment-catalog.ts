@@ -1,11 +1,21 @@
 import catalog from './environment-catalog.json';
 
 type Variable = { name: string; value: string };
+export const GROUPS = ['Restaurante y reservas', 'Aplicación y acceso', 'Modelos de inteligencia artificial', 'Voz y conversación', 'Transferencias', 'Twilio: cuenta y región', 'SMS y WhatsApp', 'Notificaciones', 'Integraciones de reservas', 'Base de datos', 'Google Cloud y recursos', 'Diagnóstico', 'Variables adicionales'];
+export const RETIRED = ['MESSAGE_MODEL', 'MAX_MENSAJES_HISTORIAL', 'MAX_PARTY_SIZE', 'RESERVATION_DURATION_MINUTES', 'RESERVATION_DURATION_HOURS'];
+export const variableMetadata = (name: string) => catalog.find((item) => item.name === name);
+export const optionalVariables = catalog.filter((item) => item.scope === 'optional');
 
 export function completeBackendEnvironment(env: Variable[]): Variable[] {
-  const values = new Map(env.map((item) => [item.name, item.value]));
-  if (!values.get('RESTAURANT_ID')) return env.map((item) => ({ ...item }));
+  const original = new Map(env.map((item) => [item.name, item.value]));
+  if (!original.get('RESTAURANT_ID')) return env.map((item) => ({ ...item }));
+  const values = new Map(env.filter((item) => !RETIRED.includes(item.name)).map((item) => [item.name, item.value]));
+  if (!values.get('MESSAGE_CHANNEL')?.trim() && original.get('MESSAGE_MODEL')?.trim()) values.set('MESSAGE_CHANNEL', original.get('MESSAGE_MODEL')!);
   for (const item of catalog) {
+    if (item.scope !== 'production') {
+      if (item.name === 'TELEFONIA_PORT' || !values.get(item.name)?.trim()) values.delete(item.name);
+      continue;
+    }
     if (values.has(item.name)) continue;
     const byRestaurant = 'defaultByRestaurant' in item ? item.defaultByRestaurant as Record<string, string> : {};
     const fallback = 'fallbackVariable' in item ? values.get(item.fallbackVariable as string)?.trim() : '';
@@ -15,11 +25,5 @@ export function completeBackendEnvironment(env: Variable[]): Variable[] {
 }
 
 export function backendVariableNote(name: string): string {
-  if (name === 'ASSISTANT_MAX_PARTY_SIZE') return 'El bot deriva al restaurante desde este número inclusive. 0 o vacío desactiva el bloqueo.';
-  if (name === 'MAX_PARTY_SIZE') return 'Variable histórica sin efecto. El máximo general se configura en los datos del restaurante (PostgreSQL).';
-  if (name === 'TWILIO_VOICE_ACCOUNT_SID') return 'Vacío hereda TWILIO_ACCOUNT_SID.';
-  if (name === 'VAPID_SUBJECT') return 'Vacío usa mailto:RESTAURANT_CONTACT_EMAIL.';
-  if (name === 'RESERVATION_DURATION_MINUTES') return 'Vacío usa RESERVATION_DURATION_HOURS y, si también está vacío, PostgreSQL.';
-  if (name === 'DATABASE_URL') return 'Vacío construye la conexión desde DB_USER, DB_PASSWORD, DB_NAME e INSTANCE_CONNECTION_NAME.';
-  return '';
+  return variableMetadata(name)?.description || 'Variable adicional sin descripción en el catálogo. Su valor se conserva al guardar.';
 }

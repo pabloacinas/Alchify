@@ -19,7 +19,7 @@ class TestReservasUnitarias:
     def _setup(self, repository, db_session, monkeypatch):
         monkeypatch.setattr(Config, "WHATSAPP_ENABLED", False)
         monkeypatch.setattr(Config, "SMS_ENABLED", False)
-        monkeypatch.setattr(Config, "MESSAGE_MODEL", "sms")
+        monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "sms")
         self.session = db_session
         self.db = repository
 

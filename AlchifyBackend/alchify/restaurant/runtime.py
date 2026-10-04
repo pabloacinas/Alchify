@@ -270,8 +270,6 @@ def load_restaurant_config(
                 "whatsapp_reservation_template",
             )
         }
-        if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
-            scalar_values["reservation_duration_minutes"] = Config.RESERVATION_DURATION_OVERRIDE_MINUTES
 
     if Config.ALCHIFY_MODE != "integrated" and (not locations or not tables):
         raise RestaurantRuntimeError("El restaurante debe tener ubicaciones y mesas configuradas")
@@ -346,8 +344,6 @@ def refresh_restaurant_scalars(*, force: bool = False) -> None:
             values = {key: getattr(row, key) for key in (
                 "name", "timezone", "contact_email", "reservation_duration_minutes", "max_party_size",
             )}
-        if Config.RESERVATION_DURATION_OVERRIDE_MINUTES is not None:
-            values["reservation_duration_minutes"] = Config.RESERVATION_DURATION_OVERRIDE_MINUTES
         _runtime = replace(_runtime, **values)
         Config.RESTAURANT_TIMEZONE = _runtime.timezone
         _last_scalar_refresh = clock.monotonic()

@@ -10,7 +10,7 @@ CHANNELS = ("sms", "whatsapp")
 
 def canal_configurado() -> str | None:
     """Devuelve el canal principal o ``None`` cuando los avisos están desactivados."""
-    channel = str(getattr(Config, "MESSAGE_MODEL", "") or "").strip().lower()
+    channel = str(getattr(Config, "MESSAGE_CHANNEL", "") or "").strip().lower()
     return channel if channel in CHANNELS else None
 
 

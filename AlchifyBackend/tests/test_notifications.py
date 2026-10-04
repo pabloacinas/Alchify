@@ -129,7 +129,7 @@ def test_operaciones_de_aplicacion_dejan_historial_sin_encolar_push(client, db_s
 
 
 def test_dispatch_reintenta_y_desactiva_destino_invalido(client, db_session, monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "sms")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "sms")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)
     subscription_id = _subscribe_web(client)
     _fecha, _hora, inicio = _future_open()
@@ -163,7 +163,7 @@ def test_dispatch_reintenta_y_desactiva_destino_invalido(client, db_session, mon
 
 
 def test_reserva_de_voz_encola_comprobante_transaccional(db_session, monkeypatch):
-    monkeypatch.setattr(Config, "MESSAGE_MODEL", "sms")
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "sms")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)
     _fecha, _hora, inicio = _future_open()
     result = PostgresRepository().crear_reserva_confirmada(
