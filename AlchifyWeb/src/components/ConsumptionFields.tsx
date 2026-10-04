@@ -24,14 +24,14 @@ export default function ConsumptionFields({ prefix, showVoice }: { prefix: strin
         </div>
       )}
       <div className="consumption-field">
-        <label htmlFor={`${prefix}-whatsapp`}>Mensajes de WhatsApp IA</label>
+        <label htmlFor={`${prefix}-whatsapp`}>Mensajes de WhatsApp AI</label>
         <select
           id={`${prefix}-whatsapp`}
           name="whatsappMessages"
           value={selection.whatsappMessages}
           onChange={(event) => setSelection((current) => ({ ...current, whatsappMessages: Number(event.target.value) }))}
         >
-          <option value={0}>Sin WhatsApp IA</option>
+          <option value={0}>Sin WhatsApp AI</option>
           {whatsappPackages.map((item) => (
             <option key={item.amount} value={item.amount}>{item.amount.toLocaleString("es-ES")} mensajes · {formatMoney(item.price)}/mes</option>
           ))}

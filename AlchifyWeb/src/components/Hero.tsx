@@ -33,7 +33,7 @@ export default function Hero() {
             <p>
               Alchify AI atiende las llamadas de tu restaurante y gestiona
               las reservas automáticamente. Con Alchify App tienes toda la
-              gestión en un único lugar. Añade WhatsApp IA y confirmaciones
+              gestión en un único lugar. Añade WhatsApp AI y confirmaciones
               por SMS cuando los necesites.
             </p>
 

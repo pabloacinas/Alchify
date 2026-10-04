@@ -211,7 +211,7 @@ export default function PlansSection() {
               <ChevronDown size={20} aria-hidden="true" />
             </summary>
             <div className="consumption-packages-body">
-              <p>Configura los minutos de Alchify AI y añade WhatsApp IA o SMS a tu plan.</p>
+              <p>Configura los minutos de Alchify AI y añade WhatsApp AI o SMS a tu plan.</p>
               <ConsumptionFields prefix="packages" showVoice />
               <a href="#contacto" className="service-link">Solicitar esta configuración <ArrowUpRight size={17} /></a>
             </div>
@@ -240,7 +240,7 @@ export default function PlansSection() {
               <article>
                 <MessageCircle size={24} aria-hidden="true" />
                 <div>
-                  <h4>WhatsApp IA</h4>
+                  <h4>WhatsApp AI</h4>
                   <p>Asistente de WhatsApp y confirmaciones automáticas.</p>
                   <p>{whatsappPackage.amount.toLocaleString("es-ES")} mensajes incluidos</p>
                   <p>Exceso: 0,04 €/mensaje</p>

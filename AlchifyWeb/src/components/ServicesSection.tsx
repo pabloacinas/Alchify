@@ -67,7 +67,7 @@ export default function ServicesSection() {
             </div>
             <h3>Las mismas gestiones, también por mensaje.</h3>
             <p>
-              Añade WhatsApp IA a Alchify App o Alchify AI. Tus clientes pueden
+              Añade WhatsApp AI a Alchify App o Alchify AI. Tus clientes pueden
               reservar y gestionar sus reservas sin depender de que alguien
               esté pendiente del móvil.
             </p>

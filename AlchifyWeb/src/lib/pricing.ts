@@ -69,7 +69,7 @@ export function buildProposalDetails(selection: PlanSelection) {
     "Minutos solicitados": selection.plan === "ai"
       ? `${minutes.amount} min/mes · ${formatMoney(minutes.price)}/mes`
       : selection.plan === "enterprise" ? "A medida" : "Sin asistente de llamadas",
-    "WhatsApp IA": whatsapp
+    "WhatsApp AI": whatsapp
       ? `${whatsapp.amount} mensajes/mes · ${formatMoney(whatsapp.price)}/mes`
       : "No solicitado",
     SMS: sms ? `${sms.amount} SMS/mes · ${formatMoney(sms.price)}/mes` : "No solicitado",

@@ -18,7 +18,7 @@ presenting the inbox as a separate limited plan.
 
 `src/lib/call-scenarios.ts` contains creation, modification, cancellation and
 information-query examples. Calls illustrate Alchify AI with the optional
-WhatsApp IA add-on. The player in `CallDemo.tsx` supports playback, pause, reset,
+WhatsApp AI add-on. The player in `CallDemo.tsx` supports playback, pause, reset,
 manual next step and a complete readable transcript. Without audio, it is explicitly
 labelled as a visual example. No absent recording is requested.
 

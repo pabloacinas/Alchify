@@ -6,7 +6,7 @@ Alchify is a complete reservation management and automation system for restauran
 
 1. **Alchify App** — full reservation, availability, zone and table management.
 2. **Alchify AI** — the full app plus the AI call assistant and reservation automation.
-3. **WhatsApp IA and SMS** — independent add-ons for App or AI.
+3. **WhatsApp AI and SMS** — independent add-ons for App or AI.
 
 Voice, app and WhatsApp share restaurant context, availability, reservation rules and the same operational source of truth.
 
@@ -54,7 +54,7 @@ configuration into the contact form, where it can also be edited.
   minutes at 99/119/139/179/219/299 EUR/month. Overage: 0.15 EUR/minute.
 - **Enterprise:** custom pricing, AI features, custom volumes, multi-venue
   operations, feasible external integrations and personalized support.
-- **WhatsApp IA:** assistant and automatic confirmations, from 500 messages at
+- **WhatsApp AI:** assistant and automatic confirmations, from 500 messages at
   20 EUR/month. Each additional 250 messages adds 5 EUR, up to 3,000 at 70 EUR.
   Overage: 0.04 EUR/message. The selector maximum is the largest public package,
   not a service cap.
