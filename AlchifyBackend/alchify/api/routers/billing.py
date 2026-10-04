@@ -8,9 +8,16 @@ from alchify.api.dependencies import UserContext, get_user_context
 from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.billing import BillingConsumptionResponse, BillingPlanResponse
 from alchify.billing.service import BillingOverviewService
+from alchify.billing.cancellation import request_cancellation
+from alchify.api.schemas.billing import BillingCancellationResponse
 
 
 router = APIRouter(prefix="/cuenta", tags=["Cuenta"])
+
+
+@router.post("/plan/cancelacion", response_model=BillingCancellationResponse, responses=ERROR_RESPONSES)
+def cancelar_plan(context: UserContext = Depends(get_user_context)) -> dict:
+    return request_cancellation(context.restaurant_id, context.subject or "", context.username or "")
 
 
 @router.get(

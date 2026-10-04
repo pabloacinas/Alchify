@@ -1,5 +1,17 @@
 [
   {
+    "name": "BILLING_ADMIN_URL", "defaultValue": "", "group": "Facturación",
+    "label": "URL del administrador para bajas Stripe",
+    "description": "URL HTTPS del administrador. Necesaria para confirmar automáticamente la baja del último miembro de una contratación Stripe.",
+    "scope": "production"
+  },
+  {
+    "name": "BILLING_BRIDGE_SECRET", "defaultValue": "", "group": "Facturación",
+    "label": "Secreto de enlace con facturación",
+    "description": "Secreto aleatorio compartido con el administrador para firmar operaciones de baja. No es una clave Stripe y nunca debe publicarse en Expo.",
+    "scope": "production"
+  },
+  {
     "name": "ALCHIFY_CLOUD_RUN_CONCURRENCY",
     "defaultValue": "0",
     "group": "Google Cloud y recursos",

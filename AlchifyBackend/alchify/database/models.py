@@ -5,7 +5,7 @@ from sqlalchemy import (
     PrimaryKeyConstraint, Computed, Identity, Numeric, UniqueConstraint, Float, FetchedValue,
 )
 from sqlalchemy.orm import declarative_base, relationship
-from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint
+from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint, UUID
 
 Base = declarative_base()
 
@@ -168,6 +168,23 @@ class BillingSubscription(Base):
     starts_on = Column(Date, nullable=False)
     billing_interval_months = Column(Integer, nullable=False, server_default=text("1"))
     active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    payment_provider = Column(String(16), nullable=False, server_default=text("'local'"), default="local")
+    payer_email = Column(String(254))
+    stripe_tax_enabled = Column(Boolean, nullable=False, server_default=text("false"), default=False)
+    agreement_snapshot = Column(JSONB)
+    pending_restaurant_ids = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list)
+    stripe_customer_id = Column(String(128))
+    stripe_subscription_id = Column(String(128))
+    payment_status = Column(String(32))
+    checkout_session_id = Column(String(128))
+    checkout_url = Column(Text)
+    checkout_expires_at = Column(DateTime(timezone=True))
+    checkout_generation = Column(Integer, nullable=False, server_default=text("0"), default=0)
+    period_start = Column(DateTime(timezone=True))
+    period_end = Column(DateTime(timezone=True))
+    paid_through = Column(DateTime(timezone=True))
+    cancellation_requested_at = Column(DateTime(timezone=True))
+    cancellation_effective_at = Column(DateTime(timezone=True))
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
@@ -177,6 +194,8 @@ class BillingSubscription(Base):
             name="billing_subscriptions_interval_check",
         ),
         Index("ix_billing_subscriptions_plan_active", "plan_id", "active"),
+        UniqueConstraint("stripe_subscription_id", name="uq_billing_stripe_subscription"),
+        CheckConstraint("payment_provider IN ('local', 'stripe')", name="billing_payment_provider_check"),
     )
 
 
@@ -198,6 +217,8 @@ class BillingSubscriptionRestaurant(Base):
     )
     joined_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     left_at = Column(DateTime(timezone=True), nullable=True)
+    cancellation_requested_at = Column(DateTime(timezone=True))
+    cancellation_effective_at = Column(DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint("left_at IS NULL OR left_at >= joined_at", name="billing_membership_dates_check"),
@@ -246,6 +267,61 @@ class BillingUsageEvent(Base):
         ),
         Index("ix_billing_usage_restaurant", "restaurant_id", "occurred_at"),
     )
+
+class BillingPaymentOperation(Base):
+    __tablename__ = "billing_payment_operations"
+    id = Column(UUID(as_uuid=False), primary_key=True)
+    subscription_id = Column(BigInteger, ForeignKey("billing_subscriptions.id", ondelete="RESTRICT"), nullable=False)
+    kind = Column(String(32), nullable=False)
+    payload = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    status = Column(String(16), nullable=False, server_default=text("'pending'"))
+    error = Column(Text)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    __table_args__ = (Index("ix_billing_operations_pending", "subscription_id", "status"),)
+
+
+class BillingCycle(Base):
+    __tablename__ = "billing_cycles"
+    id = Column(BigInteger, Identity(), primary_key=True)
+    subscription_id = Column(BigInteger, ForeignKey("billing_subscriptions.id", ondelete="RESTRICT"), nullable=False)
+    period_start = Column(DateTime(timezone=True), nullable=False)
+    period_end = Column(DateTime(timezone=True), nullable=False)
+    variable_amount_minor = Column(BigInteger, nullable=False)
+    snapshot = Column(JSONB, nullable=False)
+    stripe_invoice_id = Column(String(128))
+    status = Column(String(32), nullable=False, server_default=text("'closed'"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("subscription_id", "period_start", "period_end", name="uq_billing_closed_cycle"),
+        CheckConstraint("period_end > period_start", name="billing_cycle_dates_check"),
+    )
+
+
+class BillingInvoice(Base):
+    __tablename__ = "billing_invoices"
+    stripe_invoice_id = Column(String(128), primary_key=True)
+    subscription_id = Column(BigInteger, ForeignKey("billing_subscriptions.id", ondelete="RESTRICT"), nullable=False)
+    status = Column(String(32), nullable=False)
+    currency = Column(String(3), nullable=False)
+    total_minor = Column(BigInteger, nullable=False)
+    paid_minor = Column(BigInteger, nullable=False, server_default=text("0"))
+    hosted_url = Column(Text)
+    pdf_url = Column(Text)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class BillingStripeEvent(Base):
+    __tablename__ = "billing_stripe_events"
+    id = Column(String(128), primary_key=True)
+    event_type = Column(String(80), nullable=False)
+    object_id = Column(String(128), nullable=False)
+    status = Column(String(16), nullable=False, server_default=text("'pending'"))
+    error = Column(Text)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    processed_at = Column(DateTime(timezone=True))
+
 
 class Ubicacion(Base):
     __tablename__ = "ubicaciones"

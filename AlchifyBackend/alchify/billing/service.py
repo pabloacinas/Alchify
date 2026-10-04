@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import calendar
 from collections import defaultdict
-from datetime import date, datetime, time, timezone
-from decimal import Decimal
+from datetime import date, datetime, time, timezone, timedelta
+from types import SimpleNamespace
+from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -17,6 +18,7 @@ from alchify.database.models import (
     BillingSubscription,
     BillingSubscriptionRestaurant,
     BillingUsageEvent,
+    BillingCycle,
     Restaurant,
 )
 from alchify.reservations.domain import ReservationDomainError
@@ -59,13 +61,13 @@ def _number(value: Decimal) -> int | float:
 
 
 class BillingOverviewService:
-    """Expone el contrato visual del mismo acuerdo que autoriza servicios."""
+    """Expone el acuerdo comercial sin bloquear servicios técnicos."""
 
     def _load(self, restaurant_id: str, now: datetime | None = None) -> dict:
         instant = now or datetime.now(timezone.utc)
         with get_db_session() as session:
             subscription_row = session.execute(
-                select(BillingSubscription, BillingPlan, Restaurant.timezone)
+                select(BillingSubscription, BillingPlan, Restaurant.timezone, BillingSubscriptionRestaurant)
                 .join(BillingPlan, BillingPlan.id == BillingSubscription.plan_id)
                 .join(
                     BillingSubscriptionRestaurant,
@@ -74,10 +76,11 @@ class BillingOverviewService:
                 .join(Restaurant, Restaurant.id == BillingSubscriptionRestaurant.restaurant_id)
                 .where(
                     BillingSubscriptionRestaurant.restaurant_id == restaurant_id,
-                    BillingSubscriptionRestaurant.left_at.is_(None),
-                    BillingSubscription.active.is_(True),
-                    BillingPlan.active.is_(True),
+                    (BillingSubscriptionRestaurant.left_at.is_(None)
+                     | BillingSubscriptionRestaurant.cancellation_requested_at.is_not(None)),
                 )
+                .order_by(BillingSubscriptionRestaurant.left_at.is_(None).desc(), BillingSubscriptionRestaurant.id.desc())
+                .limit(1)
                 .execution_options(skip_tenant_scope=True)
             ).one_or_none()
             if subscription_row is None:
@@ -86,9 +89,14 @@ class BillingOverviewService:
                     "Este restaurante todavía no tiene un plan visual configurado.",
                 )
 
-            subscription, plan, timezone_name = subscription_row
+            subscription, plan, timezone_name, membership = subscription_row
+            cutoffs = [value for value in (membership.cancellation_effective_at, subscription.cancellation_effective_at) if value]
+            cutoff = min(cutoffs) if cutoffs else None
+            status = "cancelled" if cutoff and instant >= cutoff else (
+                "inactive" if not subscription.active else "cancellation_scheduled" if cutoff else "active")
             local_timezone = ZoneInfo(timezone_name)
-            local_today = instant.astimezone(local_timezone).date()
+            cycle_instant = min(instant, cutoff - timedelta(microseconds=1)) if cutoff else instant
+            local_today = cycle_instant.astimezone(local_timezone).date()
             cycle_start, cycle_end = current_cycle(
                 subscription.starts_on,
                 subscription.billing_interval_months,
@@ -96,6 +104,19 @@ class BillingOverviewService:
             )
             cycle_start_utc = datetime.combine(cycle_start, time.min, local_timezone).astimezone(timezone.utc)
             cycle_end_utc = datetime.combine(cycle_end, time.min, local_timezone).astimezone(timezone.utc)
+            if subscription.payment_provider == "stripe" and subscription.period_start and subscription.period_end:
+                cycle_start_utc, cycle_end_utc = subscription.period_start, subscription.period_end
+                if cutoff and cycle_start_utc >= cutoff:
+                    closed = session.execute(select(BillingCycle).where(
+                        BillingCycle.subscription_id == subscription.id,
+                        BillingCycle.period_end == cutoff,
+                    ).execution_options(skip_tenant_scope=True)).scalar_one_or_none()
+                    cycle_start_utc = closed.period_start if closed else datetime.combine(
+                        add_months(cutoff.date(), -subscription.billing_interval_months), cutoff.timetz())
+                    cycle_end_utc = cutoff
+                cycle_start, cycle_end = cycle_start_utc.astimezone(local_timezone).date(), cycle_end_utc.astimezone(local_timezone).date()
+            if cutoff:
+                cycle_end_utc = min(cycle_end_utc, cutoff)
 
             components = session.execute(
                 select(BillingPlanComponent)
@@ -106,6 +127,12 @@ class BillingOverviewService:
                 .order_by(BillingPlanComponent.sort_order, BillingPlanComponent.id)
                 .execution_options(skip_tenant_scope=True)
             ).scalars().all()
+            if subscription.agreement_snapshot:
+                agreement = subscription.agreement_snapshot
+                plan = SimpleNamespace(id=plan.id, name=agreement["name"], description=agreement.get("description"), currency=agreement["currency"])
+                components = [SimpleNamespace(**{**item, "fixed_fee": _decimal(item["fixed_fee"]),
+                    "included_units": _decimal(item["included_units"]), "overage_unit_price": _decimal(item["overage_unit_price"])})
+                    for item in agreement["components"] if item["enabled"]]
 
             member_rows = session.execute(
                 select(Restaurant.id, Restaurant.name)
@@ -115,7 +142,8 @@ class BillingOverviewService:
                 )
                 .where(
                     BillingSubscriptionRestaurant.subscription_id == subscription.id,
-                    BillingSubscriptionRestaurant.left_at.is_(None),
+                    BillingSubscriptionRestaurant.joined_at < cycle_end_utc,
+                    (BillingSubscriptionRestaurant.left_at.is_(None) | (BillingSubscriptionRestaurant.left_at > cycle_start_utc)),
                 )
                 .order_by(Restaurant.name, Restaurant.id)
                 .execution_options(skip_tenant_scope=True)
@@ -131,6 +159,7 @@ class BillingOverviewService:
                     BillingUsageEvent.subscription_id == subscription.id,
                     BillingUsageEvent.occurred_at >= cycle_start_utc,
                     BillingUsageEvent.occurred_at < cycle_end_utc,
+                    BillingUsageEvent.source != "demo" if subscription.payment_provider == "stripe" else True,
                 )
                 .group_by(BillingUsageEvent.restaurant_id, BillingUsageEvent.meter_code)
                 .execution_options(skip_tenant_scope=True)
@@ -175,6 +204,8 @@ class BillingOverviewService:
             overage = max(ZERO, used - included)
             remaining = max(ZERO, included - used)
             overage_amount = overage * meter["overage_unit_price"]
+            if subscription.payment_provider == "stripe":
+                overage_amount = overage_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             variable_total += overage_amount
             percentage = ZERO if included == 0 else min(Decimal("100"), used / included * 100)
             meters.append({
@@ -205,6 +236,10 @@ class BillingOverviewService:
 
         return {
             "subscription": subscription,
+            "status": status,
+            "cancellation_effective_at": cutoff,
+            "period_start": cycle_start_utc,
+            "period_end": cycle_end_utc,
             "plan": plan,
             "components": components,
             "members": [
@@ -225,7 +260,7 @@ class BillingOverviewService:
         subscription = data["subscription"]
         plan = data["plan"]
         return {
-            "informational_only": True,
+            "informational_only": subscription.payment_provider != "stripe",
             "subscription": {
                 "id": int(subscription.id),
                 "display_name": subscription.display_name or plan.name,
@@ -233,7 +268,13 @@ class BillingOverviewService:
                 "billing_interval_months": int(subscription.billing_interval_months),
                 "cycle_start": data["cycle_start"],
                 "cycle_end": data["cycle_end"],
-                "next_charge_on": data["cycle_end"],
+                "next_charge_on": None if data["cancellation_effective_at"] or not subscription.active else data["cycle_end"],
+                "status": data["status"],
+                "payment_provider": subscription.payment_provider,
+                "payment_status": subscription.payment_status,
+                "cancellation_effective_at": data["cancellation_effective_at"],
+                "period_start": data["period_start"],
+                "period_end": data["period_end"],
                 "shared_pool": len(data["members"]) > 1,
                 "members": data["members"],
             },
@@ -267,12 +308,14 @@ class BillingOverviewService:
         plan = data["plan"]
         current_total = data["fixed_cycle"] + data["variable_total"]
         return {
-            "informational_only": True,
+            "informational_only": subscription.payment_provider != "stripe",
             "display_name": subscription.display_name or plan.name,
             "currency": plan.currency,
             "cycle_start": data["cycle_start"],
             "cycle_end": data["cycle_end"],
-            "next_charge_on": data["cycle_end"],
+            "next_charge_on": None if data["cancellation_effective_at"] or not subscription.active else data["cycle_end"],
+            "status": data["status"],
+            "cancellation_effective_at": data["cancellation_effective_at"],
             "billing_interval_months": int(subscription.billing_interval_months),
             "shared_pool": len(data["members"]) > 1,
             "fixed_amount": float(data["fixed_cycle"].quantize(Decimal("0.01"))),

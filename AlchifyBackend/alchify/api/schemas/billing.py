@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -23,7 +24,13 @@ class BillingSubscriptionSummary(BaseModel):
     billing_interval_months: int = Field(ge=1)
     cycle_start: date
     cycle_end: date
-    next_charge_on: date
+    next_charge_on: date | None
+    status: Literal["active", "cancellation_scheduled", "cancelled", "inactive"] = "active"
+    payment_provider: str = "local"
+    payment_status: str | None = None
+    cancellation_effective_at: datetime | None = None
+    period_start: datetime | None = None
+    period_end: datetime | None = None
     shared_pool: bool
     members: list[BillingMember]
 
@@ -93,7 +100,9 @@ class BillingConsumptionResponse(BaseModel):
     currency: str
     cycle_start: date
     cycle_end: date
-    next_charge_on: date
+    next_charge_on: date | None
+    status: str = "active"
+    cancellation_effective_at: datetime | None = None
     billing_interval_months: int = Field(ge=1)
     shared_pool: bool
     fixed_amount: float = Field(ge=0)
@@ -101,3 +110,9 @@ class BillingConsumptionResponse(BaseModel):
     current_total: float = Field(ge=0)
     meters: list[BillingMeterResponse]
     members: list[BillingMemberUsage]
+
+
+class BillingCancellationResponse(BaseModel):
+    effective_at: datetime
+    status: Literal["scheduled", "pending_sync", "cancelled"]
+    operation_id: str | None = None

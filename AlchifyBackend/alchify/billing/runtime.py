@@ -40,10 +40,11 @@ class BillingMeterService:
     operativo continúa y simplemente no genera una medición comercial.
     """
 
-    def resolve(self, capability: str, restaurant_id: str | None = None) -> MeterResolution:
+    def resolve(self, capability: str, restaurant_id: str | None = None, occurred_at: datetime | None = None) -> MeterResolution:
         if capability not in CAPABILITIES:
             raise ValueError(f"Capacidad desconocida: {capability}")
         restaurant_id = restaurant_id or Config.RESTAURANT_ID
+        instant = occurred_at or datetime.now(timezone.utc)
         try:
             with get_db_session() as session:
                 row = session.execute(
@@ -58,9 +59,14 @@ class BillingMeterService:
                     )
                     .where(
                         BillingSubscriptionRestaurant.restaurant_id == restaurant_id,
-                        BillingSubscriptionRestaurant.left_at.is_(None),
-                        BillingSubscription.active.is_(True),
-                        BillingPlan.active.is_(True),
+                        BillingSubscriptionRestaurant.joined_at <= instant,
+                        (BillingSubscriptionRestaurant.left_at.is_(None) | (BillingSubscriptionRestaurant.left_at > instant)),
+                        (BillingSubscriptionRestaurant.cancellation_effective_at.is_(None)
+                         | (BillingSubscriptionRestaurant.cancellation_effective_at > instant)),
+                        (BillingSubscription.cancellation_effective_at.is_(None)
+                         | (BillingSubscription.cancellation_effective_at > instant)),
+                        (BillingSubscription.active.is_(True) | (BillingSubscription.cancellation_effective_at > instant)),
+                        (BillingPlan.active.is_(True) | (BillingSubscription.payment_provider == "stripe")),
                     )
                     .execution_options(skip_tenant_scope=True)
                 ).one_or_none()
@@ -71,6 +77,13 @@ class BillingMeterService:
         if row is None:
             logger.info("billing_usage_meter_unconfigured restaurant_id=%s capability=%s reason=plan_no_configurado", restaurant_id, capability)
             return MeterResolution(reason="plan_no_configurado")
+        if row[0].agreement_snapshot:
+            component = next((item for item in row[0].agreement_snapshot["components"]
+                if item["code"] == capability and item["enabled"]), None)
+            if component is None:
+                return MeterResolution(reason="servicio_no_incluido")
+            return MeterResolution(meter_code=component.get("meter_code"),
+                reason=None if component.get("meter_code") else "contador_no_configurado")
         if row[2] is None:
             logger.info("billing_usage_meter_unconfigured restaurant_id=%s capability=%s reason=servicio_no_incluido", restaurant_id, capability)
             return MeterResolution(reason="servicio_no_incluido")
@@ -98,7 +111,7 @@ class BillingUsageService:
     ) -> bool:
         restaurant_id = restaurant_id or Config.RESTAURANT_ID
         occurred_at = occurred_at or datetime.now(timezone.utc)
-        meter = BillingMeterService().resolve(capability, restaurant_id)
+        meter = BillingMeterService().resolve(capability, restaurant_id, occurred_at)
         if not meter.meter_code:
             return False
         try:
@@ -119,6 +132,10 @@ class BillingUsageService:
                 BillingSubscriptionRestaurant.restaurant_id == restaurant_id,
                 BillingSubscriptionRestaurant.joined_at <= occurred_at,
                 (BillingSubscriptionRestaurant.left_at.is_(None) | (BillingSubscriptionRestaurant.left_at > occurred_at)),
+                (BillingSubscriptionRestaurant.cancellation_effective_at.is_(None)
+                 | (BillingSubscriptionRestaurant.cancellation_effective_at > occurred_at)),
+                (BillingSubscription.cancellation_effective_at.is_(None)
+                 | (BillingSubscription.cancellation_effective_at > occurred_at)),
             )
             .execution_options(skip_tenant_scope=True)
         ).scalar_one_or_none()
