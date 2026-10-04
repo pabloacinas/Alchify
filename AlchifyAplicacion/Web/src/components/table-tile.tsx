@@ -33,6 +33,7 @@ export function TableTile({
   disabled = false,
   onPress,
   compact = false,
+  namePrefix = 'Mesa ',
 }: {
   id: number;
   capacity: number;
@@ -42,6 +43,7 @@ export function TableTile({
   disabled?: boolean;
   onPress?: () => void;
   compact?: boolean;
+  namePrefix?: string;
 }) {
   const selected = status === 'selected';
   const occupied = status === 'occupied';
@@ -79,7 +81,7 @@ export function TableTile({
       ]}
     >
       <View style={styles.titleRow}>
-        <Text style={[styles.name, selected && styles.textSelected]} numberOfLines={1}>Mesa {id}</Text>
+        <Text style={[styles.name, selected && styles.textSelected]} numberOfLines={1}>{namePrefix}{id}</Text>
         <Text style={[styles.capacity, selected && styles.textSelected]}>{capacity} plazas</Text>
       </View>
 

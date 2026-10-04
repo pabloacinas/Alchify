@@ -334,6 +334,7 @@ export default function TablesScreen() {
                 <TableTile
                   key={table.pk}
                   id={table.id}
+                  namePrefix="M"
                   capacity={table.capacidad}
                   status={status}
                   disabled={loading && !editingPlan}
