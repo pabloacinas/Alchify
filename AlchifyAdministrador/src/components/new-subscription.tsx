@@ -1,15 +1,23 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import type { Restaurant } from '@/lib/types';
 import { saveSubscriptionAction } from '@/server/actions';
 
 export function NewSubscriptionEditor({ planId, restaurants }: { planId: string; restaurants: Restaurant[] }) {
   const router = useRouter();
-  const [draft, setDraft] = useState({ display_name: '', starts_on: new Date().toISOString().slice(0, 10), billing_interval_months: 1, active: true, restaurant_ids: [] as string[] });
+  const [draft, setDraft] = useState({ display_name: '', starts_on: '', billing_interval_months: 1, active: true, restaurant_ids: [] as string[] });
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const now = new Date();
+      const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      setDraft((current) => current.starts_on ? current : ({ ...current, starts_on: day }));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const toggle = (id: string, checked: boolean) => setDraft((current) => ({ ...current, restaurant_ids: checked ? [...current.restaurant_ids, id] : current.restaurant_ids.filter((item) => item !== id) }));
   const save = () => {
     if (!draft.starts_on) { setMessage('Indica la fecha de alta.'); return; }

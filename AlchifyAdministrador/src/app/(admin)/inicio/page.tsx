@@ -1,8 +1,9 @@
+import { DeviceDateTime } from '@/components/device-date-time';
 import Link from 'next/link';
 import { Store, Phone, DollarSign, Settings, CreditCard, FileText } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { getNeedAttention, getTodaySummary, getRestaurantListSummary } from '@/server/data';
-import { formatMoney, formatDateTime, formatDuration } from '@/lib/formatters';
+import { formatMoney, formatDuration } from '@/lib/formatters';
 import { INCIDENT_LABEL } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
@@ -41,7 +42,7 @@ export default async function InicioPage() {
                 </div>
                 <div>
                   <strong>{INCIDENT_LABEL[inc.type] ?? inc.type}</strong>
-                  <span className="meta" style={{ display: 'block' }}>{inc.restaurantName} · {formatDateTime(inc.occurredAt)}</span>
+                  <span className="meta" style={{ display: 'block' }}>{inc.restaurantName} · <DeviceDateTime value={inc.occurredAt} /></span>
                   <span style={{ fontSize: 13, color: 'var(--muted)' }}>{inc.summary}</span>
                 </div>
                 <Link href={inc.type.startsWith('call') ? `/llamadas/${inc.entityId}` : `/restaurantes/${inc.restaurantId}`} className="button button-quiet button-small">Ver</Link>

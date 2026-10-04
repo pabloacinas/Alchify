@@ -5,8 +5,9 @@ import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, Field, NumberStepper, PrimaryButton, ScreenState, SectionCard, SegmentedControl, StatusBadge } from '@/components/ui';
+import { useRestaurantSchedule } from '@/lib/use-restaurant-schedule';
 import { ApiError, api } from '@/lib/api';
-import { formatPhone, friendlyDate } from '@/lib/dates';
+import { formatPhone, friendlyDate, deviceDate, formatReservationTime } from '@/lib/dates';
 import { colors, spacing, typography } from '@/theme/tokens';
 import type { Reservation, RequestUpdate } from '@/types/api';
 
@@ -33,6 +34,7 @@ function draftFrom(item: Reservation): Draft {
 }
 
 export default function RequestDetailScreen() {
+  const { schedule } = useRestaurantSchedule();
   const params = useLocalSearchParams<{ id?: string }>();
   const id = Number(params.id);
   const router = useRouter();
@@ -184,7 +186,7 @@ export default function RequestDetailScreen() {
             icon="table-alert"
           />
 
-          <SectionCard title="Datos solicitados" subtitle="Puedes corregirlos antes de tomar una decisión">
+          <SectionCard title="Datos solicitados" subtitle={`Hora del restaurante · ${schedule?.timezone || ""}`}>
             <View style={styles.formGrid}>
               <Field label="Nombre" value={draft.nombre} onChangeText={(nombre) => setDraft({ ...draft, nombre })} icon="account-outline" />
               <Field label="Teléfono" value={draft.telefono} onChangeText={(telefono) => setDraft({ ...draft, telefono })} keyboardType="phone-pad" icon="phone-outline" />
@@ -240,8 +242,8 @@ export default function RequestDetailScreen() {
       ) : (
         <SectionCard title="Decisión registrada" subtitle={request.decidida_en ? new Date(request.decidida_en).toLocaleString('es-ES') : undefined}>
           <View style={styles.summary}>
-            <Summary icon="calendar-outline" label="Fecha" value={friendlyDate(request.fecha_local)} />
-            <Summary icon="clock-outline" label="Hora" value={request.hora_local} />
+            <Summary icon="calendar-outline" label="Fecha" value={friendlyDate(deviceDate(request.inicio) || request.fecha_local)} />
+            <Summary icon="clock-outline" label="Hora" value={formatReservationTime(request.inicio) || request.hora_local} />
             <Summary icon="account-group-outline" label="Comensales" value={String(request.personas)} />
             <Summary icon="map-marker-outline" label="Zona solicitada" value={request.ubicacion.nombre} />
             <Summary icon="phone-outline" label="Teléfono" value={formatPhone(request.telefono)} />

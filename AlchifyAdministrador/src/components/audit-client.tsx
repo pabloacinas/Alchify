@@ -1,8 +1,9 @@
 'use client';
 
+import { DeviceDateTime } from '@/components/device-date-time';
+
 import { useState } from 'react';
 import type { AuditEntry } from '@/lib/types';
-import { formatDateTime } from '@/lib/formatters';
 
 function formatJson(obj: unknown): string {
   return JSON.stringify(obj, null, 2);
@@ -38,7 +39,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         onKeyDown={(e) => { if (e.key === 'Enter' && hasDetail) setExpanded(!expanded); }}
       >
         <span>
-          <strong>{formatDateTime(entry.created_at)}</strong>
+          <strong><DeviceDateTime value={entry.created_at} /></strong>
           <span className="meta" style={{ display: 'block' }}>{entry.username_snapshot}</span>
         </span>
         <span>

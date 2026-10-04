@@ -2,7 +2,7 @@ import 'server-only';
 
 import { query } from './db';
 export { addMonths, calculateEstimate, currentCycle, dateOnly } from './billing';
-import { calculateEstimate, currentCycle, dateOnly } from './billing';
+import { calculateEstimate, calendarDate, currentCycle, dateOnly } from './billing';
 import type { AuditEntry, Component, ConsumptionPreview, DashboardData, PlanDetail, PlanSummary, Restaurant, UsageEvent } from '@/lib/types';
 
 const numberValue = (value: unknown) => Number(value ?? 0);
@@ -58,7 +58,7 @@ export async function getDashboard(): Promise<DashboardData> {
   const restaurants = restaurantsRows.map((row) => ({
     id: String(row.id), name: String(row.name), timezone: String(row.timezone ?? 'Europe/Madrid'), subscription_id: row.subscription_id ? Number(row.subscription_id) : null,
     plan_id: row.plan_id ? String(row.plan_id) : null, plan_name: row.plan_name ? String(row.plan_name) : null, fixed_monthly: numberValue(row.fixed_monthly),
-    used_units: numberValue(row.used_units), next_charge_on: row.starts_on && row.billing_interval_months ? currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months)).end : null,
+    used_units: numberValue(row.used_units), next_charge_on: row.starts_on && row.billing_interval_months ? currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months), calendarDate(new Date(), String(row.timezone))).end : null,
   }));
   return {
     restaurants, plans,
@@ -137,11 +137,16 @@ export async function getConsumptionPreviews(): Promise<ConsumptionPreview[]> {
   `);
   const previews: ConsumptionPreview[] = [];
   for (const row of subscriptions) {
-    const cycle = currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months));
+    const members = (row.members as Restaurant[]) ?? [];
+    // A pool can be viewed from each member zone, matching the staff backend.
+    for (const periodZone of members.length ? [...new Set(members.map((member) => member.timezone))].sort() : ["UTC"]) {
+    const cycle = currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months), calendarDate(new Date(), periodZone));
     const [componentRows, eventRows] = await Promise.all([
       query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 ORDER BY sort_order, id', [row.plan_id]),
       query<Record<string, unknown>>(`SELECT meter_code, quantity FROM billing_usage_events
-        WHERE subscription_id = $1 AND occurred_at >= $2::date AND occurred_at < $3::date`, [row.id, cycle.start, cycle.end]),
+        WHERE subscription_id = $1
+          AND occurred_at >= ($2::date::timestamp AT TIME ZONE $4)
+          AND occurred_at < ($3::date::timestamp AT TIME ZONE $4)`, [row.id, cycle.start, cycle.end, periodZone]),
     ]);
     previews.push({
       subscription: {
@@ -149,9 +154,10 @@ export async function getConsumptionPreviews(): Promise<ConsumptionPreview[]> {
         starts_on: dateOnly(row.starts_on as string | Date), billing_interval_months: Number(row.billing_interval_months), active: true,
         updated_at: new Date(String(row.updated_at)).toISOString(), members: (row.members as Restaurant[]) ?? [],
       },
-      plan_name: String(row.plan_name), currency: String(row.currency), cycle_start: cycle.start, cycle_end: cycle.end,
+      plan_name: String(row.plan_name), currency: String(row.currency), period_timezone: periodZone, cycle_start: cycle.start, cycle_end: cycle.end,
       estimate: calculateEstimate(componentRows.map(mapComponent), eventRows.map((event) => ({ meter_code: String(event.meter_code), quantity: numberValue(event.quantity) })), Number(row.billing_interval_months)),
     });
+    }
   }
   return previews;
 }
@@ -214,13 +220,13 @@ export async function getNeedAttention() {
 export async function getTodaySummary() {
   const rows = await query<Record<string, unknown>>(`
     SELECT
-      (SELECT COUNT(*)::int FROM llamadas WHERE iniciada_en >= CURRENT_DATE) AS calls_today,
-      (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (finalizada_en - iniciada_en))), 0)::numeric(10,1) FROM llamadas WHERE iniciada_en >= CURRENT_DATE AND finalizada_en IS NOT NULL) AS minutes_today,
-      (SELECT COUNT(*)::int FROM llamadas WHERE iniciada_en >= CURRENT_DATE AND estado = 'error') AS errors_today,
-      (SELECT COUNT(*)::int FROM reservas WHERE creado_en >= CURRENT_DATE AND origen = 'voz') AS voice_reservations,
-      (SELECT COUNT(*)::int FROM reservation_provider_operations
-        WHERE created_at >= CURRENT_DATE AND operation_type = 'create' AND status = 'succeeded') AS integrated_reservations,
-      (SELECT COALESCE(SUM(ce.total_call_cost), 0)::numeric(14,4) FROM call_economics ce WHERE ce.created_at >= CURRENT_DATE) AS cost_today
+      (SELECT COUNT(*)::int FROM llamadas e JOIN restaurantes r ON r.id = e.restaurant_id WHERE e.iniciada_en >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone)) AS calls_today,
+      (SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (finalizada_en - iniciada_en))), 0)::numeric(10,1) FROM llamadas e JOIN restaurantes r ON r.id = e.restaurant_id WHERE e.iniciada_en >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone) AND finalizada_en IS NOT NULL) AS minutes_today,
+      (SELECT COUNT(*)::int FROM llamadas e JOIN restaurantes r ON r.id = e.restaurant_id WHERE e.iniciada_en >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone) AND estado = 'error') AS errors_today,
+      (SELECT COUNT(*)::int FROM reservas e JOIN restaurantes r ON r.id = e.restaurant_id WHERE e.creado_en >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone) AND origen = 'voz') AS voice_reservations,
+      (SELECT COUNT(*)::int FROM reservation_provider_operations e JOIN restaurantes r ON r.id = e.restaurant_id
+        WHERE e.created_at >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone) AND operation_type = 'create' AND status = 'succeeded') AS integrated_reservations,
+      (SELECT COALESCE(SUM(ce.total_call_cost), 0)::numeric(14,4) FROM call_economics ce JOIN restaurantes r ON r.id = ce.restaurant_id WHERE ce.created_at >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone)) AS cost_today
   `);
   const row = rows[0];
   return {
@@ -237,9 +243,9 @@ export async function getRestaurantListSummary() {
   const rows = await query<Record<string, unknown>>(`
     SELECT r.id, r.name, r.active, r.timezone,
       p.name AS plan_name,
-      (SELECT COUNT(*) FROM llamadas l WHERE l.restaurant_id = r.id AND l.iniciada_en >= CURRENT_DATE) AS calls_today,
+      (SELECT COUNT(*) FROM llamadas l WHERE l.restaurant_id = r.id AND l.iniciada_en >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone)) AS calls_today,
       (SELECT COUNT(*) FROM llamadas l WHERE l.restaurant_id = r.id AND l.estado = 'error') AS error_count,
-      (SELECT COALESCE(SUM(ce.total_call_cost), 0) FROM call_economics ce WHERE ce.restaurant_id = r.id AND ce.created_at >= date_trunc('month', CURRENT_DATE)) AS cost_month
+      (SELECT COALESCE(SUM(ce.total_call_cost), 0) FROM call_economics ce WHERE ce.restaurant_id = r.id AND ce.created_at >= (date_trunc('month', now() AT TIME ZONE r.timezone) AT TIME ZONE r.timezone)) AS cost_month
     FROM restaurantes r
     LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL
     LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true
@@ -354,8 +360,8 @@ export async function getRestaurantDetail(id: string) {
       (SELECT COUNT(*) FROM llamadas l WHERE l.restaurant_id = r.id)::int AS total_calls,
       (SELECT COUNT(*) FROM llamadas l WHERE l.restaurant_id = r.id AND l.estado = 'error')::int AS error_calls,
       (SELECT COALESCE(SUM(ce.total_call_cost), 0) FROM call_economics ce WHERE ce.restaurant_id = r.id) AS total_cost,
-      (SELECT COALESCE(SUM(ce.total_call_cost), 0) FROM call_economics ce WHERE ce.restaurant_id = r.id AND ce.created_at >= date_trunc('month', CURRENT_DATE)) AS month_cost,
-      (SELECT COUNT(*)::int FROM llamadas l WHERE l.restaurant_id = r.id AND l.iniciada_en >= CURRENT_DATE) AS calls_today
+      (SELECT COALESCE(SUM(ce.total_call_cost), 0) FROM call_economics ce WHERE ce.restaurant_id = r.id AND ce.created_at >= (date_trunc('month', now() AT TIME ZONE r.timezone) AT TIME ZONE r.timezone)) AS month_cost,
+      (SELECT COUNT(*)::int FROM llamadas l WHERE l.restaurant_id = r.id AND l.iniciada_en >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone)) AS calls_today
     FROM restaurantes r
     LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL
     LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true
@@ -385,7 +391,7 @@ export async function getRestaurantDetail(id: string) {
     whatsapp_reservation_template: String(row.whatsapp_reservation_template ?? ''),
     active: Boolean(row.active),
     plan_name: row.plan_name ? String(row.plan_name) : null,
-    starts_on: row.starts_on ? new Date(String(row.starts_on)).toISOString() : null,
+    starts_on: row.starts_on ? dateOnly(row.starts_on as string | Date) : null,
     billing_interval_months: row.billing_interval_months ? Number(row.billing_interval_months) : null,
     total_calls: Number(row.total_calls ?? 0), error_calls: Number(row.error_calls ?? 0),
     total_cost: Number(row.total_cost ?? 0), month_cost: Number(row.month_cost ?? 0),
@@ -419,8 +425,8 @@ export async function getCostOverview(restaurantId?: string, since?: string) {
       COALESCE(SUM(ce.total_call_cost), 0)::numeric(14,4) AS total_cost,
       COALESCE(AVG(ce.total_call_cost), 0)::numeric(14,4) AS avg_cost_per_call,
       CASE WHEN SUM(ce.local_duration_seconds) > 0 THEN COALESCE(SUM(ce.total_call_cost), 0) / (SUM(ce.local_duration_seconds) / 60) ELSE 0 END AS avg_cost_per_minute
-    FROM call_economics ce
-    WHERE ce.created_at >= $1::date ${restCondition}
+    FROM call_economics ce JOIN restaurantes rz ON rz.id = ce.restaurant_id
+    WHERE ce.created_at >= ($1::date::timestamp AT TIME ZONE rz.timezone) ${restCondition}
   `, params);
 
   const byRestaurant = await query<Record<string, unknown>>(`
@@ -443,7 +449,7 @@ export async function getCostOverview(restaurantId?: string, since?: string) {
       CASE WHEN COUNT(ce.call_id) > 0 THEN COALESCE(SUM(ce.total_call_cost), 0) / COUNT(ce.call_id) ELSE 0 END AS cost_per_call,
       CASE WHEN SUM(ce.local_duration_seconds) > 0 THEN COALESCE(SUM(ce.total_call_cost), 0) / (SUM(ce.local_duration_seconds) / 60) ELSE 0 END AS cost_per_minute
     FROM restaurantes r
-    LEFT JOIN call_economics ce ON ce.restaurant_id = r.id AND ce.created_at >= $1::date ${restCondition}
+    LEFT JOIN call_economics ce ON ce.restaurant_id = r.id AND ce.created_at >= ($1::date::timestamp AT TIME ZONE r.timezone) ${restCondition}
     GROUP BY r.id, r.name
     ORDER BY cost DESC
   `, params);
@@ -454,7 +460,8 @@ export async function getCostOverview(restaurantId?: string, since?: string) {
       COALESCE(SUM(ccc.reporting_amount), 0)::numeric(14,4) AS total
     FROM call_cost_components ccc
     JOIN call_economics ce ON ce.call_id = ccc.call_id AND ce.restaurant_id = ccc.restaurant_id
-    WHERE ce.created_at >= $1::date
+    JOIN restaurantes rz ON rz.id = ce.restaurant_id
+    WHERE ce.created_at >= ($1::date::timestamp AT TIME ZONE rz.timezone)
     GROUP BY ccc.provider, ccc.service
     ORDER BY total DESC
   `, [startDate]) : [];

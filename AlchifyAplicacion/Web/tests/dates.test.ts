@@ -9,11 +9,11 @@ describe('dates', () => {
   });
 
   it('formats calendar dates in the restaurant timezone', () => {
-    expect(localIsoDate(new Date('2026-08-18T22:30:00Z'))).toBe('2026-08-19');
+    expect(localIsoDate(new Date('2026-08-18T22:30:00Z'), 'Europe/Madrid')).toBe('2026-08-19');
   });
 
   it('formats UTC API timestamps in Madrid time', () => {
-    expect(formatStartEnd('2026-08-19T20:00:00Z', '2026-08-19T21:00:00Z', '22:00')).toBe(
+    expect(formatStartEnd('2026-08-19T20:00:00Z', '2026-08-19T21:00:00Z', '22:00', 'Europe/Madrid')).toBe(
       '22:00 – 23:00'
     );
   });
@@ -26,7 +26,7 @@ describe('dates', () => {
 
   it('detects past reservation slots using Madrid time rather than device time', () => {
     const now = new Date('2026-08-19T20:12:00Z');
-    expect(isReservationTimeInPast('2026-08-19', '22:00', now)).toBe(true);
-    expect(isReservationTimeInPast('2026-08-19', '22:30', now)).toBe(false);
+    expect(isReservationTimeInPast('2026-08-19', '22:00', now, 'Europe/Madrid')).toBe(true);
+    expect(isReservationTimeInPast('2026-08-19', '22:30', now, 'Europe/Madrid')).toBe(false);
   });
 });

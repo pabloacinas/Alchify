@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
+import { DeviceDateTime } from '@/components/device-date-time';
 import { BILLING_METER_CODES, BILLING_USAGE_SOURCES } from '@/lib/billing-options';
 import type { Restaurant, UsageEvent } from '@/lib/types';
 import { deleteUsageEventAction, saveUsageEventAction } from '@/server/actions';
@@ -23,7 +24,7 @@ const localDateTime = (iso: string) => {
 };
 const newDraft = (options: Option[], restaurants: Restaurant[]): Draft => ({
   subscription_id: options[0]?.id ?? 0, restaurant_id: options[0]?.members[0]?.id ?? restaurants[0]?.id ?? '',
-  meter_code: 'voice_minutes', quantity: 0, occurred_at: localDateTime(new Date().toISOString()), source: 'manual', reference: '', details: '{}',
+  meter_code: 'voice_minutes', quantity: 0, occurred_at: '', source: 'manual', reference: '', details: '{}',
 });
 
 export function UsageEditor({ events, options, restaurants }: { events: UsageEvent[]; options: Option[]; restaurants: Restaurant[] }) {
@@ -31,6 +32,11 @@ export function UsageEditor({ events, options, restaurants }: { events: UsageEve
   const [editing, setEditing] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState('');
+  useEffect(() => {
+    if (draft.occurred_at) return;
+    const timer = setTimeout(() => setDraft((current) => current.occurred_at ? current : ({ ...current, occurred_at: localDateTime(new Date().toISOString()) })), 0);
+    return () => clearTimeout(timer);
+  }, [draft.occurred_at]);
   const currentOption = options.find((item) => item.id === draft.subscription_id);
   const memberOptions = currentOption?.members ?? restaurants;
   const setField = (field: keyof Draft, value: string | number) => setDraft((current) => ({ ...current, [field]: value }));
@@ -87,6 +93,6 @@ export function UsageEditor({ events, options, restaurants }: { events: UsageEve
       </div>
       <div className="form-footer"><span className="error-text" role="alert">{message}</span><button className="button button-primary" type="button" disabled={pending} onClick={save}>{pending ? 'Guardando…' : editing ? 'Guardar evento' : 'Crear evento'}</button></div>
     </section>
-    <section className="section"><div className="section-head"><div><h2>Histórico reciente</h2><p>Últimos 500 eventos, ordenados por fecha de consumo.</p></div></div><div className="rule-table"><div className="table-row table-head"><span>Evento</span><span>Suscripción / sede</span><span>Cantidad</span><span>Acciones</span></div>{events.map((event) => <div className="table-row" key={event.id}><span className="entity"><span className="entity-mark" aria-hidden="true">↗</span><span className="entity-copy"><strong>{event.meter_code}</strong><span>{new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(event.occurred_at))} · {event.source}{event.reference ? ` · ${event.reference}` : ''}</span></span></span><span>{event.restaurant_name}<span className="meta" style={{ display: 'block' }}>Suscripción #{event.subscription_id}</span></span><span className="price">{event.quantity.toLocaleString('es-ES')}</span><span className="actions"><button className="button button-quiet button-small" type="button" onClick={() => edit(event)}>Editar</button><button className="button button-danger button-small" type="button" onClick={() => remove(event)} disabled={pending}>Borrar</button></span></div>)}{!events.length ? <div className="empty">Todavía no hay eventos de consumo.</div> : null}</div></section>
+    <section className="section"><div className="section-head"><div><h2>Histórico reciente</h2><p>Últimos 500 eventos, ordenados por fecha de consumo.</p></div></div><div className="rule-table"><div className="table-row table-head"><span>Evento</span><span>Suscripción / sede</span><span>Cantidad</span><span>Acciones</span></div>{events.map((event) => <div className="table-row" key={event.id}><span className="entity"><span className="entity-mark" aria-hidden="true">↗</span><span className="entity-copy"><strong>{event.meter_code}</strong><span><DeviceDateTime value={event.occurred_at} /> · {event.source}{event.reference ? ` · ${event.reference}` : ''}</span></span></span><span>{event.restaurant_name}<span className="meta" style={{ display: 'block' }}>Suscripción #{event.subscription_id}</span></span><span className="price">{event.quantity.toLocaleString('es-ES')}</span><span className="actions"><button className="button button-quiet button-small" type="button" onClick={() => edit(event)}>Editar</button><button className="button button-danger button-small" type="button" onClick={() => remove(event)} disabled={pending}>Borrar</button></span></div>)}{!events.length ? <div className="empty">Todavía no hay eventos de consumo.</div> : null}</div></section>
   </>;
 }

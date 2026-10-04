@@ -54,3 +54,9 @@ El despliegue de backend/migración se hace primero para que `EXPECTED_SCHEMA_RE
 ## Operación segura
 
 El acceso es público y se protege únicamente con la cookie de sesión y la contraseña configurada. Aunque la cookie es `HttpOnly`, `Secure` y `SameSite=Strict` (8 horas), la credencial inicial es conocida: rota la contraseña y limita el acceso de red en una capa externa si el panel se va a compartir.
+
+## Fechas y zonas horarias
+
+Los instantes se persisten y transportan en UTC y se muestran en la zona del
+dispositivo. Los horarios y entradas de reserva siguen el calendario del
+restaurante. Véase [la política de fechas](../docs/politica-fechas.md).

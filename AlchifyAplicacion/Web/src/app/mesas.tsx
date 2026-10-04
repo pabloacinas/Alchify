@@ -33,7 +33,7 @@ export default function TablesScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const compact = width < 720;
-  const [{ date, time }, setMoment] = useState({ date: localIsoDate(), time: '' });
+  const [{ date, time }, setMoment] = useState({ date: localIsoDate(new Date(), schedule?.timezone), time: '' });
   const timeSlots = useMemo(() => scheduleSlots(schedule, date), [date, schedule]);
   const [locations, setLocations] = useState<Location[]>([]);
   // Esperamos la lista real de ubicaciones. Usar un id provisional provocaba
@@ -48,10 +48,10 @@ export default function TablesScreen() {
     if (!schedule) return;
     const timer = setTimeout(() => {
       setMoment((current) => {
-        let nextDate = current.date;
+        let nextDate = current.time ? current.date : localIsoDate(new Date(), schedule.timezone);
         if (isScheduleClosedDay(schedule, nextDate)) nextDate = nextOpenDate(nextDate, schedule);
         const slots = scheduleSlots(schedule, nextDate);
-        const nextTime = slots.find((slot) => !isReservationTimeInPast(nextDate, slot)) || slots[0] || '';
+        const nextTime = slots.find((slot) => !isReservationTimeInPast(nextDate, slot, new Date(), schedule?.timezone)) || slots[0] || '';
         return current.date === nextDate && current.time === nextTime
           ? current
           : { date: nextDate, time: nextTime };
@@ -113,18 +113,18 @@ export default function TablesScreen() {
   );
 
   function moveDate(direction: number) {
-    const today = localIsoDate();
+    const today = localIsoDate(new Date(), schedule?.timezone);
     const candidate = nextOpenDate(date, schedule, direction);
     if (direction < 0 && candidate < today) return;
-    const nextTime = candidate === today && isReservationTimeInPast(candidate, time)
-      ? scheduleSlots(schedule, candidate).find((slot) => !isReservationTimeInPast(candidate, slot)) || time
+    const nextTime = candidate === today && isReservationTimeInPast(candidate, time, new Date(), schedule?.timezone)
+      ? scheduleSlots(schedule, candidate).find((slot) => !isReservationTimeInPast(candidate, slot, new Date(), schedule?.timezone)) || time
       : time;
     setMoment({ date: candidate, time: nextTime });
     setSelectedIds([]);
   }
 
   function chooseTime(value: string) {
-    if (isReservationTimeInPast(date, value)) return;
+    if (isReservationTimeInPast(date, value, new Date(), schedule?.timezone)) return;
     setMoment({ date, time: value });
     setSelectedIds([]);
   }
@@ -184,16 +184,16 @@ export default function TablesScreen() {
         <View style={styles.dateControl}>
           <Pressable
             onPress={() => moveDate(-1)}
-            disabled={date <= localIsoDate()}
+            disabled={date <= localIsoDate(new Date(), schedule?.timezone)}
             accessibilityRole="button"
             accessibilityLabel="Día anterior"
-            style={({ pressed }) => [styles.dateArrow, date <= localIsoDate() && styles.disabled, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.dateArrow, date <= localIsoDate(new Date(), schedule?.timezone) && styles.disabled, pressed && styles.pressed]}
           >
             <MaterialCommunityIcons name="chevron-left" size={22} color={colors.ink} />
           </Pressable>
           <View style={styles.dateTextWrap}>
             <Text style={styles.dateText}>{friendlyDate(date)}</Text>
-            <Text style={styles.dateIso}>{date === localIsoDate() ? 'Hoy' : date}</Text>
+            <Text style={styles.dateIso}>{date === localIsoDate(new Date(), schedule?.timezone) ? 'Hoy' : date}</Text>
           </View>
           <Pressable
             onPress={() => moveDate(1)}
@@ -232,7 +232,7 @@ export default function TablesScreen() {
         >
         {timeSlots.map((slot) => {
           const selected = slot === time;
-          const disabled = isReservationTimeInPast(date, slot);
+          const disabled = isReservationTimeInPast(date, slot, new Date(), schedule?.timezone);
           return (
             <Pressable
               key={slot}
@@ -329,7 +329,7 @@ export default function TablesScreen() {
                   status={status}
                   reservation={table.conflicto
                     ? {
-                        time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined, schedule?.timezone),
+                        time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined),
                         name: table.conflicto.nombre,
                         code: table.conflicto.codigo_confirmacion,
                       }

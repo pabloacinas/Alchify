@@ -1,7 +1,7 @@
+import { DeviceDateTime } from '@/components/device-date-time';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { getIncidents, getRestaurants } from '@/server/data';
-import { formatDateTime } from '@/lib/formatters';
 import { INCIDENT_LABEL } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
@@ -66,7 +66,7 @@ export default async function IncidenciasPage({ searchParams }: { searchParams: 
             </div>
             <div>
               <strong>{INCIDENT_LABEL[inc.type] ?? inc.type}</strong>
-              <span className="meta" style={{ display: 'block' }}>{inc.restaurant_name} · {formatDateTime(inc.occurred_at)}</span>
+              <span className="meta" style={{ display: 'block' }}>{inc.restaurant_name} · <DeviceDateTime value={inc.occurred_at} /></span>
               <span style={{ fontSize: 13, color: 'var(--muted)' }}>{inc.summary}{inc.details ? ` — ${inc.details}` : ''}</span>
             </div>
             <Link href={inc.link_type === 'llamada' ? `/llamadas/${inc.link_id}` : `/restaurantes/${inc.restaurant_id}`} className="button button-quiet button-small">

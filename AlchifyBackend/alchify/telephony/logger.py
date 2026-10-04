@@ -1,21 +1,21 @@
 """Logger por llamada con copia textual para persistir en PostgreSQL."""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
 
 
 class _RestaurantTimeFormatter(logging.Formatter):
-    """Formatea cada registro en la zona local del restaurante."""
+    """Guarda instantes UTC explícitos en los logs persistidos."""
 
     def formatTime(self, record, datefmt=None):
         instante = datetime.fromtimestamp(
             record.created,
-            ZoneInfo(Config.RESTAURANT_TIMEZONE),
+            timezone.utc,
         )
-        return instante.strftime(datefmt or "%Y-%m-%d %H:%M:%S")
+        return instante.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class _CallLogBufferHandler(logging.Handler):

@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { formatPhone, timeAgo } from '@/lib/dates';
+import { formatPhone, timeAgo, deviceDate, formatReservationTime } from '@/lib/dates';
 import { disablePush as disablePushDevice, enablePush, getPushDeviceState } from '@/lib/push';
 import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 import type { NotificationItem } from '@/types/api';
@@ -279,7 +279,7 @@ function NotificationItemRow({
 
         <View style={styles.notifMetaRow}>
           <Text style={styles.notifMetaText}>
-            {String(data.personas || '2')} comensales · {String(data.fecha || '')} {String(data.hora || '')}
+            {String(data.personas || '2')} comensales · {typeof data.inicio === 'string' ? deviceDate(data.inicio) : String(data.fecha || '')} {typeof data.inicio === 'string' ? formatReservationTime(data.inicio) : String(data.hora || '')}
           </Text>
           <Text style={styles.notifMetaDot}>·</Text>
           <Text style={styles.notifMetaTables}>{tablesDisplay}</Text>

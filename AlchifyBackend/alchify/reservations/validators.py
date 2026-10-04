@@ -4,6 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
+from alchify.timezones import local_start
 from alchify.restaurant.runtime import get_restaurant_config
 from alchify.restaurant.schedule import is_open_day, is_service_open
 
@@ -136,4 +137,8 @@ def validar_fecha_hora_live(fecha_iso, hora, ahora=None, *, explicit_meridiem=No
         return False, "La hora indicada para hoy ya ha transcurrido."
     if Config.ALCHIFY_MODE != "integrated" and not hora_en_horario_cocina(hora_corregida, fecha.date()):
         return False, "La hora está fuera del horario de apertura."
+    try:
+        local_start(fecha.date(), datetime.strptime(hora_corregida, "%H:%M").time(), ZoneInfo(get_restaurant_config().timezone))
+    except ValueError as error:
+        return False, str(error)
     return True, hora_corregida

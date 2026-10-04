@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, ScreenState, SegmentedControl, StatusBadge } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { formatPhone, friendlyDate, timeAgo } from '@/lib/dates';
+import { formatPhone, friendlyDate, timeAgo, deviceDate, deviceReservationTime } from '@/lib/dates';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import type { Reservation } from '@/types/api';
 
@@ -112,8 +112,8 @@ export default function RequestsScreen() {
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <View style={styles.timeRail}>
-                <Text style={styles.time}>{item.hora_local}</Text>
-                <Text style={styles.date}>{friendlyDate(item.fecha_local)}</Text>
+                <Text style={styles.time}>{deviceReservationTime(item.inicio, item.fecha_local, item.hora_local)}</Text>
+                <Text style={styles.date}>{friendlyDate(deviceDate(item.inicio) || item.fecha_local)}</Text>
               </View>
               <View style={styles.rowBody}>
                 <View style={styles.rowHeading}>

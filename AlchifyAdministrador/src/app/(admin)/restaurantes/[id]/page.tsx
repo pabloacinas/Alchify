@@ -1,7 +1,8 @@
+import { DeviceDateTime } from '@/components/device-date-time';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getRestaurantDetail, getCallsList, getCostOverview, getRestaurantActivity } from '@/server/data';
-import { formatMoney, formatDateTime } from '@/lib/formatters';
+import { formatMoney } from '@/lib/formatters';
 import { CALL_STATUS } from '@/lib/constants';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { listAdminDocuments } from '@/server/documents';
@@ -129,7 +130,7 @@ async function CallsSection({ restaurantId }: { restaurantId: string }) {
         <div className="table-row table-head"><span>Fecha</span><span>Teléfono</span><span>Estado</span><span>Duración</span></div>
         {calls.slice(0, 50).map((call) => (
           <Link className="table-row" href={`/llamadas/${call.id}`} key={call.id}>
-            <span>{formatDateTime(call.iniciada_en)}</span>
+            <span><DeviceDateTime value={call.iniciada_en} /></span>
             <span>{call.telefono}</span>
             <span>{CALL_STATUS[call.estado] ?? call.estado}</span>
             <span>{call.duracion_s != null ? Math.round(call.duracion_s / 60) + 'm' : '—'}</span>
@@ -168,7 +169,7 @@ async function ActividadSection({ id }: { id: string }) {
             <div className="table-row table-head"><span>Fecha</span><span>Acción</span><span>Usuario</span></div>
             {audit.slice(0, 20).map((entry: Record<string, unknown>) => (
               <div className="table-row" key={String(entry.id)}>
-                <span>{formatDateTime(String(entry.created_at))}</span>
+                <span><DeviceDateTime value={String(entry.created_at)} /></span>
                 <span>{String(entry.action)}</span>
                 <span>{String(entry.username_snapshot)}</span>
               </div>
@@ -183,7 +184,7 @@ async function ActividadSection({ id }: { id: string }) {
             <div className="table-row table-head"><span>Fecha</span><span>Tipo</span><span>Origen</span></div>
             {notifications.slice(0, 20).map((ev: Record<string, unknown>) => (
               <div className="table-row" key={String(ev.id)}>
-                <span>{formatDateTime(String(ev.created_at))}</span>
+                <span><DeviceDateTime value={String(ev.created_at)} /></span>
                 <span>{String(ev.event_type)}</span>
                 <span>{String(ev.origin)}</span>
               </div>

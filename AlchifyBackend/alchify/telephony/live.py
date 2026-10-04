@@ -701,8 +701,8 @@ class ControladorTelefoniaLive:
         texto_limpio = str(texto or "").strip()
         if texto_limpio:
             marca_tiempo = datetime.now(
-                ZoneInfo(Config.RESTAURANT_TIMEZONE)
-            ).strftime("%H:%M:%S")
+                timezone.utc
+            ).isoformat(timespec="milliseconds").replace("+00:00", "Z")
             self._log_conversacion.append(f"[{marca_tiempo}] {emisor}: {texto_limpio}")
 
     def _clasificar_historial_pendiente(self, estado: str) -> None:

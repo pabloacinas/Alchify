@@ -3,7 +3,10 @@ import 'server-only';
 import { Connector, AuthTypes, IpAddressTypes } from '@google-cloud/cloud-sql-connector';
 import { getVercelOidcToken } from '@vercel/oidc';
 import { ExternalAccountClient } from 'google-auth-library';
-import { Pool, type PoolClient, type QueryResultRow } from 'pg';
+import { Pool, types, type PoolClient, type QueryResultRow } from 'pg';
+
+// DATE is a calendar string, never midnight in the Node process's zone.
+types.setTypeParser(1082, (value) => value);
 
 function required(name: string) {
   const value = process.env[name];
@@ -99,6 +102,7 @@ export async function withDb<T>(work: (client: PoolClient) => Promise<T>): Promi
     throw error;
   }
   try {
+    await client.query("SET TIME ZONE 'UTC'");
     return await work(client);
   } finally {
     client.release();

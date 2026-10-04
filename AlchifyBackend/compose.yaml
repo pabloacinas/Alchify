@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
-    command: ["postgres", "-c", "timezone=${POSTGRES_TIMEZONE:-Europe/Madrid}"]
+    command: ["postgres", "-c", "timezone=${POSTGRES_TIMEZONE:-UTC}"]
     environment:
       POSTGRES_DB: alchify
       POSTGRES_USER: alchify

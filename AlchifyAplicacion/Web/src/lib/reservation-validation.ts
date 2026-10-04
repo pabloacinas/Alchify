@@ -17,7 +17,7 @@ export function validateReservation(
   if (!isScheduleServiceTime(schedule, input.fecha, input.hora)) {
     return 'La hora debe estar dentro del horario del restaurante.';
   }
-  if (isReservationTimeInPast(input.fecha, input.hora, now)) {
+  if (isReservationTimeInPast(input.fecha, input.hora, now, schedule?.timezone)) {
     return 'No se puede guardar una reserva cuya fecha u hora ya ha pasado.';
   }
   if (input.personas < 1) return 'Debe haber al menos un comensal.';

@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from alchify.config import Config
+from alchify.timezones import as_utc, local_start
 from alchify.database.engine import get_db_session
 from alchify.database.models import (
     Mesa,
@@ -98,7 +99,7 @@ class PostgresRepository:
             actual_dt = actual if isinstance(actual, datetime) else datetime.fromisoformat(str(actual))
             esperada_dt = esperada if isinstance(esperada, datetime) else datetime.fromisoformat(str(esperada))
             if actual_dt.tzinfo is None or esperada_dt.tzinfo is None:
-                return actual_dt.replace(tzinfo=None) == esperada_dt.replace(tzinfo=None)
+                return actual_dt.tzinfo is None and esperada_dt.tzinfo is None and actual_dt == esperada_dt
             return actual_dt == esperada_dt
         except (TypeError, ValueError):
             return str(actual) == str(esperada)
@@ -106,7 +107,7 @@ class PostgresRepository:
     def _parse_inicio(self, fecha_or_inicio, hora: Optional[str] = None) -> datetime:
         if isinstance(fecha_or_inicio, datetime):
             inicio = fecha_or_inicio
-            return inicio if inicio.tzinfo else inicio.replace(tzinfo=self._timezone)
+            return as_utc(inicio) if inicio.tzinfo else local_start(inicio.date(), inicio.time(), self._timezone)
 
         fecha = str(fecha_or_inicio or "").strip()
         hora_texto = str(hora or "").strip()
@@ -114,13 +115,13 @@ class PostgresRepository:
             try:
                 fecha_dt = datetime.strptime(fecha, formato).date()
                 hora_dt = datetime.strptime(hora_texto, "%H:%M").time()
-                return datetime.combine(fecha_dt, hora_dt, tzinfo=self._timezone)
             except ValueError:
                 continue
+            return local_start(fecha_dt, hora_dt, self._timezone)
         raise ValueError("La fecha debe ser YYYY-MM-DD o DD/MM/YYYY y la hora HH:MM.")
 
     def _a_hora_fin(self, inicio: datetime) -> datetime:
-        return inicio + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
+        return as_utc(inicio) + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
 
     def _crear_evento_notificacion(
         self,
@@ -140,6 +141,9 @@ class PostgresRepository:
             "telefono": reserva.telefono,
             "fecha": inicio.strftime("%Y-%m-%d"),
             "hora": inicio.strftime("%H:%M"),
+            "inicio": as_utc(reserva.inicio).isoformat(),
+            "fin": as_utc(reserva.fin).isoformat(),
+            "timezone": str(self._timezone),
             "personas": reserva.personas,
             "ubicacion_id": reserva.ubicacion_id,
             "mesa_ids": [mesa.id for mesa in mesas],
@@ -205,8 +209,8 @@ class PostgresRepository:
 
     def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:
         if horas_duracion is not None:
-            return inicio + timedelta(hours=horas_duracion)
-        return inicio + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
+            return as_utc(inicio) + timedelta(hours=horas_duracion)
+        return as_utc(inicio) + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
 
     def _es_reserva_vigente(self, reserva: Reserva) -> bool:
         fin = reserva.fin
@@ -572,8 +576,13 @@ class PostgresRepository:
         alternativas: List[str] = []
         with self._session_scope() as session:
             for indice in range(1, 7):
-                nueva_hora = inicio + timedelta(minutes=30 * indice)
+                nueva_hora = as_utc(inicio) + timedelta(minutes=30 * indice)
                 hora_local = nueva_hora.astimezone(self._timezone)
+                try:
+                    if local_start(hora_local.date(), hora_local.time(), self._timezone) != nueva_hora:
+                        continue
+                except ValueError:
+                    continue
                 if not is_service_open(hora_local.date(), hora_local.time(), "kitchen"):
                     continue
                 mesas = self._seleccionar_mesas(
@@ -607,10 +616,11 @@ class PostgresRepository:
             if reserva.fin.tzinfo
             else reserva.fin.replace(tzinfo=self._timezone)
         )
-        def en_zona_local(valor):
+        def en_utc(valor):
             if valor is None:
                 return None
-            return valor.astimezone(self._timezone) if valor.tzinfo else valor.replace(tzinfo=self._timezone)
+            # SQLite fixtures omit offsets; PostgreSQL returns aware instants.
+            return as_utc(valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc))
         resultado = {
             "id": reserva.id,
             "ubicacion_id": reserva.ubicacion_id,
@@ -628,13 +638,13 @@ class PostgresRepository:
             "modo_servicio": reserva.modo_servicio,
             "origen": reserva.origen,
             "observaciones": reserva.observaciones,
-            "decidida_en": en_zona_local(reserva.decidida_en),
+            "decidida_en": en_utc(reserva.decidida_en),
             "decidida_por_usuario_id": reserva.decidida_por_usuario_id,
             "motivo_decision": reserva.motivo_decision,
-            "finalizada_en": en_zona_local(reserva.finalizada_en),
+            "finalizada_en": en_utc(reserva.finalizada_en),
             "codigo_confirmacion": reserva.codigo_confirmacion,
-            "creado_en": en_zona_local(reserva.creado_en),
-            "actualizado_en": en_zona_local(reserva.actualizado_en),
+            "creado_en": en_utc(reserva.creado_en),
+            "actualizado_en": en_utc(reserva.actualizado_en),
         }
         if ubicacion is not None:
             resultado["ubicacion"] = {"id": ubicacion.id, "nombre": ubicacion.nombre}

@@ -17,6 +17,12 @@ export function addMonths(dateValue: string, months: number) {
   return target.toISOString().slice(0, 10);
 }
 
+export function calendarDate(now: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = (type: string) => parts.find((value) => value.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
 export function currentCycle(startsOn: string, intervalMonths: number, today = new Date().toISOString().slice(0, 10)) {
   const startDate = new Date(`${startsOn}T00:00:00Z`);
   const todayDate = new Date(`${today}T00:00:00Z`);

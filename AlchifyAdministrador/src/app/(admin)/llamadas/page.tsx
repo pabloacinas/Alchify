@@ -1,6 +1,7 @@
+import { DeviceDateTime } from '@/components/device-date-time';
 import Link from 'next/link';
 import { getCallsList, getRestaurants } from '@/server/data';
-import { formatMoney, formatDateTime, formatDuration } from '@/lib/formatters';
+import { formatMoney, formatDuration } from '@/lib/formatters';
 import { CALL_STATUS_OPTIONS, CALL_STATUS } from '@/lib/constants';
 import { StatusBadge } from '@/components/ui/status-badge';
 
@@ -66,7 +67,7 @@ export default async function LlamadasPage({ searchParams }: { searchParams: Pro
         </div>
         {calls.map((call) => (
           <Link className="table-row table-row-6" href={`/llamadas/${call.id}`} key={call.id}>
-            <span>{formatDateTime(call.iniciada_en)}</span>
+            <span><DeviceDateTime value={call.iniciada_en} /></span>
             <span>{call.restaurant_name}</span>
             <span style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>{call.telefono}</span>
             <span><StatusBadge variant={severityForEstado(call.estado)} label={CALL_STATUS[call.estado] ?? call.estado} /></span>

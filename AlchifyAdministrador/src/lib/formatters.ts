@@ -3,8 +3,8 @@ export function formatMoney(amount: number | null | undefined, currency = 'EUR')
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(amount);
 }
 
-export function formatDateTime(iso: string | Date): string {
-  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+export function formatDateTime(iso: string | Date, timeZone?: string): string {
+  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(iso));
 }
 
 export function formatDate(iso: string | Date): string {

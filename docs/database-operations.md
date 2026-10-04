@@ -9,6 +9,9 @@ idempotente desde un manifiesto externo y el seed solo crea el usuario inicial.
 Cada restaurante guarda su zona IANA en `restaurantes.timezone`. Los instantes
 se persisten como `TIMESTAMPTZ` y las entradas/salidas se convierten usando el
 snapshot runtime, con independencia de la zona del servidor PostgreSQL.
+Backend y administrador fijan UTC en sus conexiones. Las fechas absolutas se
+muestran en la zona del dispositivo; el calendario de servicio sigue la zona
+del restaurante. Véase [la política de fechas](politica-fechas.md).
 
 ## Instalación y migración
 

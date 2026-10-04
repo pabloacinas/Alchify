@@ -22,6 +22,7 @@ else:
         pool_timeout=Config.DB_POOL_TIMEOUT,
         pool_recycle=Config.DB_POOL_RECYCLE,
         pool_pre_ping=True,
+        connect_args={"options": "-c timezone=UTC"},
     )
     SessionLocal = sessionmaker(
         autocommit=False,

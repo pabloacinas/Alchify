@@ -9,6 +9,9 @@ from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Protocol
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+from alchify.restaurant.runtime import get_restaurant_config
 
 import httpx
 
@@ -290,8 +293,9 @@ class CoverManagerProvider:
         }
 
     def search_reservations(self, query: dict[str, Any], context: OperationContext) -> dict[str, Any]:
-        start = str(query.get("fecha") or date.today().isoformat())
-        end = str(query.get("fecha") or (date.today() + timedelta(days=90)).isoformat())
+        today = datetime.now(ZoneInfo(get_restaurant_config().timezone)).date()
+        start = str(query.get("fecha") or today.isoformat())
+        end = str(query.get("fecha") or (today + timedelta(days=90)).isoformat())
         result = self._require_success(self.transport.post("/api/restaurant/get_reservs_basic", self._payload({
             "date_start": start, "date_end": end, "status": "all_go", "group": "this",
         })))

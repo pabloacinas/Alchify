@@ -5,7 +5,7 @@ export type ParsedTurn = {
 };
 
 const CLIENT_PATTERNS = [
-  /^(?:Cliente|Client|User|Caller|Llamante)\s*[:]\s*(.*)$/im,
+  /^(?:Cliente|Usuario|Client|User|Caller|Llamante)\s*[:]\s*(.*)$/im,
   /^\[Cliente\]\s*(.*)$/im,
   /^(?:Cliente|Client)\s*[:]\s*(.*)/im,
 ];
@@ -22,6 +22,8 @@ const SYSTEM_PATTERNS = [
 ];
 
 const TIMESTAMP_PATTERNS = [
+  /^\[(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))\]/,
+  /^\[(\d{2}:\d{2}:\d{2})\]/,
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})/,
   /^\[(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\]/,
   /^(\d{2}:\d{2}:\d{2})/,
@@ -37,19 +39,21 @@ export function parseConversation(rawLog: string): ParsedTurn[] {
     if (!trimmed) continue;
 
     let timestamp: string | null = null;
+    let content = trimmed;
     for (const pattern of TIMESTAMP_PATTERNS) {
-      const match = trimmed.match(pattern);
+      const match = content.match(pattern);
       if (match) {
         timestamp = match[1];
+        content = trimmed.slice(match[0].length).trim();
         break;
       }
     }
 
     let role: 'client' | 'assistant' | 'system' | null = null;
-    let text = trimmed;
+    let text = content;
 
     for (const pattern of CLIENT_PATTERNS) {
-      const match = trimmed.match(pattern);
+      const match = content.match(pattern);
       if (match) {
         role = 'client';
         text = match[1].trim();
@@ -59,7 +63,7 @@ export function parseConversation(rawLog: string): ParsedTurn[] {
 
     if (!role) {
       for (const pattern of ASSISTANT_PATTERNS) {
-        const match = trimmed.match(pattern);
+        const match = content.match(pattern);
         if (match) {
           role = 'assistant';
           text = match[1].trim();
@@ -70,7 +74,7 @@ export function parseConversation(rawLog: string): ParsedTurn[] {
 
     if (!role) {
       for (const pattern of SYSTEM_PATTERNS) {
-        const match = trimmed.match(pattern);
+        const match = content.match(pattern);
         if (match) {
           role = 'system';
           text = match[1].trim();

@@ -64,6 +64,7 @@ export type UsageEvent = {
 };
 
 export type ConsumptionPreview = {
+  period_timezone: string;
   subscription: Subscription;
   plan_name: string;
   currency: string;

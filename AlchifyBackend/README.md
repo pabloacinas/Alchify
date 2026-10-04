@@ -137,3 +137,9 @@ no bloquean voz ni mensajería; la capa no procesa pagos.
 El catálogo de entorno distingue producción, desarrollo y opciones avanzadas. El administrador muestra etiquetas y descripciones en español. MESSAGE_CHANNEL es el único ajuste del canal de comprobantes; MESSAGE_MODEL y MAX_MENSAJES_HISTORIAL se han retirado. La duración y el máximo general de reservas proceden exclusivamente de PostgreSQL; ASSISTANT_MAX_PARTY_SIZE mantiene el límite independiente del bot.
 
 Para trasladar la duración histórica antes de retirar sus variables, scripts/transfer_reservation_duration.py ofrece vista previa por defecto y --apply, con --operator, --source-revision y --batch-id. Usa exclusivamente Config.RESTAURANT_ID, bloquea el restaurante y audita antes/después en la misma transacción. No crea tablas ni modifica reservas existentes.
+
+## Fechas y zonas horarias
+
+Los instantes se persisten y transportan en UTC y se muestran en la zona del
+dispositivo. Los horarios y entradas de reserva siguen el calendario del
+restaurante. Véase [la política de fechas](../docs/politica-fechas.md).

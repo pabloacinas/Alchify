@@ -3,6 +3,7 @@ import re
 import secrets
 import string
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from alchify.config import Config
 from alchify.llm.chat import generar_respuesta
@@ -566,7 +567,7 @@ class GestorReservas:
         return True
 
     def _extraer_datos_con_llm(self, mensaje, estado_actual):
-        ahora = datetime.now()
+        ahora = datetime.now(ZoneInfo(get_restaurant_config().timezone))
         hoy = ahora.strftime("%d/%m/%Y")
         nombres_dias = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
         nombre_hoy = nombres_dias[ahora.weekday()]
@@ -812,7 +813,7 @@ Mensaje del cliente:
             "diciembre": 12,
             "dic": 12,
         }
-        hoy = datetime.now()
+        hoy = datetime.now(ZoneInfo(get_restaurant_config().timezone))
 
         # CASO: "lunes que viene", "martes que viene", etc.
         for nombre_dia, num_dia in dias_semana.items():

@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from alchify.database.engine import get_db_session
 from alchify.config import Config
+from alchify.timezones import as_utc
 from alchify.database.models import (
     MessageDelivery,
     NotificationEvent,
@@ -58,9 +59,9 @@ class NotificationService:
             "tipo": event.event_type,
             "origen": event.origin,
             "datos": event.snapshot,
-            "creada_en": event.created_at,
+            "creada_en": as_utc(event.created_at),
             "leida": read_at is not None,
-            "leida_en": read_at,
+            "leida_en": as_utc(read_at) if read_at is not None else None,
         }
 
     def list(self, user_id: int, *, limit: int, cursor: str | None) -> dict:

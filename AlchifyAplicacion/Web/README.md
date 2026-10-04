@@ -93,3 +93,9 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Fechas y zonas horarias
+
+Los instantes se persisten y transportan en UTC y se muestran en la zona del
+dispositivo. Los horarios y entradas de reserva siguen el calendario del
+restaurante. Véase [la política de fechas](../../docs/politica-fechas.md).

@@ -22,6 +22,7 @@ import {
   addDays,
   dateRelativeLabel,
   formatPhone,
+  deviceReservationTime,
   friendlyDate,
   getWeekDays,
   isPastDay,
@@ -45,7 +46,13 @@ export default function AgendaScreen() {
   const { schedule } = useRestaurantSchedule();
   const { width } = useWindowDimensions();
   const isCompact = width < 840;
-  const [date, setDate] = useState(localIsoDate());
+  const [initialDate] = useState(() => localIsoDate());
+  const [date, setDate] = useState(initialDate);
+  useEffect(() => {
+    if (!schedule) return;
+    const timer = setTimeout(() => setDate((current) => current === initialDate ? localIsoDate(new Date(), schedule.timezone) : current), 0);
+    return () => clearTimeout(timer);
+  }, [schedule, initialDate]);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StatusFilter>('confirmada');
   const [location, setLocation] = useState('todas');
@@ -142,14 +149,14 @@ export default function AgendaScreen() {
     [filteredItems]
   );
 
-  const newReservationBlocked = isPastDay(date) || isScheduleClosedDay(schedule, date);
-  const newReservationBlockedReason = isPastDay(date)
+  const newReservationBlocked = isPastDay(date, new Date(), schedule?.timezone) || isScheduleClosedDay(schedule, date);
+  const newReservationBlockedReason = isPastDay(date, new Date(), schedule?.timezone)
     ? 'No se pueden crear reservas en días pasados.'
     : isScheduleClosedDay(schedule, date)
       ? 'El local está cerrado este día, no se pueden crear reservas.'
       : '';
 
-  const weekDays = useMemo(() => getWeekDays(date), [date]);
+  const weekDays = useMemo(() => getWeekDays(date, schedule?.timezone), [date, schedule?.timezone]);
   const compactDays = useMemo(() => {
     const SHORT_NAMES = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
     const [y, m] = date.split('-').map(Number);
@@ -162,12 +169,12 @@ export default function AgendaScreen() {
         date: iso,
         dayShort: SHORT_NAMES[jsDate.getDay()],
         dayNumber: d,
-        isToday: iso === localIsoDate(),
+        isToday: iso === localIsoDate(new Date(), schedule?.timezone),
       };
     });
-  }, [date]);
+  }, [date, schedule?.timezone]);
   const visibleDays = isCompact ? compactDays : weekDays;
-  const relativeLabel = dateRelativeLabel(date);
+  const relativeLabel = dateRelativeLabel(date, schedule?.timezone);
   const formattedFriendlyDate = friendlyDate(date);
 
   useEffect(() => {
@@ -205,7 +212,7 @@ export default function AgendaScreen() {
     const nextIsoDate = [nextDate.getFullYear(), nextDate.getMonth() + 1, nextDate.getDate()]
       .map((value, index) => index === 0 ? String(value) : String(value).padStart(2, '0'))
       .join('-');
-    if (nextIsoDate >= localIsoDate()) selectDate(nextIsoDate);
+    if (nextIsoDate >= localIsoDate(new Date(), schedule?.timezone)) selectDate(nextIsoDate);
     setNativeDatePickerOpen(false);
   }
 
@@ -226,7 +233,7 @@ export default function AgendaScreen() {
                 ref={dateInputRef}
                 type="date"
                 value={date}
-                min={localIsoDate()}
+                min={localIsoDate(new Date(), schedule?.timezone)}
                 onChange={(e) => { if (e.target.value) selectDate(e.target.value); }}
                 onClick={(e) => {
                   try { (e.currentTarget as any).showPicker?.(); } catch { }
@@ -250,7 +257,7 @@ export default function AgendaScreen() {
           <DateTimePicker
             value={new Date(`${date}T12:00:00`)}
             mode="date"
-            minimumDate={new Date(`${localIsoDate()}T00:00:00`)}
+            minimumDate={new Date(`${localIsoDate(new Date(), schedule?.timezone)}T00:00:00`)}
             presentation="dialog"
             accentColor={colors.primary}
             positiveButton={{ label: 'Aceptar' }}
@@ -637,10 +644,10 @@ function ReservationRow({ reservation, isLast }: { reservation: Reservation; isL
       onPress={() => router.push({ pathname: '/reserva', params: { id: String(reservation.id) } })}
       style={({ pressed }) => [styles.rowItem, isLast && styles.rowItemLast, isCancelled && styles.rowItemCancelled, isFinished && styles.rowItemFinished, pressed && styles.rowItemPressed]}
       accessibilityRole="button"
-      accessibilityLabel={`Reserva de ${reservation.nombre}, ${reservation.personas} personas a las ${reservation.hora_local}`}
+      accessibilityLabel={`Reserva de ${reservation.nombre}, ${reservation.personas} personas a las ${deviceReservationTime(reservation.inicio, reservation.fecha_local, reservation.hora_local)}`}
     >
       <View style={styles.rowTimeCol}>
-        <Text style={[styles.rowTimeText, (isCancelled || isFinished) && styles.rowTextCancelled]}>{reservation.hora_local}</Text>
+        <Text style={[styles.rowTimeText, (isCancelled || isFinished) && styles.rowTextCancelled]}>{deviceReservationTime(reservation.inicio, reservation.fecha_local, reservation.hora_local)}</Text>
         <View style={[styles.rowTimePill, reservation.estado === 'confirmada' && styles.rowTimePillActive, isFinished && styles.rowTimePillNeutral, isCancelled && styles.rowTimePillDanger]} />
       </View>
 

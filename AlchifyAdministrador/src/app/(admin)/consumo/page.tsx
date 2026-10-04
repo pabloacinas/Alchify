@@ -16,12 +16,12 @@ export default async function UsagePage() {
         <div className="section-head"><div><h2>Estimación del ciclo actual</h2><p>Cuota fija y exceso variable de cada suscripción activa.</p></div></div>
         <div className="consumption-list">
           {previews.map((preview) => (
-            <article className="consumption-preview" key={preview.subscription.id}>
+            <article className="consumption-preview" key={`${preview.subscription.id}:${preview.period_timezone}`}>
               <div className="consumption-summary">
                 <div>
                   <h3>{preview.subscription.display_name || preview.plan_name}</h3>
                   <p>{preview.subscription.members.map((member) => member.name).join(' · ') || 'Sin restaurantes asignados'}</p>
-                  <span className="meta">{date(preview.cycle_start)} – {date(preview.cycle_end)}</span>
+                  <span className="meta">{date(preview.cycle_start)} – {date(preview.cycle_end)} · {preview.period_timezone}</span>
                 </div>
                 <div className="consumption-total">
                   <span>Estimación actual</span>

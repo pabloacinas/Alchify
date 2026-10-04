@@ -1,7 +1,9 @@
+import { DeviceDateTime } from '@/components/device-date-time';
 import Link from 'next/link';
+import { parseConversation } from '@/lib/log-parser';
 import { notFound } from 'next/navigation';
 import { getCallDetail, getCallEconomics, getCallCostComponents, getCallAIUsageEvents, getCallRelated } from '@/server/data';
-import { formatMoney, formatDateTime, formatDuration } from '@/lib/formatters';
+import { formatMoney, formatDuration } from '@/lib/formatters';
 import { CALL_STATUS, CALL_ECONOMICS_STATUS, COST_BASIS, ACCURACY, RESERVA_ESTADO } from '@/lib/constants';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { CopyDiagnosticoButton, CopyLogButton } from '@/components/call-actions';
@@ -108,6 +110,8 @@ export default async function LlamadaPage({ params }: { params: Promise<{ id: st
       <section id="metricas" className="section">
         <div className="section-head"><div><h2>Métricas</h2></div></div>
         <div className="detail-grid">
+          <div className="detail-item"><label>Inicio</label><span><DeviceDateTime value={call.iniciada_en} /></span></div>
+          <div className="detail-item"><label>Fin</label><span>{call.finalizada_en ? <DeviceDateTime value={call.finalizada_en} /> : "En curso"}</span></div>
           <div className="detail-item"><label>Estado</label><span>{CALL_STATUS[call.estado] ?? call.estado}</span></div>
           <div className="detail-item"><label>Duración</label><span>{call.finalizada_en ? formatDuration((new Date(call.finalizada_en).getTime() - new Date(call.iniciada_en).getTime()) / 1000) : 'En curso'}</span></div>
           <div className="detail-item"><label>Turnos</label><span>{call.numero_turnos}</span></div>
@@ -192,7 +196,7 @@ export default async function LlamadaPage({ params }: { params: Promise<{ id: st
               <label>Eventos de notificación ({related.notifications.length})</label>
               {related.notifications.slice(0, 10).map((n: Record<string, unknown>) => (
                 <div key={String(n.id)} style={{ fontSize: 13, marginTop: 4, color: 'var(--muted)' }}>
-                  {formatDateTime(String(n.created_at))} · {String(n.event_type)} · {String(n.origin)}
+                  <DeviceDateTime value={String(n.created_at)} /> · {String(n.event_type)} · {String(n.origin)}
                 </div>
               ))}
             </div>
@@ -204,14 +208,7 @@ export default async function LlamadaPage({ params }: { params: Promise<{ id: st
 }
 
 function ConversationView({ rawLog }: { rawLog: string }) {
-  const turns = rawLog.split('\n').filter((l) => l.trim()).map((line) => {
-    const trimmed = line.trim();
-    const isClient = /^(Cliente|Client|Caller)\s*[:]/i.test(trimmed);
-    const isAssistant = /^(Alchi|Assistant|Asistente|AI)\s*[:]/i.test(trimmed);
-    const role = isClient ? 'client' : isAssistant ? 'assistant' : 'system';
-    const text = trimmed.replace(/^(Cliente|Alchi|Assistant|Asistente|Client|Caller|AI|Bot|Agente)\s*[:]\s*/i, '');
-    return { role, text };
-  });
+  const turns = parseConversation(rawLog);
 
   return (
     <div className="conversation">
@@ -219,6 +216,7 @@ function ConversationView({ rawLog }: { rawLog: string }) {
         <div key={i} className={`conversation-turn conversation-turn-${turn.role}`}>
           <div className="conversation-role">
             {turn.role === 'client' ? 'Cliente' : turn.role === 'assistant' ? 'Alchi' : 'Sistema'}
+            {turn.timestamp ? <span className="meta"> · {turn.timestamp.includes('T') && /(?:Z|[+-]\d{2}:\d{2})$/.test(turn.timestamp) ? <DeviceDateTime value={turn.timestamp} /> : turn.timestamp}</span> : null}
           </div>
           <div className={`conversation-bubble conversation-bubble-${turn.role}`}>
             {turn.text}

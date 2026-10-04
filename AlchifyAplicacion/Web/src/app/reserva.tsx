@@ -31,6 +31,7 @@ import {
   addDays,
   formatPhone,
   formatStartEnd,
+  deviceDate,
   friendlyDate,
   isToday,
   isTomorrow,
@@ -55,14 +56,14 @@ type ReservationRouteParams = {
   from?: string;
 };
 
-const initialInput = (params: ReservationRouteParams): ReservationInput => {
+const initialInput = (params: ReservationRouteParams, timeZone?: string): ReservationInput => {
   const tableIds = (params.tables || '')
     .split(',')
     .map(Number)
     .filter((value) => Number.isInteger(value) && value > 0);
   const people = Number(params.people);
   return {
-    fecha: params.date || localIsoDate(),
+    fecha: params.date || localIsoDate(new Date(), timeZone),
     hora: params.time || '',
     personas: Number.isInteger(people) && people > 0 ? people : 2,
     nombre: '',
@@ -85,7 +86,12 @@ export default function ReservationScreen() {
 
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [isEditing, setIsEditing] = useState(Boolean(params.mode === 'edit' || !id));
-  const [input, setInput] = useState<ReservationInput>(() => initialInput(params));
+  const [input, setInput] = useState<ReservationInput>(() => initialInput(params, schedule?.timezone));
+  useEffect(() => {
+    if (!schedule || id || params.date) return;
+    const timer = setTimeout(() => setInput((current) => current.hora ? current : { ...current, fecha: localIsoDate(new Date(), schedule.timezone) }), 0);
+    return () => clearTimeout(timer);
+  }, [schedule, id, params.date]);
   const [customTime, setCustomTime] = useState(params.time || '');
   const [timeError, setTimeError] = useState('');
   const [locations, setLocations] = useState<Location[]>([]);
@@ -163,14 +169,14 @@ export default function ReservationScreen() {
 
   // Al cambiar de fecha, una hora ya elegida puede quedar en el pasado.
   useEffect(() => {
-    if (!input.hora || !isReservationTimeInPast(input.fecha, input.hora)) return;
+    if (!input.hora || !isReservationTimeInPast(input.fecha, input.hora, new Date(), schedule?.timezone)) return;
     const timer = setTimeout(() => {
       setInput((current) => ({ ...current, hora: '' }));
       setCustomTime('');
       setTimeError('');
     }, 0);
     return () => clearTimeout(timer);
-  }, [input.fecha, input.hora]);
+  }, [input.fecha, input.hora, schedule?.timezone]);
 
   const assignedCapacity = useMemo(    () =>
       tables
@@ -196,7 +202,7 @@ export default function ReservationScreen() {
       setTimeError('La hora debe estar dentro del horario del restaurante.');
       return;
     }
-    if (isReservationTimeInPast(input.fecha, value)) {
+    if (isReservationTimeInPast(input.fecha, value, new Date(), schedule?.timezone)) {
       setTimeError('Esa hora ya ha pasado, elige una posterior.');
       return;
     }
@@ -377,13 +383,12 @@ export default function ReservationScreen() {
       reservation.inicio,
       reservation.fin,
       reservation.hora_local,
-      schedule?.timezone,
     );
 
     return (
       <AppShell
         title={reservation.nombre}
-        subtitle={`${friendlyDate(reservation.fecha_local)} · Horario: ${timeRangeDisplay}`}
+        subtitle={`${friendlyDate(deviceDate(reservation.inicio) || reservation.fecha_local)} · Horario: ${timeRangeDisplay}`}
         backAction={() => router.navigate('/agenda')}
         headerRight={<StatusBadge status={reservation.estado} />}
       >
@@ -573,7 +578,7 @@ export default function ReservationScreen() {
 
         {/* Columna 2: Fecha, Hora y Mesas */}
         <View style={styles.formCol}>
-          <SectionCard title="Fecha y Hora">
+          <SectionCard title="Fecha y Hora" subtitle={`Horario del restaurante · ${schedule?.timezone || ""}`}>
             {/* Labels */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={styles.fieldLabel}>Fecha de la reserva</Text>
@@ -584,21 +589,21 @@ export default function ReservationScreen() {
             <View style={styles.dateTimeControls}>
               <View style={styles.quickDateRow}>
                 <Pressable
-                  onPress={() => setInput({ ...input, fecha: localIsoDate() })}
-                  style={[styles.quickDateBtn, isToday(input.fecha) && styles.quickDateBtnActive]}
+                  onPress={() => setInput({ ...input, fecha: localIsoDate(new Date(), schedule?.timezone) })}
+                  style={[styles.quickDateBtn, isToday(input.fecha, schedule?.timezone) && styles.quickDateBtnActive]}
                   accessibilityRole="button"
                 >
-                  <Text style={[styles.quickDateBtnText, isToday(input.fecha) && styles.quickDateBtnTextActive]}>
+                  <Text style={[styles.quickDateBtnText, isToday(input.fecha, schedule?.timezone) && styles.quickDateBtnTextActive]}>
                     Hoy
                   </Text>
                 </Pressable>
 
                 <Pressable
-                  onPress={() => setInput({ ...input, fecha: addDays(localIsoDate(), 1) })}
-                  style={[styles.quickDateBtn, isTomorrow(input.fecha) && styles.quickDateBtnActive]}
+                  onPress={() => setInput({ ...input, fecha: addDays(localIsoDate(new Date(), schedule?.timezone), 1) })}
+                  style={[styles.quickDateBtn, isTomorrow(input.fecha, schedule?.timezone) && styles.quickDateBtnActive]}
                   accessibilityRole="button"
                 >
-                  <Text style={[styles.quickDateBtnText, isTomorrow(input.fecha) && styles.quickDateBtnTextActive]}>
+                  <Text style={[styles.quickDateBtnText, isTomorrow(input.fecha, schedule?.timezone) && styles.quickDateBtnTextActive]}>
                     Mañana
                   </Text>
                 </Pressable>
@@ -607,17 +612,17 @@ export default function ReservationScreen() {
                   <View
                     style={[
                       styles.calendarTriggerBtn,
-                      !isToday(input.fecha) && !isTomorrow(input.fecha) && styles.quickDateBtnActive,
-                      { paddingHorizontal: !isToday(input.fecha) && !isTomorrow(input.fecha) ? spacing.md : spacing.sm }
+                      !isToday(input.fecha, schedule?.timezone) && !isTomorrow(input.fecha, schedule?.timezone) && styles.quickDateBtnActive,
+                      { paddingHorizontal: !isToday(input.fecha, schedule?.timezone) && !isTomorrow(input.fecha, schedule?.timezone) ? spacing.md : spacing.sm }
                     ]}
                     pointerEvents="none"
                   >
                     <MaterialCommunityIcons
                       name="calendar-month-outline"
                       size={18}
-                      color={!isToday(input.fecha) && !isTomorrow(input.fecha) ? colors.white : colors.inkSecondary}
+                      color={!isToday(input.fecha, schedule?.timezone) && !isTomorrow(input.fecha, schedule?.timezone) ? colors.white : colors.inkSecondary}
                     />
-                    {!isToday(input.fecha) && !isTomorrow(input.fecha) ? (
+                    {!isToday(input.fecha, schedule?.timezone) && !isTomorrow(input.fecha, schedule?.timezone) ? (
                       <Text
                         style={[
                           styles.quickDateBtnText,
@@ -635,7 +640,7 @@ export default function ReservationScreen() {
                       ref={dateInputRef}
                       type="date"
                       value={input.fecha}
-                      min={localIsoDate()}
+                      min={localIsoDate(new Date(), schedule?.timezone)}
                       onChange={(e) => {
                         if (e.target.value) setInput({ ...input, fecha: e.target.value });
                       }}
@@ -699,7 +704,7 @@ export default function ReservationScreen() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeSlotRow}>
                   {section.slots.map((slot) => {
                     const isSelected = input.hora === slot;
-                    const isPast = isReservationTimeInPast(input.fecha, slot);
+                    const isPast = isReservationTimeInPast(input.fecha, slot, new Date(), schedule?.timezone);
                     return (
                       <Pressable
                         key={slot}
@@ -804,7 +809,7 @@ export default function ReservationScreen() {
                               capacity={table.capacidad}
                               status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
                               detail={table.conflicto
-                                ? formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined, schedule?.timezone)
+                                ? formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined)
                                 : undefined}
                               disabled={isUnavailable}
                               compact

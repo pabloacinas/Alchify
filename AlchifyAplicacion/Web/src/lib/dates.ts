@@ -1,6 +1,3 @@
-/** Time zone in which the restaurant operates and all reservations are scheduled. */
-export const RESTAURANT_TIME_ZONE = 'Europe/Madrid';
-
 type RestaurantDateTimeParts = {
   year: string;
   month: string;
@@ -9,9 +6,9 @@ type RestaurantDateTimeParts = {
   minute: string;
 };
 
-function restaurantDateTimeParts(date = new Date()): RestaurantDateTimeParts {
+function restaurantDateTimeParts(date = new Date(), timeZone?: string): RestaurantDateTimeParts {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: RESTAURANT_TIME_ZONE,
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -32,15 +29,15 @@ function restaurantDateTimeParts(date = new Date()): RestaurantDateTimeParts {
   };
 }
 
-/** Current calendar date at the restaurant, regardless of the device's zone. */
-export function localIsoDate(date = new Date()) {
-  const { year, month, day } = restaurantDateTimeParts(date);
+/** Calendar date in the supplied venue zone, or in the device zone by default. */
+export function localIsoDate(date = new Date(), timeZone?: string) {
+  const { year, month, day } = restaurantDateTimeParts(date, timeZone);
   return `${year}-${month}-${day}`;
 }
 
-/** Current local time at the restaurant in HH:MM. */
-export function restaurantTime(date = new Date()) {
-  const { hour, minute } = restaurantDateTimeParts(date);
+/** Wall-clock HH:MM in an explicit venue zone, or the device zone by default. */
+export function restaurantTime(date = new Date(), timeZone?: string) {
+  const { hour, minute } = restaurantDateTimeParts(date, timeZone);
   return `${hour}:${minute}`;
 }
 
@@ -58,12 +55,12 @@ export function addDays(value: string, amount: number) {
   return next.toISOString().slice(0, 10);
 }
 
-export function isToday(value: string) {
-  return value === localIsoDate();
+export function isToday(value: string, timeZone?: string) {
+  return value === localIsoDate(new Date(), timeZone);
 }
 
-export function isTomorrow(value: string) {
-  return value === addDays(localIsoDate(), 1);
+export function isTomorrow(value: string, timeZone?: string) {
+  return value === addDays(localIsoDate(new Date(), timeZone), 1);
 }
 
 export function friendlyDate(value: string) {
@@ -79,10 +76,10 @@ export function friendlyDate(value: string) {
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
-export function dateRelativeLabel(value: string) {
-  if (isToday(value)) return 'Hoy';
-  if (isTomorrow(value)) return 'Mañana';
-  if (value === addDays(localIsoDate(), -1)) return 'Ayer';
+export function dateRelativeLabel(value: string, timeZone?: string) {
+  if (isToday(value, timeZone)) return 'Hoy';
+  if (isTomorrow(value, timeZone)) return 'Mañana';
+  if (value === addDays(localIsoDate(new Date(), timeZone), -1)) return 'Ayer';
   return null;
 }
 
@@ -110,14 +107,14 @@ export function isClosedDay(value: string) {
 }
 
 /** Returns true when the ISO date is before today at the restaurant. */
-export function isPastDay(value: string, now = new Date()) {
+export function isPastDay(value: string, now = new Date(), timeZone?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  return value < localIsoDate(now);
+  return value < localIsoDate(now, timeZone);
 }
 
 /** Returns true when no new reservation can be created for the given date. */
-export function isReservationBlockedDay(value: string, now = new Date()) {
-  return isPastDay(value, now) || isClosedDay(value);
+export function isReservationBlockedDay(value: string, now = new Date(), timeZone?: string) {
+  return isPastDay(value, now, timeZone) || isClosedDay(value);
 }
 
 /** Returns true when a local HH:MM value can be used to create a reservation. */
@@ -137,7 +134,7 @@ export type DayInfo = {
  * Returns a 7-day strip anchored around the selected date
  * (e.g. from Monday to Sunday of that week).
  */
-export function getWeekDays(selectedDate: string): DayInfo[] {
+export function getWeekDays(selectedDate: string, timeZone?: string): DayInfo[] {
   const [year, month, day] = selectedDate.split('-').map(Number);
   const current = new Date(year, month - 1, day);
 
@@ -156,7 +153,7 @@ export function getWeekDays(selectedDate: string): DayInfo[] {
       date: iso,
       dayShort: shortNames[i],
       dayNumber: d.getDate(),
-      isToday: isToday(iso),
+      isToday: isToday(iso, timeZone),
     });
   }
 
@@ -186,12 +183,12 @@ export function formatPhone(phone: string): string {
 }
 
 /**
- * Renders an API timestamp in the restaurant's timezone. API timestamps are
- * UTC instants, while `hora_local` is the reservation's local wall-clock time.
+ * Renders an absolute API timestamp in the device zone by default.
+ * An explicit zone is only used for restaurant business rules.
  */
 export function formatReservationTime(
   value?: string | null,
-  timeZone = RESTAURANT_TIME_ZONE,
+  timeZone?: string,
 ): string {
   if (!value || !value.includes('T')) return '';
   const date = new Date(value);
@@ -205,11 +202,11 @@ export function formatReservationTime(
 }
 
 /** Returns true when the selected local restaurant slot has already started. */
-export function isReservationTimeInPast(fecha: string, hora: string, now = new Date()) {
+export function isReservationTimeInPast(fecha: string, hora: string, now = new Date(), timeZone?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
     return false;
   }
-  return `${fecha}T${hora}` <= `${localIsoDate(now)}T${restaurantTime(now)}`;
+  return `${fecha}T${hora}` <= `${localIsoDate(now, timeZone)}T${restaurantTime(now, timeZone)}`;
 }
 
 /**
@@ -219,7 +216,7 @@ export function formatStartEnd(
   inicio?: string,
   fin?: string,
   fallbackHora?: string,
-  timeZone = RESTAURANT_TIME_ZONE,
+  timeZone?: string,
 ): string {
   const startTime = formatReservationTime(inicio, timeZone) || fallbackHora || '';
   const endTime = formatReservationTime(fin, timeZone);
@@ -227,4 +224,17 @@ export function formatStartEnd(
     return `${startTime} – ${endTime}`;
   }
   return startTime;
+}
+
+/** Device date for a UTC instant; YYYY-MM-DD inputs are calendar dates elsewhere. */
+export function deviceDate(value: string) {
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? "" : localIsoDate(instant);
+}
+
+/** Include the device day when it differs from the selected restaurant day. */
+export function deviceReservationTime(value: string, restaurantDay: string, fallback = "") {
+  const time = formatReservationTime(value) || fallback;
+  const day = deviceDate(value);
+  return day && day !== restaurantDay ? `${time} · ${day.slice(8, 10)}/${day.slice(5, 7)}` : time;
 }

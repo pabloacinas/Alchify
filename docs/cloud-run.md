@@ -96,10 +96,12 @@ $ConnectionName = gcloud sql instances describe $SqlInstance `
   --format="value(connectionName)"
 ```
 
-Opcionalmente, en Cloud SQL Studio:
+Para una base nueva puede fijarse UTC como zona de salida en Cloud SQL Studio.
+El backend y el administrador también fijan UTC en sus propias conexiones.
+Este ajuste no transforma los instantes almacenados:
 
 ```sql
-ALTER DATABASE alchify SET timezone TO 'Europe/Madrid';
+ALTER DATABASE alchify SET timezone TO 'UTC';
 ```
 
 La aplicación construye la conexión por el socket
