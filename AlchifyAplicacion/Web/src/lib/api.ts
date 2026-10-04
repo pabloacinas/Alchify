@@ -272,6 +272,16 @@ export const api = {
   finishReservation(id: number) {
     return request<Reservation>(`/api/v1/reservas/${id}/finalizacion`, { method: 'POST', body: '{}' });
   },
+  occupyTables(ubicacionId: string, mesaIds: number[]) {
+    return request<Reservation>('/api/v1/reservas/ocupacion', {
+      method: 'POST', body: JSON.stringify({ ubicacion_id: ubicacionId, mesa_pks: mesaIds }),
+    });
+  },
+  currentTableAvailability(ubicacionId: string) {
+    return request<{ inicio: string; fin: string; fecha_local: string; hora_local: string; mesas: TableAvailability[] }>(
+      `/api/v1/disponibilidad/mesas/ahora?${new URLSearchParams({ ubicacion_id: ubicacionId })}`,
+    );
+  },
   locations() { return request<Location[]>('/api/v1/ubicaciones'); },
   schedule() { return request<RestaurantSchedule>('/api/v1/horario'); },
   tables() { return request<Table[]>('/api/v1/mesas'); },

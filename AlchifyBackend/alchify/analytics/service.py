@@ -131,6 +131,7 @@ class AnalyticsService:
             reservations = session.execute(
                 select(Reserva).where(
                     Reserva.restaurant_id == restaurant_id,
+                    Reserva.tipo == "reserva",
                     Reserva.inicio >= start,
                     Reserva.inicio < end,
                     Reserva.estado.in_(ACTIVE_RESERVATION_STATES),
@@ -191,6 +192,7 @@ class AnalyticsService:
                 prior_phones = set(session.execute(
                     select(Reserva.telefono_normalizado).where(
                         Reserva.restaurant_id == restaurant_id,
+                        Reserva.tipo == "reserva",
                         Reserva.telefono_normalizado.in_(current_phones),
                         Reserva.inicio < start,
                         Reserva.estado.in_(ACTIVE_RESERVATION_STATES),

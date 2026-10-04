@@ -5,6 +5,7 @@ import type { Reservation } from '../src/types/api';
 
 const reservation: Reservation = {
   id: 42,
+  tipo: 'reserva',
   inicio: '2099-08-20T12:00:00Z',
   fin: '2099-08-20T13:30:00Z',
   fecha_local: '2099-08-20',

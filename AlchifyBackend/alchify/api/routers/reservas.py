@@ -11,6 +11,7 @@ from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.reservas import (
     CancelacionReserva,
     FinalizacionReserva,
+    OcupacionCrear,
     ReservaActualizar,
     ReservaCrear,
     ReservaDetalle,
@@ -49,6 +50,15 @@ def listar_reservas(
         limit=limit,
         cursor=cursor,
     )
+
+
+@router.post("/ocupacion", response_model=ReservaDetalle, status_code=status.HTTP_201_CREATED, responses=ERROR_RESPONSES, summary="Ocupa mesas desde ahora sin datos de cliente")
+def ocupar_mesas(
+    payload: OcupacionCrear,
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    return service.ocupar_mesas(ubicacion_id=payload.ubicacion_id, mesa_pks=payload.mesa_pks)
 
 
 @router.get("/{reserva_id}", response_model=ReservaDetalle, responses=ERROR_RESPONSES, summary="Obtiene el detalle de una reserva")

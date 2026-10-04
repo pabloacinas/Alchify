@@ -429,8 +429,17 @@ class ManagementService:
             self._remember_whatsapp_notification(reserva)
         return reserva
 
+    def ocupar_mesas(self, *, ubicacion_id: str, mesa_pks: list[int]) -> dict:
+        ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
+        resultado = self.servicio.ocupar_mesas(datetime.now(timezone.utc), ubicacion["id"], mesa_pks)
+        if not resultado.get("ok"):
+            self._mapear_resultado_escritura(resultado)
+        return self.obtener_reserva(resultado["reserva_id"])
+
     def modificar_reserva(self, reserva_id: int, command: UpdateReservationCommand) -> dict:
         actual = self.obtener_reserva(reserva_id)
+        if actual.get("tipo") == "ocupacion_manual":
+            self._raise("estado_no_modificable", "Para terminar una ocupación manual utiliza Liberar.")
         if actual["estado"] != "confirmada":
             self._raise("estado_no_modificable", "La reserva no se puede modificar en su estado actual.")
 
@@ -482,6 +491,8 @@ class ManagementService:
 
     def cancelar_reserva(self, reserva_id: int, command: CancelReservationCommand) -> dict:
         actual = self.obtener_reserva(reserva_id)
+        if actual.get("tipo") == "ocupacion_manual":
+            self._raise("estado_no_modificable", "Para terminar una ocupación manual utiliza Liberar.")
         if actual["estado"] == "cancelada":
             return actual
         if actual["estado"] != "confirmada":
@@ -518,9 +529,10 @@ class ManagementService:
         ubicacion_id: str,
         exclude_reserva_id: int | None = None,
         solo_instante: bool = False,
+        ahora: bool = False,
     ) -> dict:
         ubicacion = self._validar_ubicacion(ubicacion_id, obligatoria=True)
-        inicio = self._validar_fecha_hora(fecha, hora)
+        inicio = datetime.now(self._timezone) if ahora else self._validar_fecha_hora(fecha, hora)
         fin = as_utc(inicio) + timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
         mesas = self.servicio.consultar_disponibilidad_mesas(
             inicio,
@@ -532,8 +544,8 @@ class ManagementService:
         return {
             "inicio": inicio.astimezone(timezone.utc),
             "fin": fin.astimezone(timezone.utc),
-            "fecha_local": fecha,
-            "hora_local": hora,
+            "fecha_local": inicio.strftime("%Y-%m-%d"),
+            "hora_local": inicio.strftime("%H:%M"),
             "ubicacion": {"id": ubicacion["id"], "nombre": ubicacion["nombre"]},
             "mesas": mesas,
         }

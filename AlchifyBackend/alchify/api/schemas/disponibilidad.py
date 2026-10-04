@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,6 +28,7 @@ class ReservaConflictiva(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reserva_id: int
+    tipo: Literal["reserva", "ocupacion_manual"] = "reserva"
     nombre: str
     telefono: str
     inicio: datetime

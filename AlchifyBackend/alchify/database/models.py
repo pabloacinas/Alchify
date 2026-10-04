@@ -303,6 +303,7 @@ class Reserva(Base):
     inicio = Column(DateTime(timezone=True), nullable=False)
     fin = Column(DateTime(timezone=True), nullable=False)
     personas = Column(Integer, nullable=False)
+    tipo = Column(String(24), nullable=False, default="reserva", server_default=text("'reserva'"))
     nombre = Column(String, nullable=False)
     telefono = Column(String, nullable=False)
     telefono_normalizado = Column(String, nullable=False)
@@ -327,6 +328,7 @@ class Reserva(Base):
     __table_args__ = (
         CheckConstraint("fin > inicio", name="reservas_fin_mayor_inicio"),
         CheckConstraint("personas > 0", name="reservas_personas_check"),
+        CheckConstraint("tipo IN ('reserva', 'ocupacion_manual')", name="reservas_tipo_check"),
         CheckConstraint("estado IN ('pendiente', 'confirmada', 'cancelada', 'finalizada')", name="reservas_estado_check"),
         CheckConstraint("modo_asignacion IN ('automatica', 'manual', 'externa')", name="reservas_modo_asignacion_check"),
         CheckConstraint("modo_servicio IN ('basic', 'complete', 'integrated')", name="reservas_modo_servicio_check"),

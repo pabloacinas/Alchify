@@ -34,7 +34,8 @@ export default function TablesScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const compact = width < 720;
-  const [{ date, time }, setMoment] = useState({ date: localIsoDate(new Date(), schedule?.timezone), time: '' });
+  const [{ date, time }, setMoment] = useState({ date: localIsoDate(new Date(), schedule?.timezone), time: 'ahora' });
+  const isNow = time === 'ahora';
   const timeSlots = useMemo(() => scheduleSlots(schedule, date), [date, schedule]);
   const [locations, setLocations] = useState<Location[]>([]);
   // Esperamos la lista real de ubicaciones. Usar un id provisional provocaba
@@ -42,6 +43,12 @@ export default function TablesScreen() {
   const [locationId, setLocationId] = useState('');
   const [tables, setTables] = useState<TableAvailability[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [occupiedId, setOccupiedId] = useState<{ tableId: number; reservationId: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const actionPending = useRef(false);
+  const availabilityRequest = useRef(0);
+  const [success, setSuccess] = useState('');
+  const occupiedTable = tables.find((table) => table.pk === occupiedId?.tableId && table.conflicto?.reserva_id === occupiedId?.reservationId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingPlan, setEditingPlan] = useState(false);
@@ -49,7 +56,7 @@ export default function TablesScreen() {
   const onGuardChange = useCallback((next: (() => boolean) | null) => { guard.current = next; }, []);
   const onEditingChange = useCallback((editing: boolean) => {
     setEditingPlan(editing);
-    if (editing) setSelectedIds([]);
+    if (editing) { setSelectedIds([]); setOccupiedId(null); }
   }, []);
   const canLeave = useCallback(() => guard.current?.() ?? true, []);
 
@@ -57,6 +64,7 @@ export default function TablesScreen() {
     if (!schedule) return;
     const timer = setTimeout(() => {
       setMoment((current) => {
+        if (current.time === 'ahora') return { date: localIsoDate(new Date(), schedule.timezone), time: 'ahora' };
         let nextDate = current.time ? current.date : localIsoDate(new Date(), schedule.timezone);
         if (isScheduleClosedDay(schedule, nextDate)) nextDate = nextOpenDate(nextDate, schedule);
         const slots = scheduleSlots(schedule, nextDate);
@@ -87,27 +95,39 @@ export default function TablesScreen() {
 
   const loadAvailability = useCallback(async () => {
     if (!locationId || !date || !time || !locations.some((location) => location.id === locationId)) return;
+    const requestId = ++availabilityRequest.current;
     setLoading(true);
     setError('');
     try {
-      const result = await api.tableAvailability(date, time, locationId, undefined, true);
+      const result = isNow
+        ? await api.currentTableAvailability(locationId)
+        : await api.tableAvailability(date, time, locationId, undefined, true);
+      if (requestId !== availabilityRequest.current) return;
+      if (isNow && result.fecha_local !== date) setMoment({ date: result.fecha_local, time: 'ahora' });
       setTables(result.mesas.filter((table) => table.activa));
       const availableIds = new Set(result.mesas.filter((table) => table.disponible).map((table) => table.pk));
       setSelectedIds((current) => current.filter((id) => availableIds.has(id)));
+      setOccupiedId((current) => result.mesas.some((table) => table.pk === current?.tableId && table.conflicto?.reserva_id === current?.reservationId) ? current : null);
     } catch (reason) {
+      if (requestId !== availabilityRequest.current) return;
       setTables([]);
       setError(reason instanceof ApiError ? reason.message : 'No se pudo consultar la ocupación de las mesas.');
     } finally {
-      setLoading(false);
+      if (requestId === availabilityRequest.current) setLoading(false);
     }
-  }, [date, locationId, locations, time]);
+  }, [date, isNow, locationId, locations, time]);
 
   useEffect(() => {
     if (editingPlan) return;
     const timer = setTimeout(() => loadAvailability(), 100);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); availabilityRequest.current += 1; };
   }, [loadAvailability, editingPlan]);
   useFocusEffect(useCallback(() => { if (!editingPlan) void loadAvailability(); }, [loadAvailability, editingPlan]));
+  useEffect(() => {
+    if (!isNow || editingPlan || busy) return;
+    const timer = setInterval(() => { void loadAvailability(); }, 30_000);
+    return () => clearInterval(timer);
+  }, [isNow, editingPlan, busy, loadAvailability]);
 
   const metrics = useMemo(() => {
     const free = tables.filter((table) => table.disponible);
@@ -124,29 +144,51 @@ export default function TablesScreen() {
   );
 
   function moveDate(direction: number) {
+    if (busy) return;
     const today = localIsoDate(new Date(), schedule?.timezone);
     const candidate = nextOpenDate(date, schedule, direction);
     if (direction < 0 && candidate < today) return;
-    const nextTime = candidate === today && isReservationTimeInPast(candidate, time, new Date(), schedule?.timezone)
+    const nextTime = isNow
+      ? scheduleSlots(schedule, candidate).find((slot) => !isReservationTimeInPast(candidate, slot, new Date(), schedule?.timezone)) || ''
+      : candidate === today && isReservationTimeInPast(candidate, time, new Date(), schedule?.timezone)
       ? scheduleSlots(schedule, candidate).find((slot) => !isReservationTimeInPast(candidate, slot, new Date(), schedule?.timezone)) || time
       : time;
     setMoment({ date: candidate, time: nextTime });
     setSelectedIds([]);
+    setOccupiedId(null);
   }
 
   function chooseTime(value: string) {
+    if (busy) return;
+    if (value === 'ahora') {
+      setMoment({ date: localIsoDate(new Date(), schedule?.timezone), time: value });
+      setSelectedIds([]);
+      setOccupiedId(null);
+      return;
+    }
     if (isReservationTimeInPast(date, value, new Date(), schedule?.timezone)) return;
     setMoment({ date, time: value });
     setSelectedIds([]);
+    setOccupiedId(null);
   }
 
   function toggleTable(table: TableAvailability) {
+    if (busy || loading) return;
     if (!table.disponible) {
-      if (table.conflicto?.reserva_id) {
+      if (isNow && table.conflicto) {
+        setSelectedIds([]);
+        const reservationId = table.conflicto.reserva_id;
+        setOccupiedId((current) => current?.tableId === table.pk ? null : { tableId: table.pk, reservationId });
+        return;
+      }
+      if (table.conflicto?.tipo === 'ocupacion_manual') {
+        setSuccess('Pulsa Ahora para liberar esta ocupación manual.');
+      } else if (table.conflicto?.reserva_id) {
         router.push({ pathname: '/reserva', params: { id: String(table.conflicto.reserva_id) } });
       }
       return;
     }
+    setOccupiedId(null);
     setSelectedIds((current) => current.includes(table.pk)
       ? current.filter((id) => id !== table.pk)
       : [...current, table.pk]);
@@ -154,18 +196,66 @@ export default function TablesScreen() {
 
   function createReservation() {
     if (!selectedIds.length) return;
+    const reservationTime = isNow
+      ? timeSlots.find((slot) => !isReservationTimeInPast(date, slot, new Date(), schedule?.timezone))
+      : time;
+    if (!reservationTime) {
+      setError('Selecciona una fecha y hora abierta para crear la reserva.');
+      return;
+    }
     router.push({
       pathname: '/reserva',
       params: {
         mode: 'new',
         date,
-        time,
+        time: reservationTime,
         location: locationId,
         tables: selectedIds.join(','),
         people: String(selectedCapacity),
         from: 'mesas',
       },
     });
+  }
+
+  async function occupyTables() {
+    if (!isNow || !selectedIds.length || actionPending.current) return;
+    actionPending.current = true;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      await api.occupyTables(locationId, selectedIds);
+      setSelectedIds([]);
+      await loadAvailability();
+      setSuccess('Mesas ocupadas. Se liberarán al terminar la duración configurada o al pulsar Liberar.');
+    } catch (reason) {
+      await loadAvailability();
+      setError(reason instanceof ApiError ? reason.message : 'No se pudieron ocupar las mesas.');
+    } finally {
+      actionPending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function releaseTables() {
+    const reservationId = occupiedTable?.conflicto?.reserva_id;
+    if (!isNow || !reservationId || actionPending.current) return;
+    actionPending.current = true;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      await api.finishReservation(reservationId);
+      setOccupiedId(null);
+      await loadAvailability();
+      setSuccess('Ocupación finalizada y mesas liberadas.');
+    } catch (reason) {
+      await loadAvailability();
+      setError(reason instanceof ApiError ? reason.message : 'No se pudieron liberar las mesas.');
+    } finally {
+      actionPending.current = false;
+      setBusy(false);
+    }
   }
 
   const locationOptions = locations.map((location) => ({
@@ -177,7 +267,7 @@ export default function TablesScreen() {
   return (
     <AppShell
       title="Mesas"
-      subtitle="Consulta la ocupación y prepara una reserva desde el plano de sala."
+      subtitle="Consulta la sala, ocupa o libera mesas y prepara reservas."
       navigationGuard={canLeave}
       headerRight={
         <Pressable
@@ -196,7 +286,7 @@ export default function TablesScreen() {
         <View style={styles.dateControl}>
           <Pressable
             onPress={() => moveDate(-1)}
-            disabled={editingPlan || date <= localIsoDate(new Date(), schedule?.timezone)}
+            disabled={busy || editingPlan || date <= localIsoDate(new Date(), schedule?.timezone)}
             accessibilityRole="button"
             accessibilityLabel="Día anterior"
             style={({ pressed }) => [styles.dateArrow, date <= localIsoDate(new Date(), schedule?.timezone) && styles.disabled, pressed && styles.pressed]}
@@ -209,7 +299,7 @@ export default function TablesScreen() {
           </View>
           <Pressable
             onPress={() => moveDate(1)}
-            disabled={editingPlan}
+            disabled={busy || editingPlan}
             accessibilityRole="button"
             accessibilityLabel="Día siguiente"
             style={({ pressed }) => [styles.dateArrow, pressed && styles.pressed]}
@@ -224,10 +314,12 @@ export default function TablesScreen() {
               options={locationOptions}
               selected={locationId}
               onSelect={(value) => {
+                if (busy) return;
                 if (value === locationId) return;
                 if (!canLeave()) return;
                 setLocationId(value);
                 setSelectedIds([]);
+                setOccupiedId(null);
               }}
               size="sm"
             />
@@ -237,7 +329,7 @@ export default function TablesScreen() {
 
         <View style={styles.timeHeader}>
           <Text style={styles.timeLabel}>Hora de consulta</Text>
-          <Text style={styles.timeCurrent}>{time ? `Estado a las ${time}` : 'Sin horarios disponibles'}</Text>
+          <Text style={styles.timeCurrent}>{isNow ? 'Ocupación actual' : time ? `Estado a las ${time}` : 'Sin horarios disponibles'}</Text>
         </View>
         <ScrollView
           horizontal
@@ -245,6 +337,15 @@ export default function TablesScreen() {
           style={styles.timeScroll}
           contentContainerStyle={styles.timeRow}
         >
+        <Pressable
+          onPress={() => chooseTime('ahora')}
+          disabled={busy || editingPlan}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isNow, disabled: busy || editingPlan }}
+          style={({ pressed }) => [styles.timeChip, isNow && styles.timeChipSelected, pressed && styles.pressed]}
+        >
+          <Text style={[styles.timeText, isNow && styles.timeTextSelected]}>Ahora</Text>
+        </Pressable>
         {timeSlots.map((slot) => {
           const selected = slot === time;
           const disabled = isReservationTimeInPast(date, slot, new Date(), schedule?.timezone);
@@ -252,7 +353,7 @@ export default function TablesScreen() {
             <Pressable
               key={slot}
               onPress={() => chooseTime(slot)}
-              disabled={disabled || editingPlan}
+              disabled={busy || disabled || editingPlan}
               accessibilityRole="button"
               accessibilityState={{ selected, disabled: disabled || editingPlan }}
               style={({ pressed }) => [
@@ -270,8 +371,9 @@ export default function TablesScreen() {
       </View>
 
       {error ? (
-        <CalloutBanner tone="danger" title="No se pudo mostrar la sala" message={error} />
+        <CalloutBanner tone="danger" title="No se pudo completar la operación" message={error} />
       ) : null}
+      {success ? <CalloutBanner tone="success" title="Sala actualizada" message={success} /> : null}
 
       <View style={styles.metricsBar}>
         <Metric icon="check-circle-outline" value={metrics.free} label="libres" color={colors.success} />
@@ -281,25 +383,35 @@ export default function TablesScreen() {
         <Metric icon="seat-outline" value={metrics.seats} label="plazas libres" color={colors.primary} />
       </View>
 
-      {selectedIds.length ? (
-        <View style={styles.selectionBar}>
+      {selectedIds.length || occupiedTable ? (
+        <View style={[styles.selectionBar, compact && styles.selectionBarCompact]}>
           <View style={styles.selectionTextWrap}>
             <Text style={styles.selectionTitle}>
-              {selectedIds.length} {selectedIds.length === 1 ? 'mesa seleccionada' : 'mesas seleccionadas'}
+              {occupiedTable ? `Mesa ${occupiedTable.id} ocupada` : `${selectedIds.length} ${selectedIds.length === 1 ? 'mesa seleccionada' : 'mesas seleccionadas'}`}
             </Text>
-            <Text style={styles.selectionSubtitle}>{selectedCapacity} plazas · asignación manual</Text>
+            <Text style={styles.selectionSubtitle}>{occupiedTable
+              ? 'Liberar finaliza la ocupación y libera todas las mesas de este grupo.'
+              : `${selectedCapacity} plazas · ${isNow ? `ocupación de ${schedule?.reservation_duration_minutes ?? '—'} min` : 'asignación manual'}`}</Text>
           </View>
-          <PrimaryButton
-            label="Crear reserva"
-            icon="arrow-right"
-            onPress={createReservation}
-            size={compact ? 'sm' : 'md'}
-          />
+          <View style={styles.selectionActions}>
+            {occupiedTable ? (
+              <>
+                {occupiedTable.conflicto?.tipo !== 'ocupacion_manual' ? <PrimaryButton label="Ver reserva" tone="secondary" size="sm" disabled={busy || loading}
+                  onPress={() => router.push({ pathname: '/reserva', params: { id: String(occupiedTable.conflicto?.reserva_id) } })} /> : null}
+                <PrimaryButton label="Liberar" icon="check-circle-outline" size="sm" loading={busy} disabled={loading} onPress={releaseTables} />
+              </>
+            ) : (
+              <>
+                <PrimaryButton label="Crear reserva" icon="arrow-right" tone="secondary" onPress={createReservation} size="sm" disabled={busy || loading} />
+                {isNow ? <PrimaryButton label="Ocupar" icon="table-chair" onPress={occupyTables} size="sm" loading={busy} disabled={loading} /> : null}
+              </>
+            )}
+          </View>
         </View>
       ) : (
         <View style={styles.hintRow}>
           <MaterialCommunityIcons name="gesture-tap" size={18} color={colors.primary} />
-          <Text style={styles.hintText}>{editingPlan ? 'Estás editando la distribución de la sala. Guarda o cancela para volver a gestionar reservas.' : 'Selecciona mesas disponibles. Las ocupadas abren el detalle de su reserva.'}</Text>
+          <Text style={styles.hintText}>{editingPlan ? 'Estás editando la distribución de la sala. Guarda o cancela para volver a gestionar reservas.' : isNow ? 'Selecciona una mesa libre para ocuparla o una ocupada para liberarla.' : 'Selecciona mesas disponibles para reservar. Pulsa Ahora para ocupar o liberar mesas.'}</Text>
         </View>
       )}
 
@@ -310,7 +422,7 @@ export default function TablesScreen() {
           <View style={styles.roomHeader}>
             <View>
               <Text style={styles.roomTitle}>{locations.find((location) => location.id === locationId)?.nombre || 'Sala'}</Text>
-              <Text style={styles.roomSubtitle}>Estado a las {time} · {friendlyDate(date)}</Text>
+              <Text style={styles.roomSubtitle}>{isNow ? 'Ocupación actual' : `Estado a las ${time}`} · {friendlyDate(date)}</Text>
             </View>
             <View style={styles.legend}>
               <Legend color={colors.success} label="Disponible" />
@@ -322,7 +434,7 @@ export default function TablesScreen() {
           <FloorPlanCanvas key={locationId} locationId={locationId} tables={tables}
             onEditingChange={onEditingChange} onGuardChange={onGuardChange}
             renderTable={(table) => {
-              const selected = selectedIds.includes(table.pk);
+              const selected = selectedIds.includes(table.pk) || occupiedTable?.pk === table.pk;
               const status = selected
                 ? 'selected'
                 : !table.activa
@@ -337,12 +449,12 @@ export default function TablesScreen() {
                   namePrefix="M"
                   capacity={table.capacidad}
                   status={status}
-                  disabled={loading && !editingPlan}
+                  disabled={busy || (loading && !editingPlan)}
                   reservation={table.conflicto
                     ? {
-                        time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined),
+                        time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, schedule?.timezone),
                         name: table.conflicto.nombre,
-                        code: table.conflicto.codigo_confirmacion,
+                        code: table.conflicto.tipo === 'ocupacion_manual' ? '' : table.conflicto.codigo_confirmacion,
                       }
                     : undefined}
                   onPress={editingPlan ? undefined : () => toggleTable(table)}
@@ -558,6 +670,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   selectionTextWrap: { flex: 1, minWidth: 0 },
+  selectionBarCompact: { flexDirection: 'column', alignItems: 'stretch' },
+  selectionActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   selectionTitle: {
     fontFamily: typography.fontFamily,
     fontSize: 14,

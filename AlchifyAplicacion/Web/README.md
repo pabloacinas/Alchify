@@ -21,6 +21,15 @@ Para sustituir el enrutamiento sin modificar código, define `EXPO_PUBLIC_RESTAU
 
 ## Plano de mesas
 
+La vista **Ahora** muestra la ocupación actual y se refresca cada 30 segundos.
+Selecciona mesas libres y pulsa **Ocupar**, junto a **Crear reserva**, para
+ocuparlas inmediatamente durante la duración configurada sin datos del cliente.
+Selecciona una mesa ocupada y pulsa **Liberar** para finalizar su ocupación;
+se liberan todas las mesas de la misma reserva o grupo. En las reservas de
+clientes también está disponible **Ver reserva**. Las ocupaciones manuales
+se distinguen en el plano y no se añaden a la agenda ni a las métricas de
+reservas. Los horarios futuros mantienen la creación habitual de reservas.
+
 Eliminar una mesa borra su registro y sus asignaciones a reservas. Desaparece
 del plano y del inventario de ambas aplicaciones; no se guarda como desactivada.
 

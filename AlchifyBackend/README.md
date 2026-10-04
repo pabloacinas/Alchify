@@ -6,6 +6,12 @@ mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
 
 ## Planos de sala
 
+La ocupación presencial se registra desde el panel Mesas mediante
+`POST /api/v1/reservas/ocupacion`. Comparte los bloqueos de disponibilidad y
+la finalización de reservas, sin datos de cliente ni notificaciones. Requiere
+la migración `b7d0e1f2a3b4` antes del backend y la aplicación. Véase
+`../docs/reservas.md` para el contrato y la distinción en agenda y analítica.
+
 Cada ubicación guarda dimensiones, versión e imagen opcional de su plano;
 cada mesa guarda coordenadas opcionales en el lienzo. La migración
 `f5b8c9d0e1f2` añade estos campos sin cambiar los contratos de reservas,

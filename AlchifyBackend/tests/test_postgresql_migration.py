@@ -112,8 +112,13 @@ def test_unique_y_fk_de_reserva_mesa_se_aplican(db_session):
             nombre="Inválida", telefono="600100000", telefono_normalizado="600100000",
             estado="invalida", codigo_confirmacion="800003",
         ),
+        lambda: Reserva(
+            ubicacion_id="1", inicio=futuro(), fin=futuro(15), personas=2,
+            nombre="Inválida", telefono="600100000", telefono_normalizado="600100000",
+            estado="confirmada", codigo_confirmacion="800004", tipo="invalido",
+        ),
     ],
-    ids=["personas", "fin-mayor-inicio", "estado"],
+    ids=["personas", "fin-mayor-inicio", "estado", "tipo"],
 )
 def test_constraints_de_reserva_rechazan_datos_invalidos(db_session, reserva):
     db_session.add(reserva())

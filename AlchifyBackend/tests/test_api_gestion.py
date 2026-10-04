@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from alchify.database.models import Mesa, Reserva, ReservaMesa
+from alchify.database.models import Mesa, Reserva, ReservaMesa, NotificationEvent, MessageDelivery
+from alchify.database.repository import PostgresRepository
 from alchify.telephony.server import app
 from alchify.restaurant.runtime import SchedulePeriod, configure_restaurant, get_restaurant_config
 
@@ -42,6 +43,127 @@ def _fecha_hora_abierta() -> tuple[str, str]:
         )
         return candidata.isoformat(), hour
     raise AssertionError("No se encontró un día abierto de prueba")
+
+
+def test_ocupacion_manual_bloquea_disponibilidad_y_liberar_finaliza(client, db_session):
+    antes = datetime.now(timezone.utc)
+    response = client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1, 2]})
+    assert response.status_code == 201, response.text
+    ocupacion = response.json()
+    inicio = datetime.fromisoformat(ocupacion['inicio'].replace('Z', '+00:00'))
+    fin = datetime.fromisoformat(ocupacion['fin'].replace('Z', '+00:00'))
+    assert antes <= inicio <= datetime.now(timezone.utc)
+    assert fin - inicio == timedelta(minutes=get_restaurant_config().reservation_duration_minutes)
+    assert ocupacion['tipo'] == 'ocupacion_manual'
+    assert ocupacion['nombre'] == 'Ocupación manual'
+    assert ocupacion['telefono'] == ''
+    assert ocupacion['estado'] == 'confirmada'
+    assert {mesa['id'] for mesa in ocupacion['mesas']} == {1, 2}
+    assert db_session.scalar(select(NotificationEvent)) is None
+    assert db_session.scalar(select(MessageDelivery)) is None
+
+    ahora = client.get('/api/v1/disponibilidad/mesas/ahora', params={'ubicacion_id': '1'})
+    assert ahora.status_code == 200, ahora.text
+    mesa = next(item for item in ahora.json()['mesas'] if item['id'] == 1)
+    assert mesa['disponible'] is False
+    assert mesa['conflicto']['tipo'] == 'ocupacion_manual'
+    # The shared allocator used by the assistant must also exclude the tables.
+    db_session.execute(update(Mesa).where(Mesa.id.notin_([1, 2])).values(activa=False))
+    db_session.commit()
+    libres = PostgresRepository().encontrar_combinacion_mesas_disponibles(inicio, fin, 1, ubicacion_id='1')
+    assert libres == []
+    duplicada = client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1]})
+    assert duplicada.status_code == 409, duplicada.text
+
+    agenda = client.get('/api/v1/reservas', params={'desde': ocupacion['fecha_local'], 'hasta': ocupacion['fecha_local']})
+    assert agenda.status_code == 200
+    assert ocupacion['id'] not in [item['id'] for item in agenda.json()['items']]
+    assert PostgresRepository().obtener_reserva_por_codigo(ocupacion['codigo_confirmacion']) is None
+    assert client.patch(f"/api/v1/reservas/{ocupacion['id']}", json={'nombre': 'Cambio'}).status_code == 409
+    assert client.post(f"/api/v1/reservas/{ocupacion['id']}/cancelacion", json={'notificar': True}).status_code == 409
+
+    liberada = client.post(f"/api/v1/reservas/{ocupacion['id']}/finalizacion")
+    assert liberada.status_code == 200, liberada.text
+    assert liberada.json()['estado'] == 'finalizada'
+    assert liberada.json()['finalizada_en'] is not None
+    assert client.post(f"/api/v1/reservas/{ocupacion['id']}/finalizacion").status_code == 200
+    mesas = client.get('/api/v1/disponibilidad/mesas/ahora', params={'ubicacion_id': '1'}).json()['mesas']
+    assert all(item['disponible'] for item in mesas if item['id'] in {1, 2})
+
+
+def test_ocupar_respeta_reservas_posteriores_sin_bloqueos_parciales(client, db_session):
+    inicio = datetime.now(timezone.utc) + timedelta(minutes=30)
+    futura = PostgresRepository().crear_reserva_confirmada(
+        inicio, 2, 'Reserva posterior', '600123456', '1', modo_asignacion='manual', mesa_pks=[2], origen='aplicacion',
+    )
+    assert futura['ok']
+    response = client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1, 2]})
+    assert response.status_code == 409, response.text
+    assert db_session.scalar(select(Reserva).where(Reserva.tipo == 'ocupacion_manual')) is None
+    ahora = client.get('/api/v1/disponibilidad/mesas/ahora', params={'ubicacion_id': '1'}).json()['mesas']
+    assert next(item for item in ahora if item['id'] == 1)['disponible']
+    assert db_session.get(Reserva, futura['reserva_id']).estado == 'confirmada'
+
+
+@pytest.mark.parametrize('payload,status', [
+    ({'ubicacion_id': '1', 'mesa_pks': []}, 422),
+    ({'ubicacion_id': '1', 'mesa_pks': [1, 1]}, 422),
+    ({'ubicacion_id': '1', 'mesa_pks': [-1]}, 422),
+    ({'ubicacion_id': '1', 'mesa_pks': [99999]}, 404),
+    ({'ubicacion_id': '1', 'mesa_pks': [11]}, 400),
+    ({'ubicacion_id': '1', 'mesa_pks': [1], 'restaurant_id': 'other'}, 422),
+])
+def test_ocupar_valida_mesas_y_tenant(client, payload, status):
+    response = client.post('/api/v1/reservas/ocupacion', json=payload)
+    assert response.status_code == status, response.text
+
+
+def test_ocupacion_caduca_y_no_admite_mesas_inactivas(client, db_session):
+    db_session.execute(update(Mesa).where(Mesa.id == 1).values(activa=False))
+    db_session.commit()
+    assert client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1]}).status_code == 409
+    response = client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [2]})
+    assert response.status_code == 201
+    ocupacion = response.json()
+    fin = datetime.fromisoformat(ocupacion['fin'].replace('Z', '+00:00'))
+    repo = PostgresRepository()
+    assert repo.finalizar_reservas_vencidas(fin + timedelta(seconds=1)) == 1
+    assert repo.obtener_reserva_por_id(ocupacion['id'])['estado'] == 'finalizada'
+    mesas = repo.consultar_disponibilidad_mesas(fin, fin + timedelta(hours=1), ubicacion_id='1')
+    assert next(item for item in mesas if item['id'] == 2)['disponible']
+
+
+def test_ocupacion_concurrente_solo_crea_un_bloqueo(client, db_session):
+    def ocupar(_):
+        return client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1]})
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(ocupar, range(2)))
+    assert sorted(result.status_code for result in results) == [201, 409]
+    assert len(db_session.scalars(select(Reserva).where(Reserva.tipo == 'ocupacion_manual')).all()) == 1
+
+
+def test_ocupacion_distingue_mesas_con_el_mismo_numero_en_distintas_zonas(client):
+    assert client.patch('/api/v1/ajustes/mesas', json={'numeracion_por_zona': True}).status_code == 200
+    terrace = client.post('/api/v1/mesas', json={'id': 1, 'capacidad': 4, 'ubicacion_id': '2'})
+    assert terrace.status_code == 201, terrace.text
+    table = terrace.json()
+    occupation = client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '2', 'mesa_pks': [table['pk']]})
+    assert occupation.status_code == 201, occupation.text
+    assert occupation.json()['mesas'][0]['pk'] == table['pk']
+    dining = client.get('/api/v1/disponibilidad/mesas/ahora', params={'ubicacion_id': '1'}).json()['mesas']
+    assert next(item for item in dining if item['id'] == 1)['disponible']
+    terrace_tables = client.get('/api/v1/disponibilidad/mesas/ahora', params={'ubicacion_id': '2'}).json()['mesas']
+    assert not next(item for item in terrace_tables if item['pk'] == table['pk'])['disponible']
+
+
+def test_ocupacion_exige_autenticacion_y_modo_completo(client, monkeypatch):
+    from alchify.config import Config
+    headers = client.headers.pop('Authorization')
+    assert client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1]}).status_code == 401
+    assert client.get('/api/v1/disponibilidad/mesas/ahora', params={'ubicacion_id': '1'}).status_code == 401
+    client.headers['Authorization'] = headers
+    monkeypatch.setattr(Config, 'ALCHIFY_MODE', 'integrated')
+    assert client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1]}).status_code == 403
 
 
 def test_openapi_mantiene_health_y_webhooks_fuera_de_api(client):

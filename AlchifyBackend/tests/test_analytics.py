@@ -110,6 +110,19 @@ def test_analitica_rechaza_periodos_futuros(client):
     assert response.status_code == 422
 
 
+def test_ocupacion_manual_no_infla_metricas_de_reservas(client, db_session):
+    _seed_current_week(db_session)
+    response = client.post('/api/v1/reservas/ocupacion', json={'ubicacion_id': '1', 'mesa_pks': [1, 2]})
+    assert response.status_code == 201, response.text
+    summary = client.get('/api/v1/analitica', params={'periodo': 'semana'})
+    assert summary.status_code == 200, summary.text
+    body = summary.json()
+    assert body['actividad']['reservas_recibidas'] == 1
+    assert body['actividad']['personas_recibidas'] == 6
+    assert body['servicio']['reservas_programadas'] == 1
+    assert body['servicio']['personas_programadas'] == 6
+
+
 def test_comparacion_no_inventa_porcentaje_sin_base_previa():
     assert _change(4, 0) is None
     assert _change(12, 10) == 20.0

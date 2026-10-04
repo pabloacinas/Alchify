@@ -516,3 +516,11 @@ class ServicioReservasReal:
     def finalizar_reserva(self, *args, **kwargs):
         self._finalizar_reservas_vencidas()
         return self.db.finalizar_reserva(*args, **kwargs)
+
+    def ocupar_mesas(self, inicio: datetime, ubicacion_id: str, mesa_pks: list[int]):
+        self._finalizar_reservas_vencidas()
+        return self.db.crear_reserva_confirmada(
+            inicio, 1, "Ocupación manual", "", ubicacion_id,
+            modo_asignacion="manual", mesa_pks=mesa_pks,
+            origen="aplicacion", tipo="ocupacion_manual",
+        )

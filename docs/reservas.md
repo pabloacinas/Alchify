@@ -19,6 +19,36 @@ nombre y teléfono, y una modificación renueva el código. Un provider externo
 puede declarar la zona opcional y conserva su referencia pública; los canales
 no reinterpretan ni cambian su capitalización.
 
+## Ocupación manual de mesas
+
+En modo `complete`, `POST /api/v1/reservas/ocupacion` recibe únicamente
+`ubicacion_id` y `mesa_pks`. Registra `tipo=ocupacion_manual` desde el instante
+actual del servidor hasta la duración configurada para reservas. Usa nombre
+`Ocupación manual` y teléfono vacío; no solicita datos del cliente ni envía
+notificaciones. La capacidad de las mesas es un valor interno, no un recuento
+de clientes. Las reservas existentes reciben `tipo=reserva` por defecto.
+
+Ambos tipos comparten asignación transaccional y exclusión de solapes en
+`reservas_mesas`: la disponibilidad del asistente y la creación de reservas
+excluyen las ocupaciones durante toda su duración. Una ocupación se rechaza
+si alguna mesa está inactiva, pertenece a otra zona o tiene una reserva que
+se solapa, incluida una reserva posterior. No se aplican las reglas de fecha
+futura, horario de cocina o antelación mínima a una llegada presencial.
+
+`GET /api/v1/disponibilidad/mesas/ahora?ubicacion_id=...` devuelve la ocupación
+en el instante actual, incluso fuera del horario de reservas. Los conflictos
+incluyen su `tipo`. **Liberar** llama al mismo endpoint de **Finalizar**,
+`POST /api/v1/reservas/{id}/finalizacion`, y libera todas las mesas asignadas
+al registro. El intervalo deja de bloquear al vencer; las consultas operativas
+finalizan los registros vencidos con el mecanismo existente. Las ocupaciones
+manuales no se muestran en la agenda de reservas ni en las búsquedas del
+asistente por código, nombre o teléfono, ni cuentan en las métricas de reservas.
+No se pueden editar ni cancelar como reservas de cliente.
+
+La migración `b7d0e1f2a3b4` debe aplicarse antes de publicar el backend y la
+aplicación. Su downgrade se rechaza si existen registros de ocupación manual,
+para evitar perder su historial o convertirlo en reservas de clientes.
+
 ## Antelación mínima de confirmación automática
 
 `MIN_BOOKING_NOTICE_MINUTES` es un entero no negativo configurado por

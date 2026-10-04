@@ -83,6 +83,18 @@ class ReservaCrear(APIModel):
         return self
 
 
+class OcupacionCrear(APIModel):
+    ubicacion_id: str = Field(min_length=1, max_length=80)
+    mesa_pks: list[int] = Field(min_length=1, max_length=100)
+
+    @field_validator("mesa_pks")
+    @classmethod
+    def validar_mesas(cls, value: list[int]) -> list[int]:
+        if any(item <= 0 for item in value) or len(value) != len(set(value)):
+            raise ValueError("Selecciona mesas válidas sin repetirlas.")
+        return value
+
+
 class ReservaActualizar(APIModel):
     fecha: str | None = Field(default=None, description="Nueva fecha local YYYY-MM-DD")
     hora: str | None = Field(default=None, description="Nueva hora local HH:MM")
@@ -164,6 +176,7 @@ class AvisoCliente(APIModel):
 
 class ReservaResumen(ResponseModel):
     id: int
+    tipo: Literal["reserva", "ocupacion_manual"] = "reserva"
     inicio: datetime
     fin: datetime
     fecha_local: str

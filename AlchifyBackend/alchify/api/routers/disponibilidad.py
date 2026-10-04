@@ -30,6 +30,17 @@ def consultar_disponibilidad(
     )
 
 
+@router.get("/mesas/ahora", response_model=DisponibilidadMesasRespuesta, responses=ERROR_RESPONSES, summary="Consulta la ocupación actual de las mesas")
+def consultar_ocupacion_actual(
+    ubicacion_id: str = Query(),
+    _context: UserContext = Depends(get_user_context),
+    service: ManagementService = Depends(get_management_service),
+) -> dict:
+    return service.consultar_disponibilidad_mesas(
+        fecha="", hora="", ubicacion_id=ubicacion_id, solo_instante=True, ahora=True,
+    )
+
+
 @router.get("/mesas", response_model=DisponibilidadMesasRespuesta, responses=ERROR_RESPONSES, summary="Consulta cada mesa y su reserva conflictiva")
 def consultar_disponibilidad_mesas(
     fecha: str = Query(description="Fecha local YYYY-MM-DD"),

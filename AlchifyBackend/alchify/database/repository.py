@@ -361,6 +361,7 @@ class PostgresRepository:
         mesa_pks: Optional[List[int]] = None,
         origen: str = "asistente_textual",
         observaciones: Optional[str] = None,
+        tipo: str = "reserva",
         _write_guard=None,
     ) -> Dict[str, Any]:
         inicio, personas, nombre, telefono, zona, codigo = self._normalizar_creacion_args(
@@ -415,12 +416,17 @@ class PostgresRepository:
                                 reason = _write_guard(inicio)
                                 if reason:
                                     return {"ok": False, "reason": reason}
+                            if tipo == "ocupacion_manual":
+                                # No guest count is requested for a walk-in;
+                                # capacity is an internal value, excluded from analytics.
+                                personas = sum(mesa.capacidad for mesa in mesas)
                             reserva = Reserva(
                                 restaurant_id=self.restaurant_id,
                                 ubicacion_id=zona,
                                 inicio=inicio,
                                 fin=fin,
                                 personas=personas,
+                                tipo=tipo,
                                 nombre=str(nombre).strip(),
                                 telefono=str(telefono).strip(),
                                 telefono_normalizado=telefono_normalizado,
@@ -452,13 +458,14 @@ class PostgresRepository:
                             # sesión incluso cuando una fixture usa
                             # ``autoflush=False``.
                             session.flush()
-                            self._crear_evento_notificacion(
-                                session,
-                                reserva,
-                                event_type="alta",
-                                origin=origen,
-                                mesas=mesas,
-                            )
+                            if tipo == "reserva":
+                                self._crear_evento_notificacion(
+                                    session,
+                                    reserva,
+                                    event_type="alta",
+                                    origin=origen,
+                                    mesas=mesas,
+                                )
                 except IntegrityError as error:
                     colision = self._constraint_name(error) or "integridad_desconocida"
                 except Exception as error:
@@ -630,6 +637,7 @@ class PostgresRepository:
             return as_utc(valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc))
         resultado = {
             "id": reserva.id,
+            "tipo": reserva.tipo,
             "ubicacion_id": reserva.ubicacion_id,
             "fecha": inicio.strftime("%Y-%m-%d"),
             "hora": inicio.strftime("%H:%M"),
@@ -718,7 +726,7 @@ class PostgresRepository:
         query = (
             select(Reserva, Ubicacion)
             .join(Ubicacion, and_(Ubicacion.restaurant_id == Reserva.restaurant_id, Ubicacion.id == Reserva.ubicacion_id))
-            .where(Reserva.restaurant_id == self.restaurant_id, Reserva.inicio >= desde, Reserva.inicio < hasta)
+            .where(Reserva.restaurant_id == self.restaurant_id, Reserva.tipo == "reserva", Reserva.inicio >= desde, Reserva.inicio < hasta)
         )
         if estado:
             query = query.where(Reserva.estado == estado)
@@ -974,6 +982,7 @@ class PostgresRepository:
                         "conflicto": (
                             {
                                 "reserva_id": reserva.id,
+                                "tipo": reserva.tipo,
                                 "nombre": reserva.nombre,
                                 "telefono": reserva.telefono,
                                 "inicio": reserva.inicio,
@@ -995,7 +1004,7 @@ class PostgresRepository:
         with self._session_scope() as session:
             reserva = session.execute(
                 select(Reserva).where(
-                    and_(Reserva.restaurant_id == self.restaurant_id, Reserva.codigo_confirmacion == codigo, Reserva.estado == "confirmada")
+                    and_(Reserva.restaurant_id == self.restaurant_id, Reserva.tipo == "reserva", Reserva.codigo_confirmacion == codigo, Reserva.estado == "confirmada")
                 )
             ).scalar_one_or_none()
             return self._reserva_to_dict(reserva) if reserva and self._es_reserva_vigente(reserva) else None
@@ -1022,6 +1031,7 @@ class PostgresRepository:
         with self._session_scope() as session:
             query = select(Reserva).where(
                 Reserva.restaurant_id == self.restaurant_id,
+                Reserva.tipo == "reserva",
                 Reserva.estado == "confirmada",
             )
             if codigo_limpio:
@@ -1053,6 +1063,7 @@ class PostgresRepository:
                 .where(
                     and_(
                         Reserva.restaurant_id == self.restaurant_id,
+                        Reserva.tipo == "reserva",
                         Reserva.telefono_normalizado == telefono_normalizado,
                         Reserva.estado == "confirmada",
                     )

@@ -56,7 +56,7 @@ export function TableTile({
         ? 'Fuera de servicio'
         : 'Disponible';
   const reservationLabel = reservation
-    ? `${reservation.name}, código ${reservation.code}, ${reservation.time}`
+    ? `${reservation.name}${reservation.code ? `, código ${reservation.code}` : ''}, ${reservation.time}`
     : '';
 
   return (
@@ -89,12 +89,12 @@ export function TableTile({
         <>
           <View style={styles.statusRow}>
             <View style={[styles.statusDot, styles.statusDotOccupied]} />
-            <Text style={styles.reservationName} numberOfLines={1}>
+            <Text style={[styles.reservationName, selected && styles.textSelected]} numberOfLines={1}>
               {reservation.name}
             </Text>
           </View>
-          <Text style={styles.reservationMeta} numberOfLines={1}>
-            {reservation.code} · {compactTimeInterval(reservation.time)}
+          <Text style={[styles.reservationMeta, selected && styles.textSelected]} numberOfLines={1}>
+            {reservation.code ? `${reservation.code} · ` : ''}{compactTimeInterval(reservation.time)}
           </Text>
         </>
       ) : (

@@ -51,6 +51,7 @@ export type TableInput = { id: number; capacidad: number; ubicacion_id: string }
 
 export type Reservation = {
   id: number;
+  tipo: 'reserva' | 'ocupacion_manual';
   inicio: string;
   fin: string;
   fecha_local: string;
@@ -95,6 +96,7 @@ export type TableAvailability = Table & {
   ocupada_en_hora_consultada: boolean;
   conflicto: null | {
     reserva_id: number;
+    tipo: 'reserva' | 'ocupacion_manual';
     nombre: string;
     telefono: string;
     inicio: string;
