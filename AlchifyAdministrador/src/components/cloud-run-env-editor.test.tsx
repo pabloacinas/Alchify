@@ -24,7 +24,7 @@ describe('Cloud Run catalog in the editor', () => {
     expect(confirm).not.toHaveBeenCalled();
     expect((screen.getByLabelText('Valor de ASSISTANT_MAX_PARTY_SIZE') as HTMLInputElement).value).toBe('20');
   });
-  it('searches labels and descriptions, preserves drafts and offers optional credentials without adding local settings', () => {
+  it('searches labels and descriptions and preserves drafts without advanced options or local settings', () => {
     const service = { name: 'alchify-alchi-burger', location: 'europe-southwest1', uri: null, latestReadyRevision: 'revision', etag: 'etag', env: [{ name: 'RESTAURANT_ID', value: 'alchi-burger' }, { name: 'UNKNOWN', value: 'keep' }] };
     render(<CloudRunEnvEditor services={[service]} />);
     expect(screen.queryByLabelText('Valor de DATABASE_URL')).toBeNull();
@@ -35,9 +35,12 @@ describe('Cloud Run catalog in the editor', () => {
     expect((screen.getByLabelText('Valor de ASSISTANT_MAX_PARTY_SIZE') as HTMLInputElement).value).toBe('25');
     fireEvent.change(screen.getByLabelText('Buscar variable'), { target: { value: '' } });
     expect((screen.getByLabelText('Valor de UNKNOWN') as HTMLInputElement).value).toBe('keep');
-    fireEvent.change(screen.getByLabelText('Opciones avanzadas'), { target: { value: 'EXPO_ACCESS_TOKEN' } });
-    fireEvent.click(screen.getByText('Añadir opción avanzada'));
-    expect(screen.getByLabelText('Valor de EXPO_ACCESS_TOKEN')).toBeTruthy();
+    expect(screen.queryByLabelText('Opciones avanzadas')).toBeNull();
+    expect(screen.queryByText('Añadir opción avanzada')).toBeNull();
+    expect(screen.queryByText(/Ajustes agrupados por ámbito/)).toBeNull();
+    expect(screen.queryByText(/Transferencia: activa/)).toBeNull();
+    expect(screen.queryByText(/PORT, K_SERVICE/)).toBeNull();
+    expect(screen.queryByText(/La duración y el máximo general se guardan/)).toBeNull();
     expect(screen.queryByLabelText('Valor de MESSAGE_MODEL')).toBeNull();
   });
 
