@@ -21,6 +21,6 @@ export function validateReservation(
     return 'No se puede guardar una reserva cuya fecha u hora ya ha pasado.';
   }
   if (input.personas < 1) return 'Debe haber al menos un comensal.';
-  if (input.modo_asignacion === 'manual' && !input.mesa_ids.length) return 'Selecciona al menos una mesa.';
+  if (input.modo_asignacion === 'manual' && !input.mesa_pks.length) return 'Selecciona al menos una mesa.';
   return null;
 }

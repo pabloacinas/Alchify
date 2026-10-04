@@ -21,7 +21,7 @@ const reservation: Reservation = {
   creado_en: '2099-08-01T12:00:00Z',
   actualizado_en: '2099-08-01T12:00:00Z',
   ubicacion: { id: '1', nombre: 'Sala' },
-  mesas: [{ id: 7, capacidad: 4, activa: true }],
+  mesas: [{ pk: 7, id: 7, capacidad: 4, activa: true }],
   capacidad_asignada: 4,
   saldo_capacidad: 0,
   aviso_capacidad: false,
@@ -31,14 +31,14 @@ describe('reservationInputFromDetail', () => {
   it('does not resubmit backend-assigned tables for automatic reservations', () => {
     expect(reservationInputFromDetail(reservation)).toMatchObject({
       modo_asignacion: 'automatica',
-      mesa_ids: [],
+      mesa_pks: [],
     });
   });
 
   it('preserves explicitly selected tables for manual reservations', () => {
     expect(reservationInputFromDetail({ ...reservation, modo_asignacion: 'manual' })).toMatchObject({
       modo_asignacion: 'manual',
-      mesa_ids: [7],
+      mesa_pks: [7],
     });
   });
 });

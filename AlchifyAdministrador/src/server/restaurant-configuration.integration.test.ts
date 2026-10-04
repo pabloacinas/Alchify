@@ -30,7 +30,7 @@ beforeEach(async () => {
   mocks.read.mockImplementation(async (_id, path) => { if (path !== 'prompts/system.md') throw new StorageRequestError(404); return stored; });
   mocks.write.mockImplementation(async (_id, _path, bytes, generation, contentType) => { stored = { bytes, generation: String(Number(generation) + 1), contentType }; return { generation: stored.generation }; });
   for (const id of ['test-restaurant', 'other-test-restaurant']) {
-    const info: RestaurantConfiguration['information'] = { name: id, assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'test@example.com', reservation_duration_minutes: 60, max_party_size: 40, active: true, initial_greeting: 'Hola', reservation_farewell: 'Adiós', phone_reservation_farewell: 'Confirmada', sms_reservation_template: '{nombre}', sms_cancellation_message: '{nombre}', whatsapp_reservation_template: '{nombre}' };
+    const info: RestaurantConfiguration['information'] = { name: id, assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'test@example.com', reservation_duration_minutes: 60, max_party_size: 40, numeracion_por_zona: false, active: true, initial_greeting: 'Hola', reservation_farewell: 'Adiós', phone_reservation_farewell: 'Confirmada', sms_reservation_template: '{nombre}', sms_cancellation_message: '{nombre}', whatsapp_reservation_template: '{nombre}' };
     await db.query(`INSERT INTO restaurantes (id, ${INFORMATION_FIELDS.join(', ')}) VALUES ($1, ${INFORMATION_FIELDS.map((_, i) => `$${i + 2}`).join(', ')})`, [id, ...INFORMATION_FIELDS.map((field) => info[field])]);
     await db.query("INSERT INTO restaurant_schedule_periods (restaurant_id, weekday, period_type, start_time, end_time) VALUES ($1, 0, 'kitchen', '13:00', '16:00')", [id]);
     await db.query("INSERT INTO ubicaciones (restaurant_id, id, nombre) VALUES ($1, 'interior', 'Interior'), ($1, 'terraza', 'Terraza')", [id]);
@@ -46,6 +46,27 @@ async function payload() {
 }
 
 describe('configuration against ephemeral PostgreSQL constraints', () => {
+  it('enables zone numbers and swaps visible numbers without changing table identities', async () => {
+    const input = await payload();
+    const originalPk = input.configuration.locations[0].mesas[0].pk;
+    input.configuration.information.numeracion_por_zona = true;
+    input.configuration.locations[0].mesas.push({ pk: null, id: '2', capacidad: 4, activa: true });
+    input.configuration.locations[1].mesas.push({ pk: null, id: '1', capacidad: 4, activa: true });
+    await saveRestaurantConfiguration('test-restaurant', input, new Map());
+    const swap = await payload();
+    const secondPk = swap.configuration.locations[0].mesas[1].pk;
+    swap.configuration.locations[0].mesas[0].id = '2';
+    swap.configuration.locations[0].mesas[1].id = '1';
+    const saved = await saveRestaurantConfiguration('test-restaurant', swap, new Map());
+    expect(saved.configuration.locations[0].mesas).toEqual([
+      expect.objectContaining({ pk: secondPk, id: '1' }),
+      expect.objectContaining({ pk: originalPk, id: '2' }),
+    ]);
+    const global = await payload(); global.configuration.information.numeracion_por_zona = false;
+    await expect(saveRestaurantConfiguration('test-restaurant', global, new Map())).rejects.toThrow();
+    expect((await payload()).configuration.information.numeracion_por_zona).toBe(true);
+    expect((await db.query('SELECT * FROM admin_audit_log')).rows).toHaveLength(2);
+  });
   it('persists split dinner hours without a WAV in generated mode and audits the schedule', async () => {
     await db.query("INSERT INTO restaurant_resources (restaurant_id, resource_type, object_path, content_type, required, enabled) VALUES ('test-restaurant', 'greeting_audio', 'audio/greeting.wav', 'audio/wav', true, true)");
     const input = await payload(); input.configuration.schedule[0].end_time = '15:45';
@@ -65,7 +86,7 @@ describe('configuration against ephemeral PostgreSQL constraints', () => {
     const input = await payload(); input.configuration.information.name = 'Updated';
     input.configuration.schedule[0].start_time = '12:30';
     input.configuration.exceptions.push({ id: null, service_date: '2026-12-25', period_type: 'kitchen', closed: true, start_time: null, end_time: null });
-    input.configuration.locations[0].mesas.push({ id: null, capacidad: 6, activa: true });
+    input.configuration.locations[0].mesas.push({ pk: null, id: null, capacidad: 6, activa: true });
     const result = await saveRestaurantConfiguration('test-restaurant', input, new Map());
     expect(result.configuration.information.name).toBe('Updated');
     expect(result.configuration.schedule[0].start_time).toBe('12:30'); expect(result.configuration.exceptions[0].service_date).toBe('2026-12-25');

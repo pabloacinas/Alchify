@@ -60,7 +60,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, onEditingChan
   const fit = plan ? Math.min(1, (viewportWidth || width) / plan.ancho) : 1;
   const scale = zoom ?? fit;
   const displayedBackground = pending?.uri ?? (removeBackground ? null : background);
-  const tableById = useMemo(() => new Map(tables.filter((table) => table.activa).map((table) => [table.id, table])), [tables]);
+  const tableById = useMemo(() => new Map(tables.filter((table) => table.activa).map((table) => [table.pk, table])), [tables]);
   const overlap = plan ? hasFloorOverlap(plan.posiciones, tables) : false;
 
   useEffect(() => {
@@ -249,12 +249,12 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, onEditingChan
                 onError={() => setError('No se pudo mostrar la imagen. Recarga el plano para volver a intentarlo.')}
                 style={StyleSheet.absoluteFill} /> : null}
               {plan.posiciones.map((position) => {
-                const table = tableById.get(position.id);
+                const table = tableById.get(position.pk);
                 if (!table) return null;
-                return <FloorPlanTable key={position.id} position={position} capacity={table.capacidad} scale={scale}
-                  editing={editing} selected={selected === position.id} disabled={saving || importing || (editing && !desktop)}
-                  onSelect={() => setSelected(position.id)}
-                  onMove={(x, y) => setDraft((current) => current ? moveFloorTable(current, position.id, table.capacidad, x, y) : current)}>
+                return <FloorPlanTable key={position.pk} position={position} capacity={table.capacidad} number={table.id} scale={scale}
+                  editing={editing} selected={selected === position.pk} disabled={saving || importing || (editing && !desktop)}
+                  onSelect={() => setSelected(position.pk)}
+                  onMove={(x, y) => setDraft((current) => current ? moveFloorTable(current, position.pk, table.capacidad, x, y) : current)}>
                   {renderTable(table)}
                 </FloorPlanTable>;
               })}

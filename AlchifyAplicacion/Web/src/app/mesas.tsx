@@ -92,7 +92,7 @@ export default function TablesScreen() {
     try {
       const result = await api.tableAvailability(date, time, locationId, undefined, true);
       setTables(result.mesas.filter((table) => table.activa));
-      const availableIds = new Set(result.mesas.filter((table) => table.disponible).map((table) => table.id));
+      const availableIds = new Set(result.mesas.filter((table) => table.disponible).map((table) => table.pk));
       setSelectedIds((current) => current.filter((id) => availableIds.has(id)));
     } catch (reason) {
       setTables([]);
@@ -119,7 +119,7 @@ export default function TablesScreen() {
   }, [tables]);
 
   const selectedCapacity = useMemo(
-    () => tables.filter((table) => selectedIds.includes(table.id)).reduce((sum, table) => sum + table.capacidad, 0),
+    () => tables.filter((table) => selectedIds.includes(table.pk)).reduce((sum, table) => sum + table.capacidad, 0),
     [selectedIds, tables],
   );
 
@@ -147,9 +147,9 @@ export default function TablesScreen() {
       }
       return;
     }
-    setSelectedIds((current) => current.includes(table.id)
-      ? current.filter((id) => id !== table.id)
-      : [...current, table.id]);
+    setSelectedIds((current) => current.includes(table.pk)
+      ? current.filter((id) => id !== table.pk)
+      : [...current, table.pk]);
   }
 
   function createReservation() {
@@ -322,7 +322,7 @@ export default function TablesScreen() {
           <FloorPlanCanvas key={locationId} locationId={locationId} tables={tables}
             onEditingChange={onEditingChange} onGuardChange={onGuardChange}
             renderTable={(table) => {
-              const selected = selectedIds.includes(table.id);
+              const selected = selectedIds.includes(table.pk);
               const status = selected
                 ? 'selected'
                 : !table.activa
@@ -332,7 +332,7 @@ export default function TablesScreen() {
                     : 'occupied';
               return (
                 <TableTile
-                  key={table.id}
+                  key={table.pk}
                   id={table.id}
                   capacity={table.capacidad}
                   status={status}

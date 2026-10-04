@@ -3,10 +3,10 @@ import { configurationSchema, environmentLink, greetingVariantPath, renderTempla
 
 export function fixture(): RestaurantConfiguration {
   return {
-    information: { name: 'Restaurante de pruebas', assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'admin@example.com', reservation_duration_minutes: 60, max_party_size: 40, active: true,
+    information: { name: 'Restaurante de pruebas', assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'admin@example.com', reservation_duration_minutes: 60, max_party_size: 40, numeracion_por_zona: false, active: true,
       initial_greeting: 'Hola', reservation_farewell: 'Hasta pronto', phone_reservation_farewell: 'Reserva confirmada', sms_reservation_template: 'Hola {nombre}, código {codigo}', sms_cancellation_message: 'Cancelada {nombre}', whatsapp_reservation_template: '{nombre}: {fecha} {hora}, {personas} en {ubicacion}. {codigo}' },
     schedule: [{ id: '1', weekday: 0, period_type: 'kitchen', start_time: '20:00', end_time: '02:00' }], exceptions: [],
-    locations: [{ id: 'interior', nombre: 'Interior', mesas: [{ id: '1', capacidad: 4, activa: true }] }],
+    locations: [{ id: 'interior', nombre: 'Interior', mesas: [{ pk: '1', id: '1', capacidad: 4, activa: true }] }],
     resources: [{ id: '1', resource_type: 'system_prompt', object_path: 'prompts/system.md', content_type: 'text/markdown', enabled: true, required: true, sort_order: 0, sha256: null }],
   };
 }
@@ -33,7 +33,7 @@ describe('restaurant configuration contracts', () => {
     expect(renderTemplate('{{nombre}}: {nombre}', TEMPLATE_EXAMPLE)).toBe('{nombre}: Ana');
   });
   it('rejects duplicate tenant-local table IDs, resource paths and locations', () => {
-    const value = fixture(); value.locations.push({ id: 'terraza', nombre: 'Terraza', mesas: [{ id: '1', capacidad: 2, activa: true }] });
+    const value = fixture(); value.locations.push({ id: 'terraza', nombre: 'Terraza', mesas: [{ pk: '1', id: '1', capacidad: 2, activa: true }] });
     expect(configurationSchema.safeParse(value).success).toBe(false);
   });
   it('rejects invalid zones and unsafe object paths', () => {

@@ -7,18 +7,18 @@ export const MAX_FLOOR_IMAGE_BYTES = 5 * 1024 * 1024;
 export function moveFloorTable(plan: FloorPlan, id: number, capacity: number, x: number, y: number): FloorPlan {
   return {
     ...plan,
-    posiciones: plan.posiciones.map((position) => position.id === id ? {
-      id, x: Math.max(0, Math.min(plan.ancho - tableWidth(capacity), x)),
+    posiciones: plan.posiciones.map((position) => position.pk === id ? {
+      pk: id, x: Math.max(0, Math.min(plan.ancho - tableWidth(capacity), x)),
       y: Math.max(0, Math.min(plan.alto - TABLE_HEIGHT, y)),
     } : position),
   };
 }
 
 export function hasFloorOverlap(positions: FloorPosition[], tables: Table[]) {
-  const widths = new Map(tables.map((table) => [table.id, tableWidth(table.capacidad)]));
+  const widths = new Map(tables.map((table) => [table.pk, tableWidth(table.capacidad)]));
   return positions.some((a, index) => positions.slice(index + 1).some((b) =>
-    widths.has(a.id) && widths.has(b.id) &&
-    a.x < b.x + widths.get(b.id)! && a.x + widths.get(a.id)! > b.x &&
+    widths.has(a.pk) && widths.has(b.pk) &&
+    a.x < b.x + widths.get(b.pk)! && a.x + widths.get(a.pk)! > b.x &&
     a.y < b.y + TABLE_HEIGHT && a.y + TABLE_HEIGHT > b.y,
   ));
 }

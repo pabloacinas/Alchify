@@ -9,9 +9,9 @@ const fetchMock = vi.fn();
 function initialData(): ConfigurationEditorData {
   return { version: 'a'.repeat(64), environment: { serviceName: 'alchify-test', etag: 'etag-1', mode: 'complete', voice: 'Umbriel', dynamicGreeting: true, durationOverride: null, transferEnabled: false },
     configuration: {
-      information: { name: 'Test', assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'test@example.com', reservation_duration_minutes: 60, max_party_size: 40, active: true, initial_greeting: 'Hola', reservation_farewell: 'Adiós', phone_reservation_farewell: 'Confirmada', sms_reservation_template: '{nombre}', sms_cancellation_message: '{nombre}', whatsapp_reservation_template: '{nombre}' },
+      information: { name: 'Test', assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'test@example.com', reservation_duration_minutes: 60, max_party_size: 40, numeracion_por_zona: false, active: true, initial_greeting: 'Hola', reservation_farewell: 'Adiós', phone_reservation_farewell: 'Confirmada', sms_reservation_template: '{nombre}', sms_cancellation_message: '{nombre}', whatsapp_reservation_template: '{nombre}' },
       schedule: [{ id: '1', weekday: 0, period_type: 'kitchen', start_time: '13:00', end_time: '16:00' }], exceptions: [],
-      locations: [{ id: 'interior', nombre: 'Interior', mesas: [{ id: '1', capacidad: 4, activa: true }] }],
+      locations: [{ id: 'interior', nombre: 'Interior', mesas: [{ pk: '1', id: '1', capacidad: 4, activa: true }] }],
       resources: [{ id: '1', resource_type: 'system_prompt', object_path: 'prompts/system.md', content_type: 'text/markdown', required: true, enabled: true, sort_order: 0, sha256: null }],
     } };
 }

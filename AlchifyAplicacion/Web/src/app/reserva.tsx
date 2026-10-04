@@ -70,7 +70,7 @@ const initialInput = (params: ReservationRouteParams, timeZone?: string): Reserv
     telefono: '',
     ubicacion_id: params.location || '1',
     modo_asignacion: tableIds.length ? 'manual' : 'automatica',
-    mesa_ids: tableIds,
+    mesa_pks: tableIds,
     notificar: false,
   };
 };
@@ -147,11 +147,11 @@ export default function ReservationScreen() {
           // Si al cambiar de hora alguna mesa previamente seleccionada ya no
           // está disponible, se descarta para que el plano refleje el estado
           // real de ocupación en el nuevo horario.
-          const availableIds = new Set(result.mesas.filter((mesa) => mesa.disponible).map((mesa) => mesa.id));
+          const availableIds = new Set(result.mesas.filter((mesa) => mesa.disponible).map((mesa) => mesa.pk));
           setInput((current) => {
-            const prunedIds = current.mesa_ids.filter((mesaId) => availableIds.has(mesaId));
-            if (prunedIds.length === current.mesa_ids.length) return current;
-            return { ...current, mesa_ids: prunedIds };
+            const prunedIds = current.mesa_pks.filter((mesaId) => availableIds.has(mesaId));
+            if (prunedIds.length === current.mesa_pks.length) return current;
+            return { ...current, mesa_pks: prunedIds };
           });
         })
         .catch((reason) => {
@@ -180,9 +180,9 @@ export default function ReservationScreen() {
 
   const assignedCapacity = useMemo(    () =>
       tables
-        .filter((table) => input.mesa_ids.includes(table.id))
+        .filter((table) => input.mesa_pks.includes(table.pk))
         .reduce((sum, table) => sum + table.capacidad, 0),
-    [input.mesa_ids, tables]
+    [input.mesa_pks, tables]
   );
   const capacityDeficit = input.modo_asignacion === 'manual' ? assignedCapacity - input.personas : 0;
 
@@ -252,7 +252,7 @@ export default function ReservationScreen() {
       setInput((current) => ({
         ...current,
         modo_asignacion: saved.modo_asignacion,
-        mesa_ids: saved.mesas.map((mesa) => mesa.id),
+        mesa_pks: saved.mesas.map((mesa) => mesa.pk),
       }));
       setSuccess(
         saved.aviso_cliente?.solicitado && !saved.aviso_cliente.aceptado
@@ -571,7 +571,7 @@ export default function ReservationScreen() {
                 icon: (loc.nombre.toLowerCase().includes('terraza') ? 'umbrella-beach-outline' : 'table-chair') as any,
               }))}
               selected={input.ubicacion_id}
-              onSelect={(ubicacion_id) => setInput({ ...input, ubicacion_id, mesa_ids: [] })}
+              onSelect={(ubicacion_id) => setInput({ ...input, ubicacion_id, mesa_pks: [] })}
             />
           </SectionCard>
         </View>
@@ -741,7 +741,7 @@ export default function ReservationScreen() {
               <Pressable
                 onPress={() => {
                   setTables([]);
-                  setInput({ ...input, modo_asignacion: 'automatica', mesa_ids: [] });
+                  setInput({ ...input, modo_asignacion: 'automatica', mesa_pks: [] });
                 }}
                 style={[
                   styles.assignmentCard,
@@ -799,12 +799,12 @@ export default function ReservationScreen() {
                     <>
                       <View style={styles.tablesWrap}>
                         {tables.map((table) => {
-                          const isSelected = input.mesa_ids.includes(table.id);
+                          const isSelected = input.mesa_pks.includes(table.pk);
                           const isUnavailable = !table.disponible && !isSelected;
 
                           return (
                             <TableTile
-                              key={table.id}
+                              key={table.pk}
                               id={table.id}
                               capacity={table.capacidad}
                               status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
@@ -816,9 +816,9 @@ export default function ReservationScreen() {
                               onPress={() =>
                                 setInput({
                                   ...input,
-                                  mesa_ids: isSelected
-                                    ? input.mesa_ids.filter((id) => id !== table.id)
-                                    : [...input.mesa_ids, table.id],
+                                  mesa_pks: isSelected
+                                    ? input.mesa_pks.filter((id) => id !== table.pk)
+                                    : [...input.mesa_pks, table.pk],
                                 })
                               }
                             />

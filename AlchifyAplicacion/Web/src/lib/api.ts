@@ -292,11 +292,15 @@ export const api = {
   rejectRequest(id: number, motivo?: string) {
     return request<Reservation>(`/api/v1/solicitudes/${id}/rechazo`, { method: 'POST', body: JSON.stringify({ motivo: motivo || null }) });
   },
+  tableSettings() { return request<{ numeracion_por_zona: boolean }>('/api/v1/ajustes/mesas'); },
+  updateTableSettings(numeracion_por_zona: boolean) {
+    return request<{ numeracion_por_zona: boolean }>('/api/v1/ajustes/mesas', { method: 'PATCH', body: JSON.stringify({ numeracion_por_zona }) });
+  },
   updateTable(id: number, input: TableInput) {
-    return request<Table>(`/api/v1/mesas/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+    return request<Table>(`/api/v1/mesas/por-pk/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
   },
   deleteTable(id: number) {
-    return request<void>(`/api/v1/mesas/${id}`, { method: 'DELETE' });
+    return request<void>(`/api/v1/mesas/por-pk/${id}`, { method: 'DELETE' });
   },
   tableAvailability(fecha: string, hora: string, ubicacionId: string, excludeId?: number, soloInstante = false) {
     const params = new URLSearchParams({ fecha, hora, ubicacion_id: ubicacionId });

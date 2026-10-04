@@ -6,6 +6,7 @@ import { TABLE_HEIGHT, tableWidth } from '@/lib/floor-plan';
 export type FloorPlanTableProps = {
   position: FloorPosition;
   capacity: number;
+  number: number;
   scale: number;
   editing: boolean;
   selected: boolean;

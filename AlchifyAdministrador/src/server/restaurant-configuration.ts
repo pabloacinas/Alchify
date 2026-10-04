@@ -26,13 +26,13 @@ async function readConfiguration(client: PoolClient, id: string, lock = false): 
   const periods = await client.query(`SELECT id, weekday, period_type, start_time, end_time FROM restaurant_schedule_periods WHERE restaurant_id = $1 ORDER BY id${suffix}`, [id]);
   const exceptions = await client.query(`SELECT id, service_date::text, period_type, closed, start_time, end_time FROM restaurant_schedule_exceptions WHERE restaurant_id = $1 ORDER BY id${suffix}`, [id]);
   const locations = await client.query(`SELECT id, nombre FROM ubicaciones WHERE restaurant_id = $1 ORDER BY id${suffix}`, [id]);
-  const tables = await client.query(`SELECT id, ubicacion_id, capacidad, activa FROM mesas WHERE restaurant_id = $1 ORDER BY id${suffix}`, [id]);
+  const tables = await client.query(`SELECT pk, id, ubicacion_id, capacidad, activa FROM mesas WHERE restaurant_id = $1 ORDER BY id${suffix}`, [id]);
   const resources = await client.query(`SELECT id, resource_type, object_path, content_type, required, enabled, sort_order, sha256 FROM restaurant_resources WHERE restaurant_id = $1 ORDER BY id${suffix}`, [id]);
   return {
     information: restaurant.rows[0],
     schedule: periods.rows.map((row) => ({ ...row, id: stringId(row.id), start_time: time(row.start_time)!, end_time: time(row.end_time)! })),
     exceptions: exceptions.rows.map((row) => ({ ...row, id: stringId(row.id), start_time: time(row.start_time), end_time: time(row.end_time) })),
-    locations: locations.rows.map((row) => ({ ...row, mesas: tables.rows.filter((table) => table.ubicacion_id === row.id).map((table) => ({ id: stringId(table.id), capacidad: table.capacidad, activa: table.activa })) })),
+    locations: locations.rows.map((row) => ({ ...row, mesas: tables.rows.filter((table) => table.ubicacion_id === row.id).map((table) => ({ pk: stringId(table.pk), id: stringId(table.id), capacidad: table.capacidad, activa: table.activa })) })),
     resources: resources.rows.map((row) => ({ ...row, id: stringId(row.id) })),
   };
 }
@@ -96,8 +96,8 @@ function checkIds(before: RestaurantConfiguration, after: RestaurantConfiguratio
     const ids = new Set(before[section].map((row) => row.id));
     if (after[section].some((row) => row.id !== null && !ids.has(row.id))) throw new Error('Un registro no pertenece a este restaurante. Recarga la configuración.');
   }
-  const ids = new Set(before.locations.flatMap((l) => l.mesas.map((m) => m.id)));
-  if (after.locations.flatMap((l) => l.mesas).some((m) => m.id !== null && !ids.has(m.id))) throw new Error('Una mesa no pertenece a este restaurante.');
+  const ids = new Set(before.locations.flatMap((l) => l.mesas.map((m) => m.pk)));
+  if (after.locations.flatMap((l) => l.mesas).some((m) => m.pk !== null && !ids.has(m.pk))) throw new Error('Una mesa no pertenece a este restaurante.');
   for (const row of after.resources) {
     const old = before.resources.find((other) => other.id === row.id);
     if (row.sha256 !== (old?.sha256 ?? null)) throw new Error('El checksum se calcula automáticamente; recarga la configuración.');
@@ -108,38 +108,52 @@ async function savePhysicalLayout(client: PoolClient, id: string, before: Restau
   const newTables = after.locations.flatMap((l) => l.mesas.map((m) => ({ ...m, ubicacion_id: l.id })));
   for (const location of before.locations) {
     for (const table of location.mesas) {
-      const next = newTables.find((m) => m.id === table.id);
+      const next = newTables.find((m) => m.pk !== null && m.pk === table.pk);
       if (next && next.ubicacion_id !== location.id) {
-        const used = await client.query('SELECT 1 FROM reservas_mesas WHERE restaurant_id = $1 AND mesa_id = $2 LIMIT 1', [id, table.id]);
+        const used = await client.query('SELECT 1 FROM reservas_mesas WHERE restaurant_id = $1 AND mesa_pk = $2 LIMIT 1', [id, table.pk]);
         if (used.rows.length) throw new Error(`La mesa ${table.id} tiene historial de reservas y no se puede trasladar.`);
       }
       if (next && next.capacidad < table.capacidad) {
         const used = await client.query(`SELECT 1 FROM reservas_mesas rm JOIN reservas r ON r.restaurant_id = rm.restaurant_id AND r.id = rm.reserva_id
-          WHERE rm.restaurant_id = $1 AND rm.mesa_id = $2 AND r.fin > now() AND r.estado IN ('pendiente', 'confirmada') LIMIT 1`, [id, table.id]);
+          WHERE rm.restaurant_id = $1 AND rm.mesa_pk = $2 AND r.fin > now() AND r.estado IN ('pendiente', 'confirmada') LIMIT 1`, [id, table.pk]);
         if (used.rows.length) throw new Error(`La mesa ${table.id} tiene reservas futuras. No se puede reducir su capacidad.`);
       }
     }
   }
-  // Permitir intercambiar nombres únicos sin colisiones transitorias dentro de la transacción.
+  if (after.information.numeracion_por_zona && !before.information.numeracion_por_zona) {
+    await client.query('UPDATE restaurantes SET numeracion_por_zona = true WHERE id = $1', [id]);
+  }
   for (const location of before.locations) if (after.locations.some((l) => (l.id === location.id && l.nombre !== location.nombre) || (l.id !== location.id && l.nombre === location.nombre))) await client.query('UPDATE ubicaciones SET nombre = $1 WHERE restaurant_id = $2 AND id = $3', [`__configuration_${randomUUID()}`, id, location.id]);
   for (const location of after.locations) await client.query(`INSERT INTO ubicaciones (restaurant_id, id, nombre) VALUES ($1, $2, $3)
     ON CONFLICT (restaurant_id, id) DO UPDATE SET nombre = EXCLUDED.nombre`, [id, location.id, location.nombre]);
-  // El generador de números de mesa depende del tenant de la transacción.
-  await client.query("SELECT set_config('app.restaurant_id', $1, true)", [id]);
-  for (const table of newTables) {
-    if (table.id) await client.query('UPDATE mesas SET ubicacion_id = $1, capacidad = $2, activa = $3 WHERE restaurant_id = $4 AND id = $5', [table.ubicacion_id, table.capacidad, table.activa, id, table.id]);
-    else await client.query('INSERT INTO mesas (restaurant_id, ubicacion_id, capacidad, activa) VALUES ($1, $2, $3, $4)', [id, table.ubicacion_id, table.capacidad, table.activa]);
+  // Free removed numbers first; changing a display number never changes a PK.
+  for (const location of before.locations) for (const table of location.mesas) {
+    if (!newTables.some((m) => m.pk !== null && m.pk === table.pk)) {
+      await client.query('DELETE FROM reservas_mesas WHERE restaurant_id = $1 AND mesa_pk = $2', [id, table.pk]);
+      await client.query('DELETE FROM mesas WHERE restaurant_id = $1 AND pk = $2', [id, table.pk]);
+    }
   }
-  for (const location of before.locations) {
-    for (const table of location.mesas) if (!newTables.some((m) => m.id === table.id)) {
-      await client.query('DELETE FROM reservas_mesas WHERE restaurant_id = $1 AND mesa_id = $2', [id, table.id]);
-      await client.query('DELETE FROM mesas WHERE restaurant_id = $1 AND id = $2', [id, table.id]);
+  let temporary = [...before.locations.flatMap((l) => l.mesas), ...newTables].reduce((max, table) => table.id !== null && BigInt(table.id) > max ? BigInt(table.id) : max, 0n);
+  for (const location of before.locations) for (const table of location.mesas) {
+    const next = newTables.find((m) => m.pk !== null && m.pk === table.pk);
+    if (next && (next.id !== table.id || next.ubicacion_id !== location.id)) {
+      temporary += 1n;
+      if (temporary > 9223372036854775807n) throw new Error('No hay números temporales disponibles para renumerar.');
+      await client.query('UPDATE mesas SET id = $1 WHERE restaurant_id = $2 AND pk = $3', [String(temporary), id, table.pk]);
     }
-    if (!after.locations.some((l) => l.id === location.id)) {
-      const used = await client.query('SELECT 1 FROM reservas WHERE restaurant_id = $1 AND ubicacion_id = $2 LIMIT 1', [id, location.id]);
-      if (used.rows.length) throw new Error(`La ubicación ${location.nombre} tiene historial de reservas y no se puede eliminar.`);
-      await client.query('DELETE FROM ubicaciones WHERE restaurant_id = $1 AND id = $2', [id, location.id]);
-    }
+  }
+  await client.query("SELECT set_config('app.restaurant_id', $1, true)", [id]);
+  for (const table of newTables.filter((m) => m.pk !== null)) {
+    await client.query('UPDATE mesas SET id = $1, ubicacion_id = $2, capacidad = $3, activa = $4 WHERE restaurant_id = $5 AND pk = $6', [table.id, table.ubicacion_id, table.capacidad, table.activa, id, table.pk]);
+  }
+  // Explicit numbers precede automatically generated ones.
+  for (const table of newTables.filter((m) => m.pk === null).sort((a, b) => Number(a.id === null) - Number(b.id === null))) {
+    await client.query('INSERT INTO mesas (restaurant_id, id, ubicacion_id, capacidad, activa) VALUES ($1, $2, $3, $4, $5)', [id, table.id, table.ubicacion_id, table.capacidad, table.activa]);
+  }
+  for (const location of before.locations) if (!after.locations.some((l) => l.id === location.id)) {
+    const used = await client.query('SELECT 1 FROM reservas WHERE restaurant_id = $1 AND ubicacion_id = $2 LIMIT 1', [id, location.id]);
+    if (used.rows.length) throw new Error(`La ubicación ${location.nombre} tiene historial de reservas y no se puede eliminar.`);
+    await client.query('DELETE FROM ubicaciones WHERE restaurant_id = $1 AND id = $2', [id, location.id]);
   }
 }
 

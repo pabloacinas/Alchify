@@ -375,7 +375,7 @@ export async function getRestaurantDetail(id: string) {
     query<Record<string, unknown>>('SELECT * FROM restaurant_schedule_periods WHERE restaurant_id = $1 ORDER BY weekday, period_type, start_time', [id]),
     query<Record<string, unknown>>('SELECT * FROM restaurant_schedule_exceptions WHERE restaurant_id = $1 ORDER BY service_date DESC LIMIT 50', [id]),
     query<Record<string, unknown>>('SELECT * FROM restaurant_resources WHERE restaurant_id = $1 ORDER BY sort_order, resource_type', [id]),
-    query<Record<string, unknown>>(`SELECT u.*, (SELECT json_agg(json_build_object('id', m.id, 'capacidad', m.capacidad, 'activa', m.activa) ORDER BY m.id) FROM mesas m WHERE m.restaurant_id = u.restaurant_id AND m.ubicacion_id = u.id) AS mesas FROM ubicaciones u WHERE u.restaurant_id = $1 ORDER BY u.nombre`, [id]),
+    query<Record<string, unknown>>(`SELECT u.*, (SELECT json_agg(json_build_object('pk', m.pk, 'id', m.id, 'capacidad', m.capacidad, 'activa', m.activa) ORDER BY m.id) FROM mesas m WHERE m.restaurant_id = u.restaurant_id AND m.ubicacion_id = u.id) AS mesas FROM ubicaciones u WHERE u.restaurant_id = $1 ORDER BY u.nombre`, [id]),
   ]);
 
   return {

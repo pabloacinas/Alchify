@@ -21,7 +21,7 @@ describe('API client', () => {
       .mockResolvedValueOnce(json({ code: 'token_expirado', message: 'Caducada' }, 401))
       .mockResolvedValueOnce(json({ access_token: 'fresh' }))
       .mockResolvedValueOnce(json({ version: 4 }));
-    const input = { version: 3, ancho: 1600, alto: 1000, posiciones: [{ id: 1, x: 50, y: 80 }], quitar_fondo: false };
+    const input = { version: 3, ancho: 1600, alto: 1000, posiciones: [{ pk: 1, x: 50, y: 80 }], quitar_fondo: false };
     await api.saveFloorPlan('zone/1', input, new Blob(['image'], { type: 'image/png' }));
     expect(fetchMock.mock.calls[0][0]).toContain('/ubicaciones/zone%2F1/plano');
     const first = fetchMock.mock.calls[0][1];

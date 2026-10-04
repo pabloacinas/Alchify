@@ -4,7 +4,7 @@ export const CONFIGURATION_BODY_LIMIT = 4 * 1024 * 1024;
 export const RESOURCE_TYPES = ['system_prompt', 'restaurant_instructions', 'context_document', 'greeting_audio'] as const;
 export const GREETING_PERIODS = ['buenos_dias', 'buenas_tardes', 'buenas_noches'] as const;
 export const MESSAGE_FIELDS = ['initial_greeting', 'reservation_farewell', 'phone_reservation_farewell', 'sms_reservation_template', 'sms_cancellation_message', 'whatsapp_reservation_template'] as const;
-export const INFORMATION_FIELDS = ['name', 'assistant_name', 'timezone', 'language', 'contact_email', 'reservation_duration_minutes', 'max_party_size', 'active', ...MESSAGE_FIELDS] as const;
+export const INFORMATION_FIELDS = ['name', 'assistant_name', 'timezone', 'language', 'contact_email', 'reservation_duration_minutes', 'max_party_size', 'numeracion_por_zona', 'active', ...MESSAGE_FIELDS] as const;
 
 const databaseId = z.string().regex(/^[1-9][0-9]*$/, 'Identificador no válido.').nullable();
 const time = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'Indica una hora válida.');
@@ -22,7 +22,7 @@ export const configurationSchema = z.object({
     timezone: z.string().trim().min(1).max(64).refine((value) => { try { new Intl.DateTimeFormat('es', { timeZone: value }); return true; } catch { return false; } }, 'Zona horaria IANA no válida.'),
     language: z.string().trim().min(2).max(16).refine((value) => { try { return Intl.getCanonicalLocales(value).length === 1; } catch { return false; } }, 'Código de idioma no válido.'),
     contact_email: z.email().max(255), reservation_duration_minutes: z.number().int().min(1).max(1440),
-    max_party_size: z.number().int().min(1).max(1000), active: z.boolean(),
+    max_party_size: z.number().int().min(1).max(1000), numeracion_por_zona: z.boolean(), active: z.boolean(),
     initial_greeting: text, reservation_farewell: text, phone_reservation_farewell: text,
     sms_reservation_template: text, sms_cancellation_message: text, whatsapp_reservation_template: text,
   }).strict(),
@@ -30,7 +30,7 @@ export const configurationSchema = z.object({
   exceptions: z.array(z.object({ id: databaseId, service_date: z.iso.date(), period_type: periodType, closed: z.boolean(), start_time: time.nullable(), end_time: time.nullable() }).strict()).max(5000),
   locations: z.array(z.object({
     id: z.string().trim().min(1).max(128), nombre: z.string().trim().min(1).max(160),
-    mesas: z.array(z.object({ id: databaseId, capacidad: z.number().int().min(1).max(1000), activa: z.boolean() }).strict()).max(1000),
+    mesas: z.array(z.object({ pk: databaseId, id: databaseId, capacidad: z.number().int().min(1).max(1000), activa: z.boolean() }).strict()).max(1000),
   }).strict()).max(500),
   resources: z.array(z.object({ id: databaseId, resource_type: z.enum(RESOURCE_TYPES), object_path: path,
     content_type: z.string().max(120).nullable(), required: z.boolean(), enabled: z.boolean(), sort_order: z.number().int().min(0).max(9999),
@@ -44,7 +44,15 @@ export const configurationSchema = z.object({
   };
   unique(value.locations.map((l) => l.id), 'locations', 'Identificadores de ubicación');
   unique(value.locations.map((l) => l.nombre), 'locations', 'Nombres de ubicación');
-  unique(value.locations.flatMap((l) => l.mesas.map((m) => m.id)), 'locations', 'Identificadores de mesa');
+  unique(value.locations.flatMap((l) => l.mesas.map((m) => m.pk)), 'locations', 'Identificadores internos de mesa');
+  const tableNumbers = new Set<string>();
+  value.locations.forEach((location, locationIndex) => location.mesas.forEach((table, tableIndex) => {
+    if (table.pk !== null && table.id === null) issue(['locations', locationIndex, 'mesas', tableIndex, 'id'], 'Una mesa existente necesita número.');
+    if (table.id === null) return;
+    const key = JSON.stringify([value.information.numeracion_por_zona ? location.id : '', BigInt(table.id).toString()]);
+    if (tableNumbers.has(key)) issue(['locations', locationIndex, 'mesas', tableIndex, 'id'], 'Número de mesa duplicado en el ámbito de numeración seleccionado.');
+    tableNumbers.add(key);
+  }));
   unique(value.resources.map((r) => r.object_path), 'resources', 'Rutas de recurso');
   for (const section of ['schedule', 'exceptions', 'resources'] as const) unique(value[section].map((r) => r.id), section, 'Identificadores');
   for (const field of ['sms_reservation_template', 'sms_cancellation_message', 'whatsapp_reservation_template'] as const) {

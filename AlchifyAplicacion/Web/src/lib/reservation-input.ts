@@ -15,7 +15,7 @@ export function reservationInputFromDetail(detail: Reservation): ReservationInpu
     telefono: detail.telefono,
     ubicacion_id: detail.ubicacion.id,
     modo_asignacion: detail.modo_asignacion,
-    mesa_ids: detail.modo_asignacion === 'manual' ? detail.mesas.map((table) => table.id) : [],
+    mesa_pks: detail.modo_asignacion === 'manual' ? detail.mesas.map((table) => table.pk) : [],
     // Al guardar una modificación, se reenvía el comprobante actualizado
     // mediante la misma plantilla de WhatsApp que la reserva inicial.
     notificar: true,

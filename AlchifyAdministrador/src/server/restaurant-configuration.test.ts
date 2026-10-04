@@ -20,9 +20,9 @@ const service = { name: 'alchify-test', etag: 'etag-1', env: [{ name: 'RESTAURAN
 beforeEach(() => {
   vi.resetAllMocks(); entries = [];
   configuration = {
-    information: { name: 'Test', assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'test@example.com', reservation_duration_minutes: 60, max_party_size: 40, active: true, initial_greeting: 'Hola', reservation_farewell: 'Adiós', phone_reservation_farewell: 'Confirmada', sms_reservation_template: '{nombre}', sms_cancellation_message: '{nombre}', whatsapp_reservation_template: '{nombre}' },
+    information: { name: 'Test', assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'test@example.com', reservation_duration_minutes: 60, max_party_size: 40, numeracion_por_zona: false, active: true, initial_greeting: 'Hola', reservation_farewell: 'Adiós', phone_reservation_farewell: 'Confirmada', sms_reservation_template: '{nombre}', sms_cancellation_message: '{nombre}', whatsapp_reservation_template: '{nombre}' },
     schedule: [{ id: '1', weekday: 0, period_type: 'kitchen', start_time: '13:00', end_time: '16:00' }], exceptions: [],
-    locations: [{ id: 'interior', nombre: 'Interior', mesas: [{ id: '1', capacidad: 4, activa: true }] }],
+    locations: [{ id: 'interior', nombre: 'Interior', mesas: [{ pk: '1', id: '1', capacidad: 4, activa: true }] }],
     resources: [{ id: '1', resource_type: 'system_prompt', object_path: 'prompts/system.md', content_type: 'text/markdown', required: true, enabled: true, sort_order: 0, sha256: null }],
   };
   objects = new Map([['prompts/system.md', { bytes: Buffer.from('Hola {restaurant_name}'), generation: '1', contentType: 'text/markdown' }]]);
@@ -50,7 +50,7 @@ beforeEach(() => {
       const action = sql.includes('configuration_saved') ? 'restaurant.configuration_saved' : sql.includes('deployment_requested') ? 'restaurant.deployment_requested' : sql.includes('deployment_started') ? 'restaurant.deployment_started' : 'restaurant.deployment_finished';
       return { rows: entries.filter((entry) => entry.action === action && (!values[1] || entry.batch_id === values[1]) && (!values[2] || entry.metadata.marker === values[2])).toReversed().slice(0, 1) };
     }
-    if (sql.startsWith('UPDATE restaurantes')) configuration.information = Object.fromEntries(INFORMATION_FIELDS.map((field, index) => [field, values[index]])) as RestaurantConfiguration['information'];
+    if (sql.startsWith('UPDATE restaurantes') && !sql.includes('numeracion_por_zona = true')) configuration.information = Object.fromEntries(INFORMATION_FIELDS.map((field, index) => [field, values[index]])) as RestaurantConfiguration['information'];
     if (sql.startsWith('UPDATE restaurant_resources SET resource_type')) {
       const index = configuration.resources.findIndex((r) => r.id === values[8]);
       if (index >= 0) configuration.resources[index] = { id: String(values[8]), resource_type: values[0] as 'system_prompt', object_path: String(values[1]), content_type: values[2] as string, required: Boolean(values[3]), enabled: Boolean(values[4]), sort_order: Number(values[5]), sha256: values[6] as string };

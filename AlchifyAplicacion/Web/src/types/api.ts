@@ -34,10 +34,10 @@ export type AppUser = {
   };
 };
 
-export type Table = { id: number; capacidad: number; activa: boolean; ubicacion_id?: string };
+export type Table = { pk: number; id: number; capacidad: number; activa: boolean; ubicacion_id?: string };
 export type Location = { id: string; nombre: string; mesas: Table[] };
 
-export type FloorPosition = { id: number; x: number; y: number };
+export type FloorPosition = { pk: number; x: number; y: number };
 export type FloorPlan = {
   ubicacion_id: string;
   version: number;
@@ -86,7 +86,7 @@ export type ReservationInput = {
   telefono: string;
   ubicacion_id: string;
   modo_asignacion: AssignmentMode;
-  mesa_ids: number[];
+  mesa_pks: number[];
   notificar: boolean;
 };
 

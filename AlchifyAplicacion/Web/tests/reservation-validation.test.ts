@@ -15,14 +15,14 @@ const schedule: RestaurantSchedule = {
 
 const valid: ReservationInput = {
   fecha: '2099-08-20', hora: '14:00', personas: 4, nombre: 'Ana', telefono: '600100100',
-  ubicacion_id: '1', modo_asignacion: 'automatica', mesa_ids: [], notificar: false,
+  ubicacion_id: '1', modo_asignacion: 'automatica', mesa_pks: [], notificar: false,
 };
 
 describe('reservation validation', () => {
   it('requires tables only for manual assignment', () => {
     expect(validateReservation(valid, schedule)).toBeNull();
     expect(validateReservation({ ...valid, modo_asignacion: 'manual' }, schedule)).toContain('mesa');
-    expect(validateReservation({ ...valid, modo_asignacion: 'manual', mesa_ids: [2] }, schedule)).toBeNull();
+    expect(validateReservation({ ...valid, modo_asignacion: 'manual', mesa_pks: [2] }, schedule)).toBeNull();
   });
 
   it('rejects malformed time before calling the API', () => {

@@ -3,12 +3,12 @@ import type { FloorPlanTableProps } from './floor-plan-table';
 import { TABLE_HEIGHT, tableWidth } from '@/lib/floor-plan';
 import { colors } from '@/theme/tokens';
 
-export default function FloorPlanTable({ position, capacity, scale, editing, selected, disabled, onSelect, onMove, children }: FloorPlanTableProps) {
+export default function FloorPlanTable({ position, capacity, number, scale, editing, selected, disabled, onSelect, onMove, children }: FloorPlanTableProps) {
   const drag = useRef<{ pointer: number; clientX: number; clientY: number; x: number; y: number } | null>(null);
   return (
     <div
       role={editing ? 'button' : undefined}
-      aria-label={editing ? `Mover mesa ${position.id}, ${capacity} plazas. Usa el ratón o las flechas del teclado.` : undefined}
+      aria-label={editing ? `Mover mesa ${number}, ${capacity} plazas. Usa el ratón o las flechas del teclado.` : undefined}
       aria-pressed={editing ? selected : undefined}
       aria-disabled={editing ? disabled : undefined}
       tabIndex={editing && !disabled ? 0 : undefined}

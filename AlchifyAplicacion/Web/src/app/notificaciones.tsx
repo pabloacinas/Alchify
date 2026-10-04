@@ -245,7 +245,9 @@ function NotificationItemRow({
     bg: colors.surfaceSubtle,
   };
 
-  const tablesDisplay = Array.isArray(data.mesa_ids) && data.mesa_ids.length > 0
+  const tablesDisplay = Array.isArray(data.mesas) && data.mesas.length > 0
+    ? data.mesas.map((mesa: { id: number }) => `M${mesa.id}`).join(' + ')
+    : Array.isArray(data.mesa_ids) && data.mesa_ids.length > 0
     ? data.mesa_ids.map((id: number) => `M${id}`).join(' + ')
     : 'Asignación automática';
 

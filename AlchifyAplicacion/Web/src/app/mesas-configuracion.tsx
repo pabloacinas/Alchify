@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
 import {
@@ -17,7 +17,7 @@ import { colors, radius, spacing, typography } from '@/theme/tokens';
 import type { Location, Table } from '@/types/api';
 
 type EditorState = {
-  originalId?: number;
+  originalPk?: number;
   id: string;
   capacity: number;
   count: number;
@@ -27,6 +27,7 @@ type EditorState = {
 export default function TableConfigurationScreen() {
   const router = useRouter();
   const [locations, setLocations] = useState<Location[]>([]);
+  const [byZone, setByZone] = useState(false);
   const [tables, setTables] = useState<Table[]>([]);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +40,8 @@ export default function TableConfigurationScreen() {
     setLoading(true);
     setError('');
     try {
-      const [configuredLocations, configuredTables] = await Promise.all([api.locations(), api.tables()]);
+      const [configuredLocations, configuredTables, mode] = await Promise.all([api.locations(), api.tables(), api.tableSettings()]);
+      setByZone(mode.numeracion_por_zona);
       setLocations(configuredLocations);
       setTables(configuredTables);
     } catch (reason) {
@@ -63,7 +65,8 @@ export default function TableConfigurationScreen() {
   );
 
   function startCreate() {
-    const highestId = tables.reduce((highest, table) => Math.max(highest, table.id), 0);
+    const initialLocation = locations[0]?.id || '1';
+    const highestId = tables.filter((table) => !byZone || table.ubicacion_id === initialLocation).reduce((highest, table) => Math.max(highest, table.id), 0);
     setEditor({ id: String(highestId + 1), capacity: 2, count: 1, locationId: locations[0]?.id || '1' });
     setError('');
     setSuccess('');
@@ -72,7 +75,7 @@ export default function TableConfigurationScreen() {
 
   function startEdit(table: Table) {
     setEditor({
-      originalId: table.id,
+      originalPk: table.pk,
       id: String(table.id),
       capacity: table.capacidad,
       count: 1,
@@ -95,12 +98,12 @@ export default function TableConfigurationScreen() {
     setSuccess('');
     setBlockingReservationIds([]);
     try {
-      if (editor.originalId) {
-        await api.updateTable(editor.originalId, { id: tableId, capacidad: editor.capacity, ubicacion_id: editor.locationId });
+      if (editor.originalPk) {
+        await api.updateTable(editor.originalPk, { id: tableId, capacidad: editor.capacity, ubicacion_id: editor.locationId });
         setSuccess(`Mesa ${tableId} actualizada correctamente.`);
       } else {
         const requestedIds = Array.from({ length: editor.count }, (_, index) => tableId + index);
-        const configuredIds = new Set(tables.map((table) => table.id));
+        const configuredIds = new Set(tables.filter((table) => !byZone || table.ubicacion_id === editor.locationId).map((table) => table.id));
         const existingId = requestedIds.find((id) => configuredIds.has(id));
         if (existingId) {
           setError(`La mesa ${existingId} ya existe. Elige un número inicial o una cantidad distinta.`);
@@ -125,6 +128,20 @@ export default function TableConfigurationScreen() {
     }
   }
 
+  async function changeNumbering(value: boolean) {
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      const result = await api.updateTableSettings(value);
+      setByZone(result.numeracion_por_zona);
+      setEditor(null);
+      setSuccess('Numeración de mesas actualizada.');
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'No se pudo cambiar la numeración.');
+    } finally { setSaving(false); }
+  }
+
   function askDelete(table: Table) {
     const execute = async () => {
       setSaving(true);
@@ -132,7 +149,7 @@ export default function TableConfigurationScreen() {
       setSuccess('');
       setBlockingReservationIds([]);
       try {
-        await api.deleteTable(table.id);
+        await api.deleteTable(table.pk);
         setSuccess(`Mesa ${table.id} eliminada del inventario.`);
         await load();
       } catch (reason) {
@@ -177,6 +194,13 @@ export default function TableConfigurationScreen() {
       backAction={() => router.navigate('/ajustes' as any)}
       headerRight={<PrimaryButton label="Añadir mesas" icon="plus" onPress={startCreate} size="sm" />}
     >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <Switch value={byZone} onValueChange={changeNumbering} disabled={saving || loading || Boolean(editor)} accessibilityLabel="Numeración independiente por zona" />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.tableName}>Numeración independiente por zona</Text>
+          <Text style={styles.modalSubtitle}>{byZone ? 'El mismo número puede existir en zonas distintas.' : 'Cada número es único en todo el restaurante.'}</Text>
+        </View>
+      </View>
       {error ? (
         <View>
           <CalloutBanner
@@ -217,9 +241,9 @@ export default function TableConfigurationScreen() {
           <View style={styles.modalSheet} accessibilityViewIsModal>
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleWrap}>
-                <Text style={styles.modalTitle}>{editor?.originalId ? `Editar mesa ${editor.originalId}` : 'Añadir mesas'}</Text>
+                <Text style={styles.modalTitle}>{editor?.originalPk ? `Editar mesa ${editor.id}` : 'Añadir mesas'}</Text>
                 <Text style={styles.modalSubtitle}>
-                  {editor?.originalId ? 'Actualiza los datos de esta mesa.' : 'Se crearán mesas consecutivas con la misma capacidad y zona.'}
+                  {editor?.originalPk ? 'Actualiza los datos de esta mesa.' : 'Se crearán mesas consecutivas con la misma capacidad y zona.'}
                 </Text>
               </View>
               <Pressable
@@ -237,7 +261,7 @@ export default function TableConfigurationScreen() {
               <>
           <View style={styles.editorGrid}>
             <Field
-              label={editor.originalId ? 'Número de mesa' : 'Primera mesa'}
+              label={editor.originalPk ? 'Número de mesa' : 'Primera mesa'}
               value={editor.id}
               keyboardType="number-pad"
               onChangeText={(id) => setEditor({ ...editor, id: id.replace(/\D/g, '') })}
@@ -245,7 +269,7 @@ export default function TableConfigurationScreen() {
               icon="numeric"
               style={styles.editorField}
             />
-            {!editor.originalId ? (
+            {!editor.originalPk ? (
               <View style={styles.editorField}>
                 <NumberStepper
                   label="Número de mesas"
@@ -273,13 +297,18 @@ export default function TableConfigurationScreen() {
             <SegmentedControl
               options={locationOptions}
               selected={editor.locationId}
-              onSelect={(locationId) => setEditor({ ...editor, locationId })}
+              onSelect={(locationId) => {
+                const nextId = !editor.originalPk && byZone
+                  ? String(tables.filter((table) => table.ubicacion_id === locationId).reduce((max, table) => Math.max(max, table.id), 0) + 1)
+                  : editor.id;
+                setEditor({ ...editor, locationId, id: nextId });
+              }}
             />
           </View>
           <View style={styles.editorActions}>
             <PrimaryButton label="Cancelar" tone="quiet" onPress={() => setEditor(null)} disabled={saving} />
             <PrimaryButton
-              label={editor.originalId ? 'Guardar cambios' : `Añadir ${editor.count} ${editor.count === 1 ? 'mesa' : 'mesas'}`}
+              label={editor.originalPk ? 'Guardar cambios' : `Añadir ${editor.count} ${editor.count === 1 ? 'mesa' : 'mesas'}`}
               icon="check"
               onPress={saveTable}
               loading={saving}
@@ -320,7 +349,7 @@ export default function TableConfigurationScreen() {
             {locationTables.length ? (
               <View style={styles.inventoryList}>
                 {locationTables.map((table, index) => (
-                  <View key={table.id} style={[styles.inventoryRow, index === locationTables.length - 1 && styles.inventoryRowLast]}>
+                  <View key={table.pk} style={[styles.inventoryRow, index === locationTables.length - 1 && styles.inventoryRowLast]}>
                     <View style={[styles.tableNumberShape, table.capacidad >= 6 && styles.tableNumberShapeWide]}>
                       <Text style={styles.tableNumberText}>{table.capacidad}</Text>
                     </View>
