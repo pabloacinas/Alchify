@@ -4,6 +4,38 @@ Backend conversacional multi-restaurante. Una sola imagen se despliega en un
 servicio de Cloud Run distinto por restaurante; cada servicio fija su tenant
 mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
 
+## Planos de sala
+
+Cada ubicación guarda dimensiones, versión e imagen opcional de su plano;
+cada mesa guarda coordenadas opcionales en el lienzo. La migración
+`f5b8c9d0e1f2` añade estos campos sin cambiar los contratos de reservas,
+ubicaciones o inventario existentes. Debe aplicarse antes de publicar la
+imagen backend y después la aplicación.
+
+Los endpoints autenticados de modo completo son:
+
+- `GET /api/v1/ubicaciones/{id}/plano`: dimensiones, versión, posiciones
+  efectivas y `tiene_fondo`.
+- `PUT /api/v1/ubicaciones/{id}/plano`: multipart con `datos` (JSON:
+  `version`, `ancho`, `alto`, `posiciones: [{id,x,y}]`, `quitar_fondo`) e
+  `imagen` opcional. Requiere exactamente las mesas activas de la zona.
+- `GET /api/v1/ubicaciones/{id}/plano/fondo`: bytes privados de la imagen.
+  La aplicación añade `?version=` para evitar combinar geometría antigua con
+  una imagen de una edición posterior; un cambio concurrente devuelve 409.
+
+Los fondos se guardan en `floor-plans/{RESTAURANT_ID}/` dentro del bucket
+existente, o de `RESTAURANT_ASSETS_DIR` en desarrollo. No se registran como
+documentos del asistente. Se validan los bytes y dimensiones reales de PNG,
+JPEG y WebP estáticos (5 MB, 8192 px por lado, 32 megapíxeles).
+
+Las posiciones y la referencia del fondo se confirman en una transacción;
+si falla, se limpia la imagen nueva. El fondo antiguo se elimina después
+del commit; una limpieza fallida queda registrada sin invalidar un guardado
+ya confirmado. Un trigger de inventario invalida los borradores también ante
+SQL administrativo y limpia posiciones al cambiar de zona. La renumeración
+desde la API conserva las coordenadas. El plano se lee de PostgreSQL en cada
+consulta: editarlo no requiere reiniciar Cloud Run.
+
 ## Fuentes de configuración
 
 - PostgreSQL: restaurantes, mensajes, horarios, ubicaciones, mesas y manifiesto de recursos.

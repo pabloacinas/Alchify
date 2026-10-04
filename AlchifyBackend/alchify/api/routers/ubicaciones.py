@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Response, status, File, Form, UploadFile, Query
+from pydantic import ValidationError
 
 from alchify.api.dependencies import UserContext, get_management_service, get_user_context, require_complete_mode
 from alchify.api.errors import ERROR_RESPONSES
+from alchify.api.schemas.planos import PlanoGuardar, PlanoResponse
 from alchify.api.schemas.ubicaciones import (
     HorarioResponse,
     MesaInventarioActualizar,
@@ -15,9 +17,37 @@ from alchify.api.schemas.ubicaciones import (
 )
 from alchify.restaurant.runtime import get_restaurant_config
 from alchify.reservations.management_service import ManagementService
+from alchify.restaurant import floor_plans
+from alchify.reservations.domain import ReservationDomainError
 
 
 router = APIRouter(tags=["Ubicaciones"])
+
+
+@router.get("/ubicaciones/{ubicacion_id}/plano", response_model=PlanoResponse, responses=ERROR_RESPONSES)
+def obtener_plano(ubicacion_id: str, _mode=Depends(require_complete_mode), _context=Depends(get_user_context)):
+    return floor_plans.get_plan(ubicacion_id)
+
+
+@router.put("/ubicaciones/{ubicacion_id}/plano", response_model=PlanoResponse, responses=ERROR_RESPONSES)
+def guardar_plano(
+    ubicacion_id: str, datos: str = Form(..., max_length=250_000), imagen: UploadFile | None = File(None),
+    _mode=Depends(require_complete_mode), _context=Depends(get_user_context),
+):
+    try:
+        payload = PlanoGuardar.model_validate_json(datos)
+    except ValidationError as error:
+        raise ReservationDomainError("plano_invalido", "Los datos del plano no son válidos.") from error
+    raw = None
+    if imagen is not None:
+        raw = imagen.file.read(floor_plans.MAX_IMAGE_BYTES + 1)
+    return floor_plans.save_plan(ubicacion_id, payload, raw)
+
+
+@router.get("/ubicaciones/{ubicacion_id}/plano/fondo", responses=ERROR_RESPONSES)
+def obtener_fondo_plano(ubicacion_id: str, version: int | None = Query(None, ge=0), _mode=Depends(require_complete_mode), _context=Depends(get_user_context)):
+    raw, content_type = floor_plans.get_background(ubicacion_id, version)
+    return Response(raw, media_type=content_type, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/horario", response_model=HorarioResponse, responses=ERROR_RESPONSES, summary="Horario operativo del restaurante")

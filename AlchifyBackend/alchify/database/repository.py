@@ -860,6 +860,7 @@ class PostgresRepository:
                         "reserva_ids": reservas,
                     }
                 existente.capacidad = capacidad
+                existente.plano_x = existente.plano_y = None
                 existente.ubicacion_id = ubicacion_id
                 existente.activa = True
                 session.flush()
@@ -921,6 +922,8 @@ class PostgresRepository:
                     capacidad=capacidad,
                     ubicacion_id=ubicacion_id,
                     activa=True,
+                    plano_x=mesa.plano_x if ubicacion_id == mesa.ubicacion_id else None,
+                    plano_y=mesa.plano_y if ubicacion_id == mesa.ubicacion_id else None,
                 )
                 session.add(reemplazo)
                 session.flush()
@@ -938,6 +941,8 @@ class PostgresRepository:
                 return {"ok": True, "mesa": self._mesa_to_dict(reemplazo)}
 
             mesa.capacidad = capacidad
+            if ubicacion_id != mesa.ubicacion_id:
+                mesa.plano_x = mesa.plano_y = None
             mesa.ubicacion_id = ubicacion_id
             session.flush()
             return {"ok": True, "mesa": self._mesa_to_dict(mesa)}

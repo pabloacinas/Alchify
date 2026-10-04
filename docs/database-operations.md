@@ -27,6 +27,16 @@ migración una vez por restaurante ni por réplica web.
 
 ## Cambios futuros de mesas y ubicaciones
 
+El plano visual se persiste en `ubicaciones.plano_*` y `mesas.plano_x/y`.
+Los cambios de distribución se hacen desde la aplicación y no requieren
+reconstrucción ni reinicio. La migración `f5b8c9d0e1f2` añade un trigger que
+incrementa la versión del plano ante altas, bajas, renumeraciones, cambios
+de capacidad o traslado de mesas; los cambios de coordenadas se versionan
+por lote en el endpoint de guardado. Las escrituras administrativas y el
+bootstrap no deben sobrescribir esos campos. El traslado limpia coordenadas;
+una renumeración mediante creación de una fila sustituta debe copiarlas si
+la zona sigue siendo la misma.
+
 - Cambios de nombre o altas de mesas se realizan en PostgreSQL o reaplicando el
   manifiesto, sin reconstruir la imagen.
 - Cambios estructurales, eliminación de ubicaciones, cambios de constraints o

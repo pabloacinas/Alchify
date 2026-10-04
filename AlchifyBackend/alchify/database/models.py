@@ -2,7 +2,7 @@ from datetime import datetime
 from sqlalchemy import (
     Column, String, Integer, Boolean, BigInteger, Date, Time, DateTime, Text,
     ForeignKey, ForeignKeyConstraint, CheckConstraint, Index, func, text,
-    PrimaryKeyConstraint, Computed, Identity, Numeric, UniqueConstraint,
+    PrimaryKeyConstraint, Computed, Identity, Numeric, UniqueConstraint, Float,
 )
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint
@@ -253,10 +253,16 @@ class Ubicacion(Base):
     id = Column(String, nullable=False)
     restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
     nombre = Column(String, nullable=False)
+    plano_ancho = Column(Integer, nullable=False, server_default=text("1600"))
+    plano_alto = Column(Integer, nullable=False, server_default=text("1000"))
+    plano_version = Column(BigInteger, nullable=False, server_default=text("0"))
+    plano_fondo = Column(String(255), nullable=True)
+    plano_fondo_tipo = Column(String(32), nullable=True)
 
     __table_args__ = (
         UniqueConstraint("restaurant_id", "id", name="uq_ubicaciones_restaurant_id"),
         UniqueConstraint("restaurant_id", "nombre", name="uq_ubicaciones_restaurant_nombre"),
+        CheckConstraint("plano_ancho BETWEEN 400 AND 10000 AND plano_alto BETWEEN 400 AND 10000", name="ubicaciones_plano_dimensiones"),
     )
 
 
@@ -269,9 +275,12 @@ class Mesa(Base):
     ubicacion_id = Column(String, nullable=False)
     capacidad = Column(Integer, nullable=False)
     activa = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    plano_x = Column(Float, nullable=True)
+    plano_y = Column(Float, nullable=True)
 
     __table_args__ = (
         CheckConstraint("capacidad > 0", name="mesas_capacidad_check"),
+        CheckConstraint("(plano_x IS NULL AND plano_y IS NULL) OR (plano_x IS NOT NULL AND plano_y IS NOT NULL AND plano_x >= 0 AND plano_y >= 0)", name="mesas_plano_posicion"),
         UniqueConstraint("restaurant_id", "id", name="uq_mesas_restaurant_id"),
         ForeignKeyConstraint(
             ["restaurant_id", "ubicacion_id"],

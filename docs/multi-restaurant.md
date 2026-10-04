@@ -67,6 +67,23 @@ pueden reemplazarse desde Storage.
 
 ## Cambios y rollback de configuración
 
+### Planos físicos desde Mesas
+
+La aplicación guarda un plano por ubicación mediante
+`/api/v1/ubicaciones/{id}/plano`. El tenant viene exclusivamente de la revisión
+y de la sesión autenticada; las peticiones no aceptan `restaurant_id`.
+La geometría queda en PostgreSQL y las imágenes privadas se guardan bajo
+`floor-plans/{RESTAURANT_ID}/` en el bucket exclusivo del restaurante.
+No forman parte del manifiesto conversacional ni del prompt.
+
+La cuenta de servicio necesita `roles/storage.objectUser` únicamente en su
+bucket, igual que para editar documentos. El backend entrega las imágenes
+con autenticación y `Cache-Control: private, no-store`; no hay que hacer
+público el bucket ni cambiar CORS de Cloud Storage. Antes de habilitar la
+función, aplicar la migración, verificar `/health/ready`, publicar la app y
+comprobar el guardado y lectura desde dos dispositivos. No se necesitan
+nuevas variables de entorno.
+
 ### Documentos desde Ajustes
 
 La aplicación gestiona exclusivamente recursos `context_document` del tenant
