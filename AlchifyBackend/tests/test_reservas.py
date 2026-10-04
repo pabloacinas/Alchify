@@ -168,8 +168,12 @@ class TestReservasUnitarias:
         assert "cancelada" in respuesta.lower()
         assert self.gestor.estado == "INACTIVO"
 
-    def test_pu_07_modificacion(self):
+    def test_pu_07_modificacion(self, monkeypatch):
         codigo = self._preparar_reserva_confirmada(hora="14:00")
+        # Today is closed, but the reservation's future day is open.
+        now = datetime.now(ZoneInfo(Config.RESTAURANT_TIMEZONE))
+        closed_monday = now - timedelta(days=now.weekday())
+        monkeypatch.setattr("alchify.reservations.validators._ahora_restaurante", lambda *_: closed_monday)
         self.gestor.procesar_turno("quiero modificar mi reserva")
         self.gestor.procesar_turno(codigo)
         assert self.gestor.estado == "RECOPILANDO_DATOS_MODIFICACION"

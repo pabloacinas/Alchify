@@ -342,7 +342,7 @@ def test_consultar_agenda_finaliza_reservas_cuya_duracion_ha_terminado(client, d
 
     agenda = client.get(
         "/api/v1/reservas",
-        params={"desde": ahora.date().isoformat(), "hasta": ahora.date().isoformat()},
+        params={"desde": inicio.date().isoformat(), "hasta": ahora.date().isoformat()},
     )
     assert agenda.status_code == 200, agenda.text
     reserva = next(item for item in agenda.json()["items"] if item["id"] == reserva_id)

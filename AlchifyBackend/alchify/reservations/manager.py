@@ -51,11 +51,11 @@ class GestorReservas:
         self.reservas_candidatas_mc = []
         self.nuevos_datos_mc = {"fecha": None, "hora": None, "personas": None}
 
-    def es_hora_en_horario_cocina(self, hora_str):
+    def es_hora_en_horario_cocina(self, hora_str, fecha=None):
         """
         Valida si una hora está dentro de los turnos configurados de comida o cena.
         """
-        fecha = self.datos.get("fecha") if hasattr(self, "datos") else None
+        fecha = fecha or (self.datos.get("fecha") if hasattr(self, "datos") else None)
         try:
             fecha = datetime.strptime(fecha, "%d/%m/%Y").date() if fecha else None
         except (TypeError, ValueError):
@@ -413,7 +413,7 @@ class GestorReservas:
             if not self.es_fecha_valida(f_actual):
                 self.nuevos_datos_mc["fecha"] = None
                 return "Ese día estamos cerrados. ¿Para qué otro día lo cambiamos?"
-            if not self.es_hora_en_horario_cocina(h_actual):
+            if not self.es_hora_en_horario_cocina(h_actual, f_actual):
                 self.nuevos_datos_mc["hora"] = None
                 return "Esa hora está fuera del horario de cocina. ¿A qué otra hora?"
 
