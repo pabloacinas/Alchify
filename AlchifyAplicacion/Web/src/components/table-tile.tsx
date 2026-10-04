@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { tableWidth } from '@/lib/floor-plan';
 
 type TableTileStatus = 'free' | 'occupied' | 'unavailable' | 'selected';
 
@@ -9,12 +10,6 @@ type ReservationDetail = {
   name: string;
   code: string;
 };
-
-function widthForCapacity(capacity: number) {
-  if (capacity <= 4) return 126;
-  if (capacity <= 6) return 158;
-  return 186;
-}
 
 function compactTimeInterval(value: string) {
   return value.replace(/\s*–\s*/g, '–');
@@ -71,7 +66,7 @@ export function TableTile({
       style={({ pressed }) => [
         styles.tile,
         {
-          width: compact ? compactWidthForCapacity(capacity) : widthForCapacity(capacity),
+          width: compact ? compactWidthForCapacity(capacity) : tableWidth(capacity),
           height: compact ? 78 : 92,
           padding: compact ? spacing.sm : spacing.sm + 2,
         },

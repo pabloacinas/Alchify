@@ -1,10 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
 import { TableTile } from '@/components/table-tile';
+import { FloorPlanCanvas } from '@/components/floor-plan-canvas';
 import { CalloutBanner, PrimaryButton, ScreenState, SegmentedControl } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import {
@@ -43,6 +44,14 @@ export default function TablesScreen() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editingPlan, setEditingPlan] = useState(false);
+  const guard = useRef<(() => boolean) | null>(null);
+  const onGuardChange = useCallback((next: (() => boolean) | null) => { guard.current = next; }, []);
+  const onEditingChange = useCallback((editing: boolean) => {
+    setEditingPlan(editing);
+    if (editing) setSelectedIds([]);
+  }, []);
+  const canLeave = useCallback(() => guard.current?.() ?? true, []);
 
   useEffect(() => {
     if (!schedule) return;
@@ -82,7 +91,7 @@ export default function TablesScreen() {
     setError('');
     try {
       const result = await api.tableAvailability(date, time, locationId, undefined, true);
-      setTables(result.mesas);
+      setTables(result.mesas.filter((table) => table.activa));
       const availableIds = new Set(result.mesas.filter((table) => table.disponible).map((table) => table.id));
       setSelectedIds((current) => current.filter((id) => availableIds.has(id)));
     } catch (reason) {
@@ -94,9 +103,11 @@ export default function TablesScreen() {
   }, [date, locationId, locations, time]);
 
   useEffect(() => {
+    if (editingPlan) return;
     const timer = setTimeout(() => loadAvailability(), 100);
     return () => clearTimeout(timer);
-  }, [loadAvailability]);
+  }, [loadAvailability, editingPlan]);
+  useFocusEffect(useCallback(() => { if (!editingPlan) void loadAvailability(); }, [loadAvailability, editingPlan]));
 
   const metrics = useMemo(() => {
     const free = tables.filter((table) => table.disponible);
@@ -167,9 +178,10 @@ export default function TablesScreen() {
     <AppShell
       title="Mesas"
       subtitle="Consulta la ocupación y prepara una reserva desde el plano de sala."
+      navigationGuard={canLeave}
       headerRight={
         <Pressable
-          onPress={() => router.push('/mesas-configuracion' as any)}
+          onPress={() => { if (canLeave()) router.push('/mesas-configuracion' as any); }}
           accessibilityRole="button"
           accessibilityLabel="Configurar inventario de mesas"
           style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
@@ -184,7 +196,7 @@ export default function TablesScreen() {
         <View style={styles.dateControl}>
           <Pressable
             onPress={() => moveDate(-1)}
-            disabled={date <= localIsoDate(new Date(), schedule?.timezone)}
+            disabled={editingPlan || date <= localIsoDate(new Date(), schedule?.timezone)}
             accessibilityRole="button"
             accessibilityLabel="Día anterior"
             style={({ pressed }) => [styles.dateArrow, date <= localIsoDate(new Date(), schedule?.timezone) && styles.disabled, pressed && styles.pressed]}
@@ -197,6 +209,7 @@ export default function TablesScreen() {
           </View>
           <Pressable
             onPress={() => moveDate(1)}
+            disabled={editingPlan}
             accessibilityRole="button"
             accessibilityLabel="Día siguiente"
             style={({ pressed }) => [styles.dateArrow, pressed && styles.pressed]}
@@ -211,6 +224,8 @@ export default function TablesScreen() {
               options={locationOptions}
               selected={locationId}
               onSelect={(value) => {
+                if (value === locationId) return;
+                if (!canLeave()) return;
                 setLocationId(value);
                 setSelectedIds([]);
               }}
@@ -237,13 +252,13 @@ export default function TablesScreen() {
             <Pressable
               key={slot}
               onPress={() => chooseTime(slot)}
-              disabled={disabled}
+              disabled={disabled || editingPlan}
               accessibilityRole="button"
-              accessibilityState={{ selected, disabled }}
+              accessibilityState={{ selected, disabled: disabled || editingPlan }}
               style={({ pressed }) => [
                 styles.timeChip,
                 selected && styles.timeChipSelected,
-                disabled && styles.disabled,
+                (disabled || editingPlan) && styles.disabled,
                 pressed && styles.pressed,
               ]}
             >
@@ -284,20 +299,12 @@ export default function TablesScreen() {
       ) : (
         <View style={styles.hintRow}>
           <MaterialCommunityIcons name="gesture-tap" size={18} color={colors.primary} />
-          <Text style={styles.hintText}>Selecciona mesas disponibles. Las ocupadas abren el detalle de su reserva.</Text>
+          <Text style={styles.hintText}>{editingPlan ? 'Estás editando la distribución de la sala. Guarda o cancela para volver a gestionar reservas.' : 'Selecciona mesas disponibles. Las ocupadas abren el detalle de su reserva.'}</Text>
         </View>
       )}
 
-      {loading ? (
+      {loading && !editingPlan && tables.length === 0 ? (
         <ScreenState loading title="Actualizando la sala" message={`Comprobando las mesas para las ${time}.`} />
-      ) : tables.length === 0 && !error ? (
-        <ScreenState
-          title="No hay mesas en esta zona"
-          message="Añade mesas desde Configurar para empezar a gestionar el plano."
-          actionLabel="Configurar mesas"
-          onAction={() => router.push('/mesas-configuracion' as any)}
-          icon="table-chair"
-        />
       ) : (
         <View style={styles.room}>
           <View style={styles.roomHeader}>
@@ -311,8 +318,10 @@ export default function TablesScreen() {
               <Legend color={colors.primary} label="Elegida" />
             </View>
           </View>
-          <View style={styles.tablesGrid}>
-            {tables.map((table) => {
+          {tables.length === 0 && !error ? <Text style={styles.roomSubtitle}>Esta zona todavía no tiene mesas. Puedes preparar su fondo y añadir mesas desde Configurar.</Text> : null}
+          <FloorPlanCanvas key={locationId} locationId={locationId} tables={tables}
+            onEditingChange={onEditingChange} onGuardChange={onGuardChange}
+            renderTable={(table) => {
               const selected = selectedIds.includes(table.id);
               const status = selected
                 ? 'selected'
@@ -327,6 +336,7 @@ export default function TablesScreen() {
                   id={table.id}
                   capacity={table.capacidad}
                   status={status}
+                  disabled={loading && !editingPlan}
                   reservation={table.conflicto
                     ? {
                         time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined),
@@ -334,11 +344,10 @@ export default function TablesScreen() {
                         code: table.conflicto.codigo_confirmacion,
                       }
                     : undefined}
-                  onPress={() => toggleTable(table)}
+                  onPress={editingPlan ? undefined : () => toggleTable(table)}
                 />
               );
-            })}
-          </View>
+            }} />
         </View>
       )}
     </AppShell>

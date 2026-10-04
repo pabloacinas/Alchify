@@ -19,6 +19,8 @@ import type {
   RestaurantSettings,
   ContextDocument,
   ContextDocumentDetail,
+  FloorPlan,
+  FloorPlanInput,
 } from '@/types/api';
 import { defaultRestaurant, type RestaurantOption } from '../config/restaurants';
 
@@ -163,23 +165,38 @@ async function refreshSession(): Promise<boolean> {
   return refreshPromise;
 }
 
-async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, retry = true, binary = false): Promise<T> {
   const generation = restaurantGeneration;
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (isNgrokApi()) headers.set('ngrok-skip-browser-warning', '1');
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   const response = await fetch(`${apiUrl()}${path}`, { ...init, headers, credentials: 'include' });
   if (response.status === 401 && retry) {
-    if (await refreshSession()) return request<T>(path, init, false);
+    if (await refreshSession()) return request<T>(path, init, false, binary);
     if (generation === restaurantGeneration) sessionExpiredHandler?.();
   }
   if (!response.ok) throw await parseError(response);
+  if (generation !== restaurantGeneration) throw new ApiError(409, 'restaurante_cambiado', 'El restaurante activo ha cambiado.');
   if (response.status === 204) return undefined as T;
+  if (binary) return response.blob() as Promise<T>;
   return response.json();
 }
 
 export const api = {
+  floorPlan(locationId: string) {
+    return request<FloorPlan>(`/api/v1/ubicaciones/${encodeURIComponent(locationId)}/plano`);
+  },
+  saveFloorPlan(locationId: string, input: FloorPlanInput, image?: Blob) {
+    const form = new FormData();
+    form.append('datos', JSON.stringify(input));
+    if (image) form.append('imagen', image, 'plano');
+    return request<FloorPlan>(`/api/v1/ubicaciones/${encodeURIComponent(locationId)}/plano`, { method: 'PUT', body: form });
+  },
+  floorBackground(locationId: string, version?: number) {
+    const suffix = version === undefined ? '' : `?version=${version}`;
+    return request<Blob>(`/api/v1/ubicaciones/${encodeURIComponent(locationId)}/plano/fondo${suffix}`, {}, true, true);
+  },
   settings() { return request<SettingsInfo>('/api/v1/ajustes'); },
   updateRestaurantSettings(values: RestaurantSettings) {
     return request<RestaurantSettings>('/api/v1/ajustes/restaurante', { method: 'PUT', body: JSON.stringify(values) });

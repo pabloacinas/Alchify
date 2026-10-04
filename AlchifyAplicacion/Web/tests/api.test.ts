@@ -16,6 +16,34 @@ function json(body: unknown, status = 200) {
 describe('API client', () => {
   beforeEach(() => { resetApiForTests(); vi.restoreAllMocks(); });
 
+  it('uploads floor drafts and images with the browser multipart boundary after refreshing', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ code: 'token_expirado', message: 'Caducada' }, 401))
+      .mockResolvedValueOnce(json({ access_token: 'fresh' }))
+      .mockResolvedValueOnce(json({ version: 4 }));
+    const input = { version: 3, ancho: 1600, alto: 1000, posiciones: [{ id: 1, x: 50, y: 80 }], quitar_fondo: false };
+    await api.saveFloorPlan('zone/1', input, new Blob(['image'], { type: 'image/png' }));
+    expect(fetchMock.mock.calls[0][0]).toContain('/ubicaciones/zone%2F1/plano');
+    const first = fetchMock.mock.calls[0][1];
+    const retry = fetchMock.mock.calls[2][1];
+    expect(new Headers(first?.headers).has('Content-Type')).toBe(false);
+    expect(retry?.body).toBe(first?.body);
+    expect(new Headers(retry?.headers).get('Authorization')).toBe('Bearer fresh');
+    expect((first?.body as FormData).get('datos')).toBe(JSON.stringify(input));
+    expect((first?.body as FormData).get('imagen')).toBeInstanceOf(Blob);
+  });
+
+  it('downloads private floor images as binary and retains authentication on retry', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ code: 'token_expirado', message: 'Caducada' }, 401))
+      .mockResolvedValueOnce(json({ access_token: 'fresh' }))
+      .mockResolvedValueOnce(new Response('image bytes', { headers: { 'Content-Type': 'image/png' } }));
+    const blob = await api.floorBackground('1');
+    expect(await blob.text()).toBe('image bytes');
+    expect(blob.type).toBe('image/png');
+    expect(new Headers(fetchMock.mock.calls[2][1]?.headers).get('Authorization')).toBe('Bearer fresh');
+  });
+
   it('keeps the access token in memory and sends credentials', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({ access_token: 'access-1', user: { id: 1, username: 'alchiburger', active: true } }))

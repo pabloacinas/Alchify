@@ -19,6 +19,28 @@ El enrutamiento incorporado reconoce `alchiburger`, `caprichos-oviedo` y `capric
 
 Para sustituir el enrutamiento sin modificar código, define `EXPO_PUBLIC_RESTAURANTS_JSON` en `.env.local` usando el formato documentado en `.env.example`. Cada entrada asocia `username`, identidad visual y `apiUrl`. Estas variables son públicas y Expo las incorpora durante la compilación: nunca contienen contraseñas y cualquier cambio requiere volver a generar y desplegar la aplicación.
 
+## Plano de mesas
+
+La pantalla Mesas muestra un lienzo independiente por zona. En ordenador
+(web con ratón y ancho mínimo de 1024 px), **Editar plano** permite arrastrar
+mesas o mover la seleccionada con las flechas (Mayús mueve 10 unidades).
+**Guardar** aplica posiciones e imagen conjuntamente; **Cancelar** descarta
+el borrador. El resto de dispositivos permite consultar, ampliar y recorrer
+el plano y mantiene las acciones habituales de reserva.
+En móvil, el plano se abre al 100 % para mantener legibles las mesas;
+**Ajustar** ofrece la vista completa. Una zona vacía también permite preparar
+su fondo antes de añadir mesas.
+
+El fondo admite PNG, JPEG y WebP estáticos de hasta 5 MB, 8192 px por lado
+y 32 megapíxeles. Se muestra completo, conservando su proporción. Se puede
+reemplazar o quitar sin borrar las posiciones. Los solapes visuales se
+advierten, pero no impiden guardar ni alteran las reglas de disponibilidad.
+
+Las posiciones se comparten mediante el backend, no mediante almacenamiento
+local. Si otro dispositivo modifica el plano o cambia el inventario, el
+guardado devuelve un conflicto y conserva el borrador. **Descartar y recargar**
+permite recuperar la versión actual después de confirmar el descarte.
+
 ## Comprobaciones
 
 ```bash

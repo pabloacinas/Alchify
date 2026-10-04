@@ -36,6 +36,17 @@ export type AppUser = {
 
 export type Table = { id: number; capacidad: number; activa: boolean; ubicacion_id?: string };
 export type Location = { id: string; nombre: string; mesas: Table[] };
+
+export type FloorPosition = { id: number; x: number; y: number };
+export type FloorPlan = {
+  ubicacion_id: string;
+  version: number;
+  ancho: number;
+  alto: number;
+  posiciones: FloorPosition[];
+  tiene_fondo: boolean;
+};
+export type FloorPlanInput = Pick<FloorPlan, 'version' | 'ancho' | 'alto' | 'posiciones'> & { quitar_fondo: boolean };
 export type TableInput = { id: number; capacidad: number; ubicacion_id: string };
 
 export type Reservation = {
