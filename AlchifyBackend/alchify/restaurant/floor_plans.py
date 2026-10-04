@@ -23,7 +23,7 @@ IMAGE_TYPES = {"PNG": ("png", "image/png"), "JPEG": ("jpg", "image/jpeg"), "WEBP
 
 
 def table_width(capacity: int) -> int:
-    return 126 if capacity <= 4 else 158 if capacity <= 6 else 186
+    return 104 if capacity <= 2 else 126 if capacity <= 4 else 158 if capacity <= 6 else 186
 
 
 def _invalid(message):

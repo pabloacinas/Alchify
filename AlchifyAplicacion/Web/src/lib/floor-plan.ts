@@ -1,6 +1,6 @@
 import type { FloorPlan, FloorPosition, Table } from '@/types/api';
 
-export const tableWidth = (capacity: number) => capacity <= 4 ? 126 : capacity <= 6 ? 158 : 186;
+export const tableWidth = (capacity: number) => capacity <= 2 ? 104 : capacity <= 4 ? 126 : capacity <= 6 ? 158 : 186;
 export const TABLE_HEIGHT = 92;
 export const MAX_FLOOR_IMAGE_BYTES = 5 * 1024 * 1024;
 

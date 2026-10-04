@@ -18,6 +18,7 @@ function compactTimeInterval(value: string) {
 // Manual assignment uses the same sizing as the main Mesas view so table
 // names remain readable in both screens.
 function compactWidthForCapacity(capacity: number) {
+  if (capacity <= 2) return 104;
   if (capacity <= 4) return 126;
   if (capacity <= 6) return 148;
   return 172;
