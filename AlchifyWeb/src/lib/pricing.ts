@@ -12,20 +12,25 @@ export const whatsappPackages = Array.from({ length: 11 }, (_, index) => ({
   price: 20 + index * 5,
 }));
 
+export const smsPackages = Array.from({ length: 10 }, (_, index) => ({
+  amount: (index + 1) * 100,
+  price: (1299 + index * 900) / 100,
+}));
+
 export const planNames = { app: "Alchify App", ai: "Alchify AI", enterprise: "Enterprise" } as const;
 export type PlanId = keyof typeof planNames;
 export type PlanSelection = {
   plan: PlanId;
   minutes: number;
   whatsappMessages: number;
-  sms: boolean;
+  smsMessages: number;
 };
 
 export const defaultSelection: PlanSelection = {
   plan: "ai",
   minutes: 500,
   whatsappMessages: 0,
-  sms: false,
+  smsMessages: 0,
 };
 
 export const formatMoney = (value: number) =>
@@ -44,15 +49,20 @@ export function getWhatsappPackage(selection: PlanSelection) {
   return whatsappPackages.find((item) => item.amount === selection.whatsappMessages);
 }
 
+export function getSmsPackage(selection: PlanSelection) {
+  return smsPackages.find((item) => item.amount === selection.smsMessages);
+}
+
 export function getMonthlyTotal(selection: PlanSelection) {
   if (selection.plan === "enterprise") return null;
   const base = selection.plan === "app" ? 49 : getMinutePackage(selection).price;
-  return base + (getWhatsappPackage(selection)?.price ?? 0) + (selection.sms ? 12.99 : 0);
+  return base + (getWhatsappPackage(selection)?.price ?? 0) + (getSmsPackage(selection)?.price ?? 0);
 }
 
 export function buildProposalDetails(selection: PlanSelection) {
   const minutes = getMinutePackage(selection);
   const whatsapp = getWhatsappPackage(selection);
+  const sms = getSmsPackage(selection);
   const total = getMonthlyTotal(selection);
   return {
     Plan: planNames[selection.plan],
@@ -62,7 +72,7 @@ export function buildProposalDetails(selection: PlanSelection) {
     "WhatsApp IA": whatsapp
       ? `${whatsapp.amount} mensajes/mes · ${formatMoney(whatsapp.price)}/mes`
       : "No solicitado",
-    SMS: selection.sms ? "100 SMS/mes · 12,99 €/mes" : "No solicitado",
+    SMS: sms ? `${sms.amount} SMS/mes · ${formatMoney(sms.price)}/mes` : "No solicitado",
     "Importe mensual solicitado": total === null ? "Precio personalizado" : `${formatMoney(total)}/mes`,
   };
 }

@@ -44,22 +44,23 @@ public website. Neither WhatsApp nor SMS is included in the base plans.
 
 The public website displays prices in `src/components/PlansSection.tsx`. Cards
 contain no consumption sliders. A collapsed block beneath the cards provides
-call-minute, WhatsApp-message and optional 100-SMS package selectors. Shared
+call-minute, WhatsApp-message and optional SMS package selectors. Shared
 pricing lives in `src/lib/pricing.ts`; `PlanSelectionProvider` carries the
 configuration into the contact form, where it can also be edited.
 
 - **Alchify App:** 49 EUR/month, full reservation management; no call-minute slider.
 - **Alchify AI:** recommended; App plus AI calls, full assistant personalization,
   reservation automation and one phone number. Packages: 500/750/1,000/1,500/2,000/3,000
-  minutes at 99/119/139/179/219/299 EUR/month. Overage: 0.20 EUR/minute.
+  minutes at 99/119/139/179/219/299 EUR/month. Overage: 0.15 EUR/minute.
 - **Enterprise:** custom pricing, AI features, custom volumes, multi-venue
   operations, feasible external integrations and personalized support.
 - **WhatsApp IA:** assistant and automatic confirmations, from 500 messages at
   20 EUR/month. Each additional 250 messages adds 5 EUR, up to 3,000 at 70 EUR.
   Overage: 0.04 EUR/message. The selector maximum is the largest public package,
   not a service cap.
-- **SMS:** reservation confirmations, 100 SMS at 12.99 EUR/month; overage
-  0.10 EUR/message. No SMS slider.
+- **SMS:** reservation confirmations, from 100 SMS at 12.99 EUR/month. Each
+  additional contracted SMS costs 0.09 EUR; packages increase by 100 SMS up to
+  1,000 at 93.99 EUR/month. Overage: 0.10 EUR/message. No SMS slider.
 - **Additional phone numbers:** 12.99 EUR/month each, sharing the call-minute
   package without adding minutes.
 

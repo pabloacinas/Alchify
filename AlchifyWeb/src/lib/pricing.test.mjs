@@ -12,7 +12,7 @@ test("the initial AI proposal excludes optional channels", () => {
 });
 
 test("the proposal includes selected volumes and adds each channel once", () => {
-  const selection = { ...defaultSelection, minutes: 1000, whatsappMessages: 1000, sms: true };
+  const selection = { ...defaultSelection, minutes: 1000, whatsappMessages: 1000, smsMessages: 100 };
   const details = buildProposalDetails(selection);
   assert.equal(getMonthlyTotal(selection), 181.99);
   assert.match(details["Minutos solicitados"], /1000 min/);
@@ -22,7 +22,7 @@ test("the proposal includes selected volumes and adds each channel once", () => 
 });
 
 test("switching to App omits calls while retaining optional channels", () => {
-  const selection = { ...defaultSelection, plan: "app", minutes: 3000, whatsappMessages: 3000, sms: true };
+  const selection = { ...defaultSelection, plan: "app", minutes: 3000, whatsappMessages: 3000, smsMessages: 100 };
   const details = buildProposalDetails(selection);
   assert.equal(getMonthlyTotal(selection), 131.99);
   assert.equal(details["Minutos solicitados"], "Sin asistente de llamadas");
@@ -32,9 +32,27 @@ test("switching to App omits calls while retaining optional channels", () => {
 });
 
 test("Enterprise requests a custom quote without a fixed total", () => {
-  const selection = { ...defaultSelection, plan: "enterprise", sms: true };
+  const selection = { ...defaultSelection, plan: "enterprise", smsMessages: 100 };
   const details = buildProposalDetails(selection);
   assert.equal(getMonthlyTotal(selection), null);
   assert.equal(details["Minutos solicitados"], "A medida");
   assert.equal(details["Importe mensual solicitado"], "Precio personalizado");
+});
+
+test("a larger SMS package changes both the quote and the requested volume", () => {
+  const selection = { ...defaultSelection, minutes: 1000, whatsappMessages: 1000, smsMessages: 500 };
+  const details = buildProposalDetails(selection);
+  assert.equal(getMonthlyTotal(selection), 217.99);
+  assert.match(details.SMS, /500 SMS/);
+  assert.match(details.SMS, /48,99/);
+  const withoutSms = { ...selection, smsMessages: 0 };
+  assert.equal(getMonthlyTotal(withoutSms), 169);
+  assert.equal(buildProposalDetails(withoutSms).SMS, "No solicitado");
+});
+
+test("App can request the largest SMS package without paying for calls", () => {
+  const selection = { ...defaultSelection, plan: "app", minutes: 3000, smsMessages: 1000 };
+  assert.equal(getMonthlyTotal(selection), 142.99);
+  assert.match(buildProposalDetails(selection).SMS, /1000 SMS/);
+  assert.match(buildProposalDetails(selection).SMS, /93,99/);
 });

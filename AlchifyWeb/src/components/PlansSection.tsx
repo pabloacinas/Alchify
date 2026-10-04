@@ -1,6 +1,6 @@
 "use client";
 
-import { formatMoney, getMinutePackage, getWhatsappPackage, whatsappPackages } from "@/lib/pricing";
+import { formatMoney, getMinutePackage, getSmsPackage, getWhatsappPackage, smsPackages, whatsappPackages } from "@/lib/pricing";
 import ConsumptionFields from "./ConsumptionFields";
 import { usePlanSelection } from "./PlanSelectionProvider";
 import {
@@ -109,6 +109,7 @@ export default function PlansSection() {
   const { selection, setSelection } = usePlanSelection();
   const minutePackage = getMinutePackage(selection);
   const whatsappPackage = getWhatsappPackage(selection) ?? whatsappPackages[0];
+  const smsPackage = getSmsPackage(selection) ?? smsPackages[0];
 
   return (
     <>
@@ -168,7 +169,7 @@ export default function PlansSection() {
                     <strong>{formatMoney(price)}</strong><span>/mes</span>
                   </div>
                   <p className="plan-description">{plan.description}</p>
-                  {isAI && <p className="plan-consumption-note">Exceso: 0,20 €/minuto</p>}
+                  {isAI && <p className="plan-consumption-note">Exceso: 0,15 €/minuto</p>}
                   <div className="plan-divider" />
                   <strong>Incluye</strong>
                   <ul>
@@ -251,10 +252,10 @@ export default function PlansSection() {
                 <div>
                   <h4>SMS</h4>
                   <p>Confirmaciones de reservas por SMS.</p>
-                  <p>100 SMS incluidos</p>
+                  <p>{smsPackage.amount.toLocaleString("es-ES")} SMS incluidos</p>
                   <p>Exceso: 0,10 €/mensaje</p>
                 </div>
-                <strong>12,99 €/mes</strong>
+                <strong aria-live="polite">{formatMoney(smsPackage.price)}/mes</strong>
               </article>
             </div>
           </div>
