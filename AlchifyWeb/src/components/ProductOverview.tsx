@@ -9,18 +9,18 @@ import {
   PhoneCall,
 } from "lucide-react";
 
-const complete = [
+const automated = [
   ["Entiende la petición", "Fecha, hora, personas, zona y cualquier detalle relevante."],
   ["Comprueba disponibilidad", "Consulta el hueco real y encuentra una mesa o combinación válida."],
   ["Ejecuta la gestión", "Crea, modifica o cancela la reserva siguiendo las reglas del restaurante."],
   ["Actualiza todo", "Deja agenda, mesas y confirmación sincronizadas en el mismo sistema."],
 ];
 
-const basic = [
-  ["Recoge la petición", "Fecha, hora, personas y zona solicitadas."],
-  ["Confirma los datos", "Comprueba con el cliente que la solicitud es correcta."],
-  ["La envía al restaurante", "El equipo decide disponibilidad y asignación desde la bandeja."],
-  ["Registra la respuesta", "Aceptación o rechazo quedan guardados en Alchify."],
+const manual = [
+  ["Consulta la agenda", "Revisa las reservas por fecha, servicio y zona."],
+  ["Gestiona disponibilidad", "Organiza las zonas y mesas del restaurante."],
+  ["Gestiona la reserva", "El equipo crea, modifica o cancela desde la aplicación."],
+  ["Consulta los informes", "Revisa las estadísticas de reservas y ocupación."],
 ];
 
 const assistantCapabilities = [
@@ -31,7 +31,7 @@ const assistantCapabilities = [
 ];
 
 export default function ProductOverview() {
-  const [mode, setMode] = useState("Complete");
+  const [mode, setMode] = useState("Alchify AI");
 
   return (
     <section id="producto" className="product-overview">
@@ -44,11 +44,10 @@ export default function ProductOverview() {
             Tu equipo solo las supervisa.
           </h2>
           <p>
-            Alchify es un sistema completo de gestión automatizada de reservas.
-            Los asistentes con IA atienden por teléfono y WhatsApp, consultan la
-            disponibilidad, aplican las reglas del restaurante y actualizan la
-            agenda y las mesas. Desde la aplicación, el equipo puede revisar o
-            modificar cualquier reserva cuando lo necesite.
+            Alchify App reúne la gestión completa de reservas y mesas.
+            Alchify AI añade el asistente de llamadas y la gestión automática.
+            El asistente de WhatsApp y las confirmaciones por SMS se contratan
+            como complementos independientes.
           </p>
         </div>
 
@@ -100,7 +99,7 @@ export default function ProductOverview() {
             <div className="engine-heading">
               <span className="eyebrow">Motor de reservas compartido</span>
               <div aria-label="Flujo según el plan">
-                {["Complete", "Basic"].map((plan) => (
+                {["Alchify AI", "Alchify App"].map((plan) => (
                   <button
                     key={plan}
                     aria-pressed={mode === plan}
@@ -113,7 +112,7 @@ export default function ProductOverview() {
             </div>
 
             <div className="engine-steps">
-              {(mode === "Complete" ? complete : basic).map(([title, detail], index) => (
+              {(mode === "Alchify AI" ? automated : manual).map(([title, detail], index) => (
                 <div key={title}>
                   <span className="engine-step-number">0{index + 1}</span>
                   <h3>{title}</h3>
@@ -124,9 +123,9 @@ export default function ProductOverview() {
 
             <p className="engine-note">
               <Check size={14} />
-              {mode === "Complete"
-                ? "En Complete, la gestión y la asignación se ejecutan automáticamente; el equipo puede intervenir desde la app en cualquier momento."
-                : "En Basic, el asistente recoge la solicitud y el restaurante toma la decisión final desde la bandeja."}
+              {mode === "Alchify AI"
+                ? "Alchify AI gestiona las reservas y asigna las mesas automáticamente."
+                : "Alchify App incluye agenda, disponibilidad, zonas, mesas y plano interactivo para gestionar las reservas."}
             </p>
           </div>
         </div>

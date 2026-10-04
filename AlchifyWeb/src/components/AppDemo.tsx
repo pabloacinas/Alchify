@@ -178,7 +178,7 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
               </h3>
               <p>
                 {view === "bandeja"
-                  ? "La bandeja del plan Basic"
+                  ? "Solicitudes del restaurante"
                   : `${formatDemoDate(date)} de 2026 · Restaurante de ejemplo`}
               </p>
             </div>
@@ -316,9 +316,9 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
               <p className="demo-callout">
                 <Inbox size={17} />
                 <span>
-                  En Basic, el equipo decide cada solicitud. Las peticiones no
-                  bloquean mesas ni capacidad. Abre una para consultar sus
-                  datos.
+                  Las solicitudes pendientes no bloquean mesas ni capacidad.
+                  Abre una para consultar sus datos. Alchify App reúne agenda,
+                  disponibilidad y mesas; Alchify AI añade la gestión automática.
                 </span>
               </p>
               <div className="demo-rows">

@@ -4,9 +4,9 @@
 
 Alchify is a complete reservation management and automation system for restaurants. It combines one shared reservation engine with three operational channels:
 
-1. **AI call assistant** — the base service in every plan.
-2. **Alchify App** — available with different capabilities depending on the plan.
-3. **AI WhatsApp chatbot** — an independent add-on.
+1. **Alchify App** — full reservation, availability, zone and table management.
+2. **Alchify AI** — the full app plus the AI call assistant and reservation automation.
+3. **WhatsApp IA and SMS** — independent add-ons for App or AI.
 
 Voice, app and WhatsApp share restaurant context, availability, reservation rules and the same operational source of truth.
 
@@ -15,16 +15,18 @@ Voice, app and WhatsApp share restaurant context, availability, reservation rule
 ### AI call assistant
 
 - Answers calls using natural real-time voice.
-- Answers questions about menu, hours, allergens and restaurant-specific context.
+- Answers questions about the menu, daily menu, hours, allergens and restaurant-specific context.
 - Creates, modifies and cancels reservations.
 - Checks availability and uses the configured table-allocation rules.
-- Can send automatic confirmations by SMS or WhatsApp.
+- Can send automatic confirmations through separately contracted SMS or WhatsApp add-ons.
 
 ### Alchify App
 
-- Basic: limited reservation-request inbox. Staff accept or cancel requests and manage reservations and table assignment manually.
-- Complete: full agenda, reservation lifecycle, availability and automatic/manual table assignment.
-- Integrated: the restaurant keeps its existing reservation software and Alchify connects through a tailored integration.
+- Web/Android application with a full reservation agenda.
+- Availability, zone and table management, manual reservation lifecycle and interactive table map.
+- Reports and statistics, and online reservations from the restaurant's website.
+- Alchify AI inherits these capabilities and adds automatic reservation, zone and table management and automatic table combinations.
+- Enterprise supports multi-venue operations and tailored integrations subject to feasibility.
 
 ### AI WhatsApp chatbot
 
@@ -33,17 +35,33 @@ Voice, app and WhatsApp share restaurant context, availability, reservation rule
 - Creates, modifies and cancels reservations through conversation.
 - Summarises relevant changes and requests confirmation before applying them.
 
-The WhatsApp chatbot must never be confused with the limited volume of automatic WhatsApp notifications included in every plan.
+The WhatsApp assistant and automatic WhatsApp confirmations share the add-on's
+message package. Only messages sent by the bot consume it; received messages do
+not. These metering details are internal context and are not explained on the
+public website. Neither WhatsApp nor SMS is included in the base plans.
 
 ## Plans
 
-The public website shows no final prices, call-minute counts or message counts.
+The public website displays prices and independent call-minute and WhatsApp
+message configurators in `src/components/PlansSection.tsx`.
 
-- **Basic:** call assistant, limited Alchify App inbox, limited call minutes, SMS and automatic WhatsApp messages.
-- **Complete:** call assistant, full Alchify App and automated reservation/table flow, limited call minutes, SMS and automatic WhatsApp messages.
-- **Integrated:** call assistant and tailored connection to existing reservation software, limited call minutes, SMS and automatic WhatsApp messages.
+- **Alchify App:** 49 EUR/month, full reservation management; no call-minute slider.
+- **Alchify AI:** recommended; App plus AI calls, full assistant personalization,
+  reservation automation and one phone number. Packages: 500/750/1,000/1,500/2,000/3,000
+  minutes at 99/119/139/179/219/299 EUR/month. Overage: 0.20 EUR/minute.
+- **Enterprise:** custom pricing, AI features, custom volumes, multi-venue
+  operations, feasible external integrations and personalized support.
+- **WhatsApp IA:** assistant and automatic confirmations, from 500 messages at
+  20 EUR/month. Each additional 250 messages adds 5 EUR, up to 3,000 at 70 EUR.
+  Overage: 0.04 EUR/message. The slider maximum is the largest public package,
+  not a service cap.
+- **SMS:** reservation confirmations, 100 SMS at 12.99 EUR/month; overage
+  0.10 EUR/message. No SMS slider.
+- **Additional phone numbers:** 12.99 EUR/month each, sharing the call-minute
+  package without adding minutes.
 
-Available add-ons: more call minutes, more SMS, more automatic WhatsApp messages and the AI WhatsApp chatbot.
+These are public commercial descriptions. Website selectors do not change
+subscriptions, billing, backend modes or staff-app access restrictions.
 
 ## Website structure
 
@@ -52,13 +70,15 @@ Available add-ons: more call minutes, more SMS, more automatic WhatsApp messages
 3. Interactive demonstrations: call, agenda, tables and WhatsApp.
 4. Voice auditions using the existing greeting recordings.
 5. ROI calculator.
-6. Plans without final prices or consumption figures.
+6. App / AI / Enterprise plans, consumption selectors and independent add-ons.
 7. Proposal request.
 
 ## Communication rules
 
 - Lead with functionality and evidence. Keep copy short.
-- The voice assistant remains the base product but the company is not positioned as voice-only.
+- Distinguish full app management from the AI plan's automatic reservation management.
+- Keep SMS and WhatsApp explicitly optional and available for App or AI.
+- Do not publish VAT wording, package-renewal rules or metering explanations.
 - Do not claim generic plug-and-play integrations. Existing-software integrations are assessed and implemented for each case.
 - Do not invent prices, included volumes, onboarding times, metrics or compatibility claims.
 - Keep the application login, voice playback, call demo, reservation demo, table demo, calculator and contact form working.
@@ -72,12 +92,12 @@ Available add-ons: more call minutes, more SMS, more automatic WhatsApp messages
 
 - `/`: interactive overview, services, app-first demo hub, calculator, plans and proposal form.
 - The home page `#demostracion` has tabs for calls, WhatsApp and the app.
-  The app preview compares views from different plans; it is not a claim that
-  Basic includes agenda/table management.
+  The app preview shows agenda, pending requests and tables. Pending requests
+  do not occupy tables; the AI plan adds automatic management to the full app.
 - The home page `#voces` contains the voice auditions.
 
 The call and chat scenarios are independent examples. Changes in an example do
-not alter the read-only app dataset. Basic requests never occupy tables. The
+not alter the read-only app dataset. Pending requests never occupy tables. The
 calculator uses editable assumptions; it does not guarantee recovered revenue,
 profit or measured savings. Integrations require case-by-case assessment.
 

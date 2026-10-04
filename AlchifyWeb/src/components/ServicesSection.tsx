@@ -1,3 +1,4 @@
+import DemoLink from "./DemoLink";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -24,7 +25,7 @@ export default function ServicesSection() {
             <div className="service-title">
               <PhoneCall />
               <span>01 / Asistente de llamadas</span>
-              <span className="eyebrow">Atención autónoma con IA</span>
+              <span className="eyebrow">Incluido en Alchify AI</span>
             </div>
             <div className="service-card-grid">
               <div className="service-card-copy">
@@ -54,9 +55,9 @@ export default function ServicesSection() {
                 <div className="call-ui-confirmed"><Check size={16} /> Reserva confirmada</div>
               </div>
             </div>
-            <a href="/?demo=llamada#demostracion" className="service-link">
+            <DemoLink demo="llamada" className="service-link">
               Probar asistente de llamadas <ArrowUpRight size={21} />
-            </a>
+            </DemoLink>
           </article>
 
           <article className="service-card service-whatsapp" id="servicio-whatsapp">
@@ -66,17 +67,18 @@ export default function ServicesSection() {
             </div>
             <h3>Las mismas gestiones, también por mensaje.</h3>
             <p>
-              Tus clientes pueden reservar y gestionar sus reservas sin
-              depender de que alguien esté pendiente del móvil.
+              Añade WhatsApp IA a Alchify App o Alchify AI. Tus clientes pueden
+              reservar y gestionar sus reservas sin depender de que alguien
+              esté pendiente del móvil.
             </p>
             <div className="service-mini-ui whatsapp-ui" aria-hidden="true">
               <span>¿Tenéis mesa para cuatro a las 22:00?</span>
               <span>Sí. Tengo disponibilidad en interior.</span>
               <strong><Check size={14} /> Reserva confirmada</strong>
             </div>
-            <a href="/?demo=whatsapp#demostracion" className="service-link">
+            <DemoLink demo="whatsapp" className="service-link">
               Probar WhatsApp con IA <ArrowUpRight size={21} />
-            </a>
+            </DemoLink>
           </article>
 
           <article className="service-card service-app-card" id="servicio-app">
@@ -86,17 +88,17 @@ export default function ServicesSection() {
             </div>
             <h3>Todo el control, en un único lugar.</h3>
             <p>
-              Agenda, disponibilidad, mesas y solicitudes quedan centralizadas
-              para que tu equipo consulte o modifique cualquier gestión.
+              Gestiona agenda, disponibilidad, zonas y mesas desde la aplicación
+              web/Android, con plano interactivo e informes y estadísticas.
             </p>
             <div className="service-mini-ui app-ui" aria-hidden="true">
               <div className="app-ui-top"><span>Hoy · Cena</span><strong>12 reservas</strong></div>
               <div className="app-ui-reservation"><span>21:30</span><div><strong>Rosario Díaz</strong><small>6 personas · Terraza</small></div><Table2 size={15} /></div>
               <div className="app-ui-reservation"><span>22:00</span><div><strong>Carlos Vega</strong><small>4 personas · Interior</small></div><Table2 size={15} /></div>
             </div>
-            <a href="/?demo=app#demostracion" className="service-link">
+            <DemoLink demo="app" className="service-link">
               Explorar aplicación <ArrowUpRight size={21} />
-            </a>
+            </DemoLink>
           </article>
         </div>
 

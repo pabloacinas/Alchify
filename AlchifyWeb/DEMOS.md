@@ -6,17 +6,19 @@ production credentials, fetch reservations or submit changes to the restaurant.
 ## App
 
 `src/lib/demo-data.ts` is the single source for dates, reservations and tables.
-`AppDemo.tsx` provides agenda search/filters, the Basic inbox with pending/history
+`AppDemo.tsx` provides agenda search/filters, a request inbox with pending/history
 views, a time-aware table view, and native modal details. Only confirmed bookings
 occupy tables, using the half-open interval `[time, end)`. A combined-table booking
 has one identifier and is resolved from either table. Requests are visible in the
 agenda's pending/all filters for demo exploration and never block capacity.
-The page explains that the combined demo compares capabilities of different plans.
+The copy distinguishes full App management from the AI plan's automation without
+presenting the inbox as a separate limited plan.
 
 ## Calls and audio handoff
 
-`src/lib/call-scenarios.ts` contains creation, modification, cancellation and Basic
-request examples. The player in `CallDemo.tsx` supports playback, pause, reset,
+`src/lib/call-scenarios.ts` contains creation, modification, cancellation and
+information-query examples. Calls illustrate Alchify AI with the optional
+WhatsApp IA add-on. The player in `CallDemo.tsx` supports playback, pause, reset,
 manual next step and a complete readable transcript. Without audio, it is explicitly
 labelled as a visual example. No absent recording is requested.
 

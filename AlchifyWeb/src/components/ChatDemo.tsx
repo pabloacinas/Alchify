@@ -96,8 +96,8 @@ export default function ChatDemo() {
           seguir hablando.
         </h3>
         <p>
-          El cliente escribe como siempre. Alchi consulta disponibilidad y le
-          guía en cada gestión.
+          Con el complemento WhatsApp IA, el cliente escribe como siempre.
+          Alchi consulta disponibilidad y le guía en cada gestión.
         </p>
         <div className="chat-flow-options" aria-label="Ejemplos de WhatsApp">
           {Object.entries(flows).map(([key, f]) => (

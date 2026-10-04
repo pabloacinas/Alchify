@@ -31,10 +31,10 @@ export default function Hero() {
               <em>reservas.</em>
             </h1>
             <p>
-              Alchify atiende las llamadas y WhatsApp de tu restaurante,
-              responde a tus clientes y gestiona reservas, cambios y
-              cancelaciones automáticamente. Tu equipo se centra en el
-              servicio. Alchify se encarga del resto.
+              Alchify AI atiende las llamadas de tu restaurante y gestiona
+              las reservas automáticamente. Con Alchify App tienes toda la
+              gestión en un único lugar. Añade WhatsApp IA y confirmaciones
+              por SMS cuando los necesites.
             </p>
 
             <div className="hero-buttons hero-v2-buttons">

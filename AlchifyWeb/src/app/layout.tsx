@@ -26,10 +26,10 @@ const outfit = Outfit({
 export const metadata: Metadata = {
   title: "Alchify - Gestión y automatización de reservas",
   description:
-    "Sistema de gestión de reservas para restaurantes con asistente de llamadas con IA, Alchify App y chatbot de WhatsApp.",
+    "Gestiona reservas y mesas con Alchify App o automatiza las llamadas con Alchify AI. Añade WhatsApp IA y confirmaciones por SMS como complementos.",
   openGraph: {
     title: "Alchify - Todas tus reservas, una sola operación",
-    description: "Automatiza llamadas, reservas y mesas desde un único sistema conectado con Alchify App y WhatsApp.",
+    description: "Alchify App para gestionar reservas y mesas. Alchify AI para automatizar las llamadas y reservas. WhatsApp IA y SMS como complementos.",
     type: "website",
   },
 };

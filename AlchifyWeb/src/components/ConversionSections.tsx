@@ -1,3 +1,4 @@
+import DemoLink from "./DemoLink";
 import ProductJourney from "./ProductJourney";
 import {
   ArrowDown,
@@ -53,7 +54,7 @@ export function ProblemSection() {
           </div>
         </div>
         <p className="conversion-closing">
-          Alchify convierte todo ese trabajo repetitivo en un proceso automático.
+          Alchify AI convierte la gestión de llamadas y reservas en un proceso automático.
           <ArrowDown size={19} />
         </p>
       </div>
@@ -69,8 +70,9 @@ export function ProcessSection() {
         <div className="section-heading">
           <h2>De una conversación a una reserva gestionada. Automáticamente.</h2>
           <p>
-            Alchify no se limita a contestar. Entiende lo que necesita el cliente
-            y actúa dentro del sistema de reservas del restaurante.
+            Alchify AI entiende lo que necesita el cliente y actúa dentro del
+            sistema de reservas del restaurante. El canal de WhatsApp se añade
+            como complemento independiente.
           </p>
         </div>
         <ProductJourney />
@@ -126,7 +128,7 @@ export function CurrentNumberSection() {
           <span className="alchify-rule-label">Un número para tus reservas</span>
           <h2>Alchify atiende desde un número de reservas independiente.</h2>
           <p>
-            Al activar el servicio, dispones de un número específico gestionado
+            Al contratar Alchify AI, dispones de un número específico gestionado
             mediante Twilio. Solo tienes que publicarlo como teléfono de reservas
             en tu web, Google Maps y los canales donde te encuentran tus clientes.
           </p>
@@ -136,9 +138,9 @@ export function CurrentNumberSection() {
             natural, sin menús ni tener que pulsar ninguna tecla. Si cancelas el
             servicio, basta con volver a publicar tu número habitual.
           </p>
-          <a href="/?demo=llamada#demostracion" className="service-link">
+          <DemoLink demo="llamada" className="service-link">
             Escuchar una llamada <ArrowUpRight size={19} />
-          </a>
+          </DemoLink>
         </div>
         <div className="number-flow number-flow-v2" aria-label="Flujo de una llamada">
           <span><PhoneCall /> Número de reservas Alchify</span>

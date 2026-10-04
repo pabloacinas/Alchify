@@ -39,8 +39,8 @@ const groups = {
     { name: "Nos adaptamos a ti", detail: "La solución adecuada para tu operativa", href: "/#soluciones", icon: Sparkles },
   ],
   Planes: [
-    { name: "Basic", detail: "Atención automatizada", href: "/#plan-basic", icon: PhoneCall },
-    { name: "Complete", detail: "Gestión completa de reservas", href: "/#plan-complete", icon: CalendarDays },
+    { name: "Alchify App", detail: "Gestión completa de reservas", href: "/#plan-app", icon: CalendarDays },
+    { name: "Alchify AI", detail: "Llamadas y reservas automáticas", href: "/#plan-ai", icon: PhoneCall },
     { name: "Enterprise", detail: "Configuración e integraciones a medida", href: "/#plan-enterprise", icon: PlugZap },
   ],
 };

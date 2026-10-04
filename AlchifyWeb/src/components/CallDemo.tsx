@@ -195,7 +195,7 @@ export default function CallDemo() {
         </ol>
       </details>
       <p className="demo-footnote">
-        Simulación del flujo del producto. No modifica los datos de la demo de la aplicación.
+        Ejemplo de Alchify AI con el complemento WhatsApp IA. No modifica los datos de la demo de la aplicación.
       </p>
       <audio
         ref={audio}
