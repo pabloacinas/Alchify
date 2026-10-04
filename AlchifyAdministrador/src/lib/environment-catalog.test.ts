@@ -1,8 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { completeBackendEnvironment } from './environment-catalog';
+import { completeBackendEnvironment, variableMetadata } from './environment-catalog';
 import { validateCloudRunEnvironment } from './cloud-env-validation';
 
 describe('backend environment catalog', () => {
+  it('offers disabled minimum booking notice and validates configured minutes', () => {
+    expect(variableMetadata('MIN_BOOKING_NOTICE_MINUTES')).toMatchObject({
+      defaultValue: '0', group: 'Restaurante y reservas', label: 'Antelación mínima de reserva automática',
+    });
+    const restaurant = [{ name: 'RESTAURANT_ID', value: 'alchi-burger' }];
+    expect(completeBackendEnvironment(restaurant)).toContainEqual({ name: 'MIN_BOOKING_NOTICE_MINUTES', value: '0' });
+    for (const value of ['', '0', '60', '90']) {
+      const env = [...restaurant, { name: 'MIN_BOOKING_NOTICE_MINUTES', value }];
+      expect(validateCloudRunEnvironment(env)).toBeNull();
+      expect(completeBackendEnvironment(env)).toContainEqual({ name: 'MIN_BOOKING_NOTICE_MINUTES', value });
+    }
+    for (const value of ['-1', '1.5', 'una hora', '+60', '60.0', '1e2', 'NaN', 'Infinity', '60,0', '６０']) {
+      expect(validateCloudRunEnvironment([{ name: 'MIN_BOOKING_NOTICE_MINUTES', value }])).toContain('entero no negativo');
+    }
+    for (const value of [' ', ' 60 ', '00060']) {
+      expect(validateCloudRunEnvironment([{ name: 'MIN_BOOKING_NOTICE_MINUTES', value }])).toBeNull();
+    }
+  });
   it('shows the assistant limit and preserves disabled settings, secrets, unknown variables and legacy fallbacks', () => {
     const existing = [{ name: 'RESTAURANT_ID', value: 'alchi-burger' }, { name: 'APP_ENV', value: 'production' },
       { name: 'MESSAGE_MODEL', value: 'sms' }, { name: 'TWILIO_VOICE_API_KEY_SECRET', value: 'private' },

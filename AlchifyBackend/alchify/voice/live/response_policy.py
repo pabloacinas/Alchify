@@ -77,6 +77,30 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     missing = list(payload.get("datos_faltantes") or [])
     name = tool_name(name)
 
+    if status == "antelacion_insuficiente":
+        alternatives = payload.get("alternativas_para_voz") or payload.get("alternativas") or []
+        hour = payload.get("hora_para_voz") or "la hora solicitada"
+        message = (
+            "No se ha creado ni modificado la reserva. El bloqueo es por antelación mínima, "
+            "no por falta de mesas. Di: 'No puedo confirmarte automáticamente la reserva para "
+            f"{hour}.' "
+        )
+        if alternatives:
+            message += (
+                f"Ofrece solo una o dos de estas horas verificadas: {', '.join(alternatives[:2])}. "
+                "Espera a que el cliente elija; nunca elijas ni confirmes una alternativa por él. "
+            )
+        if payload.get("transferencia_disponible"):
+            message += (
+                "Si no hay alternativas o el cliente las rechaza o insiste en la hora original, "
+                "usa solicitar_confirmacion_transferencia y pregunta si quiere que le pases con "
+                "el restaurante para consultar esa reserva. Espera su aceptación en el turno "
+                "siguiente antes de transferir. No prometas que el restaurante la aceptará."
+            )
+        else:
+            message += "Si no hay alternativas adecuadas, indica que contacte directamente con el restaurante."
+        return message
+
     if name == LiveToolName.CURRENT_TIME and status == "herramienta_no_autorizada":
         return (
             "La herramienta de fecha y hora no correspondía a la petición del cliente. "

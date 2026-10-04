@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from google.genai import types
 
 from alchify.config import Config
+from alchify.assistant_policy import bloqueo_antelacion_para_voz
 from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.normalization import nombre_coincide
 from alchify.reservations.validators import (
@@ -308,7 +309,7 @@ def _obtener_herramientas_live(location_names):
         declaraciones.extend([
             types.FunctionDeclaration(
                 name=LiveToolName.REQUEST_TRANSFER_CONFIRMATION,
-                description="Prepara la confirmación antes de transferir una petición expresa del cliente.",
+                description="Prepara la pregunta de aceptación de transferencia cuando el cliente la pide, o rechaza las alternativas de una reserva bloqueada por antelación mínima. No transfiere todavía.",
                 parameters_json_schema={"type": "object", "properties": {}},
             ),
             types.FunctionDeclaration(
@@ -409,6 +410,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                 ubicacion_id=ubi_id,
                 origen="voz",
             )
+            if check.get("reason") == "antelacion_insuficiente":
+                return bloqueo_antelacion_para_voz(check)
             if check.get("error"):
                 return {"estado": check["error"], "disponible": False, "razon": check.get("reason"), "resultado_incierto": check.get("uncertain", False)}
             if check.get("available"):
@@ -514,6 +517,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                 return response
             else:
                 reason = resultado.get("reason", "Error")
+                if reason == "antelacion_insuficiente":
+                    return bloqueo_antelacion_para_voz(resultado)
                 if reason == "sin_disponibilidad":
                     return {"exito": False, "razon": "Disponibilidad agotada en el último momento.", "alternativas": resultado.get("alternativas", [])}
                 if resultado.get("uncertain"):
@@ -645,6 +650,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                 origen="voz",
             )
             if not check.get("available"):
+                if check.get("reason") == "antelacion_insuficiente":
+                    return bloqueo_antelacion_para_voz(check)
                 alternativas = check.get("alternatives") or []
                 return {"exito": False, "disponible": False, "mensaje": f"No hay mesas libres para esa modificación a las {hora}.", "alternativas": alternativas}
             
@@ -664,6 +671,8 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                 **write_context,
             )
             if isinstance(resultado_modificacion, dict):
+                if resultado_modificacion.get("reason") == "antelacion_insuficiente":
+                    return bloqueo_antelacion_para_voz(resultado_modificacion)
                 exito_mod = bool(resultado_modificacion.get("ok"))
                 nuevo_codigo = resultado_modificacion.get("codigo_confirmacion") or nuevo_codigo
             else:

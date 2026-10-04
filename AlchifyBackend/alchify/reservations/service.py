@@ -2,7 +2,8 @@
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from alchify.config import Config
 from alchify.database.repository import PostgresRepository
@@ -14,14 +15,123 @@ from alchify.reservations.providers import (
     build_reservation_provider,
 )
 from alchify.reservations.providers.operations import ProviderOperationStore
+from alchify.restaurant.runtime import get_restaurant_config
+from alchify.restaurant.schedule import is_service_open
 
 
 class ServicioReservasReal:
     """Fachada de operaciones de reserva compartida por todos los canales."""
 
-    def __init__(self, repository=None, provider=None):
+    def __init__(self, repository=None, provider=None, *, clock=None):
         self.db = repository or PostgresRepository()
         self.provider = provider or build_reservation_provider(self.db)
+        self._clock = clock or (lambda: datetime.now(timezone.utc))
+
+    def _notice_enabled(self, origen):
+        return (
+            Config.MIN_BOOKING_NOTICE_MINUTES > 0
+            and Config.ALCHIFY_MODE != "basic"
+            and origen in {"voz", "whatsapp", "asistente_textual"}
+        )
+
+    def _booking_start(self, fecha, hora=None):
+        zone = ZoneInfo(get_restaurant_config().timezone)
+        if isinstance(fecha, datetime):
+            start = fecha
+        else:
+            start = datetime.fromisoformat(f"{self.normalizar_fecha(str(fecha))}T{hora}")
+        return start.replace(tzinfo=zone) if start.tzinfo is None else start.astimezone(zone)
+
+    def _current_reservation(self, reserva_id, origen):
+        if self.integrated:
+            return self.provider.get_reservation(self._reference(reserva_id), self._context(origen))
+        return self.db.obtener_reserva_por_id(reserva_id)
+
+    def _same_booking_start(self, reserva, start):
+        if not reserva:
+            return False
+        current = reserva.get("inicio")
+        if isinstance(current, str):
+            current = datetime.fromisoformat(current)
+        if current is None:
+            current = self._booking_start(reserva["fecha"], reserva["hora"])
+        return self._booking_start(current).astimezone(timezone.utc) == start.astimezone(timezone.utc)
+
+    def _slot_available(self, start, personas, ubicacion_id, exclude_reserva_id, origen):
+        """Consulta una candidata sin generar alternativas ni aplicar de nuevo el margen."""
+        if self.integrated:
+            result = self.provider.check_availability(
+                AvailabilityQuery(start.strftime("%Y-%m-%d"), start.strftime("%H:%M"), int(personas), ubicacion_id or None),
+                self._context(origen),
+            )
+            return bool(result.get("available")) and not result.get("error") and not result.get("requires_action")
+        if not is_service_open(start.date(), start.time(), "kitchen"):
+            return False
+        return bool(self.db.encontrar_combinacion_mesas_disponibles(
+            start.strftime("%Y-%m-%d"), start.strftime("%H:%M"), personas,
+            ubicacion_id=ubicacion_id, exclude_reserva_id=exclude_reserva_id,
+        ))
+
+    def _booking_notice_block(self, fecha, hora, personas, *, ubicacion_id=None,
+                              exclude_reserva_id=None, origen="voz"):
+        if not self._notice_enabled(origen):
+            return None
+        start = self._booking_start(fecha, hora)
+        if exclude_reserva_id is not None:
+            current = self._current_reservation(exclude_reserva_id, origen)
+            if self._same_booking_start(current, start):
+                return None
+        earliest = self._notice_deadline()
+        if start.astimezone(timezone.utc) >= earliest:
+            return None
+
+        zone = start.tzinfo
+        local_earliest = earliest.astimezone(zone)
+        candidate = local_earliest.replace(minute=(local_earliest.minute // 30) * 30, second=0, microsecond=0).astimezone(timezone.utc)
+        if candidate < earliest:
+            candidate += timedelta(minutes=30)
+        alternatives = []
+        # La comparación y los avances son por instantes, también al cambiar DST.
+        for index in range(7):
+            slot = (candidate + timedelta(minutes=30 * index)).astimezone(zone)
+            if slot.date() != start.date():
+                continue
+            # HH:MM no representa el segundo instante de una hora repetida.
+            # No ofrecer una candidata que el contrato interpretaría antes.
+            parsed_slot = self._booking_start(slot.strftime("%Y-%m-%d"), slot.strftime("%H:%M"))
+            if parsed_slot.astimezone(timezone.utc) != slot.astimezone(timezone.utc):
+                continue
+            try:
+                available = self._slot_available(slot, personas, ubicacion_id, exclude_reserva_id, origen)
+            except ProviderError:
+                # Un error del proveedor nunca se convierte en una hora disponible.
+                continue
+            hour = slot.strftime("%H:%M")
+            if available and not self._notice_write_guard(slot) and hour not in alternatives:
+                alternatives.append(hour)
+                if len(alternatives) == 3:
+                    break
+        return {
+            "ok": False, "available": False, "status": "antelacion_insuficiente",
+            "reason": "antelacion_insuficiente", "fecha": start.strftime("%Y-%m-%d"),
+            "hora": start.strftime("%H:%M"), "alternatives": alternatives,
+            "alternativas": alternatives,
+        }
+
+    def _notice_deadline(self):
+        now = self._clock()
+        if now.tzinfo is None:
+            raise ValueError("El reloj de reservas debe devolver un instante con zona horaria.")
+        return now.astimezone(timezone.utc) + timedelta(minutes=Config.MIN_BOOKING_NOTICE_MINUTES)
+
+    def _notice_write_guard(self, start, current_start=None):
+        """Validación sin consultas, ejecutada tras obtener los bloqueos de escritura."""
+        start = start.astimezone(timezone.utc)
+        if current_start is not None and current_start.astimezone(timezone.utc) == start:
+            return None
+        if start < self._notice_deadline():
+            return "antelacion_insuficiente"
+        return None
 
     @property
     def integrated(self) -> bool:
@@ -76,7 +186,7 @@ class ServicioReservasReal:
             store.finish(
                 self.provider.name,
                 operation_key,
-                status="succeeded",
+                status="failed" if result.get("reason") == "antelacion_insuficiente" else "succeeded",
                 result=result,
                 external_id=external_id,
                 public_code=str(result.get("codigo_confirmacion") or "") or None,
@@ -117,6 +227,14 @@ class ServicioReservasReal:
         self, fecha, hora, personas, *, ubicacion_id=None,
         exclude_reserva_id=None, origen="voz",
     ):
+        def check_notice():
+            return self._booking_notice_block(
+                fecha, hora, personas, ubicacion_id=ubicacion_id,
+                exclude_reserva_id=exclude_reserva_id, origen=origen,
+            )
+        block = check_notice()
+        if block:
+            return block
         if not self.integrated:
             tables = self.encontrar_combinacion_mesas_disponibles(
                 fecha, hora, personas,
@@ -128,12 +246,13 @@ class ServicioReservasReal:
                 exclude_reserva_id=exclude_reserva_id,
                 ubicacion_id=ubicacion_id,
             )
-            return {"available": bool(tables), "alternatives": alternatives}
+            return check_notice() or {"available": bool(tables), "alternatives": alternatives}
         try:
-            return self.provider.check_availability(
+            result = self.provider.check_availability(
                 AvailabilityQuery(str(fecha), str(hora), int(personas), ubicacion_id or None),
                 self._context(origen),
             )
+            return check_notice() or result
         except ProviderError as error:
             return {"available": False, "error": error.code, "reason": error.message, "uncertain": error.uncertain}
 
@@ -161,7 +280,23 @@ class ServicioReservasReal:
         return self.db.buscar_huecos_alternativos(*args, **kwargs)
 
     def crear_reserva_confirmada(self, *args, **kwargs):
+        notice = self._notice_enabled(kwargs.get("origen", "asistente_textual"))
+        if notice:
+            is_datetime = isinstance(args[0], datetime)
+            def check_notice():
+                return self._booking_notice_block(
+                    args[0], None if is_datetime else args[1], args[1] if is_datetime else args[2],
+                    ubicacion_id=kwargs.get("ubicacion_id", args[4] if is_datetime else (args[6] if len(args) > 6 else None)),
+                    origen=kwargs.get("origen", "asistente_textual"),
+                )
+            block = check_notice()
+            if block:
+                return block
         self._finalizar_reservas_vencidas()
+        if notice:
+            block = check_notice()
+            if block:
+                return block
         if self.integrated:
             values = {
                 "fecha": args[0], "hora": args[1], "personas": args[2], "nombre": args[3],
@@ -173,7 +308,7 @@ class ServicioReservasReal:
             try:
                 result = self._external_write(
                     "create", operation_key, values,
-                    lambda: self.provider.create_reservation(values, self._context(values["origen"], operation_key)),
+                    lambda: (check_notice() if notice else None) or self.provider.create_reservation(values, self._context(values["origen"], operation_key)),
                 )
             except ProviderError as error:
                 return {"ok": False, "reason": error.code, "message": error.message, "uncertain": error.uncertain}
@@ -182,7 +317,11 @@ class ServicioReservasReal:
             result = self.db.crear_solicitud_pendiente(*args, **local_kwargs)
         else:
             local_kwargs = {key: value for key, value in kwargs.items() if key != "operation_key"}
+            if notice:
+                local_kwargs["_write_guard"] = self._notice_write_guard
             result = self.db.crear_reserva_confirmada(*args, **local_kwargs)
+        if notice and result.get("reason") == "antelacion_insuficiente":
+            return check_notice() or result
         if isinstance(result, dict) and result.get("ok"):
             if not self.capabilities().provider_sends_receipts:
                 self._despachar_notificaciones(kwargs.get("origen", "asistente_textual"))
@@ -282,7 +421,31 @@ class ServicioReservasReal:
         return result
 
     def modificar_reserva_confirmada(self, *args, **kwargs):
+        origen = kwargs.get("origen", "asistente_textual")
+        notice = self._notice_enabled(origen)
+        check_notice = None
+        if notice:
+            current = self._current_reservation(args[0], origen)
+            if current:
+                fecha = (args[1] if len(args) > 1 else kwargs.get("fecha")) or current["fecha"]
+                hora = (args[2] if len(args) > 2 else kwargs.get("hora")) or current["hora"]
+                start = self._booking_start(fecha, hora)
+                if not self._same_booking_start(current, start):
+                    people_index = 2 if isinstance(fecha, datetime) else 3
+                    people = (args[people_index] if len(args) > people_index else kwargs.get("personas")) or current["personas"]
+                    def check_notice():
+                        return self._booking_notice_block(
+                            fecha, hora, people, ubicacion_id=kwargs.get("nueva_ubicacion") or current.get("ubicacion_id"),
+                            exclude_reserva_id=args[0], origen=origen,
+                        )
+                    block = check_notice()
+                    if block:
+                        return block
         self._finalizar_reservas_vencidas()
+        if check_notice:
+            block = check_notice()
+            if block:
+                return block
         if self.integrated:
             changes = {
                 "fecha": args[1] if len(args) > 1 else kwargs.get("fecha"),
@@ -296,7 +459,7 @@ class ServicioReservasReal:
             try:
                 result = self._external_write(
                     "update", operation_key, {"reference": str(args[0]), **changes},
-                    lambda: self.provider.update_reservation(
+                    lambda: (check_notice() if check_notice else None) or self.provider.update_reservation(
                         self._reference(args[0]), changes, self._context(kwargs.get("origen", "asistente_textual"), operation_key)
                     ),
                 )
@@ -307,7 +470,11 @@ class ServicioReservasReal:
                 key: value for key, value in kwargs.items()
                 if key != "operation_key"
             }
+            if notice:
+                local_kwargs["_write_guard"] = self._notice_write_guard
             result = self.db.modificar_reserva_confirmada(*args, **local_kwargs)
+        if check_notice and result.get("reason") == "antelacion_insuficiente":
+            return check_notice() or result
         if isinstance(result, dict) and result.get("ok"):
             if not self.capabilities().provider_sends_receipts:
                 self._despachar_notificaciones(kwargs.get("origen", "asistente_textual"))

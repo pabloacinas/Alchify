@@ -36,6 +36,17 @@ class ReservationFlowsMixin:
             "Para grupos de ese tamaño no puedo gestionar la reserva automáticamente. "
             "Contacta directamente con el restaurante para que puedan ayudarte."
         )
+
+    @staticmethod
+    def _booking_notice_message(result: dict) -> str:
+        hour = result.get("hora") or "la hora solicitada"
+        alternatives = result.get("alternatives", result.get("alternativas", []))
+        message = f"No puedo confirmarte automáticamente la reserva para las {hour}."
+        if alternatives:
+            message += f" Tenemos sitio a las {', '.join(alternatives[:3])}. ¿Te encaja alguna de esas horas?"
+        message += " Si necesitas mantener la hora solicitada, contacta directamente con el restaurante para consultarlo."
+        return message
+
     def _prepare_cancel(self, reservation: dict, state: dict) -> str:
         self._clear_flow(state)
         state.update({
@@ -122,6 +133,8 @@ class ReservationFlowsMixin:
             exclude_reservation_id=reservation["id"],
         )
         if not check.get("available"):
+            if check.get("reason") == "antelacion_insuficiente":
+                return self._booking_notice_message(check)
             alternatives = check.get("alternatives") or []
             suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
             return f"No hay disponibilidad para ese cambio.{suffix} Puedes indicarme otra hora o fecha."
@@ -269,6 +282,8 @@ class ReservationFlowsMixin:
                 fecha, validated_time, people, location["id"] if location else None
             )
             if not check.get("available"):
+                if check.get("reason") == "antelacion_insuficiente":
+                    return self._booking_notice_message(check)
                 alternatives = check.get("alternatives") or []
                 suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
                 return f"No hay disponibilidad para esa reserva.{suffix} Puedes indicarme otra hora o fecha."
@@ -390,7 +405,7 @@ class ReservationFlowsMixin:
                     f"{location_line}"
                     f"Código de reserva: {result['codigo_confirmacion']}"
                 )
-            if result.get("reason") == "sin_disponibilidad":
+            if result.get("reason") in {"sin_disponibilidad", "antelacion_insuficiente"}:
                 alternatives = list(result.get("alternativas") or [])
                 data = {
                     "nombre": name,
@@ -402,6 +417,8 @@ class ReservationFlowsMixin:
                 }
                 state.clear()
                 state.update({"mode": "collect_create", "data": data})
+                if result.get("reason") == "antelacion_insuficiente":
+                    return self._booking_notice_message(result)
                 suffix = f" Horas alternativas: {', '.join(map(str, alternatives[:4]))}." if alternatives else ""
                 return f"La disponibilidad acaba de cambiar y no he creado la reserva.{suffix} Indícame otra hora o fecha."
             if result.get("uncertain") or result.get("reason") == "resultado_incierto":
@@ -450,6 +467,15 @@ class ReservationFlowsMixin:
             version_esperada=proposal.get("reservation_version"),
             operation_key=proposal.get("id"),
         )
+        if result.get("reason") == "antelacion_insuficiente":
+            self._clear_flow(state)
+            state.update({
+                "mode": "collect_modify", "reservation_id": reservation["id"],
+                "reservation_version": _iso(reservation.get("actualizado_en")),
+                "changes": {"fecha": proposal.get("fecha"), "hora": proposal.get("hora"),
+                            "personas": proposal.get("personas"), "ubicacion": proposal.get("ubicacion_id")},
+            })
+            return self._booking_notice_message(result)
         state.clear()
         if result.get("ok"):
             return (

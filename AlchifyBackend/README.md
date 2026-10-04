@@ -134,6 +134,14 @@ no bloquean voz ni mensajería; la capa no procesa pagos.
 
 ## Configuración agrupada y duración
 
+`MIN_BOOKING_NOTICE_MINUTES` fija la antelación mínima para confirmar reservas
+automáticas por voz y WhatsApp en `complete` e `integrated`. Ausente, vacío o
+`0` conserva el comportamiento actual. Por ejemplo, `60` impide confirmar una
+llegada dentro de media hora y busca alternativas desde la primera hora en
+punto o media hora que cumpla el mínimo. Se comprueba de nuevo al confirmar.
+También aplica al cambiar fecha u hora, pero no a cambios que las conserven,
+reservas del personal ni solicitudes `basic`. Véase [reservas.md](../docs/reservas.md).
+
 El catálogo de entorno distingue producción, desarrollo y opciones avanzadas. El administrador muestra etiquetas y descripciones en español. MESSAGE_CHANNEL es el único ajuste del canal de comprobantes; MESSAGE_MODEL y MAX_MENSAJES_HISTORIAL se han retirado. La duración y el máximo general de reservas proceden exclusivamente de PostgreSQL; ASSISTANT_MAX_PARTY_SIZE mantiene el límite independiente del bot.
 
 Para trasladar la duración histórica antes de retirar sus variables, scripts/transfer_reservation_duration.py ofrece vista previa por defecto y --apply, con --operator, --source-revision y --batch-id. Usa exclusivamente Config.RESTAURANT_ID, bloquea el restaurante y audita antes/después en la misma transacción. No crea tablas ni modifica reservas existentes.

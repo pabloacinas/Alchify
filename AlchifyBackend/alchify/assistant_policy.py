@@ -5,6 +5,16 @@ from __future__ import annotations
 from alchify.config import Config
 
 
+def bloqueo_antelacion_para_voz(resultado: dict) -> dict:
+    """Conserva el motivo comercial sin convertirlo en falta de mesas."""
+    return {
+        "exito": False, "estado": "antelacion_insuficiente", "disponible": False,
+        "fecha": resultado.get("fecha"), "hora": resultado.get("hora"),
+        "alternativas": resultado.get("alternatives", resultado.get("alternativas", [])),
+        "transferencia_disponible": bool(Config.TRANSFER_ENABLED),
+    }
+
+
 def grupo_supera_limite_asistente(personas: int | None) -> bool:
     """Devuelve si la gestión automática debe detenerse para este grupo."""
     limite = Config.ASSISTANT_MAX_PARTY_SIZE

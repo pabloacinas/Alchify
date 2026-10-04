@@ -46,6 +46,15 @@ def _integer(name: str, default: int) -> int:
         raise ValueError(f"{name} debe ser un entero válido.") from error
 
 
+def _min_booking_notice_minutes() -> int:
+    raw = os.getenv("MIN_BOOKING_NOTICE_MINUTES", "").strip()
+    if not raw:
+        return 0
+    if not re.fullmatch(r"[0-9]+", raw):
+        raise ValueError("MIN_BOOKING_NOTICE_MINUTES debe ser un entero no negativo; 0 o vacío desactiva la restricción.")
+    return int(raw)
+
+
 def _assistant_max_party_size() -> int:
     """Límite comercial exclusivo de asistentes, conservando el 0 como opt-out.
 
@@ -238,6 +247,7 @@ class Config:
     # Política comercial de los asistentes de voz y WhatsApp. No sustituye
     # ``restaurantes.max_party_size``, que sigue rigiendo panel y API.
     ASSISTANT_MAX_PARTY_SIZE = _assistant_max_party_size()
+    MIN_BOOKING_NOTICE_MINUTES = _min_booking_notice_minutes()
     DEBUG_RESERVAS = _boolean("DEBUG_RESERVAS", APP_ENV != "production")
     LOG_CALL_CONTENT = _boolean("LOG_CALL_CONTENT", APP_ENV != "production")
     # Flujo seguro de propuestas/confirmaciones para Gemini Live. Se activa

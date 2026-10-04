@@ -67,6 +67,14 @@
     "scope": "production"
   },
   {
+    "name": "MIN_BOOKING_NOTICE_MINUTES",
+    "defaultValue": "0",
+    "group": "Restaurante y reservas",
+    "label": "Antelación mínima de reserva automática",
+    "description": "Minutos mínimos antes de la llegada para confirmar automáticamente por voz o WhatsApp. Si no se cumplen, ofrece horas alternativas y contacto con el restaurante. 0 o vacío desactiva la restricción; no limita las reservas del personal ni las solicitudes del modo basic.",
+    "scope": "production"
+  },
+  {
     "name": "AUDIO_OUTPUT_DEVICE",
     "defaultValue": "",
     "group": "Voz y conversación",

@@ -14,7 +14,7 @@ from alchify.voice.live.tools import (
     ejecutar_herramienta_live,
     validar_fecha_disponibilidad,
 )
-from alchify.assistant_policy import bloqueo_grupo_grande, grupo_supera_limite_asistente
+from alchify.assistant_policy import bloqueo_antelacion_para_voz, bloqueo_grupo_grande, grupo_supera_limite_asistente
 from alchify.config import Config
 from alchify.reservations.providers.contract import ProviderError
 from alchify.voice.live.evidence import (
@@ -277,6 +277,7 @@ class LiveTurnOrchestrator:
         self._flujo_reserva_activo = False
         self._propuestas = {}
         self._propuesta_pendiente_id = None
+        self._modificacion_por_antelacion = None
         telefono = re.sub(r"\D", "", str(telefono_llamante or ""))
         if telefono.startswith("34") and len(telefono) == 11:
             telefono = telefono[2:]
@@ -436,6 +437,7 @@ class LiveTurnOrchestrator:
         return datos
 
     def _crear_propuesta(self, operacion, datos, *, reserva_id=None, codigo=None, reserva_version=None):
+        self._modificacion_por_antelacion = None
         if self._propuesta_pendiente_id:
             anterior = self._propuestas.get(self._propuesta_pendiente_id)
             if anterior and anterior["estado"] == "pendiente":
@@ -491,6 +493,13 @@ class LiveTurnOrchestrator:
         if operacion is not None and propuesta.get("operacion") != operacion:
             return None
         return propuesta
+
+    def _invalidar_propuesta_por_antelacion(self):
+        propuesta = self._obtener_propuesta_pendiente()
+        if propuesta:
+            propuesta["estado"] = "invalidada"
+            self._log_estado("propuesta_invalidada_por_antelacion", propuesta)
+        self._propuesta_pendiente_id = None
 
     def _preparar_reserva(self, args):
         datos = self._normalizar_datos(args)
@@ -555,6 +564,8 @@ class LiveTurnOrchestrator:
             self.gestor,
         ))
         if not disponibilidad.get("disponible"):
+            if disponibilidad.get("estado") == "antelacion_insuficiente":
+                self._invalidar_propuesta_por_antelacion()
             return disponibilidad
         return self._crear_propuesta("reserva", datos)
 
@@ -635,7 +646,7 @@ class LiveTurnOrchestrator:
         return None
 
     def _preparar_modificacion(self, args):
-        propuesta_pendiente = self._obtener_propuesta_pendiente("modificacion")
+        propuesta_pendiente = self._obtener_modificacion_activa()
         codigo = str(
             args.get("codigo")
             or (propuesta_pendiente or {}).get("codigo")
@@ -675,12 +686,22 @@ class LiveTurnOrchestrator:
             ubicacion_id=datos.get("ubicacion_id"), origen="voz",
         )
         if not check.get("available"):
+            if check.get("reason") == "antelacion_insuficiente":
+                self._invalidar_propuesta_por_antelacion()
+                self._modificacion_por_antelacion = {"codigo": codigo, "datos": dict(datos)}
+                return bloqueo_antelacion_para_voz(check)
             alternativas = check.get("alternatives") or []
             return {"estado": "sin_disponibilidad", "disponible": False, "alternativas": alternativas}
+        self._modificacion_por_antelacion = None
         return self._crear_propuesta(
             "modificacion", datos, reserva_id=reserva["id"], codigo=codigo,
             reserva_version=reserva.get("actualizado_en"),
         )
+
+    def _obtener_modificacion_activa(self):
+        # Un bloqueo no es una propuesta confirmable, pero conserva el borrador
+        # para que elegir otra hora no termine creando una segunda reserva.
+        return self._obtener_propuesta_pendiente("modificacion") or self._modificacion_por_antelacion
 
     def _preparar_cancelacion(self, args):
         codigo = str(args.get("codigo") or "").strip()
@@ -797,6 +818,8 @@ class LiveTurnOrchestrator:
             self._flujo_reserva_activo = False
             self._log_estado("propuesta_confirmada", propuesta)
         elif resultado.get("alternativas") is not None or "disponibilidad" in str(resultado.get("razon", "")).casefold():
+            if resultado.get("estado") == "antelacion_insuficiente" and operacion == "modificacion":
+                self._modificacion_por_antelacion = {"codigo": propuesta["codigo"], "datos": dict(datos)}
             propuesta["estado"] = "invalidada"
             self._propuesta_pendiente_id = None
             resultado.setdefault("estado", "sin_disponibilidad")
@@ -819,6 +842,7 @@ class LiveTurnOrchestrator:
         if nombre in RESERVATION_FLOW_TOOLS:
             self._flujo_reserva_activo = True
         if nombre == "abandonar_gestion_reserva":
+            self._modificacion_por_antelacion = None
             if self._propuesta_pendiente_id:
                 propuesta = self._propuestas.get(self._propuesta_pendiente_id)
                 if propuesta and propuesta["estado"] == "pendiente":
@@ -828,7 +852,7 @@ class LiveTurnOrchestrator:
             self._flujo_reserva_activo = False
             return {"exito": True, "estado": "gestion_abandonada"}
         if nombre == "preparar_reserva":
-            modificacion_pendiente = self._obtener_propuesta_pendiente("modificacion")
+            modificacion_pendiente = self._obtener_modificacion_activa()
             if modificacion_pendiente:
                 base = dict(modificacion_pendiente.get("datos") or {})
                 candidatos = dict(base)
@@ -853,7 +877,7 @@ class LiveTurnOrchestrator:
             return self._preparar_reserva(argumentos)
         if nombre == "comprobar_disponibilidad":
             argumentos = self._ajustar_hora_por_meridiem(argumentos)
-            modificacion_pendiente = self._obtener_propuesta_pendiente("modificacion")
+            modificacion_pendiente = self._obtener_modificacion_activa()
             base = dict((modificacion_pendiente or {}).get("datos") or {})
             candidatos = dict(base)
             candidatos.update({
@@ -916,6 +940,8 @@ class LiveTurnOrchestrator:
         if nombre in CONFIRMATION_OPERATIONS:
             return self._confirmar_propuesta(CONFIRMATION_OPERATIONS[nombre], argumentos)
         resultado = ejecutar_herramienta_live(nombre, argumentos, self.gestor)
+        if resultado.get("estado") == "antelacion_insuficiente":
+            self._invalidar_propuesta_por_antelacion()
         return self._limpiar_resultado(resultado)
 
     def _clave_semantica(self, nombre, argumentos):

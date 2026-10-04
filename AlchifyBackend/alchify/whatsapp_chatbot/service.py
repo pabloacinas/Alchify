@@ -285,6 +285,9 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         })
         manager = type("AvailabilityManager", (), {"servicio": self.reservations})()
         result = ejecutar_herramienta_live("comprobar_disponibilidad", data, manager)
+        if result.get("estado") == "antelacion_insuficiente":
+            result["transferencia_disponible"] = False
+            result["respuesta"] = self._booking_notice_message(result)
         if state is not None:
             state["availability_query"] = {
                 "datos": data,
@@ -351,7 +354,10 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         if not reservation:
             return {"ok": False, "estado": "seleccion_requerida"}
         previous = dict(state.get("proposal") or {})
-        changes = {key: previous[key] for key in ("fecha", "hora", "personas", "ubicacion_id") if key in previous}
+        changes = dict(state.get("changes") or {})
+        changes.update({key: previous[key] for key in ("fecha", "hora", "personas") if key in previous})
+        if "ubicacion_id" in previous:
+            changes["ubicacion"] = previous["ubicacion_id"]
         self._clear_flow(state)
         state.update({"mode": "collect_modify", "changes": changes})
         result = self._prepare_modify(reservation, self._agent_interpretation(args, body), state)

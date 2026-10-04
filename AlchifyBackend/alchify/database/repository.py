@@ -359,6 +359,7 @@ class PostgresRepository:
         mesa_ids: Optional[List[int]] = None,
         origen: str = "asistente_textual",
         observaciones: Optional[str] = None,
+        _write_guard=None,
     ) -> Dict[str, Any]:
         inicio, personas, nombre, telefono, zona, codigo = self._normalizar_creacion_args(
             fecha_or_inicio,
@@ -408,6 +409,10 @@ class PostgresRepository:
                         if not mesas:
                             sin_disponibilidad = True
                         else:
+                            if _write_guard:
+                                reason = _write_guard(inicio)
+                                if reason:
+                                    return {"ok": False, "reason": reason}
                             reserva = Reserva(
                                 restaurant_id=self.restaurant_id,
                                 ubicacion_id=zona,
@@ -1253,6 +1258,7 @@ class PostgresRepository:
         mesa_ids: Optional[List[int]] = None,
         origen: str = "asistente_textual",
         version_esperada=None,
+        _write_guard=None,
     ) -> Dict[str, Any]:
         if isinstance(nueva_fecha_or_inicio, datetime):
             inicio = self._parse_inicio(nueva_fecha_or_inicio)
@@ -1308,6 +1314,10 @@ class PostgresRepository:
                             )
                         if not mesas:
                             return {"ok": False, "reason": "sin_disponibilidad"}
+                        if _write_guard:
+                            reason = _write_guard(inicio, reserva.inicio)
+                            if reason:
+                                return {"ok": False, "reason": reason}
                         reserva.inicio = inicio
                         reserva.fin = fin
                         reserva.personas = personas

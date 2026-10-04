@@ -32,6 +32,7 @@ def test_catalog_covers_every_runtime_config_setting_and_matches_administrator()
              and node.func.id in {'_setting', '_integer', '_boolean'}
              and node.args and isinstance(node.args[0], ast.Constant)}
     names.add('ASSISTANT_MAX_PARTY_SIZE')
+    names.add('MIN_BOOKING_NOTICE_MINUTES')
     names.remove('PORT')  # Reserved and supplied by Cloud Run.
     assert names <= {item['name'] for item in CATALOG}
     admin = json.loads((ROOT / 'AlchifyAdministrador/src/lib/environment-catalog.json').read_text(encoding='utf-8'))
@@ -41,6 +42,8 @@ def test_catalog_covers_every_runtime_config_setting_and_matches_administrator()
 def test_completing_production_settings_preserves_effective_config_and_is_idempotent():
     for restaurant in ['alchi-burger', 'caprichos-oviedo', 'caprichos-salinas']:
         for overrides in [{}, {'ASSISTANT_MAX_PARTY_SIZE': ''}, {'ASSISTANT_MAX_PARTY_SIZE': '0'},
+                          {'MIN_BOOKING_NOTICE_MINUTES': ''}, {'MIN_BOOKING_NOTICE_MINUTES': '0'},
+                          {'MIN_BOOKING_NOTICE_MINUTES': '60'},
                           {'MESSAGE_CHANNEL': 'sms', 'GCP_LOCATION': 'different-region'},
                           {'TWILIO_VOICE_REGION': 'ie1', 'TWILIO_VOICE_API_KEY_SECRET': 'existing-secret'}]:
             values = {'APP_ENV': 'production', 'RESTAURANT_ID': restaurant,

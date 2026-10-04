@@ -42,6 +42,7 @@ class GestorReservas:
         self.datos_confirmados_por_usuario = False
         self.disponibilidad_comprobada = False
         self.alternativas = []
+        self.bloqueo_antelacion = None
         self.ultima_respuesta_sistema = ""
         self.ultima_accion = None
         self.interrupcion_detectada = False
@@ -254,6 +255,13 @@ class GestorReservas:
                 return respuesta
 
             reason = resultado.get("reason", "")
+            if reason == "antelacion_insuficiente":
+                self.bloqueo_antelacion = resultado
+                self.alternativas = resultado.get("alternativas", [])
+                self.datos["mesa_ids"] = []
+                self.datos_confirmados_por_usuario = False
+                self.estado = "OFRECIENDO_ALTERNATIVAS"
+                return self.generar_respuesta_controlada()
             if reason == "sin_disponibilidad":
                 alternativas = resultado.get("alternativas") or []
                 self.ultima_accion = "SIN_DISPONIBILIDAD"
@@ -425,6 +433,15 @@ class GestorReservas:
             
             f_iso = self.servicio.normalizar_fecha(f_actual)
 
+            if Config.MIN_BOOKING_NOTICE_MINUTES:
+                check = self.servicio.consultar_disponibilidad_reservas(
+                    f_iso, h_actual, p_actual, ubicacion_id=self.reserva_mc.get("ubicacion_id"),
+                    exclude_reserva_id=self.reserva_mc["id"], origen="asistente_textual",
+                )
+                if check.get("reason") == "antelacion_insuficiente":
+                    self.estado = "RECOPILANDO_DATOS_MODIFICACION"
+                    return self._mensaje_antelacion(check)
+
             mesas = self.servicio.encontrar_combinacion_mesas_disponibles(
                 f_iso, h_actual, p_actual, exclude_reserva_id=self.reserva_mc["id"]
             )
@@ -453,6 +470,9 @@ class GestorReservas:
                 resultado_modificacion = self.servicio.modificar_reserva_confirmada(
                     self.reserva_mc["id"], f_iso, h_actual, p_actual, nuevo_codigo
                 )
+                if isinstance(resultado_modificacion, dict) and resultado_modificacion.get("reason") == "antelacion_insuficiente":
+                    self.estado = "RECOPILANDO_DATOS_MODIFICACION"
+                    return self._mensaje_antelacion(resultado_modificacion)
                 if isinstance(resultado_modificacion, dict):
                     exito = bool(resultado_modificacion.get("ok"))
                     nuevo_codigo = resultado_modificacion.get("codigo_confirmacion") or nuevo_codigo
@@ -1317,6 +1337,7 @@ Mensaje del cliente:
             self.ultima_accion = "GUARDAR_RESERVA"
 
     def comprobar_disponibilidad(self):
+        self.bloqueo_antelacion = None
         if not self.datos["fecha"] or not self.datos["hora"] or not self.datos["personas"] or not self.datos["ubicacion"]:
             return
 
@@ -1325,6 +1346,18 @@ Mensaje del cliente:
             self.datos["mesa_ids"] = []
             self.alternativas = []
             return
+
+        if Config.MIN_BOOKING_NOTICE_MINUTES:
+            check = self.servicio.consultar_disponibilidad_reservas(
+                self.servicio.normalizar_fecha(self.datos["fecha"]), self.datos["hora"],
+                self.datos["personas"], ubicacion_id=self.datos["ubicacion"], origen="asistente_textual",
+            )
+            if check.get("reason") == "antelacion_insuficiente":
+                self.bloqueo_antelacion = check
+                self.disponibilidad_comprobada = True
+                self.datos["mesa_ids"] = []
+                self.alternativas = check.get("alternatives", [])
+                return
 
         mesas = self.servicio.encontrar_combinacion_mesas_disponibles(
             self.servicio.normalizar_fecha(self.datos["fecha"]),
@@ -1364,6 +1397,14 @@ Mensaje del cliente:
                 # Filtrar solo las que están en horario de cocina
                 self.alternativas = [h for h in raw_alternativas if self.es_hora_en_horario_cocina(h)]
 
+    @staticmethod
+    def _mensaje_antelacion(result):
+        message = f"No puedo confirmarte automáticamente la reserva para las {result['hora']}."
+        alternatives = result.get("alternatives", result.get("alternativas", []))
+        if alternatives:
+            message += f" Tenemos sitio a las {', '.join(alternatives)}. ¿Te encaja alguna?"
+        return message + " Si necesitas mantener la hora solicitada, contacta directamente con el restaurante."
+
     def generar_respuesta_controlada(self):
         if self.estado == "PIDIENDO_FECHA":
             return "¿Para qué día sería la reserva?"
@@ -1398,6 +1439,8 @@ Mensaje del cliente:
             )
 
         if self.estado == "OFRECIENDO_ALTERNATIVAS":
+            if self.bloqueo_antelacion:
+                return self._mensaje_antelacion(self.bloqueo_antelacion)
             if self.alternativas:
                 alternativas_txt = ", ".join(self.alternativas)
                 return (

@@ -43,6 +43,14 @@ La consulta de operaciones de despliegue requiere también `run.operations.get` 
 
 ## Pruebas de configuración
 
+En **Restaurante y reservas**, `MIN_BOOKING_NOTICE_MINUTES` configura la
+**Antelación mínima de reserva automática** para voz y WhatsApp. Acepta enteros
+no negativos; ausente, vacío o `0` desactiva la restricción. Por ejemplo, `60`
+exige al menos una hora al confirmar. El bot ofrece alternativas y, en voz,
+puede ofrecer transferencia con aceptación del cliente. No exige revisión de
+reservas ni afecta a las introducidas por el personal. Guardar la variable
+crea una revisión de Cloud Run mediante el flujo habitual de Infraestructura.
+
 Infraestructura agrupa las variables por ámbito, con etiquetas y descripciones en español y búsqueda por clave, etiqueta o descripción. Muestra los ajustes productivos ausentes como pendientes; las credenciales opcionales de Expo y cuenta de voz pueden incorporarse con **Añadir variable**. Las opciones locales no se proponen en producción. Sus propuestas proceden del catálogo del backend (`alchify/environment-catalog.json`), copiado en `src/lib/environment-catalog.json` y comprobado por las pruebas backend. Guardar completa los ajustes productivos, elimina las variables retiradas y omite opciones locales o avanzadas vacías, conservando los demás valores. El workflow backend realiza la misma operación en los tres servicios y sincroniza sus jobs económicos.
 
 `ASSISTANT_MAX_PARTY_SIZE=20` impide reservas automáticas desde 20 personas inclusive. `0` o vacío desactiva esta política. El máximo general se guarda en `restaurantes.max_party_size`; la variable histórica `MAX_PARTY_SIZE` se ha retirado. Las credenciales opcionales y las alternativas de conexión pueden estar declaradas vacías: esto conserva las reglas de herencia del runtime. `PORT` y `K_*` los proporciona Cloud Run; las credenciales iniciales de seed pertenecen al job de migraciones, no al runtime del restaurante.
