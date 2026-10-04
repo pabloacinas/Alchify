@@ -161,7 +161,13 @@ export type BillingPlan = {
     billing_interval_months: number;
     cycle_start: string;
     cycle_end: string;
-    next_charge_on: string;
+    next_charge_on: string | null;
+    status: 'active' | 'cancellation_scheduled' | 'cancelled' | 'inactive';
+    payment_provider: string;
+    payment_status: string | null;
+    cancellation_effective_at: string | null;
+    period_start: string | null;
+    period_end: string | null;
     shared_pool: boolean;
     members: BillingMember[];
   };
@@ -195,7 +201,9 @@ export type BillingConsumption = {
   currency: string;
   cycle_start: string;
   cycle_end: string;
-  next_charge_on: string;
+  next_charge_on: string | null;
+  status: string;
+  cancellation_effective_at: string | null;
   billing_interval_months: number;
   shared_pool: boolean;
   fixed_amount: number;

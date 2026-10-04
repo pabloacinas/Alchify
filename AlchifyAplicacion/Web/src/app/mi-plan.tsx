@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
-import { ScreenState } from '@/components/ui';
+import { ScreenState, PrimaryButton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { billingCadence, formatBillingDate, formatCurrency, formatQuantity } from '@/lib/billing-format';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
@@ -21,6 +21,19 @@ export default function MyPlanScreen() {
   const [plan, setPlan] = useState<BillingPlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmCancellation,setConfirmCancellation]=useState(false);
+  const [cancelling,setCancelling]=useState(false);
+  const [cancellationMessage,setCancellationMessage]=useState('');
+  const cancel=async()=>{
+    setCancelling(true);
+    try {
+      const result=await api.cancelBillingPlan();
+      setConfirmCancellation(false);
+      setCancellationMessage(result.status==='pending_sync'?'Solicitud guardada. Está pendiente de confirmación con Stripe; Alchify puede consultarla y reintentar.':'Baja programada. Tu contratación continúa hasta la fecha indicada.');
+      setPlan(await api.billingPlan());
+    } catch(reason) {setCancellationMessage(reason instanceof Error?reason.message:'No se pudo solicitar la baja.');}
+    finally {setCancelling(false);}
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,7 +89,7 @@ export default function MyPlanScreen() {
           <View style={styles.planHeaderMain}>
             <View style={styles.statusRow}>
               <View style={styles.statusDot} />
-              <Text style={styles.statusText}>Plan activo</Text>
+              <Text style={styles.statusText}>{subscription.status==='cancelled'?'Contratación terminada':subscription.status==='inactive'?'Contratación inactiva':subscription.status==='cancellation_scheduled'?'Baja programada':'Plan activo'}</Text>
             </View>
             <Text style={styles.planName}>{subscription.display_name}</Text>
             {detail.description ? <Text style={styles.planDescription}>{detail.description}</Text> : null}
@@ -90,7 +103,20 @@ export default function MyPlanScreen() {
         <View style={styles.billingStrip}>
           <BillingFact icon="calendar-start" label="Alta" value={formatBillingDate(subscription.starts_on)} />
           <BillingFact icon="calendar-sync" label="Periodicidad" value={billingCadence(subscription.billing_interval_months)} />
-          <BillingFact icon="calendar-check-outline" label="Próximo ciclo" value={formatBillingDate(subscription.next_charge_on)} />
+          <BillingFact icon="calendar-check-outline" label={subscription.cancellation_effective_at?'Baja efectiva':'Próximo ciclo'} value={subscription.cancellation_effective_at?new Date(subscription.cancellation_effective_at).toLocaleString('es-ES'):subscription.next_charge_on?(subscription.payment_provider==='stripe'&&subscription.period_end?new Date(subscription.period_end).toLocaleString('es-ES'):formatBillingDate(subscription.next_charge_on)):'Sin renovación'} />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Gestionar contratación</Text>
+          {subscription.cancellation_effective_at && <Text>La contratación de este restaurante termina el {new Date(subscription.cancellation_effective_at).toLocaleString('es-ES')}. Su consumo pendiente se incluye en la facturación del acuerdo. Si termina el contrato completo, se liquidará sin otra cuota fija.</Text>}
+          {subscription.payment_status && !['active','pending_payment'].includes(subscription.payment_status) && <Text>Estado del pago: {subscription.payment_status}. Contacta con Alchify si necesitas completar un pago.</Text>}
+          {!!cancellationMessage && <Text accessibilityLiveRegion="polite">{cancellationMessage}</Text>}
+          {subscription.status==='active' && !confirmCancellation && <PrimaryButton label="Solicitar baja al vencimiento" tone="quiet" onPress={()=>setConfirmCancellation(true)}/>}
+          {confirmCancellation && <>
+            <Text>Tu restaurante conservará la contratación hasta el {subscription.period_end?new Date(subscription.period_end).toLocaleString('es-ES'):formatBillingDate(subscription.cycle_end)}. {subscription.shared_pool?'Los demás restaurantes del plan compartido continuarán con la misma cuota y bolsa.':''} Se cobrarán los excesos pendientes al terminar. La baja no cambia la configuración técnica de los servicios.</Text>
+            <PrimaryButton label="Confirmar baja al vencimiento" tone="danger" loading={cancelling} onPress={cancel}/>
+            <PrimaryButton label="Volver" tone="quiet" disabled={cancelling} onPress={()=>setConfirmCancellation(false)}/>
+          </>}
         </View>
 
         <View style={styles.section}>

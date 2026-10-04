@@ -3,6 +3,7 @@ import 'server-only';
 import { query } from './db';
 export { addMonths, calculateEstimate, currentCycle, dateOnly } from './billing';
 import { calculateEstimate, calendarDate, currentCycle, dateOnly } from './billing';
+import { fixedMinor, variableLines, type Agreement } from './payment-contract';
 import type { AuditEntry, Component, ConsumptionPreview, DashboardData, PlanDetail, PlanSummary, Restaurant, UsageEvent } from '@/lib/types';
 
 const numberValue = (value: unknown) => Number(value ?? 0);
@@ -23,8 +24,8 @@ async function activePlanRows() {
       COUNT(DISTINCT bsr.restaurant_id)::int AS restaurant_count,
       COALESCE((SELECT SUM(c2.fixed_fee) FROM billing_plan_components c2 WHERE c2.plan_id = p.id AND c2.enabled), 0) AS monthly_fixed
     FROM billing_plans p
-    LEFT JOIN billing_subscriptions s ON s.plan_id = p.id AND s.active = true
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL
+    LEFT JOIN billing_subscriptions s ON s.plan_id = p.id AND s.active = true AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL AND (bsr.cancellation_effective_at IS NULL OR bsr.cancellation_effective_at>now())
     LEFT JOIN billing_plan_components c ON c.plan_id = p.id
     GROUP BY p.id
     ORDER BY p.active DESC, p.name, p.id
@@ -43,13 +44,14 @@ export async function getDashboard(): Promise<DashboardData> {
   const [plansRows, restaurantsRows, eventCountRows] = await Promise.all([
     activePlanRows(),
     query<Record<string, unknown>>(`
-      SELECT r.id, r.name, r.timezone, s.id AS subscription_id, s.starts_on, s.billing_interval_months, p.id AS plan_id, p.name AS plan_name,
+      SELECT r.id, r.name, r.timezone, s.id AS subscription_id, s.starts_on, s.billing_interval_months, s.period_end,s.payment_provider,s.agreement_snapshot,
+        bsr.cancellation_effective_at,p.id AS plan_id, p.name AS plan_name,
         COALESCE((SELECT SUM(c.fixed_fee) FROM billing_plan_components c WHERE c.plan_id = p.id AND c.enabled), 0) AS fixed_monthly,
         COALESCE((SELECT SUM(u.quantity) FROM billing_usage_events u WHERE u.subscription_id = s.id AND u.restaurant_id = r.id), 0) AS used_units
       FROM restaurantes r
-      LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL
-      LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true
-      LEFT JOIN billing_plans p ON p.id = s.plan_id AND p.active = true
+      LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL AND (bsr.cancellation_effective_at IS NULL OR bsr.cancellation_effective_at>now())
+      LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())
+      LEFT JOIN billing_plans p ON p.id = s.plan_id AND (p.active = true OR s.payment_provider='stripe')
       ORDER BY r.name, r.id
     `),
     query<{ count: number }>('SELECT COUNT(*)::int AS count FROM billing_usage_events'),
@@ -57,8 +59,9 @@ export async function getDashboard(): Promise<DashboardData> {
   const plans = plansRows.map(mapPlanSummary);
   const restaurants = restaurantsRows.map((row) => ({
     id: String(row.id), name: String(row.name), timezone: String(row.timezone ?? 'Europe/Madrid'), subscription_id: row.subscription_id ? Number(row.subscription_id) : null,
-    plan_id: row.plan_id ? String(row.plan_id) : null, plan_name: row.plan_name ? String(row.plan_name) : null, fixed_monthly: numberValue(row.fixed_monthly),
-    used_units: numberValue(row.used_units), next_charge_on: row.starts_on && row.billing_interval_months ? currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months), calendarDate(new Date(), String(row.timezone))).end : null,
+    plan_id: row.plan_id ? String(row.plan_id) : null, plan_name: row.agreement_snapshot ? (row.agreement_snapshot as Agreement).name : row.plan_name ? String(row.plan_name) : null,
+    fixed_monthly: row.agreement_snapshot ? fixedMinor(row.agreement_snapshot as Agreement)/100/Number(row.billing_interval_months) : numberValue(row.fixed_monthly),
+    used_units: numberValue(row.used_units), next_charge_on: row.cancellation_effective_at ? null : row.payment_provider==='stripe' ? (row.period_end ? new Date(String(row.period_end)).toISOString() : null) : row.starts_on && row.billing_interval_months ? currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months), calendarDate(new Date(), String(row.timezone))).end : null,
   }));
   return {
     restaurants, plans,
@@ -71,17 +74,17 @@ export async function getPlanDetail(planId: string): Promise<PlanDetail | null> 
     SELECT p.id, p.name, p.description, p.currency, p.active, p.updated_at,
       COUNT(DISTINCT s.id)::int AS subscription_count, COUNT(DISTINCT bsr.restaurant_id)::int AS restaurant_count,
       COALESCE((SELECT SUM(c2.fixed_fee) FROM billing_plan_components c2 WHERE c2.plan_id = p.id AND c2.enabled), 0) AS monthly_fixed
-    FROM billing_plans p LEFT JOIN billing_subscriptions s ON s.plan_id = p.id AND s.active = true
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL LEFT JOIN billing_plan_components c ON c.plan_id = p.id
+    FROM billing_plans p LEFT JOIN billing_subscriptions s ON s.plan_id = p.id AND s.active = true AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL AND (bsr.cancellation_effective_at IS NULL OR bsr.cancellation_effective_at>now()) LEFT JOIN billing_plan_components c ON c.plan_id = p.id
     WHERE p.id = $1 GROUP BY p.id
   `, [planId]);
   if (!plans[0]) return null;
   const [components, subscriptions] = await Promise.all([
     query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 ORDER BY sort_order, id', [planId]),
     query<Record<string, unknown>>(`
-      SELECT s.id, s.plan_id, s.display_name, s.starts_on, s.billing_interval_months, s.active, s.updated_at,
+      SELECT s.*,
         COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name, 'timezone', r.timezone) ORDER BY r.name) FILTER (WHERE r.id IS NOT NULL), '[]') AS members
-      FROM billing_subscriptions s LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
+      FROM billing_subscriptions s LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL AND (bsr.cancellation_effective_at IS NULL OR bsr.cancellation_effective_at>now()) LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
       WHERE s.plan_id = $1 GROUP BY s.id ORDER BY s.active DESC, s.id DESC
     `, [planId]),
   ]);
@@ -90,6 +93,7 @@ export async function getPlanDetail(planId: string): Promise<PlanDetail | null> 
     components: components.map(mapComponent),
     subscriptions: subscriptions.map((row) => ({
       id: Number(row.id), plan_id: String(row.plan_id), display_name: row.display_name ? String(row.display_name) : null,
+      payment_provider:String(row.payment_provider),cancellation_effective_at:row.cancellation_effective_at?new Date(String(row.cancellation_effective_at)).toISOString():null,
       starts_on: dateOnly(row.starts_on as string | Date), billing_interval_months: Number(row.billing_interval_months), active: Boolean(row.active), updated_at: new Date(String(row.updated_at)).toISOString(), members: (row.members as Restaurant[] | null) ?? [],
     })),
   };
@@ -115,7 +119,7 @@ export async function getSubscriptionOptions() {
     SELECT s.id, s.plan_id, p.name AS plan_name, s.display_name, s.active,
       COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name) ORDER BY r.name) FILTER (WHERE r.id IS NOT NULL), '[]') AS members
     FROM billing_subscriptions s JOIN billing_plans p ON p.id = s.plan_id
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL AND (bsr.cancellation_effective_at IS NULL OR bsr.cancellation_effective_at>now()) LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
     GROUP BY s.id, p.name ORDER BY s.active DESC, s.id DESC
   `);
   return rows.map((row) => ({ id: Number(row.id), plan_id: String(row.plan_id), plan_name: String(row.plan_name), display_name: row.display_name ? String(row.display_name) : null, active: Boolean(row.active), members: (row.members as Array<{ id: string; name: string }>) ?? [] }));
@@ -123,15 +127,16 @@ export async function getSubscriptionOptions() {
 
 export async function getConsumptionPreviews(): Promise<ConsumptionPreview[]> {
   const subscriptions = await query<Record<string, unknown>>(`
-    SELECT s.id, s.plan_id, s.display_name, s.starts_on, s.billing_interval_months, s.active, s.updated_at,
+    SELECT s.*,
       p.name AS plan_name, p.currency,
       COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name, 'timezone', r.timezone) ORDER BY r.name)
         FILTER (WHERE r.id IS NOT NULL), '[]') AS members
     FROM billing_subscriptions s
-    JOIN billing_plans p ON p.id = s.plan_id AND p.active = true
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id AND bsr.left_at IS NULL
+    JOIN billing_plans p ON p.id = s.plan_id AND (p.active = true OR s.payment_provider='stripe')
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.subscription_id = s.id
+      AND bsr.joined_at < COALESCE(s.period_end,now()) AND (bsr.left_at IS NULL OR bsr.left_at>COALESCE(s.period_start,now()))
     LEFT JOIN restaurantes r ON r.id = bsr.restaurant_id
-    WHERE s.active = true
+    WHERE s.active = true AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())
     GROUP BY s.id, p.name, p.currency
     ORDER BY p.name, s.id
   `);
@@ -139,23 +144,35 @@ export async function getConsumptionPreviews(): Promise<ConsumptionPreview[]> {
   for (const row of subscriptions) {
     const members = (row.members as Restaurant[]) ?? [];
     // A pool can be viewed from each member zone, matching the staff backend.
-    for (const periodZone of members.length ? [...new Set(members.map((member) => member.timezone))].sort() : ["UTC"]) {
+    for (const periodZone of row.payment_provider==='stripe' ? ['UTC'] : members.length ? [...new Set(members.map((member) => member.timezone))].sort() : ["UTC"]) {
     const cycle = currentCycle(dateOnly(row.starts_on as string | Date), Number(row.billing_interval_months), calendarDate(new Date(), periodZone));
+    const stripePeriod=row.payment_provider==='stripe' && row.period_start && row.period_end;
+    const start=stripePeriod?new Date(String(row.period_start)).toISOString():cycle.start;
+    const end=stripePeriod?new Date(Math.min(new Date(String(row.period_end)).valueOf(),row.cancellation_effective_at?new Date(String(row.cancellation_effective_at)).valueOf():Infinity)).toISOString():cycle.end;
     const [componentRows, eventRows] = await Promise.all([
       query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 ORDER BY sort_order, id', [row.plan_id]),
-      query<Record<string, unknown>>(`SELECT meter_code, quantity FROM billing_usage_events
+      query<Record<string, unknown>>(stripePeriod ? `SELECT meter_code,quantity FROM billing_usage_events WHERE subscription_id=$1
+        AND occurred_at>=$2::timestamptz AND occurred_at<$3::timestamptz AND source<>'demo'` : `SELECT meter_code, quantity FROM billing_usage_events
         WHERE subscription_id = $1
           AND occurred_at >= ($2::date::timestamp AT TIME ZONE $4)
-          AND occurred_at < ($3::date::timestamp AT TIME ZONE $4)`, [row.id, cycle.start, cycle.end, periodZone]),
+          AND occurred_at < ($3::date::timestamp AT TIME ZONE $4)`, stripePeriod?[row.id,start,end]:[row.id,cycle.start,cycle.end,periodZone]),
     ]);
+    const agreement=row.agreement_snapshot as Agreement|null;
+    const estimate=calculateEstimate(agreement ? agreement.components.map(c=>mapComponent({...c,id:0})) : componentRows.map(mapComponent),eventRows.map(event=>({meter_code:String(event.meter_code),quantity:numberValue(event.quantity)})),Number(row.billing_interval_months));
+    if (agreement) {
+      const lines=variableLines(agreement,eventRows.map(event=>({meter_code:String(event.meter_code),quantity:String(event.quantity)})));
+      estimate.fixedAmount=fixedMinor(agreement)/100;
+      estimate.variableAmount=lines.reduce((sum,line)=>sum+line.amount_minor,0)/100;
+      estimate.currentTotal=estimate.fixedAmount+estimate.variableAmount;
+      estimate.meters=estimate.meters.map(meter=>({...meter,variable:(lines.find(line=>line.code===meter.code)?.amount_minor??0)/100}));
+    }
     previews.push({
       subscription: {
         id: Number(row.id), plan_id: String(row.plan_id), display_name: row.display_name ? String(row.display_name) : null,
         starts_on: dateOnly(row.starts_on as string | Date), billing_interval_months: Number(row.billing_interval_months), active: true,
         updated_at: new Date(String(row.updated_at)).toISOString(), members: (row.members as Restaurant[]) ?? [],
       },
-      plan_name: String(row.plan_name), currency: String(row.currency), period_timezone: periodZone, cycle_start: cycle.start, cycle_end: cycle.end,
-      estimate: calculateEstimate(componentRows.map(mapComponent), eventRows.map((event) => ({ meter_code: String(event.meter_code), quantity: numberValue(event.quantity) })), Number(row.billing_interval_months)),
+      plan_name: agreement?.name??String(row.plan_name), currency: agreement?.currency??String(row.currency), period_timezone: periodZone, cycle_start: start, cycle_end: end,estimate,
     });
     }
   }
@@ -247,8 +264,8 @@ export async function getRestaurantListSummary() {
       (SELECT COUNT(*) FROM llamadas l WHERE l.restaurant_id = r.id AND l.estado = 'error') AS error_count,
       (SELECT COALESCE(SUM(ce.total_call_cost), 0) FROM call_economics ce WHERE ce.restaurant_id = r.id AND ce.created_at >= (date_trunc('month', now() AT TIME ZONE r.timezone) AT TIME ZONE r.timezone)) AS cost_month
     FROM restaurantes r
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL
-    LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL AND (bsr.cancellation_effective_at IS NULL OR bsr.cancellation_effective_at>now())
+    LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())
     LEFT JOIN billing_plans p ON p.id = s.plan_id
     ORDER BY r.active DESC, r.name
   `);
@@ -363,8 +380,8 @@ export async function getRestaurantDetail(id: string) {
       (SELECT COALESCE(SUM(ce.total_call_cost), 0) FROM call_economics ce WHERE ce.restaurant_id = r.id AND ce.created_at >= (date_trunc('month', now() AT TIME ZONE r.timezone) AT TIME ZONE r.timezone)) AS month_cost,
       (SELECT COUNT(*)::int FROM llamadas l WHERE l.restaurant_id = r.id AND l.iniciada_en >= ((now() AT TIME ZONE r.timezone)::date::timestamp AT TIME ZONE r.timezone)) AS calls_today
     FROM restaurantes r
-    LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL
-    LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true
+    LEFT JOIN billing_subscription_restaurants bsr ON bsr.restaurant_id = r.id AND bsr.left_at IS NULL AND (bsr.cancellation_effective_at IS NULL OR bsr.cancellation_effective_at>now())
+    LEFT JOIN billing_subscriptions s ON s.id = bsr.subscription_id AND s.active = true AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())
     LEFT JOIN billing_plans p ON p.id = s.plan_id
     WHERE r.id = $1
   `, [id]);

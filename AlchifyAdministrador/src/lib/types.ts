@@ -47,6 +47,8 @@ export type Subscription = {
   active: boolean;
   updated_at: string;
   members: Restaurant[];
+  payment_provider?: string;
+  cancellation_effective_at?: string | null;
 };
 
 export type UsageEvent = {

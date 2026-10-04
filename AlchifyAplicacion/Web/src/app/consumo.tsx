@@ -92,7 +92,7 @@ export default function ConsumptionScreen() {
               Del {formatBillingDate(consumption.cycle_start)} al {formatBillingDate(consumption.cycle_end)}
             </Text>
             <View style={styles.nextChargePill}>
-              <Text style={styles.nextChargeText}>Próximo cobro · {formatBillingDate(consumption.next_charge_on)}</Text>
+              <Text style={styles.nextChargeText}>{consumption.next_charge_on ? `Próximo cobro · ${formatBillingDate(consumption.next_charge_on)}` : 'Sin próxima renovación'}</Text>
             </View>
           </View>
         </View>

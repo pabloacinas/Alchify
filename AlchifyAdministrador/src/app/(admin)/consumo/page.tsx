@@ -1,5 +1,6 @@
 import { UsageEditor } from '@/components/usage-editor';
 import { getConsumptionPreviews, getRestaurants, getSubscriptionOptions, getUsageEvents } from '@/server/data';
+import { DeviceDateTime } from '@/components/device-date-time';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export default async function UsagePage() {
   return (
     <div className="workspace">
       <div className="topbar"><div><h1>Consumo</h1><p className="lede">Registra y revisa el uso que alimenta las estimaciones de cada suscripción.</p></div></div>
-      <div className="notice warning" style={{ marginBottom: 22 }}><strong>Vista informativa.</strong> Los cambios no bloquean servicios ni generan pagos; solo actualizan el cálculo mostrado y quedan auditados.</div>
+      <div className="notice warning" style={{ marginBottom: 22 }}>Los eventos de contratos Stripe alimentan el cobro de excesos al renovar. Cada ciclo conserva su cálculo al cerrarse. Los acuerdos locales son informativos; estos cambios no bloquean servicios.</div>
       <section className="section consumption-section">
         <div className="section-head"><div><h2>Estimación del ciclo actual</h2><p>Cuota fija y exceso variable de cada suscripción activa.</p></div></div>
         <div className="consumption-list">
@@ -21,7 +22,7 @@ export default async function UsagePage() {
                 <div>
                   <h3>{preview.subscription.display_name || preview.plan_name}</h3>
                   <p>{preview.subscription.members.map((member) => member.name).join(' · ') || 'Sin restaurantes asignados'}</p>
-                  <span className="meta">{date(preview.cycle_start)} – {date(preview.cycle_end)} · {preview.period_timezone}</span>
+                  <span className="meta">{preview.cycle_start.includes('T')?<><DeviceDateTime value={preview.cycle_start}/> – <DeviceDateTime value={preview.cycle_end}/> · Ciclo de Stripe, mostrado en tu zona</>:<>{date(preview.cycle_start)} – {date(preview.cycle_end)} · {preview.period_timezone}</>}</span>
                 </div>
                 <div className="consumption-total">
                   <span>Estimación actual</span>

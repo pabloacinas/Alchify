@@ -17,6 +17,7 @@ import {
 import { login as authenticate, logout as clearSession, auditContext, updatePassword } from './auth';
 import { transaction } from './db';
 import { getCloudRunServiceConfig, replaceCloudRunEnvironment, syncEconomicsJobForService } from './cloud-run';
+import { fixedMinor, variableLines, type Agreement } from './payment-contract';
 
 const componentSchema = z.object({
   code: z.enum(BILLING_COMPONENT_CODES), name: z.string().trim().min(1).max(160), description: z.string().max(2000),
@@ -28,7 +29,7 @@ const componentSchema = z.object({
   }
 });
 const planSchema = z.object({ id: z.string().trim().max(64).optional(), name: z.string().trim().min(1).max(160), description: z.string().max(4000), currency: z.enum(BILLING_CURRENCIES).default('EUR'), active: z.boolean(), components: z.array(componentSchema).max(BILLING_COMPONENT_CODES.length), expectedVersion: z.string().optional() });
-const subscriptionSchema = z.object({ id: z.number().int().positive().optional(), plan_id: z.string().trim().min(1).max(64), display_name: z.string().trim().max(160), starts_on: z.string().date(), billing_interval_months: z.number().int().min(1).max(120), active: z.boolean(), restaurant_ids: z.array(z.string().trim().min(1).max(64)).max(500), expectedVersion: z.string().datetime({ offset: true }).optional() }).refine((value) => !value.active || value.restaurant_ids.length > 0, { message: 'Una suscripción activa necesita al menos un restaurante.' });
+const subscriptionSchema = z.object({ id: z.number().int().positive().optional(), plan_id: z.string().trim().min(1).max(64), display_name: z.string().trim().max(160), starts_on: z.string().date(), billing_interval_months: z.number().int().min(1).max(120), active: z.boolean(), restaurant_ids: z.array(z.string().trim().min(1).max(64)).max(500), expectedVersion: z.string().datetime({ offset: true }).optional(), payment_provider:z.enum(['local','stripe']).default('local'),payer_email:z.string().trim().max(254).optional(),stripe_tax_enabled:z.boolean().default(false) }).refine((value) => !value.active || value.restaurant_ids.length > 0, { message: 'Una suscripción activa necesita al menos un restaurante.' });
 const usageSchema = z.object({ id: z.number().int().positive().optional(), subscription_id: z.number().int().positive(), restaurant_id: z.string().trim().min(1).max(64), meter_code: z.enum(BILLING_METER_CODES), quantity: z.number().finite().min(0), occurred_at: z.string().datetime({ offset: true }), source: z.enum(BILLING_USAGE_SOURCES.map((source) => source.code) as [string, ...string[]]), reference: z.string().trim().max(160).nullable(), details: z.record(z.string(), z.unknown()), expectedVersion: z.string().datetime({ offset: true }).optional() });
 
 function jsonValue(value: unknown) { return value == null ? null : JSON.stringify(value); }
@@ -207,6 +208,7 @@ export async function deletePlanAction(formData: FormData) {
       if (!plan.rows[0]) throw new Error('El plan no existe.');
       if (confirmation !== String(plan.rows[0].name)) throw new Error('La confirmación no coincide con el nombre del plan.');
       const subscriptions = await client.query<Record<string, unknown>>('SELECT * FROM billing_subscriptions WHERE plan_id = $1 FOR UPDATE', [id]);
+      if (subscriptions.rows.some(row=>row.payment_provider==='stripe')) throw new Error('Este plan tiene contratos Stripe con historial financiero. Archívalo desactivándolo; no se puede borrar.');
       const components = await client.query<Record<string, unknown>>('SELECT * FROM billing_plan_components WHERE plan_id = $1 FOR UPDATE', [id]);
       const subscriptionIds = subscriptions.rows.map((row) => Number(row.id));
       const memberships = subscriptionIds.length ? await client.query<Record<string, unknown>>('SELECT * FROM billing_subscription_restaurants WHERE subscription_id = ANY($1::bigint[])', [subscriptionIds]) : { rows: [] };
@@ -235,6 +237,38 @@ export async function saveSubscriptionAction(formData: FormData) {
     const result = await transaction(async (client) => {
       const existing = payload.id ? await client.query<Record<string, unknown>>('SELECT * FROM billing_subscriptions WHERE id = $1 FOR UPDATE', [payload.id]) : { rows: [] };
       let id = payload.id;
+      if (existing.rows[0]?.payment_provider === 'stripe') throw new Error('Gestiona esta contratación desde Pagos. Sus condiciones económicas están conservadas.');
+      if (existing.rows[0]?.cancellation_requested_at) throw new Error('Esta suscripción tiene una baja programada o efectiva. Crea una nueva contratación para cambiar sus condiciones.');
+      if (payload.payment_provider === 'stripe') {
+        if (payload.id) throw new Error('Para vincular un acuerdo local, crea una nueva contratación Stripe. El anterior se cerrará al confirmar el pago.');
+        if (!payload.restaurant_ids.length || new Set(payload.restaurant_ids).size !== payload.restaurant_ids.length) throw new Error('Selecciona restaurantes distintos.');
+        if (!payload.payer_email || !z.email().safeParse(payload.payer_email).success) throw new Error('Indica el correo del pagador.');
+        if (![1,3,6,12,24].includes(payload.billing_interval_months)) throw new Error('Selecciona una periodicidad admitida por Stripe.');
+        const restaurants=await client.query('SELECT id FROM restaurantes WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',[payload.restaurant_ids]);
+        if (restaurants.rows.length!==payload.restaurant_ids.length) throw new Error('Hay restaurantes que no existen.');
+        const occupied=await client.query(`SELECT 1 FROM billing_subscription_restaurants m JOIN billing_subscriptions s ON s.id=m.subscription_id
+          WHERE m.restaurant_id=ANY($1::text[]) AND m.left_at IS NULL AND s.payment_provider='stripe'
+          AND (m.cancellation_effective_at IS NULL OR m.cancellation_effective_at>now())
+          AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())`,[payload.restaurant_ids]);
+        if (occupied.rows.length) throw new Error('Un restaurante ya tiene una contratación Stripe vigente.');
+        const draft=await client.query(`SELECT id FROM billing_subscriptions WHERE payment_provider='stripe'
+          AND stripe_subscription_id IS NULL AND cancellation_effective_at IS NULL
+          AND pending_restaurant_ids ?| $1::text[]`,[payload.restaurant_ids]);
+        if (draft.rows.length) throw new Error('Un restaurante ya tiene una contratación pendiente. Genera o cancela su enlace desde Pagos.');
+        const plan=(await client.query('SELECT * FROM billing_plans WHERE id=$1 AND active=true FOR SHARE',[payload.plan_id])).rows[0];
+        if (!plan) throw new Error('El plan no existe o está inactivo.');
+        const components=(await client.query(`SELECT code,name,description,fixed_fee::text,meter_code,included_units::text,unit_label,
+          overage_unit_price::text,enabled,is_addon,sort_order FROM billing_plan_components WHERE plan_id=$1 ORDER BY sort_order,id`,[payload.plan_id])).rows;
+        const agreement:Agreement={name:plan.name,description:plan.description,currency:plan.currency,interval_months:payload.billing_interval_months,components:components as Agreement['components']};
+        if (fixedMinor(agreement)<=0) throw new Error('El acuerdo Stripe necesita una cuota fija mayor que cero.');
+        variableLines(agreement,[]);
+        const inserted=await client.query<{id:number;updated_at:Date}>(`INSERT INTO billing_subscriptions
+          (plan_id,display_name,starts_on,billing_interval_months,active,payment_provider,payer_email,stripe_tax_enabled,agreement_snapshot,pending_restaurant_ids,payment_status)
+          VALUES ($1,$2,$3,$4,false,'stripe',$5,$6,$7::jsonb,$8::jsonb,'pending_payment') RETURNING id,updated_at`,
+          [payload.plan_id,payload.display_name||null,payload.starts_on,payload.billing_interval_months,payload.payer_email,payload.stripe_tax_enabled,JSON.stringify(agreement),JSON.stringify(payload.restaurant_ids)]);
+        await audit(client,session,'subscription.stripe_created','billing_subscription',String(inserted.rows[0].id),null,{...payload,active:false,agreement_snapshot:agreement});
+        return {id:Number(inserted.rows[0].id),updatedAt:inserted.rows[0].updated_at.toISOString()};
+      }
       if (existing.rows[0] && String(existing.rows[0].plan_id) !== payload.plan_id) throw new Error('La suscripción no pertenece a este plan.');
       if (existing.rows[0] && payload.expectedVersion && new Date(String(existing.rows[0].updated_at)).toISOString() !== payload.expectedVersion) throw new Error('La suscripción ha cambiado en otra ventana. Recarga antes de guardar.');
       let updatedAt: string;
@@ -247,11 +281,16 @@ export async function saveSubscriptionAction(formData: FormData) {
         updatedAt = inserted.rows[0].updated_at.toISOString();
       }
       const beforeMembers = await client.query<Record<string, unknown>>('SELECT * FROM billing_subscription_restaurants WHERE subscription_id = $1', [id]);
-      await client.query(`UPDATE billing_subscription_restaurants SET left_at = now()
+      await client.query(`UPDATE billing_subscription_restaurants SET left_at = LEAST(COALESCE(cancellation_effective_at,now()),now())
         WHERE subscription_id = $1 AND left_at IS NULL
           AND ($2::boolean = false OR NOT (restaurant_id = ANY($3::text[])))`, [id, payload.active, payload.restaurant_ids]);
       if (payload.active) for (const restaurantId of payload.restaurant_ids) {
-        await client.query('UPDATE billing_subscription_restaurants SET left_at = now() WHERE restaurant_id = $1 AND left_at IS NULL AND subscription_id <> $2', [restaurantId, id]);
+        const paid=await client.query(`SELECT 1 FROM billing_subscription_restaurants m JOIN billing_subscriptions s ON s.id=m.subscription_id
+          WHERE m.restaurant_id=$1 AND m.left_at IS NULL AND s.payment_provider='stripe'
+          AND (m.cancellation_effective_at IS NULL OR m.cancellation_effective_at>now())
+          AND (s.cancellation_effective_at IS NULL OR s.cancellation_effective_at>now())`,[restaurantId]);
+        if (paid.rows.length) throw new Error('No se puede sustituir una contratación Stripe vigente desde un acuerdo local.');
+        await client.query('UPDATE billing_subscription_restaurants SET left_at = LEAST(COALESCE(cancellation_effective_at,now()),now()) WHERE restaurant_id = $1 AND left_at IS NULL AND subscription_id <> $2', [restaurantId, id]);
         await client.query(`INSERT INTO billing_subscription_restaurants (subscription_id, restaurant_id, joined_at, left_at)
           SELECT $1::bigint,$2::varchar(64),now(),NULL::timestamptz WHERE NOT EXISTS (
             SELECT 1 FROM billing_subscription_restaurants
@@ -261,7 +300,7 @@ export async function saveSubscriptionAction(formData: FormData) {
       await audit(client, session, existing.rows[0] ? 'subscription.updated' : 'subscription.created', 'billing_subscription', String(id), existing.rows[0] ?? null, payload, { members_before: beforeMembers.rows, members_after: payload.restaurant_ids });
       return { id, updatedAt };
     });
-    revalidatePath('/inicio'); revalidatePath('/planes');
+    revalidatePath('/inicio'); revalidatePath('/planes'); revalidatePath('/pagos');
     return { ok: true, id: result.id, updatedAt: result.updatedAt };
   } catch (error) { return { error: errorMessage(error) }; }
 }
@@ -274,7 +313,7 @@ export async function saveUsageEventAction(formData: FormData) {
     const result = await transaction(async (client) => {
       const member = await client.query(`SELECT 1 FROM billing_subscription_restaurants
         WHERE subscription_id = $1 AND restaurant_id = $2 AND joined_at <= $3::timestamptz
-          AND (left_at IS NULL OR left_at > $3::timestamptz)`, [payload.subscription_id, payload.restaurant_id, payload.occurred_at]);
+          AND (left_at IS NULL OR left_at > $3::timestamptz) AND (cancellation_effective_at IS NULL OR cancellation_effective_at>$3::timestamptz)`, [payload.subscription_id, payload.restaurant_id, payload.occurred_at]);
       if (!member.rows[0]) throw new Error('El restaurante no pertenece a esa suscripción en la fecha indicada.');
       const old = payload.id ? await client.query<Record<string, unknown>>('SELECT * FROM billing_usage_events WHERE id = $1 FOR UPDATE', [payload.id]) : { rows: [] };
       if (old.rows[0] && payload.expectedVersion && new Date(String(old.rows[0].updated_at)).toISOString() !== payload.expectedVersion) throw new Error('El evento ha cambiado en otra ventana. Recarga antes de guardar.');

@@ -21,7 +21,7 @@ En local la migración de `AlchifyBackend` debe estar aplicada antes de iniciar 
 - `admin_users` mantiene Argon2id, intentos fallidos, bloqueo de 15 minutos y versión de sesión.
 - `admin_audit_log` es append-only para el rol de aplicación: cada mutación guarda antes/después. Los borrados físicos incluyen snapshots y un `batch_id` común para las cascadas.
 
-Las etiquetas de plan son informativas: no bloquean llamadas, SMS, WhatsApp ni otros servicios. El importe mostrado es cuota fija por el ciclo más exceso sobre unidades incluidas; no se ejecutan pagos reales.
+Los planes no bloquean llamadas, SMS, WhatsApp ni otros servicios. Los acuerdos locales son informativos. Las nuevas contrataciones Stripe conservan sus condiciones, permiten generar Checkout y cobran la cuota anticipada más los excesos del ciclo anterior al renovar. Stripe Tax es opcional y está desactivado por defecto. Consulta el [tutorial de suscripciones y pagos](../docs/tutorial-suscripciones-y-pagos.md) para configuración, enlaces, bajas y facturas.
 
 ## Producción en Vercel
 

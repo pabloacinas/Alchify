@@ -18,6 +18,12 @@
 
    Para otros Jobs, consultar primero su cuenta con `gcloud run jobs describe NOMBRE --project=alchify --region=europe-southwest1 --format="value(spec.template.spec.template.spec.serviceAccountName)"` y conceder el permiso únicamente sobre esa cuenta si hace falta.
 7. Conceder a la misma identidad `roles/storage.objectUser` solo en los buckets de recursos de los restaurantes que administrará. El panel obtiene cada nombre de bucket de `RESTAURANT_ASSETS_BUCKET` en el servicio Cloud Run correspondiente.
+8. El usuario PostgreSQL `IAM_DB_USER` necesita `SELECT, DELETE` sobre
+   `public.reservas_mesas` para eliminar mesas y sus asignaciones. Aplicar
+   `AlchifyBackend/scripts/grant_admin_table_deletion.sql` con `psql`, como
+   propietario de la tabla, pasando `-v admin_role='alchify-admin-vercel@alchify.iam'`.
+   El script verifica ambos permisos; no concede escritura sobre reservas ni
+   cambia datos. Un permiso SQL se aplica de inmediato, sin redesplegar Vercel.
 
 Con CLI autenticada, el flujo mínimo es:
 
@@ -40,7 +46,8 @@ antes de guardar. El guardado mantiene la transacción y la auditoría habituale
 - **Resumen** muestra restaurantes, plan activo, cuota mensual y eventos.
 - **Planes** edita componentes y ofrece duplicar antes de tocar un plan reutilizado.
 - **Suscripciones y pools** asigna uno o varios restaurantes; al guardar se mueve la membresía para mantener la unicidad.
-- **Consumo** permite crear, editar y borrar eventos históricos; cada operación recalcula la estimación informativa.
+- **Consumo** permite crear, editar y borrar eventos históricos con auditoría. Los contratos Stripe calculan sus excesos con las condiciones conservadas y excluyen eventos demo; los ciclos cerrados no se recalculan al editar un evento.
+- **Pagos** crea enlaces de Checkout para contrataciones pendientes, muestra facturas, permite bajas inmediatas o al vencimiento y reintenta operaciones. Stripe Tax queda desactivado por defecto. Sigue el [tutorial de suscripciones y pagos](../../docs/tutorial-suscripciones-y-pagos.md) para claves, webhook, permisos SQL y activación fiscal.
 - **Auditoría** conserva antes/después y `batch_id` para cascadas.
 - **Cuenta** permite rotar la contraseña; al cambiarla se invalidan las sesiones anteriores.
 - **Configuración → Infraestructura** carga las variables declaradas en cada servicio Cloud Run. **Actualizar desde Google Cloud** vuelve a consultar el servicio seleccionado y descarta los cambios locales tras confirmación. Una variable ausente en Cloud Run no aparece en la lista; si falta `TWILIO_WHATSAPP_FROM_NUMBER` en Alchi Burger, el panel ofrece añadirla. Guardar sustituye el conjunto de variables del contenedor principal, espera la nueva revisión y sincroniza sus variables e imagen con el Job económico correspondiente. El panel rechaza WhatsApp activo sin remitente para evitar que el backend deje de estar preparado. Si el Job todavía no existe, muestra una advertencia sin revertir el servicio.
@@ -51,7 +58,7 @@ antes de guardar. El guardado mantiene la transacción y la auditoría habituale
 - Si aparece **Guardado; despliegue pendiente/fallido**, usa **Consultar / reintentar despliegue**. La intención queda auditada antes de solicitar la revisión y su marcador permite recuperar el estado si se pierde la respuesta. Un reintento de una operación en curso no repite el guardado ni crea otra revisión; un intento fallido recibe un marcador nuevo. La confirmación de éxito exige revisión lista, todo el tráfico en ella y `/health/ready` correcto. Para roles personalizados, añadir `run.operations.get` a los permisos de Cloud Run existentes.
 - Un conflicto de versión de datos, checksum o generación requiere recargar y revisar el borrador. Si falla el guardado SQL o la auditoría, el panel intenta restaurar los archivos sin sobrescribir otras ediciones. Un fallo de restauración se muestra con sus rutas y requiere revisar Storage antes de reintentar. Quitar recursos conserva los objetos; eliminar una mesa borra también sus asignaciones a reservas, incluso si tiene historial. Eliminar ubicaciones con historial se rechaza. Las mesas con reservas futuras no admiten reducir capacidad. Un restaurante marcado como inactivo se guarda sin desplegar y no detiene automáticamente instancias existentes.
 
-El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las unidades incluidas. No se cobran pagos reales ni se bloquean servicios.
+El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las unidades incluidas. Los contratos Stripe cobran pagos reales cuando se configura la integración; los contratos locales siguen siendo informativos. Las bajas no bloquean automáticamente voz, SMS ni WhatsApp.
 
 ## Cambios manuales SQL
 

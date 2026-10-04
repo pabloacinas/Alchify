@@ -16,6 +16,18 @@ function json(body: unknown, status = 200) {
 describe('API client', () => {
   beforeEach(() => { resetApiForTests(); vi.restoreAllMocks(); });
 
+  it('cancels the authenticated restaurant without sending tenant or subscription identifiers', async () => {
+    const fetchMock=vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(json({access_token:'access-1',user:{id:1,username:'owner',active:true}}))
+      .mockResolvedValueOnce(json({status:'scheduled',effective_at:'2026-11-01T00:00:00Z'}));
+    await api.login('owner','password');
+    await expect(api.cancelBillingPlan()).resolves.toMatchObject({status:'scheduled'});
+    const [url,request]=fetchMock.mock.calls[1];
+    expect(url).toContain('/cuenta/plan/cancelacion');
+    expect(request?.method).toBe('POST');
+    expect(new Headers(request?.headers).get('Authorization')).toBe('Bearer access-1');
+    expect(request?.body).toBeUndefined();
+  });
+
   it('uploads floor drafts and images with the browser multipart boundary after refreshing', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({ code: 'token_expirado', message: 'Caducada' }, 401))

@@ -7,9 +7,12 @@ técnica de cada restaurante es la única que habilita voz, SMS, WhatsApp y
 chatbot; ningún plan o componente bloquea un servicio. Alcanzar un límite
 incluido tampoco bloquea: el uso posterior se registra como exceso.
 
-Esta primera versión tampoco cobra, genera facturas ni conecta una pasarela de
-pagos. Solo calcula el importe estimado del ciclo como cuota fija más excesos;
-la interfaz indica que los impuestos no están incluidos.
+Los acuerdos locales conservan el cálculo informativo. Las nuevas contrataciones
+Stripe cobran cuota anticipada y excesos del periodo anterior en la renovación;
+sus condiciones se guardan en un snapshot. Stripe Tax es opcional, desactivado
+por defecto. Véase el [tutorial de suscripciones y pagos](tutorial-suscripciones-y-pagos.md).
+Los ejemplos y cambios SQL de esta guía se refieren a acuerdos locales;
+gestiona contratos Stripe desde el administrador.
 
 ## Modelo de datos
 
@@ -98,8 +101,9 @@ variable = exceso × overage_unit_price
 estimación actual = cuota fija del ciclo + suma(variable por contador)
 ```
 
-El periodo usa la zona horaria del restaurante autenticado. El inicio es
-inclusivo y el fin exclusivo.
+El periodo local usa la zona horaria del restaurante autenticado. Stripe usa
+sus instantes exactos UTC para todas las sedes del pool y admite ciclos de
+1, 3, 6, 12 o 24 meses. El inicio es inclusivo y el fin exclusivo.
 
 ## Configuración habitual en PostgreSQL
 

@@ -248,6 +248,7 @@ export const api = {
     return request('/api/v1/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });
   },
   billingPlan() { return request<BillingPlan>('/api/v1/cuenta/plan'); },
+  cancelBillingPlan() { return request<{effective_at:string;status:'scheduled'|'pending_sync'|'cancelled';operation_id:string|null}>('/api/v1/cuenta/plan/cancelacion',{method:'POST'}); },
   billingConsumption() { return request<BillingConsumption>('/api/v1/cuenta/consumo'); },
   analytics(periodo: import('@/types/api').AnalyticsPeriod, offset = 0) {
     const params = new URLSearchParams({ periodo, offset: String(offset) });
