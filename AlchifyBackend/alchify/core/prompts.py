@@ -25,6 +25,29 @@ _CORE_RULES = """
 - Al hablar en español, pronuncia siempre la doble erre («rr») como una vibrante múltiple clara y natural, sin sustituirla por el sonido de «l» ni por una erre suave. Conserva la escritura correcta de las palabras, sin añadir letras ni separar sílabas para forzar la pronunciación.
 """.strip()
 
+_VOICE_TIME_RULES = """
+IMPORTANTE PARA VOZ:
+Cuando informes de horarios al cliente, expresa siempre las horas de forma
+coloquial en español.
+
+Nunca leas literalmente las horas técnicas del horario.
+
+Ejemplos:
+10:00 = las diez de la mañana
+17:00 = las cinco de la tarde
+19:00 = las siete de la tarde
+00:00 = las doce de la noche
+13:00 = la una de la tarde
+15:30 = las tres y media de la tarde
+20:30 = las ocho y media de la noche
+23:00 = las once de la noche
+
+Por ejemplo:
+"El restaurante abre de diez de la mañana a cinco de la tarde y de siete
+de la tarde a doce de la noche."
+""".strip()
+
+
 _INTEGRATED_RESERVATION_RULES = """
 [REGLAS DE RESERVAS INTEGRADAS]
 - La disponibilidad, los horarios reservables, el aforo y las zonas los decide el proveedor de reservas mediante las herramientas. El horario de cocina y las zonas del contexto local describen el restaurante, pero no autorizan ni rechazan reservas.
@@ -102,18 +125,17 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
     weekday = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")[now.weekday()]
     from alchify.restaurant.documents import current_documents_context
     documents = current_documents_context()
-    # `contexto_carta` es una instantánea histórica que algunos callers aún
-    # pasan; el contexto documental vigente se obtiene del manifiesto anterior.
-    extras = contexto_horario.strip() if contexto_horario else ""
-    if extras and extras not in documents:
-        documents = "\n\n".join(filter(None, (documents, extras)))
+    # Los argumentos de contexto se conservan por compatibilidad con los callers
+    # históricos. Documentos y horarios se obtienen de sus fuentes actuales;
+    # el horario no se mezcla con los documentos.
+    horario = schedule_context()
     rendered = config.system_prompt_template.format(
         restaurant_name=config.name,
         assistant_name=config.assistant_name,
         current_datetime=now.strftime("%Y-%m-%d %H:%M:%S %Z"),
         weekday=weekday,
         locations=" y ".join(item["nombre"] for item in config.locations),
-        schedule_context=schedule_context(),
+        schedule_context=horario,
         documents_context=documents,
         specific_instructions=config.specific_instructions,
     )
@@ -125,6 +147,10 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
             "- Una preferencia genérica (por ejemplo, interior/exterior) no equivale a elegir una zona configurada: pide una elección explícita entre las zonas disponibles.\n", ""
         )
     sections = [rendered.strip(), core_rules]
+    if "{schedule_context}" not in config.system_prompt_template:
+        sections.append(horario)
+    if modo_voz_live:
+        sections.append(_VOICE_TIME_RULES)
     if Config.ALCHIFY_MODE == "integrated":
         sections.append(_INTEGRATED_RESERVATION_RULES)
     if Config.ALCHI_ASTURIAN_MODE:

@@ -75,6 +75,22 @@ recordatorio final para la llamada Live. No se guarda en los recursos del
 restaurante: apagar la variable recupera el comportamiento estándar sin editar
 `prompts/system.md`.
 
+## Lectura de horas en voz
+
+El constructor `crear_system_prompt(..., modo_voz_live=True)` incluye las
+instrucciones y ejemplos de lectura coloquial de horas para todos los
+restaurantes. Live activa este modo automáticamente; no requiere subir
+`LeerHoras.md` como documento de contexto. Las herramientas de reservas
+conservan sus equivalentes `hora_para_voz` y `alternativas_para_voz`.
+
+El horario estructurado se inserta una sola vez mediante `{schedule_context}`
+o, si la plantilla no incluye ese campo, como sección adicional. No se mezcla
+con `{documents_context}` ni con instantáneas de horario pasadas por el caller.
+
+Tras desplegar esta versión se puede retirar el documento redundante desde la
+gestión de documentos, que actualiza también el manifiesto. No basta con borrar
+el objeto del bucket si continúa registrado como recurso activo.
+
 ## Cierre tras una gestión
 
 `COLGAR_LLAMADA=false` hace que, tras crear, modificar o cancelar una reserva,

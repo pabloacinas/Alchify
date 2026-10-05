@@ -106,16 +106,9 @@ def build_live_system_instruction(
     )
     locations = " o ".join(location["nombre"] for location in restaurant.locations)
     voice_rules = (
-        "FORMATO DE HORA OBLIGATORIO: TODAS las horas deben expresarse en formato "
-        "coloquial español de 12 horas. Nunca pronuncies ni muestres `HH:MM`, horas de "
-        "24 horas ni expresiones técnicas, incluidas horas que calcules a partir de una "
-        "petición relativa. Los valores `hora`, `hora_local` y cualquier otro `HH:MM` son "
-        "exclusivamente datos técnicos para argumentos de herramientas: nunca los leas ni "
-        "los copies en una respuesta hablada. Cuando una herramienta devuelva "
-        "`hora_para_voz`, usa exclusivamente ese texto al hablar de esa hora. Cuando devuelva "
-        "`alternativas_para_voz`, usa exclusivamente esas expresiones para ofrecer horarios. "
-        "Ejemplos obligatorios: 13:00 se verbaliza «la una de la tarde», 14:30 «las dos y media "
-        "de la tarde» y 21:00 «las nueve de la noche»."
+        "Los argumentos de herramientas conservan el formato técnico HH:MM. "
+        "Para hablar de una reserva o de la hora actual, usa `hora_para_voz`; "
+        "para ofrecer alternativas, usa `alternativas_para_voz`."
     )
     reservation_rules = (
         "Para comprobar disponibilidad exige fecha, hora y comensales; en modo integrado la zona "
@@ -166,7 +159,7 @@ def build_live_system_instruction(
         "restaurante. Nunca las deduzcas por ser habituales u obligatorias."
     )
     sections = [
-        crear_system_prompt(carta_md, horario_md).strip(),
+        crear_system_prompt(carta_md, horario_md, modo_voz_live=True).strip(),
         "[CANAL TELEFÓNICO LIVE]",
         opening_context if opening_context is not None else opening_status_context(),
         greeting,

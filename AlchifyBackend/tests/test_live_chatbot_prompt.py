@@ -139,16 +139,52 @@ def test_barrera_respeta_un_hecho_de_accesibilidad_documentado():
     ) is None
 
 
-def test_prompt_prohibe_formato_24_horas_tambien_fuera_de_herramientas(monkeypatch):
+def test_prompt_live_incluye_lectura_de_horas_sin_documento_en_bucket(monkeypatch):
+    from alchify.restaurant import documents
+
+    monkeypatch.setattr(documents, "current_documents_context", lambda: "")
     instruction = _crear_controlador(monkeypatch)
 
-    assert "TODAS las horas deben expresarse en formato coloquial español de 12 horas" in instruction
-    assert "horas que calcules a partir de una petición relativa" in instruction
-    assert "Nunca pronuncies ni muestres `HH:MM`" in instruction
-    assert "exclusivamente datos técnicos para argumentos de herramientas" in instruction
-    assert "`hora_para_voz`, usa exclusivamente ese texto" in instruction
-    assert "`alternativas_para_voz`, usa exclusivamente esas expresiones" in instruction
-    assert "21:00 «las nueve de la noche»" in instruction
+    assert instruction.count("IMPORTANTE PARA VOZ:") == 1
+    assert "Nunca leas literalmente las horas técnicas del horario." in instruction
+    for example in (
+        "10:00 = las diez de la mañana", "17:00 = las cinco de la tarde",
+        "19:00 = las siete de la tarde", "00:00 = las doce de la noche",
+        "13:00 = la una de la tarde", "15:30 = las tres y media de la tarde",
+        "20:30 = las ocho y media de la noche", "23:00 = las once de la noche",
+    ):
+        assert example in instruction
+    assert "usa `hora_para_voz`" in instruction
+    assert "usa `alternativas_para_voz`" in instruction
+
+
+def test_reglas_de_lectura_de_horas_solo_se_anaden_al_prompt_de_voz():
+    assert "IMPORTANTE PARA VOZ:" in crear_system_prompt(modo_voz_live=True)
+    assert "IMPORTANTE PARA VOZ:" not in crear_system_prompt()
+
+
+def test_prompt_no_duplica_el_horario_recibido_del_arranque():
+    from alchify.restaurant.schedule import schedule_context
+
+    horario = schedule_context()
+    instruction = crear_system_prompt("", horario, modo_voz_live=True)
+
+    assert instruction.count(horario) == 1
+    assert crear_system_prompt("", "HORARIO ANTIGUO") == crear_system_prompt()
+
+
+def test_prompt_conserva_horario_si_la_plantilla_no_tiene_placeholder():
+    from dataclasses import replace
+    from alchify.restaurant.runtime import configure_restaurant, get_restaurant_config
+    from alchify.restaurant.schedule import schedule_context
+
+    configure_restaurant(replace(
+        get_restaurant_config(),
+        system_prompt_template="Eres {assistant_name}. {documents_context}",
+    ))
+    horario = schedule_context()
+
+    assert crear_system_prompt("", horario).count(horario) == 1
 
 
 def test_disponibilidad_positiva_no_repite_los_datos_de_reserva(monkeypatch):
