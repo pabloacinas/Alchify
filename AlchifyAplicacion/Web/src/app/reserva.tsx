@@ -806,6 +806,7 @@ export default function ReservationScreen() {
                             <TableTile
                               key={table.pk}
                               id={table.id}
+                              namePrefix="M"
                               capacity={table.capacidad}
                               status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
                               detail={table.conflicto
