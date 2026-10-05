@@ -8,6 +8,7 @@ controlador de Twilio mantenga otra copia de la política conversacional.
 from __future__ import annotations
 
 from alchify.config import Config
+from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.core.prompts import crear_system_prompt, recordatorio_estilo_live
 from alchify.restaurant.schedule import opening_status_context
 
@@ -58,7 +59,7 @@ def _post_completion_rule() -> str:
 
 
 def _service_mode_rule() -> str:
-    if Config.ALCHIFY_MODE != "basic":
+    if not requires_restaurant_confirmation("voz"):
         return ""
     delivery = (
         "que recibirá la decisión posteriormente por el canal configurado."
@@ -66,9 +67,37 @@ def _service_mode_rule() -> str:
         else "que el restaurante debe revisarla; no prometas un mensaje posterior."
     )
     return (
-        "MODO BASIC: no compruebes ni prometas disponibilidad real. Si la solicitud "
+        "CONFIRMACIÓN MANUAL: para nuevas solicitudes no compruebes ni prometas disponibilidad real. Si la solicitud "
         f"queda pendiente, explica {delivery} No menciones código ni comprobante. "
-        "No puedes consultar, modificar ni cancelar reservas existentes."
+        "La política afecta solo a nuevas altas; las reservas confirmadas se consultan, modifican y cancelan normalmente."
+    )
+
+
+def _observations_rule() -> str:
+    if Config.ALCHIFY_MODE != "complete":
+        return ""
+    return (
+        "OBSERVACIONES RELEVANTES: destaca solo necesidades concretas de esta reserva útiles "
+        "para el restaurante, como silla de ruedas, carrito, trona, alergia o necesidad especial. "
+        "Si el cliente la declara claramente, guárdala directamente SIN anunciarlo ni decir "
+        "que la apuntas. No incluyas observaciones en la recapitulación hablada. Usa "
+        "guardar_observaciones con el resumen completo actualizado, antes de la propuesta o "
+        "después de guardar la reserva/solicitud durante esta misma llamada. También puedes "
+        "incluirlas en preparar_reserva o preparar_modificacion. Conserva otras necesidades "
+        "vigentes, evita duplicados y respeta correcciones y negaciones. No inventes prestaciones "
+        "ni prometas resolver la necesidad. Nunca preguntes por observaciones al final ni hagas "
+        "una lista rutinaria. Ante un indicio concreto y una ambigüedad claramente relevante, "
+        "haz UNA pregunta breve dirigida a esa necesidad, no ante cualquier duda. Por ejemplo, "
+        "si hablan de un bebé o de cómo acomodar a niños pequeños, puede ser útil preguntar "
+        "si necesitarán trona o espacio para carrito. 'Somos dos adultos y dos niños' por sí "
+        "solo no justifica una pregunta ni una observación. 'Necesitamos una trona' o 'Llevamos "
+        "un carrito' se guarda sin preguntar. Una pregunta informativa sobre la carta no "
+        "demuestra una alergia. Ignora necesidades hipotéticas, históricas, negadas o ajenas "
+        "a la reserva actual. Si no responden a la aclaración, no insistas: conserva solo lo "
+        "confirmado. Si no hay nada relevante, deja el campo vacío. Máximo 1000 caracteres. "
+        "La herramienta no crea ni confirma reservas y no exige una confirmación adicional; "
+        "el guardado es silencioso. Para una reserva distinta, inicia su gestión antes de "
+        "guardar sus observaciones."
     )
 
 
@@ -167,6 +196,7 @@ def build_live_system_instruction(
         _caller_phone_context(caller_phone),
         voice_rules,
         reservation_rules,
+        _observations_rule(),
         direct_questions,
         _completion_channel_rule(),
         _post_completion_rule(),

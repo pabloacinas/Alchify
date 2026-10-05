@@ -392,6 +392,7 @@ class Reserva(Base):
     modo_asignacion = Column(String, nullable=False, default="automatica", server_default=text("'automatica'"))
     modo_servicio = Column(String(16), nullable=False, default="complete", server_default=text("'complete'"))
     origen = Column(String, nullable=False, default="aplicacion", server_default=text("'aplicacion'"))
+    confirmacion_manual = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     observaciones = Column(Text, nullable=True)
     decidida_en = Column(DateTime(timezone=True), nullable=True)
     decidida_por_usuario_id = Column(BigInteger, nullable=True)

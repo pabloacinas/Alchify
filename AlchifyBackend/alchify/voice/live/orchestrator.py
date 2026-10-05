@@ -16,6 +16,7 @@ from alchify.voice.live.tools import (
 )
 from alchify.assistant_policy import bloqueo_antelacion_para_voz, bloqueo_grupo_grande, grupo_supera_limite_asistente
 from alchify.config import Config
+from alchify.reservations.observations import UNSET, normalize_observations
 from alchify.reservations.providers.contract import ProviderError
 from alchify.voice.live.evidence import (
     mentioned_hours as _menciones_horarias,
@@ -278,6 +279,9 @@ class LiveTurnOrchestrator:
         self._propuestas = {}
         self._propuesta_pendiente_id = None
         self._modificacion_por_antelacion = None
+        self._observaciones_borrador = UNSET
+        self._reserva_observaciones_id = None
+        self._reserva_observaciones_version = None
         telefono = re.sub(r"\D", "", str(telefono_llamante or ""))
         if telefono.startswith("34") and len(telefono) == 11:
             telefono = telefono[2:]
@@ -425,6 +429,12 @@ class LiveTurnOrchestrator:
     def _normalizar_datos(self, args, *, base=None):
         args = self._ajustar_hora_por_meridiem(args)
         datos = dict(base or {})
+        if Config.ALCHIFY_MODE == "complete":
+            if self._observaciones_borrador is not UNSET:
+                datos["observaciones"] = self._observaciones_borrador
+            if "observaciones" in args:
+                datos["observaciones"] = normalize_observations(args["observaciones"])
+                self._observaciones_borrador = datos["observaciones"]
         for campo in ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono"):
             if args.get(campo) is not None and str(args.get(campo)).strip():
                 datos[campo] = args.get(campo)
@@ -662,6 +672,7 @@ class LiveTurnOrchestrator:
             "ubicacion": reserva.get("ubicacion_id"),
             "nombre": reserva.get("nombre"),
             "telefono": reserva.get("telefono"),
+            "observaciones": reserva.get("observaciones"),
         }
         if (
             propuesta_pendiente
@@ -800,6 +811,7 @@ class LiveTurnOrchestrator:
                 "personas": datos["personas"], "ubicacion": datos.get("ubicacion_id") or datos.get("ubicacion"),
                 "operation_key": propuesta_id,
                 "version_esperada": propuesta.get("reserva_version"),
+                **({"observaciones": datos["observaciones"]} if "observaciones" in datos else {}),
             }
         else:
             nombre_herramienta = "cancelar_reserva"
@@ -812,6 +824,11 @@ class LiveTurnOrchestrator:
         resultado = self._limpiar_resultado(ejecutar_herramienta_live(nombre_herramienta, argumentos, self.gestor))
         self._log_estado("ejecucion_finalizada", propuesta, exito=bool(resultado.get("exito")))
         if resultado.get("exito"):
+            self._reserva_observaciones_id = resultado.get("reserva_id") if operacion != "cancelacion" else None
+            self._observaciones_borrador = UNSET
+            if self._reserva_observaciones_id is not None:
+                actual = self._reservations().obtener_reserva_por_id(self._reserva_observaciones_id)
+                self._reserva_observaciones_version = actual.get("actualizado_en") if isinstance(actual, dict) else None
             propuesta["estado"] = "consumida"
             propuesta["resultado"] = resultado
             self._propuesta_pendiente_id = None
@@ -826,7 +843,39 @@ class LiveTurnOrchestrator:
             self._log_estado("propuesta_invalidada_sin_disponibilidad", propuesta)
         return resultado
 
+    def _guardar_observaciones(self, argumentos):
+        if Config.ALCHIFY_MODE != "complete":
+            return {"exito": False, "estado": "funcionalidad_no_disponible"}
+        if set(argumentos) != {"observaciones"}:
+            return {"exito": False, "estado": "datos_invalidos", "campo": "observaciones"}
+        try:
+            value = normalize_observations(argumentos["observaciones"])
+        except ValueError as error:
+            return {"exito": False, "estado": "datos_invalidos", "razon": str(error)}
+        propuesta = self._obtener_propuesta_pendiente()
+        if propuesta and propuesta["operacion"] == "cancelacion":
+            return {"exito": False, "estado": "gestion_no_admite_observaciones"}
+        if propuesta or self._reserva_observaciones_id is None:
+            self._observaciones_borrador = value
+            if propuesta:
+                propuesta["datos"]["observaciones"] = value
+            return {"exito": True, "estado": "observaciones_en_borrador", "silencioso": True}
+        result = self._reservations().actualizar_observaciones(
+            self._reserva_observaciones_id, value, origen="voz", version_esperada=self._reserva_observaciones_version,
+        )
+        if result.get("ok"):
+            actual = self._reservations().obtener_reserva_por_id(self._reserva_observaciones_id)
+            if isinstance(actual, dict):
+                self._reserva_observaciones_version = actual.get("actualizado_en")
+        return {"exito": bool(result.get("ok")), "estado": "observaciones_guardadas" if result.get("ok") else result.get("reason"), "silencioso": True}
+
     def _procesar_sincrono(self, nombre, argumentos):
+        if nombre == LiveToolName.SAVE_OBSERVATIONS:
+            return self._guardar_observaciones(argumentos)
+        if nombre in {LiveToolName.CHECK_AVAILABILITY, LiveToolName.PREPARE_RESERVATION} and not self._flujo_reserva_activo and self._reserva_observaciones_id is not None:
+            self._reserva_observaciones_id = None
+            self._reserva_observaciones_version = None
+            self._observaciones_borrador = UNSET
         if nombre == LiveToolName.CURRENT_TIME and not _autoriza_consulta_hora_actual(
             self._ultimo_texto_cliente,
             flujo_reserva_activo=self._flujo_reserva_activo,
@@ -842,6 +891,9 @@ class LiveTurnOrchestrator:
         if nombre in RESERVATION_FLOW_TOOLS:
             self._flujo_reserva_activo = True
         if nombre == "abandonar_gestion_reserva":
+            self._observaciones_borrador = UNSET
+            self._reserva_observaciones_id = None
+            self._reserva_observaciones_version = None
             self._modificacion_por_antelacion = None
             if self._propuesta_pendiente_id:
                 propuesta = self._propuestas.get(self._propuesta_pendiente_id)

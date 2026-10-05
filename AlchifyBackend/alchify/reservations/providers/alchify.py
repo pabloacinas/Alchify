@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from alchify.config import Config
+from alchify.reservations.policy import requires_restaurant_confirmation
 
 from .contract import AvailabilityQuery, OperationContext, ProviderCapabilities, ReservationReference
 
@@ -19,7 +20,7 @@ class AlchifyReservationProvider:
         return ProviderCapabilities(provider_sends_receipts=False, zones=True)
 
     def check_availability(self, query: AvailabilityQuery, context: OperationContext) -> dict[str, Any]:
-        if Config.ALCHIFY_MODE == "basic":
+        if requires_restaurant_confirmation(context.channel):
             return {"available": True, "status": "request", "alternatives": []}
         tables = self.repository.encontrar_combinacion_mesas_disponibles(
             query.date, query.time, query.people, ubicacion_id=query.zone
@@ -30,7 +31,7 @@ class AlchifyReservationProvider:
         return {"available": bool(tables), "status": "available" if tables else "unavailable", "alternatives": alternatives}
 
     def create_reservation(self, command: dict[str, Any], context: OperationContext) -> dict[str, Any]:
-        method = self.repository.crear_solicitud_pendiente if Config.ALCHIFY_MODE == "basic" else self.repository.crear_reserva_confirmada
+        method = self.repository.crear_solicitud_pendiente if requires_restaurant_confirmation(context.channel) else self.repository.crear_reserva_confirmada
         return method(
             command["fecha"], command["hora"], command["personas"], command["nombre"],
             command["telefono"], command.get("codigo_confirmacion"),
@@ -58,6 +59,7 @@ class AlchifyReservationProvider:
             reservation_id, changes.get("fecha"), changes.get("hora"), changes.get("personas"),
             changes.get("codigo_confirmacion"), nueva_ubicacion=changes.get("ubicacion_id"),
             origen=context.channel, version_esperada=changes.get("version_esperada"),
+            **({"observaciones": changes["observaciones"]} if "observaciones" in changes else {}),
         )
 
     def cancel_reservation(self, reference: ReservationReference, context: OperationContext) -> dict[str, Any]:

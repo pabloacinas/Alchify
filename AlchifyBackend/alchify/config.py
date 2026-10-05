@@ -103,11 +103,19 @@ def _database_url() -> str | None:
     return f"postgresql+psycopg://{credentials}@/{quote(database, safe='')}?{query}"
 
 
+def _confirmation_required() -> bool:
+    value = _setting("RESERVATIONS_REQUIRE_CONFIRMATION", "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise ValueError("RESERVATIONS_REQUIRE_CONFIRMATION debe ser true o false.")
+    return value == "true"
+
+
 class Config:
     """Parámetros del sistema, tipados y configurables por entorno."""
 
     APP_ENV = _setting("APP_ENV", "development").lower()
     ALCHIFY_MODE = _setting("ALCHIFY_MODE", "complete").lower()
+    RESERVATIONS_REQUIRE_CONFIRMATION = _confirmation_required()
     INTEGRATED_PROVIDER = _setting("INTEGRATED_PROVIDER").lower()
     COVERMANAGER_TRANSPORT = _setting("COVERMANAGER_TRANSPORT").lower()
     COVERMANAGER_RESTAURANT_SLUG = _setting("COVERMANAGER_RESTAURANT_SLUG")
@@ -151,7 +159,7 @@ class Config:
     # del restaurante. En runtime la zona autoritativa procede de PostgreSQL.
     RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La duración autoritativa procede exclusivamente de PostgreSQL.
-    EXPECTED_SCHEMA_REVISION = "a6c9d0e1f2a3"
+    EXPECTED_SCHEMA_REVISION = "c8e1f2a3b4d5"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -282,8 +290,8 @@ class Config:
     @classmethod
     def validate_runtime(cls) -> None:
         """Impide publicar una revisión productiva con valores locales o incompletos."""
-        if cls.ALCHIFY_MODE not in {"basic", "complete", "integrated"}:
-            raise RuntimeError("ALCHIFY_MODE debe ser 'basic', 'complete' o 'integrated'.")
+        if cls.ALCHIFY_MODE not in {"complete", "integrated"}:
+            raise RuntimeError("ALCHIFY_MODE debe ser 'complete' o 'integrated'. basic se ha retirado; usa complete y RESERVATIONS_REQUIRE_CONFIRMATION=true.")
         if cls.ALCHIFY_MODE == "integrated":
             if cls.INTEGRATED_PROVIDER != "covermanager":
                 raise RuntimeError("INTEGRATED_PROVIDER=covermanager es obligatorio en modo integrated.")

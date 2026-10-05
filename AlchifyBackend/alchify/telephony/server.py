@@ -125,27 +125,16 @@ def _comprobar_base_de_datos():
         schema_revision = db.scalar(text("SELECT version_num FROM alembic_version"))
         if schema_revision != Config.EXPECTED_SCHEMA_REVISION:
             raise RuntimeError("La revisión del esquema no es compatible con esta imagen.")
-        if Config.ALCHIFY_MODE == "complete":
-            pendientes = db.scalar(text(
-                "SELECT COUNT(*) FROM reservas "
-                "WHERE restaurant_id = :restaurant_id "
-                "AND modo_servicio = 'basic' AND estado = 'pendiente'"
-            ), {"restaurant_id": Config.RESTAURANT_ID})
-            if pendientes:
-                raise RuntimeError(
-                    "No se puede arrancar en ALCHIFY_MODE=complete mientras existan "
-                    "solicitudes basic pendientes. Resuélvelas antes de cambiar de modo."
-                )
         if Config.ALCHIFY_MODE == "integrated":
             conflicts = db.scalar(text(
                 "SELECT COUNT(*) FROM reservas "
                 "WHERE restaurant_id = :restaurant_id AND ("
-                "(modo_servicio = 'basic' AND estado = 'pendiente') OR "
+                "((confirmacion_manual OR modo_servicio = 'basic') AND estado = 'pendiente') OR "
                 "(estado = 'confirmada' AND inicio >= now()))"
             ), {"restaurant_id": Config.RESTAURANT_ID})
             if conflicts:
                 raise RuntimeError(
-                    "No se puede activar integrated mientras existan solicitudes basic "
+                    "No se puede activar integrated mientras existan solicitudes de confirmación manual "
                     "pendientes o reservas locales futuras activas."
                 )
 

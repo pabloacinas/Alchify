@@ -108,7 +108,7 @@ def test_disabled_staff_and_basic_preserve_previous_creation(booking, monkeypatc
     elif disabled == "staff":
         origin = "aplicacion"
     else:
-        monkeypatch.setattr(Config, "ALCHIFY_MODE", "basic")
+        monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", True)
     assert booking.service.crear_reserva_confirmada(DATE, "14:30", 2, "Ana", "600111222", origen=origin)["ok"]
     method = booking.repo.crear_solicitud_pendiente if disabled == "basic" else booking.repo.crear_reserva_confirmada
     method.assert_called_once()

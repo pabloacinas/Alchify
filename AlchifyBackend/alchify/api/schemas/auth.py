@@ -34,7 +34,8 @@ class UserResponse(BaseModel):
     username: str
     active: bool
     avatar_base64: str | None = None
-    service_mode: Literal["basic", "complete", "integrated"]
+    service_mode: Literal["complete", "integrated"]
+    reservas_requieren_confirmacion: bool = False
     capabilities: dict[str, bool]
 
 

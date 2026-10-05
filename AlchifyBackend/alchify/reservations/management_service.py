@@ -8,6 +8,8 @@ las operaciones de persistencia siguen siendo responsabilidad del repositorio.
 
 from __future__ import annotations
 
+from .observations import UNSET
+
 import base64
 import binascii
 import json
@@ -157,6 +159,7 @@ class ManagementService:
         limit: int,
         cursor: str | None,
         modo_servicio: str | None = None,
+        confirmacion_manual: bool | None = None,
     ) -> dict:
         hoy = datetime.now(self._timezone).date()
         if desde is None and hasta is None:
@@ -167,7 +170,7 @@ class ManagementService:
             hasta = desde + timedelta(days=7)
         if hasta < desde:
             self._raise("rango_invalido", "El parámetro hasta no puede ser anterior a desde.")
-        max_days = 121 if modo_servicio == "basic" else 31
+        max_days = 121 if confirmacion_manual else 31
         if (hasta - desde).days > max_days:
             self._raise(
                 "rango_demasiado_amplio",
@@ -184,6 +187,7 @@ class ManagementService:
             limit=limit,
             cursor=self._decode_cursor(cursor),
             modo_servicio=modo_servicio,
+            confirmacion_manual=confirmacion_manual,
         )
         return {
             "items": resultado["items"],
@@ -213,12 +217,12 @@ class ManagementService:
             query=query,
             limit=limit,
             cursor=cursor,
-            modo_servicio="basic",
+            confirmacion_manual=True,
         )
 
     def obtener_solicitud(self, reserva_id: int) -> dict:
         solicitud = self.obtener_reserva(reserva_id)
-        if solicitud.get("modo_servicio") != "basic":
+        if not solicitud.get("confirmacion_manual"):
             self._raise("reserva_no_encontrada", "La solicitud indicada no existe.")
         return solicitud
 
@@ -244,6 +248,7 @@ class ManagementService:
             telefono=telefono,
             ubicacion_id=ubicacion["id"],
             observaciones=observaciones,
+            version_esperada=actual.get("actualizado_en"),
         )
         if not resultado.get("ok"):
             code = resultado.get("reason", "operacion_no_completada")
@@ -258,16 +263,23 @@ class ManagementService:
         user_id: int,
         motivo: str | None = None,
     ) -> dict:
+        actual = self.obtener_solicitud(reserva_id)
+        if aceptar:
+            self._validar_personas(actual["personas"])
+            self._validar_fecha_hora(actual["fecha_local"], actual["hora_local"])
         resultado = self.servicio.decidir_solicitud(
             reserva_id,
             aceptar=aceptar,
             user_id=user_id,
             motivo=motivo,
+            version_esperada=actual.get("actualizado_en"),
         )
         if not resultado.get("ok"):
             reason = resultado.get("reason")
             if reason == "no_encontrada":
                 self._raise("reserva_no_encontrada", "La solicitud indicada no existe.")
+            if reason in {"sin_disponibilidad", "reserva_cambiada"}:
+                self._raise(reason, "No hay mesas disponibles; la solicitud sigue pendiente." if reason == "sin_disponibilidad" else "La solicitud ha cambiado. Recárgala antes de decidir.")
             if reason == "fecha_hora_pasada":
                 self._raise("fecha_hora_pasada", "Corrige la fecha y hora antes de aceptar esta solicitud.")
             self._raise("decision_ya_realizada", "La solicitud ya ha sido resuelta desde otro dispositivo.")
@@ -389,6 +401,8 @@ class ManagementService:
                 "No hay disponibilidad para completar la operación.",
                 {"alternativas": resultado.get("alternativas", [])} if isinstance(resultado, dict) else None,
             )
+        if reason == "reserva_cambiada":
+            raise ReservationDomainError("reserva_cambiada", "La reserva ha cambiado; vuelva a cargarla.")
         if reason == "no_encontrada":
             raise ReservationDomainError("estado_no_modificable", "La reserva no se puede modificar en su estado actual.")
         if reason in {"mesas_obligatorias", "mesa_no_encontrada", "mesa_inactiva", "mesa_ubicacion_invalida"}:
@@ -417,6 +431,7 @@ class ManagementService:
             modo_asignacion=command.modo_asignacion,
             mesa_pks=list(command.mesa_pks),
             origen=command.origen,
+            observaciones=command.observaciones,
         )
         if not resultado.get("ok"):
             self._mapear_resultado_escritura(resultado)
@@ -457,6 +472,21 @@ class ManagementService:
             if command.mesa_pks is not None
             else list(actual.get("mesa_pks", [])) if modo_asignacion == "manual" else []
         )
+        if command.observaciones is not UNSET:
+            # Compare effective values: staff forms submit the complete draft.
+            unchanged = (
+                fecha == actual["fecha_local"] and hora == actual["hora_local"]
+                and personas == actual["personas"] and ubicacion_id == actual["ubicacion_id"]
+                and nombre == actual["nombre"] and telefono == actual["telefono"]
+                and modo_asignacion == actual["modo_asignacion"]
+                and (modo_asignacion != "manual" or set(mesa_pks) == set(actual.get("mesa_pks", [])))
+            )
+            if unchanged:
+                result = self.servicio.actualizar_observaciones(reserva_id, command.observaciones,
+                    origen="aplicacion", version_esperada=actual.get("actualizado_en"))
+                if not result.get("ok"):
+                    self._mapear_resultado_escritura(result)
+                return self.obtener_reserva(reserva_id)
         if modo_asignacion == "manual" and command.ubicacion_id is not None and command.mesa_pks is None:
             self._raise(
                 "mesas_obligatorias",
@@ -474,6 +504,7 @@ class ManagementService:
             nueva_ubicacion=ubicacion["id"],
             nombre=nombre,
             telefono=telefono,
+            observaciones=command.observaciones,
             modo_asignacion=modo_asignacion,
             mesa_pks=mesa_pks,
             origen="aplicacion",

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
+from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.database.repository import PostgresRepository
 from alchify.reservations.providers import (
     AvailabilityQuery,
@@ -30,7 +31,6 @@ class ServicioReservasReal:
     def _notice_enabled(self, origen):
         return (
             Config.MIN_BOOKING_NOTICE_MINUTES > 0
-            and Config.ALCHIFY_MODE != "basic"
             and origen in {"voz", "whatsapp", "asistente_textual"}
         )
 
@@ -227,6 +227,8 @@ class ServicioReservasReal:
         self, fecha, hora, personas, *, ubicacion_id=None,
         exclude_reserva_id=None, origen="voz",
     ):
+        if exclude_reserva_id is None and requires_restaurant_confirmation(origen):
+            return {"available": True, "status": "request", "requires_restaurant_confirmation": True, "alternatives": []}
         def check_notice():
             return self._booking_notice_block(
                 fecha, hora, personas, ubicacion_id=ubicacion_id,
@@ -280,7 +282,7 @@ class ServicioReservasReal:
         return self.db.buscar_huecos_alternativos(*args, **kwargs)
 
     def crear_reserva_confirmada(self, *args, **kwargs):
-        notice = self._notice_enabled(kwargs.get("origen", "asistente_textual"))
+        notice = self._notice_enabled(kwargs.get("origen", "asistente_textual")) and not requires_restaurant_confirmation(kwargs.get("origen", "asistente_textual"))
         if notice:
             is_datetime = isinstance(args[0], datetime)
             def check_notice():
@@ -312,7 +314,7 @@ class ServicioReservasReal:
                 )
             except ProviderError as error:
                 return {"ok": False, "reason": error.code, "message": error.message, "uncertain": error.uncertain}
-        elif Config.ALCHIFY_MODE == "basic":
+        elif requires_restaurant_confirmation(kwargs.get("origen", "asistente_textual")):
             local_kwargs = {key: value for key, value in kwargs.items() if key != "operation_key"}
             result = self.db.crear_solicitud_pendiente(*args, **local_kwargs)
         else:
@@ -325,6 +327,14 @@ class ServicioReservasReal:
         if isinstance(result, dict) and result.get("ok"):
             if not self.capabilities().provider_sends_receipts:
                 self._despachar_notificaciones(kwargs.get("origen", "asistente_textual"))
+        return result
+
+    def actualizar_observaciones(self, *args, **kwargs):
+        if self.integrated:
+            return {"ok": False, "reason": "funcionalidad_no_disponible"}
+        result = self.db.actualizar_observaciones(*args, **kwargs)
+        if result.get("ok") and result.get("changed"):
+            self._despachar_notificaciones(kwargs.get("origen", "voz"))
         return result
 
     def actualizar_solicitud_pendiente(self, *args, **kwargs):

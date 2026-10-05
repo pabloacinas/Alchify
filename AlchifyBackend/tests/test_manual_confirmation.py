@@ -16,7 +16,7 @@ from alchify.restaurant.runtime import get_restaurant_config
 from alchify.telephony.server import app
 
 
-@pytest.mark.parametrize("mode", ["basic", "complete"])
+@pytest.mark.parametrize("mode", ["complete"])
 def test_runtime_accepts_implemented_modes(monkeypatch, mode):
     monkeypatch.setattr(Config, "APP_ENV", "development")
     monkeypatch.setattr(Config, "ALCHIFY_MODE", mode)
@@ -37,7 +37,7 @@ def test_runtime_accepts_integrated_covermanager_mock_in_development(monkeypatch
 @pytest.mark.parametrize(
     ("mode", "message"),
     [
-        ("unknown", "debe ser 'basic', 'complete' o 'integrated'"),
+        ("unknown", "debe ser 'complete' o 'integrated'"),
     ],
 )
 def test_runtime_rejects_unavailable_or_unknown_modes(monkeypatch, mode, message):
@@ -76,7 +76,8 @@ def test_basic_creation_uses_pending_request_repository_without_availability(mon
         "mesa_pks": [],
     }
     service = ServicioReservasReal(repository)
-    monkeypatch.setattr(Config, "ALCHIFY_MODE", "basic")
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", "complete")
+    monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", True)
     monkeypatch.setattr(service, "_despachar_notificaciones", Mock())
 
     result = service.crear_reserva_confirmada(
@@ -150,7 +151,7 @@ def test_basic_request_listing_allows_operational_default_range():
     )
 
     assert response == {"items": [], "next_cursor": None}
-    assert repository.listar_reservas.call_args.kwargs["modo_servicio"] == "basic"
+    assert repository.listar_reservas.call_args.kwargs["confirmacion_manual"] is True
 
 
 def test_second_decision_is_exposed_as_conflict():
@@ -158,6 +159,12 @@ def test_second_decision_is_exposed_as_conflict():
     repository.decidir_solicitud.return_value = {
         "ok": False,
         "reason": "decision_ya_realizada",
+    }
+    start = _future_request_time()
+    repository.obtener_reserva_por_id.return_value = {
+        "confirmacion_manual": True, "personas": 2,
+        "fecha_local": start.strftime("%Y-%m-%d"), "hora_local": start.strftime("%H:%M"),
+        "actualizado_en": start,
     }
     management = ManagementService(ServicioReservasReal(repository))
 
@@ -188,7 +195,8 @@ def _future_request_time():
 def test_basic_api_decision_is_atomic_and_uses_configured_channel(
     db_session, monkeypatch, channel, expected_deliveries,
 ):
-    monkeypatch.setattr(Config, "ALCHIFY_MODE", "basic")
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", "complete")
+    monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", True)
     monkeypatch.setattr(Config, "MESSAGE_CHANNEL", channel)
     request = PostgresRepository().crear_solicitud_pendiente(
         _future_request_time(), 4, "Solicitud basic", "+34 600 100 100", "2",
@@ -206,14 +214,14 @@ def test_basic_api_decision_is_atomic_and_uses_configured_channel(
         json={"username": "alchiburger", "password": "alchiburger", "client_type": "web"},
     )
     assert login.status_code == 200, login.text
-    assert login.json()["user"]["service_mode"] == "basic"
+    assert login.json()["user"]["service_mode"] == "complete"
     assert login.json()["user"]["capabilities"]["requests"] is True
     client.headers.update({"Authorization": f"Bearer {login.json()['access_token']}"})
 
-    assert client.get("/api/v1/reservas").status_code == 403
+    assert client.get("/api/v1/reservas").status_code == 200
     assert client.get("/api/v1/disponibilidad", params={
-        "fecha": "2030-01-01", "hora": "14:00", "personas": 2,
-    }).status_code == 403
+        "fecha": _future_request_time().strftime("%Y-%m-%d"), "hora": _future_request_time().strftime("%H:%M"), "personas": 2, "ubicacion_id": "2",
+    }).status_code == 200
     listing = client.get("/api/v1/solicitudes")
     assert listing.status_code == 200, listing.text
     assert [item["id"] for item in listing.json()["items"]] == [request_id]
@@ -221,10 +229,9 @@ def test_basic_api_decision_is_atomic_and_uses_configured_channel(
     accepted = client.post(f"/api/v1/solicitudes/{request_id}/aceptacion")
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["estado"] == "confirmada"
-    # La API pública expone las mesas como objetos; en modo basic no hay
-    # asignación automática al aceptar una solicitud.
-    assert accepted.json()["mesas"] == []
+    # La aceptación asigna mesas en la misma reserva.
+    assert accepted.json()["mesas"]
     assert accepted.json()["aviso_cliente"]["canal"] == (channel if expected_deliveries else None)
     assert client.post(f"/api/v1/solicitudes/{request_id}/rechazo").status_code == 409
-    assert db_session.scalar(select(func.count()).select_from(ReservaMesa)) == 0
+    assert db_session.scalar(select(func.count()).select_from(ReservaMesa)) > 0
     assert db_session.scalar(select(func.count()).select_from(MessageDelivery)) == expected_deliveries

@@ -3,6 +3,7 @@ from __future__ import annotations
 import secrets
 from datetime import datetime, timezone
 from alchify.config import Config
+from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.assistant_policy import grupo_supera_limite_asistente
 from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.validators import normalizar_ubicacion, validar_fecha_hora_live, validar_fecha_live, validar_nombre_titular, validar_personas
@@ -277,7 +278,7 @@ class ReservationFlowsMixin:
         if location:
             data["ubicacion"] = location["id"]
 
-        if Config.ALCHIFY_MODE != "basic":
+        if not requires_restaurant_confirmation("whatsapp"):
             check = self._check_provider_availability(
                 fecha, validated_time, people, location["id"] if location else None
             )
@@ -386,7 +387,7 @@ class ReservationFlowsMixin:
             )
             if result.get("ok"):
                 state.clear()
-                if result.get("pendiente") or Config.ALCHIFY_MODE == "basic":
+                if result.get("pendiente") or requires_restaurant_confirmation("whatsapp"):
                     seguimiento = (
                         " Recibirás la decisión por el canal configurado cuando la revisen."
                         if canal_para_cliente()

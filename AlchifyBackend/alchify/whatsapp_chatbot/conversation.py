@@ -43,8 +43,6 @@ class ConversationMixin:
         # dentro de process_message también queda protegido por MessageSid.
         fast_cancel_code = _codigo_cancelacion_rapida(body)
         if fast_cancel_code:
-            if Config.ALCHIFY_MODE == "basic":
-                return "Para consultar, modificar o cancelar una reserva, contacta directamente con el equipo del restaurante.", "unsupported_basic"
             reservation = self._select_owned(self._owned_reservations(phone), fast_cancel_code)
             state.clear()
             if not reservation:
@@ -58,11 +56,6 @@ class ConversationMixin:
 
         mode = state.get("mode", "idle")
         if mode == "idle" and _greeting(body):
-            if Config.ALCHIFY_MODE == "basic":
-                return (
-                    "¡Hola! Puedo ayudarte a enviar una solicitud de reserva y responder preguntas sobre el local. "
-                    "¿Qué necesitas?"
-                ), "greeting"
             return (
                 "¡Hola! Puedo ayudarte a crear, consultar, modificar o cancelar una reserva, "
                 "y también responder preguntas sobre el local. ¿Qué necesitas?"
@@ -158,13 +151,6 @@ class ConversationMixin:
             return "De acuerdo. ¿Quieres crear, consultar, modificar o cancelar una reserva, o preguntar algo del local?", intent
         if intent == "faq":
             return self._safe_user_text(interpretation.get("answer")), intent
-
-        if Config.ALCHIFY_MODE == "basic" and intent in {"consult", "modify", "cancel"}:
-            state.clear()
-            return (
-                "Para consultar, modificar o cancelar una reserva, contacta directamente con el equipo del restaurante. "
-                "Sí puedo ayudarte a enviar una nueva solicitud."
-            ), intent
 
         # Política de interrupciones: una acción explícita reemplaza el flujo
         # pendiente. FAQ sólo lo suspende (se devolvió antes); unknown continúa

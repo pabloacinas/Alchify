@@ -67,3 +67,25 @@ def test_cleanup_preserves_optional_credentials_and_legacy_channel():
     assert preserved['EXPO_ACCESS_TOKEN'] == 'secret'
     assert preserved['TWILIO_VOICE_ACCOUNT_SID'] == 'specific-account'
     assert all(item['label'] and item['description'] and item['group'] for item in CATALOG)
+
+
+def test_basic_environment_becomes_complete_with_manual_confirmation():
+    from alchify.environment_catalog import complete_environment
+    env = complete_environment({"ALCHIFY_MODE": "basic", "RESTAURANT_ID": "test"})
+    assert env["ALCHIFY_MODE"] == "complete"
+    assert env["RESERVATIONS_REQUIRE_CONFIRMATION"] == "true"
+    explicit = complete_environment({"ALCHIFY_MODE": "basic", "RESERVATIONS_REQUIRE_CONFIRMATION": "false"})
+    assert explicit["RESERVATIONS_REQUIRE_CONFIRMATION"] == "false"
+    assert complete_environment(env) == env
+
+
+def test_confirmation_setting_uses_english_name_and_reservation_group():
+    item = next(item for item in CATALOG if item['name'] == 'RESERVATIONS_REQUIRE_CONFIRMATION')
+    assert item['group'] == 'Restaurante y reservas'
+    assert item['defaultValue'] == 'false'
+    legacy = complete_environment({'RESERVAS_REQUIEREN_CONFIRMACION': 'true'})
+    assert legacy['RESERVATIONS_REQUIRE_CONFIRMATION'] == 'true'
+    assert 'RESERVAS_REQUIEREN_CONFIRMACION' not in legacy
+    explicit = complete_environment({'RESERVAS_REQUIEREN_CONFIRMACION': 'true', 'RESERVATIONS_REQUIRE_CONFIRMATION': 'false'})
+    assert explicit['RESERVATIONS_REQUIRE_CONFIRMATION'] == 'false'
+    assert config_values({'RESERVATIONS_REQUIRE_CONFIRMATION': 'true'})['RESERVATIONS_REQUIRE_CONFIRMATION'] is True

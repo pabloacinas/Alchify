@@ -44,7 +44,7 @@ def test_repository_metadata_and_starts_are_utc():
     record = SimpleNamespace(
         id=1, ubicacion_id="1", inicio=start, fin=start + timedelta(hours=1),
         personas=2, nombre="Test", telefono="test", estado="confirmada", tipo="reserva",
-        modo_asignacion="automatica", modo_servicio="complete", origen="aplicacion",
+        modo_asignacion="automatica", modo_servicio="complete", confirmacion_manual=False, origen="aplicacion",
         observaciones=None, decidida_en=start, decidida_por_usuario_id=None,
         motivo_decision=None, finalizada_en=None, codigo_confirmacion="123456",
         creado_en=start, actualizado_en=start,

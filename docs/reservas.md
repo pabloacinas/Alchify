@@ -2,12 +2,12 @@
 
 `alchify.reservations.manager.GestorReservas` mantiene la máquina de estados conversacional. `service.py` coordina la persistencia y `validators.py` centraliza las reglas reutilizadas por Gemini Live.
 
-Voz y WhatsApp acceden al motor mediante `ReservationProvider`. Los modos
-`basic` y `complete` usan `AlchifyReservationProvider`; `integrated` delega en
+Voz y WhatsApp acceden al motor mediante `ReservationProvider`. El modo
+`complete` usa `AlchifyReservationProvider`; `integrated` delega en
 el provider configurado y no copia las reservas externas a `reservas` ni a
 `reservas_mesas`.
 
-En `basic` y `complete`, la disponibilidad y la asignación de mesas se
+En `complete`, la disponibilidad y la asignación de mesas se
 resuelven de manera concurrente en PostgreSQL mediante
 `alchify.database.repository.PostgresRepository`. Sus zonas, duración base,
 límites y reglas horarias proceden del snapshot del restaurante. En
@@ -15,9 +15,66 @@ límites y reglas horarias proceden del snapshot del restaurante. En
 participa en la decisión.
 
 En los modos locales una reserva requiere fecha, hora, personas, ubicación,
-nombre y teléfono, y una modificación renueva el código. Un provider externo
+nombre y teléfono, y una modificación de los datos de la reserva renueva el código. Cambiar únicamente observaciones conserva código, mesas y comprobante. Un provider externo
 puede declarar la zona opcional y conserva su referencia pública; los canales
 no reinterpretan ni cambian su capitalización.
+
+## Confirmación opcional y observaciones
+
+`ALCHIFY_MODE=complete` conserva toda la aplicación. El modo `basic` está
+retirado: el catálogo del administrador convierte configuraciones antiguas a
+`complete` con confirmación activada, respetando un valor explícito existente.
+`integrated` conserva su implementación y queda fuera de estos cambios.
+
+`RESERVATIONS_REQUIRE_CONFIRMATION` admite `true` o `false` y vale `false` por
+defecto. Con `true`, solo las nuevas reservas de IA (voz, WhatsApp y asistente
+textual) se guardan como solicitudes pendientes. El personal confirma
+directamente. La IA comunica que ha enviado una solicitud, sin prometer una
+reserva confirmada. Las solicitudes no ocupan mesas ni envían comprobantes.
+Al aceptar, se comprueba disponibilidad y se asignan mesas en la misma reserva,
+con bloqueo transaccional. Si no hay capacidad, permanece pendiente para
+corregirla o rechazarla. Las modificaciones y cancelaciones de reservas ya
+confirmadas mantienen su funcionamiento.
+
+La bandeja Solicitudes permanece accesible aunque se desactive la variable,
+incluye el historial finalizado y conserva las solicitudes antiguas. El campo
+persistido `confirmacion_manual` distingue su procedencia independientemente
+de la configuración actual. La aceptación cuenta una reserva en métricas con
+su origen original, y conserva la vinculación con la llamada.
+
+`observaciones` reutiliza la columna de la migración `f7a8b9c0d1e2`: texto
+opcional de hasta 1.000 caracteres. Espacios o cadena vacía se guardan como
+`null`. En `PATCH`, omitir el campo conserva su contenido y enviar `null` lo
+borra. Creación, edición y solicitudes muestran un campo multilinea opcional.
+
+Durante la llamada, la IA recoge necesidades relevantes mencionadas por el
+cliente (accesibilidad, carrito, trona, alergias y otras necesidades especiales),
+sin inventarlas ni anunciar que las apunta. Acumula necesidades distintas sin
+duplicarlas y respeta negaciones y correcciones. Solo ante una ambigüedad clara
+que pueda requerir preparación del restaurante formula una pregunta breve y
+concreta. Una mención genérica a niños no exige preguntas sistemáticas. Nunca
+pregunta por observaciones al final ni solicita un repaso de necesidades.
+
+`guardar_observaciones` recibe el resumen completo actualizado, sin admitir
+un identificador de reserva. El servidor lo vincula al borrador activo o a la
+reserva gestionada en la llamada. Abandonar descarta el borrador. Añadir o
+corregir observaciones después de confirmar modifica la misma reserva y genera
+un evento; repetir el contenido no genera otro. Los cambios efectivos solo de
+observaciones conservan código, mesas, horario y comprobante, incluso cuando
+el formulario envía todos los campos, y no reenvían mensajes al cliente.
+
+Agenda, solicitudes, ficha y bandeja de notificaciones destacan el contenido
+con fondo ámbar y «⚠️ CON OBSERVACIONES», conservando visible el estado. Las
+push Web y Expo añaden el distintivo al título habitual y una vista previa de
+160 caracteres al cuerpo. Cada evento guarda sus propias observaciones; las
+notificaciones históricas no se reconstruyen a partir del contenido actual.
+
+Antes de publicar se aplica `c8e1f2a3b4d5`, nueva revisión esperada del backend,
+que añade `confirmacion_manual` y marca los registros históricos `basic`.
+No añade otra columna de observaciones. El downgrade se bloquea si existen
+solicitudes nuevas `complete` para impedir perder su procedencia. Publicar
+primero backend y migración, después aplicación y administrador por sus
+mecanismos existentes. Esta entrega no realiza ningún despliegue.
 
 ## Ocupación manual de mesas
 
@@ -60,7 +117,7 @@ En `complete` e `integrated`, voz y WhatsApp no confirman una reserva cuya
 llegada sea anterior al instante actual más esos minutos. La igualdad está
 permitida. Se comprueba al consultar, preparar y confirmar; también al cambiar
 la fecha u hora de una reserva. Conservar ambas permite las modificaciones
-habituales. Las reservas del personal y las solicitudes `basic` no están
+habituales. Las reservas del personal y las solicitudes de confirmación manual no están
 sujetas a esta política.
 
 El resultado `antelacion_insuficiente` no significa que el restaurante esté

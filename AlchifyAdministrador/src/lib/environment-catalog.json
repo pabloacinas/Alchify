@@ -43,7 +43,15 @@
     "defaultValue": "complete",
     "group": "Integraciones de reservas",
     "label": "Modo de reservas",
-    "description": "basic registra solicitudes; complete gestiona reservas propias; integrated utiliza un proveedor externo.",
+    "description": "complete gestiona reservas propias; integrated utiliza un proveedor externo. La confirmación manual se configura por separado.",
+    "scope": "production"
+  },
+  {
+    "name": "RESERVATIONS_REQUIRE_CONFIRMATION",
+    "defaultValue": "false",
+    "group": "Restaurante y reservas",
+    "label": "Confirmación manual de reservas de la IA",
+    "description": "true registra solicitudes de voz y WhatsApp sin bloquear mesas hasta que el restaurante las acepta. false confirma automáticamente. El personal mantiene acceso completo y puede crear reservas confirmadas.",
     "scope": "production"
   },
   {
@@ -83,7 +91,7 @@
     "defaultValue": "0",
     "group": "Restaurante y reservas",
     "label": "Antelación mínima de reserva automática",
-    "description": "Minutos mínimos antes de la llegada para confirmar automáticamente por voz o WhatsApp. Si no se cumplen, ofrece horas alternativas y contacto con el restaurante. 0 o vacío desactiva la restricción; no limita las reservas del personal ni las solicitudes del modo basic.",
+    "description": "Minutos mínimos antes de la llegada para confirmar automáticamente por voz o WhatsApp. Si no se cumplen, ofrece horas alternativas y contacto con el restaurante. 0 o vacío desactiva la restricción; no limita las reservas del personal ni las solicitudes pendientes de confirmación manual.",
     "scope": "production"
   },
   {

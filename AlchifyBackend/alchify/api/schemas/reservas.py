@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from alchify.reservations.observations import normalize_observations
+
 import re
 from datetime import datetime
 from typing import Literal
@@ -41,6 +43,8 @@ class MesaInventarioResponse(MesaResponse):
 
 
 class ReservaCrear(APIModel):
+    _normalize_notes = field_validator("observaciones", mode="before")(normalize_observations)
+
     fecha: str = Field(description="Fecha local del restaurante en formato YYYY-MM-DD")
     hora: str = Field(description="Hora local del restaurante en formato HH:MM")
     personas: int = Field(ge=1)
@@ -49,6 +53,7 @@ class ReservaCrear(APIModel):
     ubicacion_id: str = Field(min_length=1, max_length=80)
     modo_asignacion: Literal["automatica", "manual"] = "automatica"
     mesa_pks: list[int] = Field(default_factory=list)
+    observaciones: str | None = Field(default=None, max_length=1000)
     notificar: bool = False
 
     @field_validator("fecha")
@@ -96,6 +101,8 @@ class OcupacionCrear(APIModel):
 
 
 class ReservaActualizar(APIModel):
+    _normalize_notes = field_validator("observaciones", mode="before")(normalize_observations)
+
     fecha: str | None = Field(default=None, description="Nueva fecha local YYYY-MM-DD")
     hora: str | None = Field(default=None, description="Nueva hora local HH:MM")
     personas: int | None = Field(default=None, ge=1)
@@ -104,6 +111,7 @@ class ReservaActualizar(APIModel):
     telefono: str | None = Field(default=None, min_length=1, max_length=80)
     modo_asignacion: Literal["automatica", "manual"] | None = None
     mesa_pks: list[int] | None = None
+    observaciones: str | None = Field(default=None, max_length=1000)
     notificar: bool = False
 
     @field_validator("fecha")
@@ -144,10 +152,7 @@ class ReservaActualizar(APIModel):
         ]
         if nulos_explicitos:
             raise ValueError(f"Los campos modificables no pueden ser nulos: {', '.join(nulos_explicitos)}.")
-        if all(
-            getattr(self, campo) is None
-            for campo in campos
-        ):
+        if not (self.model_fields_set & {*campos, "observaciones"}):
             raise ValueError("Debe indicar al menos un campo modificable.")
         if self.mesa_pks is not None and len(self.mesa_pks) != len(set(self.mesa_pks)):
             raise ValueError("No se puede seleccionar una mesa más de una vez.")
@@ -186,7 +191,8 @@ class ReservaResumen(ResponseModel):
     telefono: str
     estado: Literal["pendiente", "confirmada", "cancelada", "finalizada"]
     modo_asignacion: Literal["automatica", "manual", "externa"]
-    modo_servicio: Literal["basic", "complete", "integrated"] = "complete"
+    modo_servicio: Literal["complete", "integrated"] = "complete"
+    confirmacion_manual: bool = False
     origen: Literal["aplicacion", "voz", "asistente_textual", "whatsapp"]
     finalizada_en: datetime | None = None
     codigo_confirmacion: str | None

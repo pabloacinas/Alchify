@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from alchify.config import Config
+from alchify.reservations.observations import UNSET, normalize_observations
 from alchify.timezones import as_utc, local_start
 from alchify.database.engine import get_db_session
 from alchify.database.models import (
@@ -134,6 +135,7 @@ class PostgresRepository:
         mesas: List[Mesa],
         encolar_mensaje_cliente: bool = False,
         source_call_id: int | None = None,
+        notificar_cliente: bool = True,
     ) -> NotificationEvent:
         inicio = reserva.inicio.astimezone(self._timezone)
         snapshot = {
@@ -151,6 +153,9 @@ class PostgresRepository:
             "mesas": [{"pk": mesa.pk, "id": mesa.id, "ubicacion_id": mesa.ubicacion_id} for mesa in mesas],
             "capacidad_asignada": sum(mesa.capacidad for mesa in mesas),
             "estado": reserva.estado,
+            "observaciones": reserva.observaciones,
+            "origen_reserva": reserva.origen,
+            "confirmacion_manual": bool(reserva.confirmacion_manual or reserva.modo_servicio == "basic"),
         }
         evento = NotificationEvent(
             restaurant_id=self.restaurant_id,
@@ -164,7 +169,7 @@ class PostgresRepository:
         session.add(evento)
         session.flush()
         if encolar_mensaje_cliente or (
-            origin == "voz" and event_type in {"alta", "modificacion", "cancelacion"}
+            notificar_cliente and origin == "voz" and event_type in {"alta", "modificacion", "cancelacion"}
         ):
             ubicacion = session.execute(
                 select(Ubicacion).where(
@@ -238,7 +243,7 @@ class PostgresRepository:
                 .where(
                     Reserva.restaurant_id == self.restaurant_id,
                     Reserva.estado == "confirmada",
-                    Reserva.modo_servicio == "complete",
+                    Reserva.modo_servicio.in_(("complete", "basic")),
                     Reserva.fin <= instante,
                 )
                 .with_for_update()
@@ -434,7 +439,7 @@ class PostgresRepository:
                                 modo_asignacion=modo_asignacion,
                                 modo_servicio="complete",
                                 origen=origen,
-                                observaciones=(str(observaciones).strip() or None) if observaciones is not None else None,
+                                observaciones=normalize_observations(observaciones),
                                 codigo_confirmacion=codigo_intento,
                             )
                             session.add(reserva)
@@ -540,9 +545,10 @@ class PostgresRepository:
                 telefono_normalizado=self._normalizar_telefono(telefono),
                 estado="pendiente",
                 modo_asignacion="externa",
-                modo_servicio="basic",
+                modo_servicio="complete",
+                confirmacion_manual=True,
                 origen=origen,
-                observaciones=(str(observaciones).strip() or None) if observaciones is not None else None,
+                observaciones=normalize_observations(observaciones),
                 codigo_confirmacion=None,
             )
             session.add(reserva)
@@ -650,7 +656,8 @@ class PostgresRepository:
             "telefono": reserva.telefono,
             "estado": reserva.estado,
             "modo_asignacion": reserva.modo_asignacion,
-            "modo_servicio": reserva.modo_servicio,
+            "modo_servicio": "complete" if reserva.modo_servicio == "basic" else reserva.modo_servicio,
+            "confirmacion_manual": bool(reserva.confirmacion_manual or reserva.modo_servicio == "basic"),
             "origen": reserva.origen,
             "observaciones": reserva.observaciones,
             "decidida_en": en_utc(reserva.decidida_en),
@@ -721,6 +728,7 @@ class PostgresRepository:
         limit: int = 50,
         cursor: Optional[tuple[datetime, int]] = None,
         modo_servicio: Optional[str] = None,
+        confirmacion_manual: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """Lista reservas ordenadas de forma estable sin bloquear filas."""
         query = (
@@ -732,6 +740,9 @@ class PostgresRepository:
             query = query.where(Reserva.estado == estado)
         if modo_servicio:
             query = query.where(Reserva.modo_servicio == modo_servicio)
+        if confirmacion_manual is not None:
+            manual = or_(Reserva.confirmacion_manual.is_(True), Reserva.modo_servicio == "basic")
+            query = query.where(manual if confirmacion_manual else ~manual)
         if ubicacion_id:
             query = query.where(Reserva.ubicacion_id == ubicacion_id)
         if query_text:
@@ -1101,6 +1112,26 @@ class PostgresRepository:
             session.execute(delete(ReservaMesa).where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id))
             return "cancelada"
 
+    def actualizar_observaciones(self, reserva_id: int, observaciones, *, origen="aplicacion", version_esperada=None):
+        value = normalize_observations(observaciones)
+        with self._session_scope() as session:
+            reserva = session.execute(select(Reserva).where(
+                Reserva.restaurant_id == self.restaurant_id, Reserva.id == reserva_id
+            ).with_for_update()).scalar_one_or_none()
+            if reserva is None:
+                return {"ok": False, "reason": "no_encontrada"}
+            if reserva.estado not in {"pendiente", "confirmada"} or reserva.tipo != "reserva":
+                return {"ok": False, "reason": "estado_no_modificable"}
+            if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
+                return {"ok": False, "reason": "reserva_cambiada"}
+            if reserva.observaciones == value:
+                return {"ok": True, "changed": False, "reserva_id": reserva.id}
+            reserva.observaciones = value
+            session.flush()
+            self._crear_evento_notificacion(session, reserva, event_type="modificacion", origin=origen,
+                mesas=self._mesas_de_reserva(session, reserva.id), notificar_cliente=False)
+        return {"ok": True, "changed": True, "reserva_id": reserva_id}
+
     def actualizar_solicitud_pendiente(
         self,
         reserva_id: int,
@@ -1111,6 +1142,7 @@ class PostgresRepository:
         telefono: str,
         ubicacion_id: str,
         observaciones: Optional[str],
+        version_esperada=None,
     ) -> Dict[str, Any]:
         with self._session_scope() as session:
             reserva = session.execute(
@@ -1121,8 +1153,13 @@ class PostgresRepository:
             ).scalar_one_or_none()
             if reserva is None:
                 return {"ok": False, "reason": "no_encontrada"}
-            if reserva.estado != "pendiente" or reserva.modo_servicio != "basic":
+            if reserva.estado != "pendiente" or not (reserva.confirmacion_manual or reserva.modo_servicio == "basic"):
                 return {"ok": False, "reason": "estado_no_modificable"}
+            if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
+                return {"ok": False, "reason": "reserva_cambiada"}
+            normalized = normalize_observations(observaciones)
+            if (as_utc(reserva.inicio), reserva.personas, reserva.nombre, reserva.telefono, reserva.ubicacion_id, reserva.observaciones) == (as_utc(inicio), personas, str(nombre).strip(), str(telefono).strip(), ubicacion_id, normalized):
+                return {"ok": True, "changed": False}
             reserva.inicio = inicio
             reserva.fin = self._a_hora_fin(inicio)
             reserva.personas = personas
@@ -1130,8 +1167,10 @@ class PostgresRepository:
             reserva.telefono = str(telefono).strip()
             reserva.telefono_normalizado = self._normalizar_telefono(telefono)
             reserva.ubicacion_id = ubicacion_id
-            reserva.observaciones = (str(observaciones).strip() or None) if observaciones is not None else None
-        return {"ok": True}
+            reserva.observaciones = normalized
+            reserva.confirmacion_manual = True
+            self._crear_evento_notificacion(session, reserva, event_type="modificacion", origin="aplicacion", mesas=[], notificar_cliente=False)
+        return {"ok": True, "changed": True}
 
     def decidir_solicitud(
         self,
@@ -1140,8 +1179,9 @@ class PostgresRepository:
         aceptar: bool,
         user_id: int,
         motivo: Optional[str] = None,
+        version_esperada=None,
     ) -> Dict[str, Any]:
-        """Acepta o rechaza una solicitud basic sin comprobar disponibilidad."""
+        """Resuelve una solicitud y asigna capacidad dentro de la misma transacción."""
         with self._session_scope() as session:
             reserva = session.execute(
                 select(Reserva).where(
@@ -1151,23 +1191,44 @@ class PostgresRepository:
             ).scalar_one_or_none()
             if reserva is None:
                 return {"ok": False, "reason": "no_encontrada"}
-            if reserva.modo_servicio != "basic" or reserva.estado != "pendiente":
+            if not (reserva.confirmacion_manual or reserva.modo_servicio == "basic") or reserva.estado != "pendiente":
                 return {"ok": False, "reason": "decision_ya_realizada"}
             inicio = reserva.inicio if reserva.inicio.tzinfo else reserva.inicio.replace(tzinfo=self._timezone)
             if aceptar and inicio <= datetime.now(timezone.utc):
                 return {"ok": False, "reason": "fecha_hora_pasada"}
 
+            if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
+                return {"ok": False, "reason": "reserva_cambiada"}
+            mesas = []
+            if aceptar:
+                mesas = self._seleccionar_mesas(session, reserva.inicio, reserva.fin, reserva.personas, ubicacion_id=reserva.ubicacion_id, bloquear=True)
+                if not mesas:
+                    return {"ok": False, "reason": "sin_disponibilidad"}
+                reserva.modo_asignacion = "automatica"
+                session.add_all([
+                    ReservaMesa(restaurant_id=self.restaurant_id, reserva_id=reserva.id, mesa_pk=mesa.pk, inicio=reserva.inicio, fin=reserva.fin)
+                    for mesa in mesas
+                ])
+            reserva.confirmacion_manual = True
             reserva.estado = "confirmada" if aceptar else "cancelada"
             reserva.codigo_confirmacion = self._generar_codigo()
             reserva.decidida_en = datetime.now(timezone.utc)
             reserva.decidida_por_usuario_id = user_id
             reserva.motivo_decision = (str(motivo).strip() or None) if motivo is not None else None
+            original_call_id = session.scalar(
+                select(NotificationEvent.source_call_id).where(
+                    NotificationEvent.restaurant_id == self.restaurant_id,
+                    NotificationEvent.reservation_id == reserva.id,
+                    NotificationEvent.event_type == "solicitud",
+                ).order_by(NotificationEvent.id.asc()).limit(1)
+            )
             self._crear_evento_notificacion(
                 session,
                 reserva,
+                source_call_id=original_call_id,
                 event_type="aceptacion" if aceptar else "rechazo",
                 origin="aplicacion",
-                mesas=[],
+                mesas=mesas,
                 encolar_mensaje_cliente=True,
             )
             channel = str(Config.MESSAGE_CHANNEL or "").lower()
@@ -1212,6 +1273,7 @@ class PostgresRepository:
         nuevo_codigo: Optional[str] = None,
         nueva_ubicacion: Optional[str] = None,
         *,
+        observaciones=UNSET,
         nombre: Optional[str] = None,
         telefono: Optional[str] = None,
         modo_asignacion: str = "automatica",
@@ -1287,6 +1349,8 @@ class PostgresRepository:
                             reserva.telefono = str(telefono).strip()
                             reserva.telefono_normalizado = self._normalizar_telefono(telefono)
                         reserva.modo_asignacion = modo_asignacion
+                        if observaciones is not UNSET:
+                            reserva.observaciones = normalize_observations(observaciones)
                         reserva.codigo_confirmacion = codigo_intento
                         session.execute(delete(ReservaMesa).where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id == reserva_id))
                         # Materializa la liberación antes de recrear las asignaciones.

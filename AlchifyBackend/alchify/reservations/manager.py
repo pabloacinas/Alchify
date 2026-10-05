@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
+from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.llm.chat import generar_respuesta
 from alchify.messaging.service import canal_para_cliente, enviar_comprobante_reserva_async, enviar_cancelacion_async
 from alchify.reservations.service import ServicioReservasReal
@@ -208,7 +209,7 @@ class GestorReservas:
             )
 
             if resultado.get("ok"):
-                if resultado.get("pendiente") or Config.ALCHIFY_MODE == "basic":
+                if resultado.get("pendiente") or requires_restaurant_confirmation("asistente_textual"):
                     seguimiento = (
                         " Recibirás la decisión por el canal configurado cuando la revisen."
                         if canal_para_cliente()
@@ -1320,7 +1321,7 @@ Mensaje del cliente:
         elif not self.disponibilidad_comprobada:
             self.estado = "COMPROBANDO_DISPONIBILIDAD"
             self.ultima_accion = "COMPROBAR_DISPONIBILIDAD"
-        elif Config.ALCHIFY_MODE != "basic" and not self.datos["mesa_pks"]:
+        elif not requires_restaurant_confirmation("asistente_textual") and not self.datos["mesa_pks"]:
             self.estado = "OFRECIENDO_ALTERNATIVAS"
             self.ultima_accion = "OFRECER_ALTERNATIVAS"
         elif not self.datos["nombre"]:
@@ -1341,7 +1342,7 @@ Mensaje del cliente:
         if not self.datos["fecha"] or not self.datos["hora"] or not self.datos["personas"] or not self.datos["ubicacion"]:
             return
 
-        if Config.ALCHIFY_MODE == "basic":
+        if requires_restaurant_confirmation("asistente_textual"):
             self.disponibilidad_comprobada = True
             self.datos["mesa_pks"] = []
             self.alternativas = []

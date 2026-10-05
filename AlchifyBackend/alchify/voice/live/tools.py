@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from google.genai import types
 
 from alchify.config import Config
+from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.assistant_policy import bloqueo_antelacion_para_voz
 from alchify.messaging.service import canal_para_cliente
 from alchify.reservations.normalization import nombre_coincide
@@ -180,13 +181,14 @@ def _obtener_herramientas_live(location_names):
             **disponibilidad_schema["properties"],
             "nombre": {"type": "string", "description": "Nombre real dicho expresamente por el cliente; nunca uses Cliente, Usuario ni un valor inventado"},
             "telefono": {"type": "string", "description": "Solo si el cliente dicta explícitamente un teléfono alternativo; omitir para usar automáticamente el número desde el que llama"},
-            "observaciones": {"type": "string", "description": "Petición adicional expresada por el cliente, si existe; nunca inventarla"},
+            "observaciones": {"type": "string", "description": "Resumen completo de necesidades relevantes confirmadas para esta reserva; no inventar ni preguntar por rutina", "maxLength": 1000},
         },
     }
     modificar_schema = {
         "type": "object",
         "properties": {
             "codigo": {"type": "string", "description": "Código actual de la reserva"},
+            "observaciones": reserva_schema["properties"]["observaciones"],
             "fecha": {"type": "string", "description": "Nueva fecha YYYY-MM-DD; omitir si no cambia"},
             "hora": {
                 "type": "string",
@@ -297,14 +299,17 @@ def _obtener_herramientas_live(location_names):
             parameters_json_schema={"type": "object", "properties": {}},
         ),
     ]
-    if Config.ALCHIFY_MODE == "basic":
-        declaraciones = [
-            declaration for declaration in declaraciones
-            if declaration.name not in {
-                "consultar_reserva", "preparar_modificacion", "confirmar_modificacion",
-                "preparar_cancelacion", "confirmar_cancelacion",
-            }
-        ]
+    if Config.ALCHIFY_MODE == "complete":
+        declaraciones.append(types.FunctionDeclaration(
+            name=LiveToolName.SAVE_OBSERVATIONS,
+            description=("Guarda silenciosamente el resumen completo actualizado de necesidades confirmadas "
+                "para la gestión activa o la reserva recién guardada en esta llamada. Puede usarse antes "
+                "de preparar la propuesta y después de confirmar. Conserva otras necesidades vigentes, "
+                "elimina las corregidas y no inventes ninguna. Texto vacío borra las observaciones. "
+                "No anuncia el guardado ni cambia mesas, horario, código o comprobante."),
+            parameters_json_schema={"type": "object", "properties": {
+                "observaciones": {"type": "string", "maxLength": 1000}}, "required": ["observaciones"]},
+        ))
     if Config.TRANSFER_ENABLED:
         declaraciones.extend([
             types.FunctionDeclaration(
@@ -398,7 +403,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                     "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in _locations()),
                 }
 
-            if Config.ALCHIFY_MODE == "basic":
+            if requires_restaurant_confirmation("voz"):
                 return {
                     "estado": "solicitud_admisible",
                     "disponible": True,
@@ -499,11 +504,12 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             )
             
             if resultado.get("ok"):
-                if resultado.get("pendiente") or Config.ALCHIFY_MODE == "basic":
+                if resultado.get("pendiente") or requires_restaurant_confirmation("voz"):
                     return {
                         "exito": True,
                         "estado": "pendiente",
                         "solicitud_id": resultado.get("reserva_id"),
+                        "reserva_id": resultado.get("reserva_id"),
                         "requiere_confirmacion_restaurante": True,
                     }
                 codigo = resultado.get("codigo_confirmacion") or codigo
@@ -643,6 +649,19 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             if Config.ALCHIFY_MODE != "integrated" and ubicacion and not ubi_id:
                 return {"exito": False, "razon": f"La ubicación '{ubicacion}' no es válida. Las opciones son: " + ", ".join(u["nombre"] for u in _locations())}
             
+            if (
+                Config.ALCHIFY_MODE == "complete" and "observaciones" in args
+                and fecha_iso == (res.get("fecha") or res.get("fecha_local"))
+                and hora == (res.get("hora") or res.get("hora_local"))
+                and val_pers == res.get("personas")
+                and (ubi_id or res.get("ubicacion_id")) == res.get("ubicacion_id")
+            ):
+                result = db.actualizar_observaciones(
+                    reserva_id, args["observaciones"], origen="voz",
+                    version_esperada=args.get("version_esperada") or res.get("actualizado_en"),
+                )
+                return {"exito": bool(result.get("ok")), "estado": "modificada" if result.get("ok") else result.get("reason"), "reserva_id": reserva_id}
+
             check = db.consultar_disponibilidad_reservas(
                 fecha_iso, hora, val_pers,
                 exclude_reserva_id=reserva_id,
@@ -669,6 +688,7 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
                 nueva_ubicacion=ubi_id,
                 origen="voz",
                 **write_context,
+                **({"observaciones": args["observaciones"]} if "observaciones" in args else {}),
             )
             if isinstance(resultado_modificacion, dict):
                 if resultado_modificacion.get("reason") == "antelacion_insuficiente":

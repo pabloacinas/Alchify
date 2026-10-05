@@ -86,6 +86,7 @@ def crear_reserva(
             ubicacion_id=payload.ubicacion_id,
             modo_asignacion=payload.modo_asignacion,
             mesa_pks=tuple(payload.mesa_pks),
+            observaciones=payload.observaciones,
             notificar=payload.notificar,
         )
     )

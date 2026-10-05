@@ -33,14 +33,21 @@ def _payload(event, *, sound: bool) -> dict:
         f"{data.get('nombre')} · {data.get('telefono')} · {data.get('fecha')} {data.get('hora')} · "
         f"{data.get('personas')} pax · zona {data.get('ubicacion_id')} · mesas {mesas}"
     )
+    notes = str(data.get("observaciones") or "").strip()
+    title = titles[event.event_type]
+    if notes:
+        title = f"⚠️ CON OBSERVACIONES · {title}"
+        preview = notes if len(notes) <= 160 else notes[:159] + "…"
+        body += f" · Observaciones: {preview}"
     return {
-        "title": titles[event.event_type],
+        "title": title,
         "body": body,
         "sound": "default" if sound else None,
         "data": {
             "reserva_id": event.reservation_id,
             "notification_id": event.id,
             "event_type": event.event_type,
+            "pendiente": data.get("estado") == "pendiente",
         },
     }
 

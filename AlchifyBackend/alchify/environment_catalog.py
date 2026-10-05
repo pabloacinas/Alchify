@@ -5,15 +5,20 @@ from pathlib import Path
 
 
 CATALOG = json.loads(Path(__file__).with_name("environment-catalog.json").read_text(encoding="utf-8"))
-RETIRED = {"MESSAGE_MODEL", "MAX_MENSAJES_HISTORIAL", "MAX_PARTY_SIZE", "RESERVATION_DURATION_MINUTES", "RESERVATION_DURATION_HOURS"}
+RETIRED = {"MESSAGE_MODEL", "MAX_MENSAJES_HISTORIAL", "MAX_PARTY_SIZE", "RESERVATION_DURATION_MINUTES", "RESERVATION_DURATION_HOURS", "RESERVAS_REQUIEREN_CONFIRMACION"}
 
 
 def complete_environment(values: dict[str, str]) -> dict[str, str]:
     """Add missing settings without replacing declared values, including blanks."""
     # Preserve a legacy channel during the one-time transition, including SMS.
     result = {name: value for name, value in values.items() if name not in RETIRED}
+    if "RESERVATIONS_REQUIRE_CONFIRMATION" not in result and "RESERVAS_REQUIEREN_CONFIRMACION" in values:
+        result["RESERVATIONS_REQUIRE_CONFIRMATION"] = values["RESERVAS_REQUIEREN_CONFIRMACION"]
     if not result.get("MESSAGE_CHANNEL", "").strip() and values.get("MESSAGE_MODEL", "").strip():
         result["MESSAGE_CHANNEL"] = values["MESSAGE_MODEL"]
+    if result.get("ALCHIFY_MODE", "").strip().lower() == "basic":
+        result["ALCHIFY_MODE"] = "complete"
+        result.setdefault("RESERVATIONS_REQUIRE_CONFIRMATION", "true")
     for item in CATALOG:
         name = item["name"]
         if item["scope"] == "development":

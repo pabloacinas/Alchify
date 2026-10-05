@@ -67,12 +67,3 @@ def require_complete_mode() -> None:
             "funcionalidad_no_disponible",
             "Esta funcionalidad no está disponible en el modo contratado.",
         )
-
-
-def require_basic_mode() -> None:
-    if Config.ALCHIFY_MODE != "basic":
-        from alchify.reservations.domain import ReservationDomainError
-        raise ReservationDomainError(
-            "funcionalidad_no_disponible",
-            "La bandeja de solicitudes solo está disponible en modo basic.",
-        )

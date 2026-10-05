@@ -11,6 +11,7 @@ from enum import StrEnum
 
 
 class LiveToolName(StrEnum):
+    SAVE_OBSERVATIONS = "guardar_observaciones"
     CURRENT_TIME = "consultar_hora_actual"
     CHECK_AVAILABILITY = "comprobar_disponibilidad"
     PREPARE_RESERVATION = "preparar_reserva"

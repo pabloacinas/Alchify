@@ -1,5 +1,11 @@
 # AlchifyBackend
 
+Las reservas propias usan `ALCHIFY_MODE=complete`.
+`RESERVATIONS_REQUIRE_CONFIRMATION=false` controla si las nuevas reservas de IA
+quedan pendientes; el personal conserva toda la aplicación. Antes de publicar
+esta funcionalidad se aplica `c8e1f2a3b4d5`. `observaciones` reutiliza su columna
+existente. Detalles y orden de publicación en [reservas.md](../docs/reservas.md).
+
 Backend conversacional multi-restaurante. Una sola imagen se despliega en un
 servicio de Cloud Run distinto por restaurante; cada servicio fija su tenant
 mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
@@ -204,7 +210,7 @@ automáticas por voz y WhatsApp en `complete` e `integrated`. Ausente, vacío o
 llegada dentro de media hora y busca alternativas desde la primera hora en
 punto o media hora que cumpla el mínimo. Se comprueba de nuevo al confirmar.
 También aplica al cambiar fecha u hora, pero no a cambios que las conserven,
-reservas del personal ni solicitudes `basic`. Véase [reservas.md](../docs/reservas.md).
+reservas del personal ni solicitudes de confirmación manual. Véase [reservas.md](../docs/reservas.md).
 
 El catálogo de entorno distingue producción, desarrollo y opciones avanzadas. El administrador muestra etiquetas y descripciones en español. MESSAGE_CHANNEL es el único ajuste del canal de comprobantes; MESSAGE_MODEL y MAX_MENSAJES_HISTORIAL se han retirado. La duración y el máximo general de reservas proceden exclusivamente de PostgreSQL; ASSISTANT_MAX_PARTY_SIZE mantiene el límite independiente del bot.
 

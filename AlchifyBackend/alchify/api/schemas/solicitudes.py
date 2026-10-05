@@ -1,6 +1,8 @@
-"""Contrato HTTP de la bandeja de solicitudes del modo basic."""
+"""Contrato HTTP de la bandeja de solicitudes con confirmación manual."""
 
 from __future__ import annotations
+
+from alchify.reservations.observations import normalize_observations
 
 import re
 from datetime import datetime
@@ -15,6 +17,8 @@ _HORA_RE = re.compile(r"^\d{2}:\d{2}$")
 
 
 class SolicitudActualizar(APIModel):
+    _normalize_notes = field_validator("observaciones", mode="before")(normalize_observations)
+
     fecha: str | None = None
     hora: str | None = None
     personas: int | None = Field(default=None, ge=1)

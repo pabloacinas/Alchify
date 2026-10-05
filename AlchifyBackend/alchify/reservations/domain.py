@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .observations import UNSET
+
 
 class ReservationDomainError(Exception):
     """Error de negocio estable que la capa de transporte puede traducir."""
@@ -31,6 +33,7 @@ class CreateReservationCommand:
     ubicacion_id: str
     modo_asignacion: str = "automatica"
     mesa_pks: tuple[int, ...] = ()
+    observaciones: str | None = None
     origen: str = "aplicacion"
     notificar: bool = False
 
@@ -43,6 +46,7 @@ class UpdateReservationCommand:
     ubicacion_id: str | None = None
     nombre: str | None = None
     telefono: str | None = None
+    observaciones: Any = UNSET
     modo_asignacion: str | None = None
     mesa_pks: tuple[int, ...] | None = None
     notificar: bool = False

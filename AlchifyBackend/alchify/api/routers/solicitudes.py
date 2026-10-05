@@ -1,4 +1,4 @@
-"""Bandeja operativa del modo basic."""
+"""Bandeja operativa con confirmación manual."""
 
 from datetime import date
 
@@ -8,7 +8,7 @@ from alchify.api.dependencies import (
     UserContext,
     get_management_service,
     get_user_context,
-    require_basic_mode,
+    require_complete_mode,
 )
 from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.reservas import ReservaDetalle
@@ -23,8 +23,8 @@ from alchify.reservations.management_service import ManagementService
 
 router = APIRouter(
     prefix="/solicitudes",
-    tags=["Solicitudes basic"],
-    dependencies=[Depends(require_basic_mode)],
+    tags=["Solicitudes"],
+    dependencies=[Depends(require_complete_mode)],
 )
 
 
@@ -32,7 +32,7 @@ router = APIRouter(
 def listar_solicitudes(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
-    estado: str | None = Query(default=None, pattern="^(pendiente|confirmada|cancelada)$"),
+    estado: str | None = Query(default=None, pattern="^(pendiente|confirmada|cancelada|finalizada)$"),
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=100, ge=1, le=100),
     cursor: str | None = Query(default=None, max_length=500),
@@ -45,7 +45,7 @@ def listar_solicitudes(
 
 
 @router.get("/ubicaciones", response_model=SolicitudUbicaciones, responses=ERROR_RESPONSES)
-def listar_ubicaciones_basic(
+def listar_ubicaciones_solicitudes(
     _context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> dict:

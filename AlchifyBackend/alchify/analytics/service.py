@@ -238,18 +238,18 @@ class AnalyticsService:
 
     @staticmethod
     def _activity(events: list[NotificationEvent]) -> dict:
-        new_events = [event for event in events if event.event_type == "alta"]
+        new_events = [event for event in events if event.event_type in {"alta", "aceptacion"}]
         channels: dict[str, dict[str, int]] = defaultdict(lambda: {"reservas": 0, "personas": 0})
         for event in new_events:
             people = int((event.snapshot or {}).get("personas") or 0)
-            channels[event.origin]["reservas"] += 1
-            channels[event.origin]["personas"] += people
+            channels[(event.snapshot or {}).get("origen_reserva", event.origin)]["reservas"] += 1
+            channels[(event.snapshot or {}).get("origen_reserva", event.origin)]["personas"] += people
         return {
             "reservas_recibidas": len(new_events),
             "personas_recibidas": sum(int((event.snapshot or {}).get("personas") or 0) for event in new_events),
             "cancelaciones": sum(1 for event in events if event.event_type == "cancelacion"),
             "modificaciones": sum(1 for event in events if event.event_type == "modificacion"),
-            "reservas_alchify": sum(1 for event in new_events if event.origin in AUTOMATED_ORIGINS),
+            "reservas_alchify": sum(1 for event in new_events if (event.snapshot or {}).get("origen_reserva", event.origin) in AUTOMATED_ORIGINS),
             "canales": [
                 {"origen": origin, "reservas": values["reservas"], "personas": values["personas"]}
                 for origin, values in sorted(channels.items(), key=lambda item: (-item[1]["reservas"], item[0]))
@@ -339,7 +339,7 @@ class AnalyticsService:
         for call in calls:
             states[call.estado] += 1
 
-        phone_new = {event.reservation_id for event in call_events if event.event_type == "alta" and event.reservation_id is not None}
+        phone_new = {event.reservation_id for event in call_events if event.event_type in {"alta", "aceptacion"} and event.reservation_id is not None}
         modifications = sum(1 for event in call_events if event.event_type == "modificacion")
         cancellations = sum(1 for event in call_events if event.event_type == "cancelacion")
         outside_hours = sum(
