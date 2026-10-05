@@ -24,13 +24,15 @@ function sortedPeriodsForDate(schedule: RestaurantSchedule | null, date: string)
 function slotsForPeriods(periods: readonly (readonly [string, string])[]) {
   const slots = new Set<string>();
   for (const [start, end] of periods) {
-    let value = start;
-    for (let count = 0; count < 48; count += 1) {
-      slots.add(value);
-      if (value === end) break;
-      const [hour, minute] = value.split(':').map(Number);
-      value = `${String((hour + (minute + 30 >= 60 ? 1 : 0)) % 24).padStart(2, '0')}:${String((minute + 30) % 60).padStart(2, '0')}`;
+    const startMinutes = minutesFromMidnight(start);
+    const endMinutes = minutesFromMidnight(end);
+    // Un cierre anterior o igual al inicio representa un tramo nocturno.
+    const duration = endMinutes - startMinutes + (endMinutes <= startMinutes ? 24 * 60 : 0);
+    for (let offset = 0; offset <= duration && offset < 24 * 60; offset += 15) {
+      slots.add(addMinutesToTime(start, offset));
     }
+    // Conserva el cierre inclusivo, incluso si no coincide con el intervalo.
+    slots.add(end);
   }
   return [...slots].sort();
 }
