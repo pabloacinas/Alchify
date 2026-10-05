@@ -28,7 +28,7 @@ export default function AccountScreen() {
   const [pushMessage, setPushMessage] = useState('');
 
   useEffect(() => {
-    if (user?.service_mode !== 'basic') return;
+    if (user?.service_mode !== 'complete') return;
     getPushDeviceState()
       .then((state) => setPushEnabled(state.enabled))
       .catch(() => setPushMessage('No se pudo consultar el estado de las notificaciones.'));
@@ -116,7 +116,7 @@ export default function AccountScreen() {
           </View>
         </SectionCard>
 
-        {user?.service_mode === 'basic' ? (
+        {user?.service_mode === 'complete' ? (
           <SectionCard title="Avisos de solicitudes">
             <View style={styles.pushRow}>
               <View style={styles.pushIcon}>

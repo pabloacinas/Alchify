@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { ObservationsNotice } from '@/components/observations-notice';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -67,6 +68,7 @@ const initialInput = (params: ReservationRouteParams, timeZone?: string): Reserv
     hora: params.time || '',
     personas: Number.isInteger(people) && people > 0 ? people : 2,
     nombre: '',
+    observaciones: null,
     telefono: '',
     ubicacion_id: params.location || '1',
     modo_asignacion: tableIds.length ? 'manual' : 'automatica',
@@ -412,6 +414,8 @@ export default function ReservationScreen() {
         {error ? <CalloutBanner tone="danger" title={error} /> : null}
         {success ? <CalloutBanner tone="success" title={success} /> : null}
 
+        <ObservationsNotice value={reservation.observaciones} />
+        {reservation.estado === 'confirmada' && reservation.mesas.length === 0 ? <CalloutBanner tone="warning" title="Sin mesa asignada" message="Esta reserva histórica no tiene mesas asignadas. Puedes asignarlas al editarla." /> : null}
         {/* Ficha Card */}
         <SectionCard title="Datos de la reserva">
           <View style={styles.fichaGrid}>
@@ -556,6 +560,10 @@ export default function ReservationScreen() {
               onClear={() => setInput({ ...input, telefono: '' })}
             />
 
+            <Field label="Observaciones (opcional)" value={input.observaciones || ''}
+              onChangeText={(observaciones) => setInput({ ...input, observaciones: observaciones.trim() ? observaciones : null })}
+              multiline maxLength={1000} inputStyle={{ minHeight: 88, textAlignVertical: 'top' }}
+              placeholder="Necesidades relevantes para atender esta reserva" />
             <NumberStepper
               label="Número de comensales"
               value={input.personas}

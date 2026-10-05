@@ -1,4 +1,4 @@
-export type ServiceMode = 'basic' | 'complete' | 'integrated';
+export type ServiceMode = 'complete' | 'integrated';
 export type SettingsInfo = {
   restaurant: RestaurantSettings;
   reservation_duration_locked: boolean;
@@ -25,6 +25,7 @@ export type AppUser = {
   active: boolean;
   avatar_base64?: string | null;
   service_mode: ServiceMode;
+  reservas_requieren_confirmacion?: boolean;
   capabilities: {
     requests: boolean;
     reservations: boolean;
@@ -62,6 +63,7 @@ export type Reservation = {
   estado: ReservationStatus;
   modo_asignacion: AssignmentMode;
   modo_servicio: ServiceMode;
+  confirmacion_manual?: boolean;
   origen: 'aplicacion' | 'voz' | 'asistente_textual' | 'whatsapp';
   finalizada_en: string | null;
   codigo_confirmacion: string | null;
@@ -88,6 +90,7 @@ export type ReservationInput = {
   ubicacion_id: string;
   modo_asignacion: AssignmentMode;
   mesa_pks: number[];
+  observaciones?: string | null;
   notificar: boolean;
 };
 

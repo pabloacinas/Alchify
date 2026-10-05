@@ -39,3 +39,20 @@ describe('backend environment catalog', () => {
     for (const value of ['', '0', '20']) expect(validateCloudRunEnvironment([{ name: 'ASSISTANT_MAX_PARTY_SIZE', value }])).toBeNull();
   });
 });
+
+
+it('converts retired basic mode without replacing an explicit confirmation policy', () => {
+  const converted = completeBackendEnvironment([{ name: 'RESTAURANT_ID', value: 'test' }, { name: 'ALCHIFY_MODE', value: 'basic' }]);
+  expect(converted).toContainEqual({ name: 'ALCHIFY_MODE', value: 'complete' });
+  expect(converted).toContainEqual({ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'true' });
+  expect(completeBackendEnvironment(converted)).toEqual(converted);
+  expect(completeBackendEnvironment([...converted, { name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'false' }])).toContainEqual({ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'false' });
+});
+
+it('groups the English confirmation setting and removes its retired spelling', () => {
+  expect(variableMetadata('RESERVATIONS_REQUIRE_CONFIRMATION')).toMatchObject({ group: 'Restaurante y reservas', defaultValue: 'false' });
+  const converted = completeBackendEnvironment([{ name: 'RESTAURANT_ID', value: 'test' }, { name: 'RESERVAS_REQUIEREN_CONFIRMACION', value: 'true' }]);
+  expect(converted).toContainEqual({ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'true' });
+  expect(converted.some((item) => item.name === 'RESERVAS_REQUIEREN_CONFIRMACION')).toBe(false);
+  expect(validateCloudRunEnvironment([{ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'yes' }])).toContain('true o false');
+});

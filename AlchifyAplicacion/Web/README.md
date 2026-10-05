@@ -8,6 +8,22 @@ restaurante y sus documentos; no modifica la configuración técnica del servici
 
 ## Desarrollo
 
+La aplicación completa incluye siempre **Solicitudes**, también si está
+desactivado `RESERVATIONS_REQUIRE_CONFIRMATION` en el backend. Esta variable solo
+controla las nuevas reservas de IA; el personal confirma directamente. Aceptar
+una solicitud comprueba capacidad y asigna mesas; si no hay disponibilidad,
+permanece pendiente. El historial conserva solicitudes aceptadas y finalizadas.
+
+Creación y edición admiten **Observaciones** opcionales (hasta 1.000 caracteres).
+Agenda, solicitudes, ficha y notificaciones muestran el distintivo
+«⚠️ CON OBSERVACIONES» y fondo ámbar. Las notas completas están en la ficha;
+las push muestran una vista previa. Cambiar solo las notas conserva el código,
+las mesas y el comprobante del cliente. Véase [reservas](../../docs/reservas.md).
+
+Para esta entrega debe publicarse primero el backend con la migración
+`c8e1f2a3b4d5` y después la aplicación mediante los mecanismos habituales.
+La generación local de `dist` no despliega cambios.
+
 ```bash
 npm install
 npm run web

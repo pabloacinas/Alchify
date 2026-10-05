@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { ObservationsNotice } from '@/components/observations-notice';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -641,8 +642,8 @@ function ReservationRow({ reservation, isLast }: { reservation: Reservation; isL
 
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/reserva', params: { id: String(reservation.id) } })}
-      style={({ pressed }) => [styles.rowItem, isLast && styles.rowItemLast, isCancelled && styles.rowItemCancelled, isFinished && styles.rowItemFinished, pressed && styles.rowItemPressed]}
+      onPress={() => router.push({ pathname: reservation.estado === 'pendiente' ? '/solicitud' : '/reserva', params: { id: String(reservation.id) } })}
+      style={({ pressed }) => [styles.rowItem, isLast && styles.rowItemLast, isCancelled && styles.rowItemCancelled, isFinished && styles.rowItemFinished, !!reservation.observaciones && styles.rowItemObservations, pressed && styles.rowItemPressed]}
       accessibilityRole="button"
       accessibilityLabel={`Reserva de ${reservation.nombre}, ${reservation.personas} personas a las ${deviceReservationTime(reservation.inicio, reservation.fecha_local, reservation.hora_local)}`}
     >
@@ -681,6 +682,7 @@ function ReservationRow({ reservation, isLast }: { reservation: Reservation; isL
           <Text style={[styles.metaTableText, (isCancelled || isFinished) && styles.rowTextCancelled]}>{tableDisplay}</Text>
         </View>
 
+        <ObservationsNotice value={reservation.observaciones} compact />
         <View style={styles.rowPhoneRow}>
           <MaterialCommunityIcons name="phone-outline" size={13} color={colors.muted} />
           <Text style={[styles.rowPhoneText, (isCancelled || isFinished) && styles.rowTextCancelled]}>{formatPhone(reservation.telefono)}</Text>
@@ -763,6 +765,7 @@ const styles = StyleSheet.create({
   statsLabel: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.muted },
   statsDot: { color: colors.primary, fontWeight: '900', marginHorizontal: 4 },
   reservationList: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', ...shadows.sm },
+  rowItemObservations: { backgroundColor: '#FFFBEB', borderBottomColor: '#FCD34D' },
   rowItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle, backgroundColor: colors.surface, minHeight: 78, gap: spacing.sm, cursor: 'pointer' } as any,
   rowItemLast: { borderBottomWidth: 0 },
   rowItemCancelled: { backgroundColor: '#FAFAFA', opacity: 0.78 },

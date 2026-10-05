@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { ObservationsNotice } from '@/components/observations-notice';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
@@ -136,7 +137,7 @@ export default function RequestDetailScreen() {
   }
 
   function confirmAccept() {
-    const message = 'Alchify no ha comprobado disponibilidad ni reservado ninguna mesa. Confirma solo si el restaurante puede atender la petición.';
+    const message = 'Al aceptar se comprobará disponibilidad y se asignarán mesas. Si no hay capacidad, la solicitud seguirá pendiente.';
     if (Platform.OS === 'web') {
       if (globalThis.confirm(message)) accept();
       return;
@@ -177,12 +178,13 @@ export default function RequestDetailScreen() {
       {error ? <CalloutBanner tone="danger" title={error} message="La solicitud no se ha modificado." /> : null}
       {success ? <CalloutBanner tone="success" title={success} icon="check-circle-outline" /> : null}
 
+      <ObservationsNotice value={request.observaciones} />
       {pending ? (
         <>
           <CalloutBanner
             tone="warning"
-            title="Confirma la capacidad con el equipo"
-            message="Alchify no comprueba disponibilidad en este plan y aceptar no asignará una mesa."
+            title="Pendiente de confirmación"
+            message="Al aceptar se comprobará la disponibilidad y se asignarán mesas. Si no hay capacidad, la solicitud seguirá pendiente."
             icon="table-alert"
           />
 
@@ -206,6 +208,7 @@ export default function RequestDetailScreen() {
 
             <Field
               label="Observaciones"
+              maxLength={1000}
               value={draft.observaciones}
               onChangeText={(observaciones) => setDraft({ ...draft, observaciones })}
               multiline
@@ -249,6 +252,7 @@ export default function RequestDetailScreen() {
             <Summary icon="phone-outline" label="Teléfono" value={formatPhone(request.telefono)} />
             <Summary icon="text-box-outline" label="Observaciones" value={request.observaciones || 'Sin observaciones'} />
           </View>
+          {request.estado === 'confirmada' ? <PrimaryButton label="Ver reserva y mesas" onPress={() => router.push({ pathname: '/reserva', params: { id: String(request.id) } })} /> : null}
           {request.motivo_decision ? <CalloutBanner tone="info" title="Motivo registrado" message={request.motivo_decision} /> : null}
         </SectionCard>
       )}

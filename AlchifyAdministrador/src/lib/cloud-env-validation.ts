@@ -11,6 +11,8 @@ export function validateCloudRunEnvironment(env: Array<{ name: string; value: st
   if (partySize && !/^\d+$/.test(partySize)) return 'ASSISTANT_MAX_PARTY_SIZE debe ser un entero no negativo; 0 o vacío desactiva el límite.';
   const bookingNotice = values.get('MIN_BOOKING_NOTICE_MINUTES');
   if (bookingNotice && !/^[0-9]+$/.test(bookingNotice)) return 'MIN_BOOKING_NOTICE_MINUTES debe ser un entero no negativo; 0 o vacío desactiva la restricción.';
+  const reservationConfirmation = values.get('RESERVATIONS_REQUIRE_CONFIRMATION')?.toLowerCase();
+  if (reservationConfirmation !== undefined && !['true', 'false'].includes(reservationConfirmation)) return 'RESERVATIONS_REQUIRE_CONFIRMATION debe ser true o false.';
 
   if (transferFlag && !['true', 'false'].includes(transferFlag)) return 'CALL_TRANSFER_ENABLED debe ser true o false.';
   if (transferFlag === 'true' && !destination) {

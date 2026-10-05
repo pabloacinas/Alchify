@@ -29,6 +29,10 @@ const reservation: Reservation = {
 };
 
 describe('reservationInputFromDetail', () => {
+  it('preserves observations and normalizes legacy external assignment', () => {
+    expect(reservationInputFromDetail({ ...reservation, observaciones: 'Trona', modo_asignacion: 'externa' })).toMatchObject({ observaciones: 'Trona', modo_asignacion: 'automatica', mesa_pks: [] });
+    expect(reservationInputFromDetail(reservation).observaciones).toBeNull();
+  });
   it('does not resubmit backend-assigned tables for automatic reservations', () => {
     expect(reservationInputFromDetail(reservation)).toMatchObject({
       modo_asignacion: 'automatica',

@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { ObservationsNotice } from '@/components/observations-notice';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -70,7 +71,7 @@ export default function NotificationsScreen() {
       );
     }
     if (item.reserva_id) {
-      router.push({ pathname: '/reserva', params: { id: String(item.reserva_id) } });
+      router.push({ pathname: item.datos?.estado === 'pendiente' || ['solicitud', 'aceptacion', 'rechazo'].includes(item.tipo) ? '/solicitud' : '/reserva', params: { id: String(item.reserva_id) } });
     }
   }
 
@@ -257,6 +258,7 @@ function NotificationItemRow({
       style={({ pressed }) => [
         styles.notifRow,
         !item.leida && styles.notifRowUnread,
+        typeof data.observaciones === 'string' && data.observaciones.trim() ? { backgroundColor: colors.warningBg } : null,
         isLast && styles.notifRowLast,
         pressed && styles.notifRowPressed,
       ]}
@@ -275,6 +277,7 @@ function NotificationItemRow({
           <Text style={styles.notifTime}>{timeAgo(item.creada_en)}</Text>
         </View>
 
+        <ObservationsNotice value={data.observaciones} compact />
         <Text style={styles.notifGuestName} numberOfLines={1}>
           {String(data.nombre || 'Reserva')}
         </Text>

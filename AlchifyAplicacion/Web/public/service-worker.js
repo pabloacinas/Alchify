@@ -1,6 +1,7 @@
 self.addEventListener('push', (event) => {
   const payload = event.data ? event.data.json() : {};
   const data = payload.data || {};
+  const requestEvent = data.pendiente === true || ['solicitud', 'aceptacion', 'rechazo'].includes(data.event_type);
   event.waitUntil(self.registration.showNotification(payload.title || 'Alchify', {
     body: payload.body || 'Hay una novedad en las reservas.',
     icon: '/favicon.png',
@@ -8,7 +9,7 @@ self.addEventListener('push', (event) => {
     tag: data.notification_id ? `alchify-${data.notification_id}` : 'alchify',
     renotify: true,
     silent: payload.sound === null,
-    data: { url: data.reserva_id ? `/reserva?id=${data.reserva_id}` : '/notificaciones' },
+    data: { url: data.reserva_id ? `${requestEvent ? '/solicitud' : '/reserva'}?id=${data.reserva_id}` : '/notificaciones' },
   }));
 });
 

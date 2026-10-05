@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { ObservationsNotice } from '@/components/observations-notice';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -22,7 +23,7 @@ export default function RequestsScreen() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const loadStatus = async (estado: 'pendiente' | 'confirmada' | 'cancelada') => {
+      const loadStatus = async (estado: 'pendiente' | 'confirmada' | 'cancelada' | 'finalizada') => {
         const result: Reservation[] = [];
         let cursor: string | null = null;
         const seenCursors = new Set<string>();
@@ -39,12 +40,13 @@ export default function RequestsScreen() {
         } while (cursor);
         return result;
       };
-      const [pendingItems, confirmedItems, cancelledItems] = await Promise.all([
+      const [pendingItems, confirmedItems, cancelledItems, finishedItems] = await Promise.all([
         loadStatus('pendiente'),
         loadStatus('confirmada'),
         loadStatus('cancelada'),
+        loadStatus('finalizada'),
       ]);
-      const merged = [...pendingItems, ...confirmedItems, ...cancelledItems]
+      const merged = [...pendingItems, ...confirmedItems, ...cancelledItems, ...finishedItems]
         .sort((left, right) => new Date(right.creado_en).getTime() - new Date(left.creado_en).getTime());
       setItems(merged);
     } catch (reason) {
@@ -84,8 +86,8 @@ export default function RequestsScreen() {
       {tab === 'pendientes' ? (
         <CalloutBanner
           tone="warning"
-          title="La disponibilidad se decide fuera de Alchify"
-          message="Revisa cada petición con el equipo antes de aceptarla. Estas solicitudes no bloquean mesas ni capacidad."
+          title="Pendientes de confirmación del restaurante"
+          message="Estas solicitudes no bloquean mesas. Al aceptarlas, se comprueba disponibilidad y se asignan mesas; si no hay capacidad, siguen pendientes."
           icon="table-alert"
         />
       ) : null}
@@ -109,7 +111,7 @@ export default function RequestsScreen() {
               accessibilityRole="button"
               accessibilityLabel={`Abrir solicitud de ${item.nombre}`}
               onPress={() => router.push({ pathname: '/solicitud', params: { id: String(item.id) } })}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              style={({ pressed }) => [styles.row, !!item.observaciones && styles.rowObservations, pressed && styles.rowPressed]}
             >
               <View style={styles.timeRail}>
                 <Text style={styles.time}>{deviceReservationTime(item.inicio, item.fecha_local, item.hora_local)}</Text>
@@ -127,6 +129,7 @@ export default function RequestsScreen() {
                   <Text style={styles.dot}>·</Text>
                   <Text style={styles.meta}>{formatPhone(item.telefono)}</Text>
                 </View>
+                <ObservationsNotice value={item.observaciones} compact />
                 <Text style={styles.received}>{item.estado === 'pendiente' ? `Recibida ${timeAgo(item.creado_en)}` : `Resuelta ${item.decidida_en ? timeAgo(item.decidida_en) : ''}`}</Text>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={22} color={colors.muted} />
@@ -139,6 +142,7 @@ export default function RequestsScreen() {
 }
 
 const styles = StyleSheet.create({
+  rowObservations: { backgroundColor: '#FFFBEB', borderColor: '#FCD34D' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.md, marginBottom: spacing.lg },
   refresh: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.surface },
   refreshText: { ...typography.label, color: colors.ink },

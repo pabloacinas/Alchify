@@ -19,14 +19,11 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/auth/auth-context';
 
 const completeNavItems = [
+  { href: '/solicitudes', label: 'Solicitudes', icon: 'inbox-arrow-down-outline' as const, activeIcon: 'inbox-arrow-down' as const },
   { href: '/agenda', label: 'Agenda', icon: 'calendar-month-outline' as const, activeIcon: 'calendar-month' as const },
   { href: '/mesas', label: 'Mesas', icon: 'table-chair' as const, activeIcon: 'table-furniture' as const },
   { href: '/analitica', label: 'Analítica', icon: 'chart-box-outline' as const, activeIcon: 'chart-box' as const },
   { href: '/notificaciones', label: 'Avisos', icon: 'bell-outline' as const, activeIcon: 'bell' as const },
-] as const;
-
-const basicNavItems = [
-  { href: '/solicitudes', label: 'Solicitudes', icon: 'inbox-arrow-down-outline' as const, activeIcon: 'inbox-arrow-down' as const },
 ] as const;
 
 function isAccountPath(pathname: string) {
@@ -83,9 +80,6 @@ export function AppShell({
   const [liveUnread, setLiveUnread] = useState(unread);
 
   useEffect(() => {
-    if (user?.service_mode === 'basic') {
-      return;
-    }
     const load = () =>
       api
         .unreadCount()
@@ -102,9 +96,7 @@ export function AppShell({
     };
   }, [pathname, user?.service_mode]);
 
-  const displayedUnread = user?.service_mode === 'basic'
-    ? 0
-    : pathname === '/notificaciones' ? unread : liveUnread;
+  const displayedUnread = pathname === '/notificaciones' ? unread : liveUnread;
 
   const content = (
     <View style={[styles.content, compact ? styles.contentCompact : styles.contentWide]}>
@@ -161,7 +153,7 @@ export function AppShell({
             >
               <MaterialCommunityIcons name="cog-outline" size={21} color={colors.primary} />
             </Pressable>
-            {user?.service_mode !== 'basic' && pathname !== '/notificaciones' && displayedUnread > 0 ? (
+            {pathname !== '/notificaciones' && displayedUnread > 0 ? (
               <Pressable
                 onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate('/notificaciones'); }}
                 style={styles.mobileBellBtn}
@@ -214,7 +206,7 @@ export function AppShell({
 
 function Sidebar({ pathname, unread, navigationGuard }: { pathname: string; unread: number; navigationGuard?: () => boolean }) {
   const { user, restaurant } = useAuth();
-  const navItems = user?.service_mode === 'integrated' ? [] : user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
+  const navItems = user?.service_mode === 'integrated' ? [] : completeNavItems;
   const avatarUri = user?.avatar_base64;
   const accountActive = isAccountPath(pathname);
 
@@ -323,7 +315,7 @@ function BottomNav({
   navigationGuard?: () => boolean;
 }) {
   const { user } = useAuth();
-  const navItems = user?.service_mode === 'integrated' ? [] : user?.service_mode === 'basic' ? basicNavItems : completeNavItems;
+  const navItems = user?.service_mode === 'integrated' ? [] : completeNavItems;
   const avatarUri = user?.avatar_base64;
   const accountActive = isAccountPath(pathname);
 
