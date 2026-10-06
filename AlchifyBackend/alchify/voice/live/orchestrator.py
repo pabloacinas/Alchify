@@ -616,6 +616,15 @@ class LiveTurnOrchestrator:
     def _procesar_sincrono(self, nombre, argumentos):
         if nombre == LiveToolName.SAVE_OBSERVATIONS:
             return self._guardar_observaciones(argumentos)
+        if nombre == LiveToolName.LOOKUP_RESERVATION:
+            argumentos = dict(argumentos)
+            telefono_argumento = re.sub(
+                r"\D", "", str(argumentos.get("telefono") or "")
+            )
+            if not telefono_argumento and self._telefono_contacto:
+                # El caller ID es privado y el modelo no conoce sus dígitos.
+                # Las consultas lo reutilizan en el servidor igual que las altas.
+                argumentos["telefono"] = self._telefono_contacto
         if nombre in {LiveToolName.CHECK_AVAILABILITY, LiveToolName.PREPARE_RESERVATION} and not self._flujo_reserva_activo and self._reserva_observaciones_id is not None:
             self._reserva_observaciones_id = None
             self._reserva_observaciones_version = None

@@ -578,6 +578,26 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("telefono", resultado["datos"])
         self.assertEqual(resultado["datos"]["telefono_origen"], "cliente")
 
+    async def test_consulta_vacia_reutiliza_telefono_llamante(self):
+        self.orchestrator = LiveTurnOrchestrator(
+            gestor=self.gestor, telefono_llamante="+34 684 633 443"
+        )
+        self.orchestrator.registrar_turno_cliente(
+            "Quiero consultar la reserva que hice desde este número"
+        )
+
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"exito": True, "reservas": []},
+        ) as ejecutar:
+            await self.orchestrator.procesar(
+                "consulta-caller-id", "consultar_reserva", {"telefono": ""}
+            )
+
+        ejecutar.assert_called_once_with(
+            "consultar_reserva", {"telefono": "684633443"}, self.gestor
+        )
+
 
     async def test_grupo_grande_se_bloquea_antes_de_consultar_mesas(self):
         self.orchestrator.registrar_turno_cliente(

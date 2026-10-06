@@ -251,7 +251,9 @@ def _obtener_herramientas_live(location_names):
             name=LiveToolName.LOOKUP_RESERVATION,
             description=(
                 "Busca reservas activas por código, nombre o teléfono. Puede combinar "
-                "nombre y teléfono para identificar con seguridad a una persona."
+                "nombre y teléfono para identificar con seguridad a una persona. El servidor "
+                "usa automáticamente el número desde el que llama el cliente: omite telefono "
+                "salvo que dicte expresamente un número alternativo."
             ),
             parameters_json_schema={
                 "type": "object",
@@ -260,7 +262,7 @@ def _obtener_herramientas_live(location_names):
                     "nombre": {"type": "string"},
                     "telefono": {
                         "type": "string",
-                        "description": "Teléfono indicado por el cliente; admite prefijo y separadores",
+                        "description": "Solo un teléfono alternativo dictado por el cliente; omitir para buscar automáticamente por el número desde el que llama",
                     },
                 },
             },

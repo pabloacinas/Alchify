@@ -84,6 +84,10 @@ La señal interna `disponible` no se expone al modelo en ese estado, para evitar
 que la interprete como mesas confirmadas. El teléfono capturado por Twilio se
 usa automáticamente aunque el modelo describa ese origen con palabras en el
 campo opcional; solo un número alternativo dictado aporta nuevos dígitos.
+Las consultas por teléfono aplican la misma regla: el backend inyecta el caller
+ID aunque el modelo omita el campo o lo envíe vacío.
+El timeout de audio incomprensible comienza después del fin de la intervención;
+una frase larga no se interrumpe mientras el cliente continúa hablando.
 
 `guardar_observaciones` recibe el resumen completo actualizado, sin admitir
 un identificador de reserva. El servidor lo vincula al borrador activo o a la

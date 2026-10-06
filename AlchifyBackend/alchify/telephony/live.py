@@ -420,6 +420,9 @@ class ControladorTelefoniaLive:
             self._esperando_transcripcion_final = True
             self._cancelar_temporizadores_escucha()
             self._entrada.put_nowait(AUDIO_STREAM_END)
+            self._timeout_audio_incomprensible_task = asyncio.create_task(
+                self._reintentar_si_audio_incomprensible(self._turno_escucha)
+            )
             self.log(
                 "[LIVE] Fin de intervención detectado por silencio de Twilio; "
                 "AUDIO_STREAM_END encolado para Gemini."
@@ -469,7 +472,10 @@ class ControladorTelefoniaLive:
     async def _pedir_repeticion(self, turno_escucha, motivo):
         if (
             not self.activo
-            or not self._escuchando_usuario
+            or (
+                not self._escuchando_usuario
+                and not self._esperando_transcripcion_final
+            )
             or turno_escucha != self._turno_escucha
             or self._cuelgue_pendiente
             or self._live_session is None
@@ -480,6 +486,7 @@ class ControladorTelefoniaLive:
         # Cualquier final que llegue después pertenece al turno que acabamos
         # de cerrar. No se vuelve a aceptar hasta que Gemini señale voz nueva.
         self._ignorar_transcripciones_hasta_nueva_voz = True
+        self._esperando_transcripcion_final = False
         self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
         self.live.iniciar_respuesta_interna()
         await self._live_session.send_realtime_input(
@@ -833,9 +840,6 @@ class ControladorTelefoniaLive:
         if self._live_session is None:
             return
         turno = self._turno_escucha
-        self._timeout_audio_incomprensible_task = asyncio.create_task(
-            self._reintentar_si_audio_incomprensible(turno)
-        )
         self._timeout_intervencion_task = asyncio.create_task(
             self._limitar_intervencion(turno)
         )

@@ -401,9 +401,9 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         timeout_respuesta.cancel.assert_called_once()
         self.assertTrue(controlador._voz_detectada_en_turno)
-        self.assertEqual(len(tareas), 2)
-        self.assertIs(controlador._timeout_audio_incomprensible_task, tareas[0])
-        self.assertIs(controlador._timeout_intervencion_task, tareas[1])
+        self.assertEqual(len(tareas), 1)
+        self.assertIsNone(controlador._timeout_audio_incomprensible_task)
+        self.assertIs(controlador._timeout_intervencion_task, tareas[0])
 
     async def test_audio_twilio_cancela_timeout_sin_esperar_al_vad(self):
         controlador = self.crear_controlador_parcial()
@@ -431,7 +431,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         timeout_respuesta.cancel.assert_called_once()
         self.assertTrue(controlador._voz_detectada_en_turno)
-        self.assertEqual(len(tareas), 2)
+        self.assertEqual(len(tareas), 1)
+        self.assertIsNone(controlador._timeout_audio_incomprensible_task)
         self.assertEqual(controlador._entrada.qsize(), 3)
         self.assertIn("audio de Twilio", controlador.log.call_args.args[0])
 
@@ -557,7 +558,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
     async def test_audio_sin_texto_pide_repeticion(self):
         controlador = self.crear_controlador_parcial()
-        controlador._escuchando_usuario = True
+        controlador._escuchando_usuario = False
+        controlador._esperando_transcripcion_final = True
         controlador._turno_escucha = 3
         controlador._live_session = AsyncMock()
 
@@ -566,6 +568,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         controlador._live_session.send_realtime_input.assert_awaited_once()
         self.assertFalse(controlador._escuchando_usuario)
+        self.assertFalse(controlador._esperando_transcripcion_final)
         self.assertTrue(controlador._ignorar_transcripciones_hasta_nueva_voz)
 
     async def test_final_tardio_se_descarta_aunque_microfono_ya_este_abierto(self):
