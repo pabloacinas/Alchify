@@ -6,6 +6,10 @@ quedan pendientes; el personal conserva toda la aplicación. Antes de publicar
 esta funcionalidad se aplica `c8e1f2a3b4d5`. `observaciones` reutiliza su columna
 existente. Detalles y orden de publicación en [reservas.md](../docs/reservas.md).
 
+En llamadas, el modelo interpreta los datos y las ambigüedades de la conversación;
+el servidor valida los argumentos y las operaciones, sin interpretar frases por
+patrones. Las necesidades anotadas se incluyen una vez en el resumen habitual.
+
 Backend conversacional multi-restaurante. Una sola imagen se despliega en un
 servicio de Cloud Run distinto por restaurante; cada servicio fija su tenant
 mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.

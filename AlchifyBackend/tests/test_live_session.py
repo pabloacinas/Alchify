@@ -721,7 +721,7 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(audio_recibido, [])
         texto_correctivo = session.send_realtime_input.await_args.kwargs["text"]
-        self.assertIn("¿A nombre de quién", texto_correctivo)
+        self.assertIn("solo por el nombre", texto_correctivo)
 
     async def test_turn_complete_sin_audio_no_reabre_el_microfono(self):
         adaptador = GeminiLiveSession(None, "model", None)
@@ -1099,3 +1099,13 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_falta_de_comensales_no_vuelve_a_pedir_la_hora_conocida():
+    correction = GeminiLiveSession._correccion_herramienta_fallida(
+        "comprobar_disponibilidad",
+        {"estado": "datos_incompletos", "datos_faltantes": ["personas"], "hora_para_voz": "las tres de la tarde"},
+    )
+    assert "solo por el número de personas" in correction
+    assert "Conserva los demás datos conocidos" in correction
+    assert "Di exactamente" not in correction

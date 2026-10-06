@@ -228,7 +228,8 @@ def test_prompt_distinguishes_clear_ambiguity_from_routine_questions():
     assert 'dos adultos y dos niños' in rule
     assert 'no insistas' in rule
     assert 'Nunca preguntes por observaciones al final' in rule
-    assert 'SIN anunciarlo' in rule
+    assert 'una sola vez' in rule
+    assert 'sin una pregunta ni una confirmación adicional' in rule
 
 
 def test_push_notes_highlight_and_legacy_event():

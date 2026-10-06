@@ -18,17 +18,12 @@ from alchify.assistant_policy import bloqueo_antelacion_para_voz, bloqueo_grupo_
 from alchify.config import Config
 from alchify.reservations.observations import UNSET, normalize_observations
 from alchify.reservations.providers.contract import ProviderError
-from alchify.voice.live.evidence import (
-    mentioned_hours as _menciones_horarias,
-    normalize_intent_text as _normalizar_texto_intencion,
-)
 from alchify.voice.live.tooling import (
     CONFIRMATION_OPERATIONS,
     CONFIRMATION_TOOLS,
     LiveToolName,
     RESERVATION_FLOW_TOOLS,
 )
-from alchify.restaurant.runtime import get_restaurant_config
 from alchify.reservations.validators import (
     normalizar_ubicacion,
     validar_nombre_titular,
@@ -61,97 +56,6 @@ _NUMEROS_PARA_VOZ = {
     56: "cincuenta y seis", 57: "cincuenta y siete", 58: "cincuenta y ocho",
     59: "cincuenta y nueve",
 }
-
-_NUMEROS_COMENSALES = {
-    palabra: numero for numero, palabra in _NUMEROS_PARA_VOZ.items() if numero > 0
-}
-_NUMEROS_COMENSALES.update({
-    "un": 1, "uno": 1, "dieciseis": 16, "veintiuno": 21,
-    "treinta y uno": 31, "cuarenta y uno": 41, "cincuenta y uno": 51,
-})
-
-_PATRON_NUMERO_COMENSALES = r"\d{1,3}|" + "|".join(
-    re.escape(palabra)
-    for palabra in sorted(_NUMEROS_COMENSALES, key=len, reverse=True)
-)
-
-
-def _numero_comensales_texto(valor):
-    texto = str(valor or "").strip().casefold()
-    if texto.isdigit():
-        return int(texto)
-    return _NUMEROS_COMENSALES.get(texto)
-
-
-def _extraer_comensales_explicitos(texto, *, respuesta_a_pregunta=False):
-    """Extrae solo cantidades que el cliente vincula a los comensales."""
-    frase = str(texto or "").strip()
-    patrones = (
-        rf"\b({_PATRON_NUMERO_COMENSALES})\s*(?:personas?|comensales?)\b",
-        rf"\b(?:somos|seremos|ser[ií]amos|iremos|vamos(?:\s+a\s+ser)?)\s+({_PATRON_NUMERO_COMENSALES})\b",
-        rf"\b(?:mesa|reserva(?:r)?)\s+para\s+({_PATRON_NUMERO_COMENSALES})\b",
-    )
-    for patron in patrones:
-        coincidencia = re.search(patron, frase, re.IGNORECASE)
-        if coincidencia:
-            return _numero_comensales_texto(coincidencia.group(1))
-    if re.search(r"\b(?:yo\s+solo|solo\s+yo|para\s+m[ií]\s+solo)\b", frase, re.IGNORECASE):
-        return 1
-    if respuesta_a_pregunta:
-        coincidencia = re.match(
-            rf"\s*(?:(?:pues|bueno|vale|mira|eh)\s*[,;:]?\s*)*(?:para\s+)?({_PATRON_NUMERO_COMENSALES})\b",
-            frase,
-            re.IGNORECASE,
-        )
-        if coincidencia:
-            return _numero_comensales_texto(coincidencia.group(1))
-    return None
-
-
-def _pregunta_por_comensales(texto):
-    return bool(re.search(
-        r"(?:cu[aá]ntas?\s+personas|cu[aá]ntos?\s+comensales|"
-        r"n[uú]mero\s+de\s+(?:personas|comensales)|para\s+cu[aá]ntos?)",
-        str(texto or ""),
-        re.IGNORECASE,
-    ))
-
-
-def _afirmacion_breve(texto):
-    normalizado = re.sub(r"[^a-záéíóúüñ]+", " ", str(texto or "").casefold()).strip()
-    return normalizado in {
-        "si", "sí", "correcto", "correcta", "exacto", "exactamente",
-        "si correcto", "sí correcto", "si es correcto", "sí es correcto",
-        "de acuerdo", "vale",
-    }
-
-
-def _autoriza_consulta_hora_actual(texto, *, flujo_reserva_activo=False):
-    """Exige evidencia textual antes de permitir la herramienta temporal."""
-
-    normalizado = _normalizar_texto_intencion(texto)
-    pregunta_temporal = any(re.search(patron, normalizado) for patron in (
-        r"\bque hora (?:es|son|tenemos)\b",
-        r"\b(?:dime|me dices|puedes decirme) la hora\b",
-        r"\bhora actual\b",
-        r"\bque (?:dia|fecha) (?:es|tenemos)\b",
-        r"\ben que (?:dia|fecha) estamos\b",
-        r"\ba cuanto estamos\b",
-        r"\b(?:esta|sigue) (?:abierto|cerrado) ahora\b",
-    ))
-    if pregunta_temporal:
-        return True
-
-    referencia_relativa = bool(re.search(
-        r"\b(?:hoy|manana|pasado manana|esta manana|esta tarde|esta noche)\b",
-        normalizado,
-    ))
-    intencion_reserva = flujo_reserva_activo or bool(re.search(
-        r"\b(?:reservar|reserva|mesa|modificar|cancelar)\b",
-        normalizado,
-    ))
-    return referencia_relativa and intencion_reserva
-
 
 def _telefono_para_voz(telefono):
     digitos = re.sub(r"\D", "", str(telefono or ""))
@@ -263,16 +167,8 @@ class LiveTurnOrchestrator:
         self._cache_lock = asyncio.Lock()
         self._turno_lock = asyncio.Lock()
         self._numero_turno_cliente = 0
-        self._turno_disponibilidad_consultado = None
         self._ultimo_texto_cliente = ""
         self._ultimo_texto_asistente = ""
-        self._personas_confirmadas_cliente = None
-        self._hora_cliente_ambigua = False
-        self._horas_candidatas_ambiguas = set()
-        self._turno_solicitud_aclaracion_hora = None
-        self._meridiem_cliente = None
-        self._ubicacion_confirmada_cliente = None
-        self._ubicacion_cliente_ambigua = False
         self._confirmacion_transferencia_pendiente = False
         self._turno_solicitud_transferencia = None
         self._flujo_reserva_activo = False
@@ -310,76 +206,14 @@ class LiveTurnOrchestrator:
         return self._flujo_reserva_activo
 
     def debe_retener_audio_proximo_turno(self):
-        """Retiene audio de reserva hasta conocer el resultado estructurado.
-
-        Si el modelo intenta confirmar pese a que la respuesta sea ambigua, el
-        audio previo a la herramienta tampoco debe llegar al cliente.
-        """
-        propuesta_pendiente = self._propuestas.get(self._propuesta_pendiente_id)
-        if propuesta_pendiente and propuesta_pendiente["estado"] == "pendiente":
-            return True
-        if self._flujo_reserva_activo:
-            return True
-        return bool(re.search(
-            r"\b(?:reserv(?:a|ar)|mesa|disponibilidad|cancelar|modificar\s+reserva)\b",
-            self._ultimo_texto_cliente,
-            re.IGNORECASE,
-        ))
+        """Espera a las herramientas durante una gestión activa, sin analizar frases."""
+        return self._flujo_reserva_activo
 
     def registrar_turno_cliente(self, texto):
-        """Registra el turno y conserva evidencia de comensales, hora y zona."""
+        """Registra el turno; el modelo interpreta la conversación completa."""
         self._numero_turno_cliente += 1
         self._ultimo_texto_cliente = str(texto or "")
-        personas = _extraer_comensales_explicitos(
-            self._ultimo_texto_cliente,
-            respuesta_a_pregunta=_pregunta_por_comensales(self._ultimo_texto_asistente),
-        )
-        if personas is None and _afirmacion_breve(self._ultimo_texto_cliente):
-            personas = _extraer_comensales_explicitos(self._ultimo_texto_asistente)
-        if personas is not None:
-            self._personas_confirmadas_cliente = personas
-        texto_meridiem = _normalizar_texto_intencion(self._ultimo_texto_cliente)
-        if re.search(r"\b(?:de|por) la noche\b|\bpor la tarde\b", texto_meridiem):
-            self._meridiem_cliente = "pm"
-        elif re.search(r"\b(?:de|por) la manana\b", texto_meridiem):
-            self._meridiem_cliente = "am"
-        texto_evidencia = self._ultimo_texto_cliente
-        if _afirmacion_breve(texto_evidencia):
-            texto_evidencia = self._ultimo_texto_asistente
-        horas = _menciones_horarias(texto_evidencia)
-        if horas:
-            self._hora_cliente_ambigua = len(horas) > 1
-            self._horas_candidatas_ambiguas.clear()
-            self._turno_solicitud_aclaracion_hora = None
-        texto_normalizado = _normalizar_texto_intencion(texto_evidencia)
-        ubicaciones_mencionadas = []
-        for ubicacion in get_restaurant_config().locations:
-            nombre = _normalizar_texto_intencion(ubicacion["nombre"])
-            if re.search(rf"\b{re.escape(nombre)}\b", texto_normalizado):
-                ubicaciones_mencionadas.append(ubicacion["id"])
-        if ubicaciones_mencionadas:
-            self._ubicacion_cliente_ambigua = len(ubicaciones_mencionadas) > 1
-            self._ubicacion_confirmada_cliente = (
-                ubicaciones_mencionadas[0]
-                if len(ubicaciones_mencionadas) == 1
-                else None
-            )
 
-    def _ajustar_hora_por_meridiem(self, argumentos):
-        """Convierte una hora de 12 h solo tras aclaración explícita del cliente."""
-        if self._meridiem_cliente not in {"am", "pm"}:
-            return dict(argumentos)
-        ajustados = dict(argumentos)
-        coincidencia = re.fullmatch(r"(0?\d|1[0-2]):([0-5]\d)", str(ajustados.get("hora") or ""))
-        if not coincidencia:
-            return ajustados
-        horas, minutos = (int(valor) for valor in coincidencia.groups())
-        if self._meridiem_cliente == "pm" and horas < 12:
-            horas += 12
-        elif self._meridiem_cliente == "am" and horas == 12:
-            horas = 0
-        ajustados["hora"] = f"{horas:02d}:{minutos:02d}"
-        return ajustados
 
     def registrar_turno_asistente(self, texto):
         """Marca que el modelo terminó una locución posterior a la propuesta."""
@@ -427,7 +261,6 @@ class LiveTurnOrchestrator:
         }
 
     def _normalizar_datos(self, args, *, base=None):
-        args = self._ajustar_hora_por_meridiem(args)
         datos = dict(base or {})
         if Config.ALCHIFY_MODE == "complete":
             if self._observaciones_borrador is not UNSET:
@@ -456,7 +289,7 @@ class LiveTurnOrchestrator:
         expira = datetime.now(timezone.utc) + timedelta(minutes=5)
         datos_publicos = {
             campo: datos.get(campo)
-            for campo in ("fecha", "hora", "personas", "ubicacion", "nombre")
+            for campo in ("fecha", "hora", "personas", "ubicacion", "nombre", "observaciones")
             if datos.get(campo) is not None
         }
         if datos.get("telefono"):
@@ -520,33 +353,9 @@ class LiveTurnOrchestrator:
         )
         if bloqueo_fecha:
             return self._limpiar_resultado(bloqueo_fecha)
-        bloqueo_origen = self._validar_origen_disponibilidad(datos)
-        if bloqueo_origen:
-            return bloqueo_origen
         if grupo_supera_limite_asistente(datos.get("personas")):
             return bloqueo_grupo_grande(incluir_transferencia=True)
-        telefono_explicito = datos.get("telefono")
-        telefono_explicito_normalizado = re.sub(r"\D", "", str(telefono_explicito or ""))
-        if telefono_explicito_normalizado.startswith("34") and len(telefono_explicito_normalizado) == 11:
-            telefono_explicito_normalizado = telefono_explicito_normalizado[2:]
-        # Con caller ID, un valor de herramienta no basta para sustituirlo:
-        # debe aparecer literalmente en el turno del cliente. Esto impide que
-        # un número alucinado reemplace al identificador de llamada.
-        if (
-            self._telefono_llamante
-            and telefono_explicito_normalizado
-            and telefono_explicito_normalizado != self._telefono_llamante
-            and telefono_explicito_normalizado not in re.sub(r"\D", "", self._ultimo_texto_cliente)
-        ):
-            datos.pop("telefono", None)
-            telefono_explicito = None
-        if telefono_explicito:
-            # El contrato de la herramienta exige que este valor proceda de
-            # un número dictado expresamente, nunca de una inferencia.
-            pass
-        elif self._telefono_llamante:
-            datos["telefono"] = self._telefono_contacto or self._telefono_llamante
-        elif self._telefono_contacto:
+        if not datos.get("telefono") and self._telefono_contacto:
             datos["telefono"] = self._telefono_contacto
         requeridos = ("fecha", "hora", "personas", "nombre", "telefono") if Config.ALCHIFY_MODE == "integrated" else ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
         faltantes = [campo for campo in requeridos if not str(datos.get(campo, "")).strip()]
@@ -579,81 +388,7 @@ class LiveTurnOrchestrator:
             return disponibilidad
         return self._crear_propuesta("reserva", datos)
 
-    def _validar_origen_comensales(self, personas, *, personas_base=None):
-        """Rechaza comensales inválidos o que contradigan al cliente."""
-        ok_personas, personas_normalizadas = validar_personas(personas)
-        ok_base, personas_base_normalizadas = validar_personas(personas_base)
-        if (
-            ok_personas
-            and ok_base
-            and personas_normalizadas == personas_base_normalizadas
-        ):
-            return None
-        if (
-            not ok_personas
-            or self._personas_confirmadas_cliente is None
-            or (
-                self._personas_confirmadas_cliente is not None
-                and personas_normalizadas != self._personas_confirmadas_cliente
-            )
-        ):
-            return {
-                "estado": "datos_incompletos",
-                "datos_faltantes": ["personas"],
-            }
-        return None
 
-    def _validar_origen_disponibilidad(self, argumentos, *, base=None):
-        base = base or {}
-        bloqueo_personas = self._validar_origen_comensales(
-            argumentos.get("personas"),
-            personas_base=base.get("personas"),
-        )
-        if bloqueo_personas:
-            return bloqueo_personas
-        if self._hora_cliente_ambigua:
-            self._turno_solicitud_aclaracion_hora = self._numero_turno_cliente
-            return {
-                "estado": "datos_ambiguos",
-                "datos_faltantes": ["hora"],
-                "razon": "El cliente indicó más de una hora y debe elegir una.",
-            }
-        if Config.ALCHIFY_MODE == "integrated" and not argumentos.get("ubicacion"):
-            return None
-        ubicacion = self._provider_location(argumentos.get("ubicacion"))
-        ubicacion_base = self._provider_location(
-            base.get("ubicacion") or base.get("ubicacion_id")
-        )
-        usa_ubicacion_base = bool(
-            ubicacion
-            and ubicacion_base
-            and ubicacion["id"] == ubicacion_base["id"]
-        )
-        if (
-            not usa_ubicacion_base
-            and self._ubicacion_confirmada_cliente is None
-            and not self._ubicacion_cliente_ambigua
-        ):
-            return {
-                "estado": "datos_incompletos",
-                "datos_faltantes": ["ubicacion"],
-            }
-        if self._ubicacion_cliente_ambigua:
-            return {
-                "estado": "datos_ambiguos",
-                "datos_faltantes": ["ubicacion"],
-                "razon": "El cliente indicó más de una zona y debe elegir una.",
-            }
-        if (
-            self._ubicacion_confirmada_cliente is not None
-            and (not ubicacion or ubicacion["id"] != self._ubicacion_confirmada_cliente)
-        ):
-            return {
-                "estado": "datos_inconsistentes",
-                "datos_faltantes": ["ubicacion"],
-                "razon": "La zona no coincide con la elegida por el cliente.",
-            }
-        return None
 
     def _preparar_modificacion(self, args):
         propuesta_pendiente = self._obtener_modificacion_activa()
@@ -876,18 +611,6 @@ class LiveTurnOrchestrator:
             self._reserva_observaciones_id = None
             self._reserva_observaciones_version = None
             self._observaciones_borrador = UNSET
-        if nombre == LiveToolName.CURRENT_TIME and not _autoriza_consulta_hora_actual(
-            self._ultimo_texto_cliente,
-            flujo_reserva_activo=self._flujo_reserva_activo,
-        ):
-            return {
-                "exito": False,
-                "estado": "herramienta_no_autorizada",
-                "razon": (
-                    "El cliente no ha preguntado por la fecha u hora actuales ni ha usado "
-                    "una referencia temporal relativa dentro de una gestión de reserva."
-                ),
-            }
         if nombre in RESERVATION_FLOW_TOOLS:
             self._flujo_reserva_activo = True
         if nombre == "abandonar_gestion_reserva":
@@ -911,12 +634,6 @@ class LiveTurnOrchestrator:
                 for campo in ("fecha", "hora", "personas", "ubicacion"):
                     if argumentos.get(campo) is not None and str(argumentos.get(campo)).strip():
                         candidatos[campo] = argumentos.get(campo)
-                bloqueo_origen = self._validar_origen_disponibilidad(
-                    candidatos,
-                    base=base,
-                )
-                if bloqueo_origen:
-                    return bloqueo_origen
                 cambios = {
                     "codigo": modificacion_pendiente.get("codigo"),
                     **{
@@ -928,7 +645,6 @@ class LiveTurnOrchestrator:
                 return self._preparar_modificacion(cambios)
             return self._preparar_reserva(argumentos)
         if nombre == "comprobar_disponibilidad":
-            argumentos = self._ajustar_hora_por_meridiem(argumentos)
             modificacion_pendiente = self._obtener_modificacion_activa()
             base = dict((modificacion_pendiente or {}).get("datos") or {})
             candidatos = dict(base)
@@ -945,35 +661,6 @@ class LiveTurnOrchestrator:
             if bloqueo_fecha:
                 return self._limpiar_resultado(bloqueo_fecha)
 
-            hora_candidata = str(candidatos.get("hora") or "").strip()
-            if self._hora_cliente_ambigua and _es_hora_tecnica(hora_candidata):
-                puede_resolver = (
-                    self._turno_solicitud_aclaracion_hora is not None
-                    and self._numero_turno_cliente > self._turno_solicitud_aclaracion_hora
-                    and hora_candidata in self._horas_candidatas_ambiguas
-                )
-                if puede_resolver:
-                    self._hora_cliente_ambigua = False
-                    self._horas_candidatas_ambiguas = {hora_candidata}
-                    self._turno_solicitud_aclaracion_hora = None
-                else:
-                    self._horas_candidatas_ambiguas.add(hora_candidata)
-            bloqueo_origen = self._validar_origen_disponibilidad(
-                candidatos,
-                base=base,
-            )
-            if bloqueo_origen:
-                return bloqueo_origen
-            if self._turno_disponibilidad_consultado == self._numero_turno_cliente:
-                return {
-                    "estado": "datos_ambiguos",
-                    "datos_faltantes": ["hora"],
-                    "razon": (
-                        "Solo se puede comprobar una hora concreta por turno; "
-                        "el cliente debe elegir una única hora antes de otra consulta."
-                    ),
-                }
-            self._turno_disponibilidad_consultado = self._numero_turno_cliente
             if grupo_supera_limite_asistente(candidatos.get("personas")):
                 return bloqueo_grupo_grande(incluir_transferencia=True)
             if modificacion_pendiente:

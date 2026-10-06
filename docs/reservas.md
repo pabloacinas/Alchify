@@ -55,11 +55,23 @@ borra. Creación, edición y solicitudes muestran un campo multilinea opcional.
 
 Durante la llamada, la IA recoge necesidades relevantes mencionadas por el
 cliente (accesibilidad, carrito, trona, alergias y otras necesidades especiales),
-sin inventarlas ni anunciar que las apunta. Acumula necesidades distintas sin
-duplicarlas y respeta negaciones y correcciones. Solo ante una ambigüedad clara
+sin inventarlas. Las incluye brevemente una sola vez en el resumen habitual de
+la propuesta, para que el cliente pueda corregirlas sin una pregunta adicional.
+Acumula necesidades distintas sin duplicarlas y respeta negaciones y correcciones.
+Solo ante una ambigüedad clara
 que pueda requerir preparación del restaurante formula una pregunta breve y
 concreta. Una mención genérica a niños no exige preguntas sistemáticas. Nunca
 pregunta por observaciones al final ni solicita un repaso de necesidades.
+
+En voz, el modelo interpreta la conversación completa y envía los datos
+estructurados a las herramientas. El orquestador no extrae comensales, horas,
+zonas ni intenciones mediante patrones de frases, ni corrige los valores del
+modelo a partir de fragmentos de la transcripción. Conserva validación de
+contratos, calendario, capacidad, permisos, versiones y operaciones únicas.
+Las ambigüedades se resuelven conversacionalmente; los datos conocidos no se
+vuelven a pedir. Los bebés que permanezcan en carritos figuran como necesidad
+de espacio; quienes ocupen una plaza o trona cuentan en el total de comensales.
+Una persona en silla de ruedas cuenta como comensal.
 
 `guardar_observaciones` recibe el resumen completo actualizado, sin admitir
 un identificador de reserva. El servidor lo vincula al borrador activo o a la

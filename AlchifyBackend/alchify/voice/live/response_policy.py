@@ -16,15 +16,6 @@ _FIELD_LABELS = {
     "telefono": "el teléfono",
 }
 
-_CORRECTIVE_QUESTIONS = {
-    "fecha": "¿Para qué fecha quieres reservar?",
-    "hora": "¿A qué hora quieres reservar?",
-    "personas": "¿Para cuántas personas sería?",
-    "ubicacion": "¿En qué zona quieres reservar?",
-    "nombre": "¿A nombre de quién hago la reserva?",
-    "telefono": "¿Qué teléfono de contacto utilizamos?",
-}
-
 _SECRET_CONFIRMATION_FIELDS = frozenset({
     "codigo", "nuevo_codigo", "codigo_confirmacion",
 })
@@ -141,20 +132,17 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
         field = _FIELD_LABELS.get(missing[0], missing[0])
         return (
             "La disponibilidad NO se ha comprobado: faltan datos reales del cliente. "
-            "No digas que no hay sitio. Di exactamente: "
-            f"'Antes de comprobar la disponibilidad necesito {field}. ¿Puedes indicármelo?'"
+            f"Pregunta de forma natural solo por {field}, usando la conversación completa. "
+            "Conserva los demás datos conocidos y no vuelvas a pedirlos. "
+            "No digas que no hay sitio."
         )
 
     if name == LiveToolName.PREPARE_RESERVATION and status != "propuesta_preparada":
         if missing:
-            field = missing[0]
-            question = _CORRECTIVE_QUESTIONS.get(
-                field,
-                f"¿Puedes indicarme {_FIELD_LABELS.get(field, field)}?",
-            )
+            field = _FIELD_LABELS.get(missing[0], missing[0])
             return (
                 "No se ha creado ninguna propuesta y la reserva NO está confirmada. "
-                f"Di exactamente: '{question}'"
+                f"Pregunta de forma natural solo por {field}, conservando los demás datos conocidos."
             )
         if payload.get("disponible") is False or status == "sin_disponibilidad":
             return (

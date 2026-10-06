@@ -165,7 +165,7 @@ def _obtener_herramientas_live(location_names):
             "personas": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Número de comensales indicado en la conversación; nunca estimarlo",
+                "description": "Total de comensales interpretado a partir de la conversación completa, incluidas sumas y correcciones; aclarar una ambigüedad relevante y no inventar datos",
             },
             "ubicacion": {
                 "type": "string",
