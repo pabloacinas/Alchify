@@ -183,18 +183,6 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
 def public_tool_payload(name: str, payload: Any) -> Any:
     """Oculta secretos operativos que Gemini no necesita verbalizar."""
     if (
-        tool_name(name) == LiveToolName.CHECK_AVAILABILITY
-        and isinstance(payload, dict)
-        and payload.get("disponible") is True
-    ):
-        # El modelo ya conoce los datos que aportó el cliente; devolverlos de
-        # nuevo favorece recapitulaciones largas tras una respuesta positiva.
-        return {
-            "estado": payload.get("estado", "disponible"),
-            "disponible": True,
-            "siguiente_paso": "di solo que hay disponibilidad y pide el siguiente dato pendiente",
-        }
-    if (
         tool_name(name) in CONFIRMATION_TOOLS
         and isinstance(payload, dict)
         and payload.get("exito") is True

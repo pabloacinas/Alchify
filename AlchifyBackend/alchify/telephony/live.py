@@ -17,7 +17,6 @@ from alchify.voice.live.client import (
     obtener_metadatos_economia_live,
 )
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
-from alchify.voice.live.knowledge_policy import accessibility_correction
 from alchify.voice.live.prompt import build_live_system_instruction
 from alchify.voice.live.reservations import LiveReservationContext
 from alchify.voice.live.session import (
@@ -53,9 +52,6 @@ _FIN = object()
 _MARCA_FIN = object()
 _MARCA_REANUDAR_ESCUCHA = object()
 _CODIGOS_CIERRE_LIVE_RECUPERABLES = {1006, 1011, 1012, 1013, 1014}
-# Compatibilidad para consumidores y tests que importaban el guardrail desde
-# el controlador antes de que la política de conocimiento se extrajera.
-_correccion_accesibilidad_no_documentada = accessibility_correction
 
 
 _MAX_RECONEXIONES_LIVE = 1
@@ -893,12 +889,6 @@ class ControladorTelefoniaLive:
             self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
             self._turno_iniciado_en = time.monotonic()
             self.orchestrator.registrar_turno_cliente(texto_limpio)
-            correccion_accesibilidad = accessibility_correction(
-                texto_limpio,
-                self.restaurant.specific_instructions,
-            )
-            if correccion_accesibilidad:
-                self.live.sustituir_siguiente_respuesta(correccion_accesibilidad)
             if self.orchestrator.debe_retener_audio_proximo_turno():
                 self.live.retener_siguiente_respuesta_para_herramienta()
             self.log(f"[LIVE] Usuario: {texto_limpio!r}")

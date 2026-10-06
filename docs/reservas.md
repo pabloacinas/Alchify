@@ -73,6 +73,14 @@ vuelven a pedir. Los bebés que permanezcan en carritos figuran como necesidad
 de espacio; quienes ocupen una plaza o trona cuentan en el total de comensales.
 Una persona en silla de ruedas cuenta como comensal.
 
+El system prompt distingue comunicar una necesidad de preguntar por una
+prestación: se registran carrito, trona o silla de ruedas sin una derivación
+automática; solo una consulta expresa sobre servicios requiere una respuesta
+basada en información documentada. No se sustituye la respuesta del modelo
+por palabras clave de accesibilidad. Los resultados de las herramientas
+conservan `requiere_confirmacion_restaurante`: `solicitud_admisible` permite
+recoger una solicitud pendiente y no acredita disponibilidad de mesas.
+
 `guardar_observaciones` recibe el resumen completo actualizado, sin admitir
 un identificador de reserva. El servidor lo vincula al borrador activo o a la
 reserva gestionada en la llamada. Abandonar descarta el borrador. Añadir o

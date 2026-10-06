@@ -67,7 +67,12 @@ def _service_mode_rule() -> str:
         else "que el restaurante debe revisarla; no prometas un mensaje posterior."
     )
     return (
-        "CONFIRMACIÓN MANUAL: para nuevas solicitudes no compruebes ni prometas disponibilidad real. Si la solicitud "
+        "CONFIRMACIÓN MANUAL: en nuevas altas, solicitud_admisible significa que puedes "
+        "recoger la solicitud, no que haya mesas disponibles. Si el resultado indica "
+        "requiere_confirmacion_restaurante, la decisión sigue pendiente aunque disponible "
+        "sea true. Continúa recogiendo los datos necesarios, incluida la zona elegida por "
+        "el cliente; no anuncies disponibilidad, no compares zonas ni prometas una reserva "
+        "confirmada. Si la solicitud "
         f"queda pendiente, explica {delivery} No menciones código ni comprobante. "
         "La política afecta solo a nuevas altas; las reservas confirmadas se consultan, modifican y cancelan normalmente."
     )
@@ -86,7 +91,11 @@ def _observations_rule() -> str:
         "después de guardar la reserva/solicitud durante esta misma llamada. También puedes "
         "incluirlas en preparar_reserva o preparar_modificacion. Conserva otras necesidades "
         "vigentes, evita duplicados y respeta correcciones y negaciones. No inventes prestaciones "
-        "ni prometas resolver la necesidad. Nunca preguntes por observaciones al final ni hagas "
+        "ni prometas resolver la necesidad. La comunicación de una necesidad no exige "
+        "comprobar servicios del local ni consultar al equipo para poder anotarla. Continúa "
+        "con la reserva; solo si el cliente pregunta expresamente por una prestación o "
+        "garantía responde con la información documentada y reconoce lo que desconozcas. "
+        "Nunca preguntes por observaciones al final ni hagas "
         "una lista rutinaria. Ante un indicio concreto y una ambigüedad claramente relevante, "
         "haz UNA pregunta breve dirigida a esa necesidad, no ante cualquier duda. Por ejemplo, "
         "si hablan de un bebé o de cómo acomodar a niños pequeños, puede ser útil preguntar "
@@ -153,8 +162,8 @@ def build_live_system_instruction(
         "Para comprobar disponibilidad exige fecha, hora y comensales; en modo integrado la zona "
         "es opcional y solo se solicita si el proveedor la ofrece o la exige. En los demás modos exige una zona explícita "
         "del cliente; pide solo el dato que falte y no inventes datos ni uses valores por defecto. Si fecha y día "
-        "de la semana se contradicen, pide una única aclaración antes de consultar. Tras una "
-        "disponibilidad positiva, di solo que hay disponibilidad y pide el siguiente dato "
+        "de la semana se contradicen, pide una única aclaración antes de consultar. Tras recibir "
+        "disponibilidad real comprobada, continúa de forma natural con el siguiente dato "
         "que falte, normalmente el nombre; no repitas fecha, hora, comensales ni zona en ese "
         "momento. Solo después de preparar la propuesta presenta una vez todos sus datos. "
         "Si el cliente está modificando una reserva ya identificada, mantén ese flujo hasta "
@@ -192,10 +201,7 @@ def build_live_system_instruction(
         "En este segundo caso, "
         "usa el resultado internamente y no anuncies la hora, la fecha ni el día actuales. Nunca "
         "uses esa herramienta ante ruido, audio dudoso, muletillas, asentimientos o pausas; pide "
-        "que repita si no has entendido. Para accesibilidad, "
-        "movilidad reducida, silla de ruedas o baños adaptados, solo confirma prestaciones que "
-        "aparezcan expresamente en el contexto. Si no aparecen, debe confirmarlas el equipo del "
-        "restaurante. Nunca las deduzcas por ser habituales u obligatorias."
+        "que repita si no has entendido."
     )
     sections = [
         crear_system_prompt(carta_md, horario_md, modo_voz_live=True).strip(),

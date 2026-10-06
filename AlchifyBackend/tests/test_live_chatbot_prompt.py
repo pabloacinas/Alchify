@@ -86,57 +86,18 @@ def test_accesibilidad_sin_fuente_debe_escalar_al_equipo(monkeypatch):
     instruction = _crear_controlador(monkeypatch)
 
     assert "movilidad reducida" in instruction
-    assert "solo confirma prestaciones que aparezcan expresamente" in instruction
-    assert "debe confirmarlas el equipo del restaurante" in instruction
-    assert "Nunca las deduzcas" in instruction
+    assert "confirma solo los que figuren expresamente" in instruction
+    assert "debe confirmarlo el equipo del restaurante" in instruction
+    assert "nunca inventes prestaciones" in instruction
 
 
 def test_regla_de_accesibilidad_tambien_es_invariante_del_prompt_general():
     instruction = crear_system_prompt()
 
     assert "baños adaptados" in instruction
-    assert "exige también evidencia explícita" in instruction
+    assert "Si el cliente pregunta por prestaciones" in instruction
+    assert "sin convertir esa mención en una consulta" in instruction
     assert "debe confirmarlo el equipo del restaurante" in instruction
-
-
-def test_barrera_de_accesibilidad_detecta_formulaciones_diversas():
-    instrucciones = (
-        "Si preguntan por accesibilidad o cualquier servicio que no aparezca, "
-        "indica que el equipo del restaurante debe confirmarlo."
-    )
-    consultas = (
-        "¿Tenéis acceso para silla de ruedas?",
-        "¿El local es accesible?",
-        "Voy con una persona con movilidad reducida",
-        "¿Hay baños adaptados?",
-        "Necesito acceso por discapacidad",
-    )
-
-    for consulta in consultas:
-        correccion = live_module._correccion_accesibilidad_no_documentada(
-            consulta, instrucciones
-        )
-        assert correccion is not None
-        assert "debe confirmarlo" in correccion
-
-
-def test_barrera_no_afecta_preguntas_ajenas_a_accesibilidad():
-    instrucciones = "El equipo del restaurante debe confirmarlo."
-
-    assert live_module._correccion_accesibilidad_no_documentada(
-        "¿Tenéis aparcamiento?", instrucciones
-    ) is None
-
-
-def test_barrera_respeta_un_hecho_de_accesibilidad_documentado():
-    instrucciones = (
-        "El local dispone de acceso para silla de ruedas. "
-        "Para cualquier otro servicio, el equipo del restaurante debe confirmarlo."
-    )
-
-    assert live_module._correccion_accesibilidad_no_documentada(
-        "¿Hay acceso para silla de ruedas?", instrucciones
-    ) is None
 
 
 def test_prompt_live_incluye_lectura_de_horas_sin_documento_en_bucket(monkeypatch):
@@ -190,7 +151,7 @@ def test_prompt_conserva_horario_si_la_plantilla_no_tiene_placeholder():
 def test_disponibilidad_positiva_no_repite_los_datos_de_reserva(monkeypatch):
     instruction = _crear_controlador(monkeypatch)
 
-    assert "di solo que hay disponibilidad" in instruction
+    assert "Tras recibir disponibilidad real comprobada" in instruction
     assert "no repitas fecha, hora, comensales ni zona" in instruction
     assert "Solo después de preparar la propuesta presenta una vez todos sus datos" in instruction
 

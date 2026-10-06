@@ -1063,6 +1063,25 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(visible.response["reserva_id"], 156)
         callback.assert_awaited_once_with(llamada, respuesta_completa)
 
+    async def test_solicitud_admisible_conserva_confirmacion_pendiente_para_el_modelo(self):
+        orchestrator = AsyncMock()
+        orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+            id="pendiente", name="comprobar_disponibilidad",
+            response={"estado": "solicitud_admisible", "disponible": True,
+                      "requiere_confirmacion_restaurante": True},
+        )
+        session = AsyncMock()
+        adapter = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+        await adapter.procesar_mensaje(session, types.LiveServerMessage(
+            tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id="pendiente", name="comprobar_disponibilidad", args={}),
+            ]),
+        ))
+        visible = session.send_tool_response.await_args.kwargs["function_responses"].response
+        self.assertEqual(visible["estado"], "solicitud_admisible")
+        self.assertTrue(visible["requiere_confirmacion_restaurante"])
+        self.assertNotIn("siguiente_paso", visible)
+
     async def test_nuevo_codigo_de_modificacion_tampoco_se_expone(self):
         orchestrator = AsyncMock()
         orchestrator.procesar_function_call.return_value = types.FunctionResponse(

@@ -813,6 +813,19 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(controlador._escuchando_usuario)
         self.assertTrue(controlador._entrada.empty())
 
+    async def test_necesidad_de_accesibilidad_no_sustituye_la_respuesta_del_modelo(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._escuchando_usuario = True
+        controlador.restaurant.specific_instructions = "El equipo del restaurante debe confirmarlo."
+        controlador.orchestrator = MagicMock()
+        controlador.orchestrator.debe_retener_audio_proximo_turno.return_value = False
+        text = "Somos tres adultos, vienen tres bebés con carrito y una persona en silla de ruedas."
+
+        await controlador._on_input_transcription(text, True)
+
+        controlador.orchestrator.registrar_turno_cliente.assert_called_once_with(text)
+        controlador.live.sustituir_siguiente_respuesta.assert_not_called()
+
     async def test_handler_ignora_start_duplicado_y_reenvia_media(self):
         payload = base64.b64encode(b"\xff" * 160).decode("ascii")
         ws = AsyncMock()
