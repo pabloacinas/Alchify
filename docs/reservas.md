@@ -36,8 +36,14 @@ con bloqueo transaccional. Si no hay capacidad, permanece pendiente para
 corregirla o rechazarla. Las modificaciones y cancelaciones de reservas ya
 confirmadas mantienen su funcionamiento.
 
-La bandeja Solicitudes permanece accesible aunque se desactive la variable,
-incluye el historial finalizado y conserva las solicitudes antiguas. El campo
+Las solicitudes se consultan en la bandeja de notificaciones, aunque se
+desactive la variable. Abren la misma ficha y el mismo formulario que las
+reservas normales, con asignación automática o manual. La aceptación recibe
+el formulario de reserva en `reserva` y aplica datos, mesas y decisión en una
+sola transacción. Comparte los validadores y el selector de mesas con creación
+y edición. El rechazo pide un motivo en un modal, sin guardar el borrador ni
+necesitar elegir mesas; aceptar no pide comentarios. Los enlaces antiguos
+redirigen a notificaciones o a la ficha común. El campo
 persistido `confirmacion_manual` distingue su procedencia independientemente
 de la configuración actual. La aceptación cuenta una reserva en métricas con
 su origen original, y conserva la vinculación con la llamada.
@@ -63,7 +69,7 @@ un evento; repetir el contenido no genera otro. Los cambios efectivos solo de
 observaciones conservan código, mesas, horario y comprobante, incluso cuando
 el formulario envía todos los campos, y no reenvían mensajes al cliente.
 
-Agenda, solicitudes, ficha y bandeja de notificaciones destacan el contenido
+Agenda, ficha y bandeja de notificaciones destacan el contenido
 con fondo ámbar y «⚠️ CON OBSERVACIONES», conservando visible el estado. Las
 push Web y Expo añaden el distintivo al título habitual y una vista previa de
 160 caracteres al cuerpo. Cada evento guarda sus propias observaciones; las

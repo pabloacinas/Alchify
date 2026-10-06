@@ -21,7 +21,7 @@ describe('web push service worker', () => {
     ]) {
       listeners.push({ data: { json: () => ({ data }) }, waitUntil: () => {} });
     }
-    expect(shown).toEqual(['/reserva?id=42', '/solicitud?id=43', '/solicitud?id=44']);
+    expect(shown).toEqual(['/reserva?id=42&from=notificaciones', '/reserva?id=43&from=notificaciones', '/reserva?id=44&from=notificaciones']);
   });
 
   it('focuses an existing window before opening another', () => {

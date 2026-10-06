@@ -19,7 +19,6 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/auth/auth-context';
 
 const completeNavItems = [
-  { href: '/solicitudes', label: 'Solicitudes', icon: 'inbox-arrow-down-outline' as const, activeIcon: 'inbox-arrow-down' as const },
   { href: '/agenda', label: 'Agenda', icon: 'calendar-month-outline' as const, activeIcon: 'calendar-month' as const },
   { href: '/mesas', label: 'Mesas', icon: 'table-chair' as const, activeIcon: 'table-furniture' as const },
   { href: '/analitica', label: 'Analítica', icon: 'chart-box-outline' as const, activeIcon: 'chart-box' as const },

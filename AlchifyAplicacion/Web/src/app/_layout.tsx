@@ -14,15 +14,11 @@ export default function RootLayout() {
     if (Platform.OS === 'web') return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       const reservationId = response.notification.request.content.data?.reserva_id;
-      const eventType = response.notification.request.content.data?.event_type;
-      const requestEvent = response?.notification.request.content.data?.pendiente === true || ['solicitud', 'aceptacion', 'rechazo'].includes(String(eventType));
-      if (reservationId) router.push({ pathname: requestEvent ? '/solicitud' : '/reserva', params: { id: String(reservationId) } });
+      if (reservationId) router.push({ pathname: '/reserva', params: { id: String(reservationId), from: 'notificaciones' } });
     });
     Notifications.getLastNotificationResponseAsync().then((response) => {
       const reservationId = response?.notification.request.content.data?.reserva_id;
-      const eventType = response?.notification.request.content.data?.event_type;
-      const requestEvent = response?.notification.request.content.data?.pendiente === true || ['solicitud', 'aceptacion', 'rechazo'].includes(String(eventType));
-      if (reservationId) router.push({ pathname: requestEvent ? '/solicitud' : '/reserva', params: { id: String(reservationId) } });
+      if (reservationId) router.push({ pathname: '/reserva', params: { id: String(reservationId), from: 'notificaciones' } });
     });
     return () => subscription.remove();
   }, []);

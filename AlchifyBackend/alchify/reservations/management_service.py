@@ -262,17 +262,24 @@ class ManagementService:
         aceptar: bool,
         user_id: int,
         motivo: str | None = None,
+        reserva: dict[str, Any] | None = None,
     ) -> dict:
         actual = self.obtener_solicitud(reserva_id)
+        cambios = None
         if aceptar:
-            self._validar_personas(actual["personas"])
-            self._validar_fecha_hora(actual["fecha_local"], actual["hora_local"])
+            datos = reserva or actual
+            self._validar_personas(datos["personas"])
+            inicio = self._validar_fecha_hora(datos.get("fecha", actual["fecha_local"]), datos.get("hora", actual["hora_local"]))
+            if reserva is not None:
+                ubicacion = self._validar_ubicacion(reserva["ubicacion_id"], obligatoria=True)
+                cambios = {**reserva, "inicio": inicio, "ubicacion_id": ubicacion["id"]}
         resultado = self.servicio.decidir_solicitud(
             reserva_id,
             aceptar=aceptar,
             user_id=user_id,
             motivo=motivo,
             version_esperada=actual.get("actualizado_en"),
+            **({"cambios": cambios} if cambios is not None else {}),
         )
         if not resultado.get("ok"):
             reason = resultado.get("reason")
@@ -282,6 +289,8 @@ class ManagementService:
                 self._raise(reason, "No hay mesas disponibles; la solicitud sigue pendiente." if reason == "sin_disponibilidad" else "La solicitud ha cambiado. Recárgala antes de decidir.")
             if reason == "fecha_hora_pasada":
                 self._raise("fecha_hora_pasada", "Corrige la fecha y hora antes de aceptar esta solicitud.")
+            if reason != "decision_ya_realizada":
+                self._mapear_resultado_escritura(resultado)
             self._raise("decision_ya_realizada", "La solicitud ya ha sido resuelta desde otro dispositivo.")
         solicitud = self.obtener_solicitud(reserva_id)
         solicitud["aviso_cliente"] = {

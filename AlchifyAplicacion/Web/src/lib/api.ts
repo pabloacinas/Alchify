@@ -12,7 +12,6 @@ import type {
   TableAvailability,
   TableInput,
   RestaurantSchedule,
-  RequestUpdate,
   BillingPlan,
   BillingConsumption,
   SettingsInfo,
@@ -289,16 +288,8 @@ export const api = {
   createTable(input: TableInput) {
     return request<Table>('/api/v1/mesas', { method: 'POST', body: JSON.stringify(input) });
   },
-  requests(params: Record<string, string> = {}) {
-    return request<{ items: Reservation[]; next_cursor: string | null }>(`/api/v1/solicitudes?${new URLSearchParams(params)}`);
-  },
-  requestDetail(id: number) { return request<Reservation>(`/api/v1/solicitudes/${id}`); },
-  requestLocations() { return request<{ items: { id: string; nombre: string }[] }>('/api/v1/solicitudes/ubicaciones'); },
-  updateRequest(id: number, input: RequestUpdate) {
-    return request<Reservation>(`/api/v1/solicitudes/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
-  },
-  acceptRequest(id: number) {
-    return request<Reservation>(`/api/v1/solicitudes/${id}/aceptacion`, { method: 'POST', body: '{}' });
+  acceptRequest(id: number, input: ReservationInput) {
+    return request<Reservation>(`/api/v1/solicitudes/${id}/aceptacion`, { method: 'POST', body: JSON.stringify({ reserva: input }) });
   },
   rejectRequest(id: number, motivo?: string) {
     return request<Reservation>(`/api/v1/solicitudes/${id}/rechazo`, { method: 'POST', body: JSON.stringify({ motivo: motivo || null }) });

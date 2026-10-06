@@ -109,15 +109,6 @@ export type TableAvailability = Table & {
   };
 };
 
-export type RequestUpdate = Partial<Pick<
-  Reservation,
-  'personas' | 'nombre' | 'telefono' | 'observaciones'
->> & {
-  fecha?: string;
-  hora?: string;
-  ubicacion_id?: string;
-};
-
 export type NotificationItem = {
   id: number;
   reserva_id: number | null;

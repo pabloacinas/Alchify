@@ -318,6 +318,20 @@ class PostgresRepository:
             return [], "mesa_ubicacion_invalida"
         return mesas, None
 
+    def _seleccionar_mesas_asignacion(
+        self, session: Session, inicio: datetime, fin: datetime, personas: int,
+        *, ubicacion_id: str, modo_asignacion: str, mesa_pks: List[int],
+        exclude_reserva_id: Optional[int] = None,
+    ) -> tuple[List[Mesa], Optional[str]]:
+        if modo_asignacion == "manual":
+            return self._seleccionar_mesas_manuales(
+                session, mesa_pks, ubicacion_id=ubicacion_id, bloquear=True,
+            )
+        return self._seleccionar_mesas(
+            session, inicio, fin, personas, ubicacion_id=ubicacion_id,
+            exclude_reserva_id=exclude_reserva_id, bloquear=True,
+        ), None
+
     def encontrar_combinacion_mesas_disponibles(
         self,
         fecha_or_inicio,
@@ -396,24 +410,12 @@ class PostgresRepository:
                     # El savepoint permite reintentar una colisión de código
                     # también cuando los tests inyectan una Session compartida.
                     with session.begin_nested():
-                        if modo_asignacion == "manual":
-                            mesas, error_manual = self._seleccionar_mesas_manuales(
-                                session,
-                                mesas_solicitadas,
-                                ubicacion_id=zona,
-                                bloquear=True,
-                            )
-                            if error_manual:
-                                return {"ok": False, "reason": error_manual}
-                        else:
-                            mesas = self._seleccionar_mesas(
-                                session,
-                                inicio,
-                                fin,
-                                personas,
-                                ubicacion_id=zona,
-                                bloquear=True,
-                            )
+                        mesas, error_manual = self._seleccionar_mesas_asignacion(
+                            session, inicio, fin, personas, ubicacion_id=zona,
+                            modo_asignacion=modo_asignacion, mesa_pks=mesas_solicitadas,
+                        )
+                        if error_manual:
+                            return {"ok": False, "reason": error_manual}
                         if not mesas:
                             sin_disponibilidad = True
                         else:
@@ -1180,58 +1182,89 @@ class PostgresRepository:
         user_id: int,
         motivo: Optional[str] = None,
         version_esperada=None,
+        cambios: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Resuelve una solicitud y asigna capacidad dentro de la misma transacción."""
+        cambios = cambios or {}
         with self._session_scope() as session:
-            reserva = session.execute(
-                select(Reserva).where(
-                    Reserva.restaurant_id == self.restaurant_id,
-                    Reserva.id == reserva_id,
-                ).with_for_update()
-            ).scalar_one_or_none()
-            if reserva is None:
-                return {"ok": False, "reason": "no_encontrada"}
-            if not (reserva.confirmacion_manual or reserva.modo_servicio == "basic") or reserva.estado != "pendiente":
-                return {"ok": False, "reason": "decision_ya_realizada"}
-            inicio = reserva.inicio if reserva.inicio.tzinfo else reserva.inicio.replace(tzinfo=self._timezone)
-            if aceptar and inicio <= datetime.now(timezone.utc):
-                return {"ok": False, "reason": "fecha_hora_pasada"}
+            try:
+                with session.begin_nested():
+                    reserva = session.execute(
+                        select(Reserva).where(
+                            Reserva.restaurant_id == self.restaurant_id,
+                            Reserva.id == reserva_id,
+                        ).with_for_update()
+                    ).scalar_one_or_none()
+                    if reserva is None:
+                        return {"ok": False, "reason": "no_encontrada"}
+                    if not (reserva.confirmacion_manual or reserva.modo_servicio == "basic") or reserva.estado != "pendiente":
+                        return {"ok": False, "reason": "decision_ya_realizada"}
+                    inicio = cambios.get("inicio", reserva.inicio)
+                    if inicio.tzinfo is None:
+                        inicio = inicio.replace(tzinfo=self._timezone)
+                    fin = self._a_hora_fin(inicio)
+                    personas = cambios.get("personas", reserva.personas)
+                    zona = cambios.get("ubicacion_id", reserva.ubicacion_id)
+                    modo = cambios.get("modo_asignacion", "automatica")
+                    if aceptar and inicio <= datetime.now(timezone.utc):
+                        return {"ok": False, "reason": "fecha_hora_pasada"}
 
-            if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
-                return {"ok": False, "reason": "reserva_cambiada"}
-            mesas = []
-            if aceptar:
-                mesas = self._seleccionar_mesas(session, reserva.inicio, reserva.fin, reserva.personas, ubicacion_id=reserva.ubicacion_id, bloquear=True)
-                if not mesas:
-                    return {"ok": False, "reason": "sin_disponibilidad"}
-                reserva.modo_asignacion = "automatica"
-                session.add_all([
-                    ReservaMesa(restaurant_id=self.restaurant_id, reserva_id=reserva.id, mesa_pk=mesa.pk, inicio=reserva.inicio, fin=reserva.fin)
-                    for mesa in mesas
-                ])
-            reserva.confirmacion_manual = True
-            reserva.estado = "confirmada" if aceptar else "cancelada"
-            reserva.codigo_confirmacion = self._generar_codigo()
-            reserva.decidida_en = datetime.now(timezone.utc)
-            reserva.decidida_por_usuario_id = user_id
-            reserva.motivo_decision = (str(motivo).strip() or None) if motivo is not None else None
-            original_call_id = session.scalar(
-                select(NotificationEvent.source_call_id).where(
-                    NotificationEvent.restaurant_id == self.restaurant_id,
-                    NotificationEvent.reservation_id == reserva.id,
-                    NotificationEvent.event_type == "solicitud",
-                ).order_by(NotificationEvent.id.asc()).limit(1)
-            )
-            self._crear_evento_notificacion(
-                session,
-                reserva,
-                source_call_id=original_call_id,
-                event_type="aceptacion" if aceptar else "rechazo",
-                origin="aplicacion",
-                mesas=mesas,
-                encolar_mensaje_cliente=True,
-            )
-            channel = str(Config.MESSAGE_CHANNEL or "").lower()
+                    if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
+                        return {"ok": False, "reason": "reserva_cambiada"}
+                    mesas = []
+                    if aceptar:
+                        mesas, error = self._seleccionar_mesas_asignacion(
+                            session, inicio, fin, personas, ubicacion_id=zona,
+                            modo_asignacion=modo, mesa_pks=cambios.get("mesa_pks", []),
+                        )
+                        if error:
+                            return {"ok": False, "reason": error}
+                        if not mesas:
+                            return {"ok": False, "reason": "sin_disponibilidad"}
+                        reserva.inicio = inicio
+                        reserva.fin = fin
+                        reserva.personas = personas
+                        reserva.ubicacion_id = zona
+                        reserva.modo_asignacion = modo
+                        reserva.modo_servicio = "complete"
+                        if cambios:
+                            reserva.nombre = str(cambios["nombre"]).strip()
+                            reserva.telefono = str(cambios["telefono"]).strip()
+                            reserva.telefono_normalizado = self._normalizar_telefono(reserva.telefono)
+                            reserva.observaciones = normalize_observations(cambios.get("observaciones"))
+                        session.add_all([
+                            ReservaMesa(restaurant_id=self.restaurant_id, reserva_id=reserva.id, mesa_pk=mesa.pk, inicio=reserva.inicio, fin=reserva.fin)
+                            for mesa in mesas
+                        ])
+                    reserva.confirmacion_manual = True
+                    reserva.estado = "confirmada" if aceptar else "cancelada"
+                    reserva.codigo_confirmacion = self._generar_codigo()
+                    reserva.decidida_en = datetime.now(timezone.utc)
+                    reserva.decidida_por_usuario_id = user_id
+                    reserva.motivo_decision = (str(motivo).strip() or None) if not aceptar and motivo is not None else None
+                    original_call_id = session.scalar(
+                        select(NotificationEvent.source_call_id).where(
+                            NotificationEvent.restaurant_id == self.restaurant_id,
+                            NotificationEvent.reservation_id == reserva.id,
+                            NotificationEvent.event_type == "solicitud",
+                        ).order_by(NotificationEvent.id.asc()).limit(1)
+                    )
+                    self._crear_evento_notificacion(
+                        session,
+                        reserva,
+                        source_call_id=original_call_id,
+                        event_type="aceptacion" if aceptar else "rechazo",
+                        origin="aplicacion",
+                        mesas=mesas,
+                        encolar_mensaje_cliente=True,
+                    )
+                    channel = str(Config.MESSAGE_CHANNEL or "").lower()
+                    session.flush()
+            except IntegrityError as error:
+                constraint = self._constraint_name(error)
+                if constraint == "uq_mesas_sin_solapamiento":
+                    return {"ok": False, "reason": "conflicto_concurrencia"}
+                return {"ok": False, "reason": "error_integridad"}
         return {
             "ok": True,
             "channel": channel if channel in {"sms", "whatsapp"} else None,
@@ -1315,25 +1348,12 @@ class PostgresRepository:
                         while codigo_intento == reserva.codigo_confirmacion:
                             codigo_intento = self._generar_codigo()
                         zona = nueva_ubicacion or reserva.ubicacion_id
-                        if modo_asignacion == "manual":
-                            mesas, error_manual = self._seleccionar_mesas_manuales(
-                                session,
-                                mesas_solicitadas,
-                                ubicacion_id=zona,
-                                bloquear=True,
-                            )
-                            if error_manual:
-                                return {"ok": False, "reason": error_manual}
-                        else:
-                            mesas = self._seleccionar_mesas(
-                                session,
-                                inicio,
-                                fin,
-                                personas,
-                                exclude_reserva_id=reserva_id,
-                                ubicacion_id=zona,
-                                bloquear=True,
-                            )
+                        mesas, error_manual = self._seleccionar_mesas_asignacion(
+                            session, inicio, fin, personas, ubicacion_id=zona,
+                            modo_asignacion=modo_asignacion, mesa_pks=mesas_solicitadas, exclude_reserva_id=reserva_id,
+                        )
+                        if error_manual:
+                            return {"ok": False, "reason": error_manual}
                         if not mesas:
                             return {"ok": False, "reason": "sin_disponibilidad"}
                         if _write_guard:

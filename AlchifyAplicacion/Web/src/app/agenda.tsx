@@ -642,7 +642,7 @@ function ReservationRow({ reservation, isLast }: { reservation: Reservation; isL
 
   return (
     <Pressable
-      onPress={() => router.push({ pathname: reservation.estado === 'pendiente' ? '/solicitud' : '/reserva', params: { id: String(reservation.id) } })}
+      onPress={() => router.push({ pathname: '/reserva', params: { id: String(reservation.id) } })}
       style={({ pressed }) => [styles.rowItem, isLast && styles.rowItemLast, isCancelled && styles.rowItemCancelled, isFinished && styles.rowItemFinished, !!reservation.observaciones && styles.rowItemObservations, pressed && styles.rowItemPressed]}
       accessibilityRole="button"
       accessibilityLabel={`Reserva de ${reservation.nombre}, ${reservation.personas} personas a las ${deviceReservationTime(reservation.inicio, reservation.fecha_local, reservation.hora_local)}`}

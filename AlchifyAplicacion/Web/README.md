@@ -8,14 +8,17 @@ restaurante y sus documentos; no modifica la configuración técnica del servici
 
 ## Desarrollo
 
-La aplicación completa incluye siempre **Solicitudes**, también si está
+Las solicitudes aparecen en la bandeja de **Avisos**, también si está
 desactivado `RESERVATIONS_REQUIRE_CONFIRMATION` en el backend. Esta variable solo
 controla las nuevas reservas de IA; el personal confirma directamente. Aceptar
-una solicitud comprueba capacidad y asigna mesas; si no hay disponibilidad,
-permanece pendiente. El historial conserva solicitudes aceptadas y finalizadas.
+una solicitud utiliza la misma ficha y el mismo formulario que una reserva:
+incluye asignación automática o manual de mesas. Los datos y la aceptación se
+guardan juntos; si no hay disponibilidad, permanece pendiente. Al rechazar,
+un modal solicita el motivo. La aceptación no pide comentarios. Los enlaces
+antiguos de Solicitudes redirigen a Avisos o a la ficha de reserva.
 
 Creación y edición admiten **Observaciones** opcionales (hasta 1.000 caracteres).
-Agenda, solicitudes, ficha y notificaciones muestran el distintivo
+Agenda, ficha y notificaciones muestran el distintivo
 «⚠️ CON OBSERVACIONES» y fondo ámbar. Las notas completas están en la ficha;
 las push muestran una vista previa. Cambiar solo las notas conserva el código,
 las mesas y el comprobante del cliente. Véase [reservas](../../docs/reservas.md).

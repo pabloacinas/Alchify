@@ -16,6 +16,25 @@ function json(body: unknown, status = 200) {
 describe('API client', () => {
   beforeEach(() => { resetApiForTests(); vi.restoreAllMocks(); });
 
+  it('accepts edited requests and manual tables together without a preliminary save', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ id: 42, estado: 'confirmada' }));
+    const input = { fecha: '2099-08-20', hora: '14:00', personas: 4, nombre: 'Ana', telefono: '600123456',
+      ubicacion_id: '1', modo_asignacion: 'manual' as const, mesa_pks: [7], observaciones: 'Trona', notificar: false };
+    await api.acceptRequest(42, input);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('/solicitudes/42/aceptacion');
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({ reserva: input });
+  });
+
+  it('rejects a request with only its reason, without saving reservation edits', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ id: 42, estado: 'cancelada' }));
+    await api.rejectRequest(42, 'Aforo completo');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('/solicitudes/42/rechazo');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({ motivo: 'Aforo completo' });
+  });
+
   it('cancels the authenticated restaurant without sending tenant or subscription identifiers', async () => {
     const fetchMock=vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(json({access_token:'access-1',user:{id:1,username:'owner',active:true}}))
       .mockResolvedValueOnce(json({status:'scheduled',effective_at:'2026-11-01T00:00:00Z'}));

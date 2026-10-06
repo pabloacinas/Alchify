@@ -9,7 +9,7 @@ from datetime import datetime
 
 from pydantic import Field, field_validator, model_validator
 
-from .reservas import APIModel, ReservaDetalle, UbicacionResumen
+from .reservas import APIModel, ReservaCrear, ReservaDetalle, UbicacionResumen
 
 
 _FECHA_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -57,6 +57,11 @@ class SolicitudActualizar(APIModel):
 
 class SolicitudDecision(APIModel):
     motivo: str | None = Field(default=None, max_length=500)
+
+
+class SolicitudAceptacion(APIModel):
+    # Comparte las validaciones del formulario de una reserva normal.
+    reserva: ReservaCrear | None = None
 
 
 class SolicitudLista(APIModel):

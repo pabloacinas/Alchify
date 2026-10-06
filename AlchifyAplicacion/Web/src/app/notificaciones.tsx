@@ -71,7 +71,7 @@ export default function NotificationsScreen() {
       );
     }
     if (item.reserva_id) {
-      router.push({ pathname: item.datos?.estado === 'pendiente' || ['solicitud', 'aceptacion', 'rechazo'].includes(item.tipo) ? '/solicitud' : '/reserva', params: { id: String(item.reserva_id) } });
+      router.push({ pathname: '/reserva', params: { id: String(item.reserva_id), from: 'notificaciones' } });
     }
   }
 

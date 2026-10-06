@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -103,6 +104,11 @@ export default function ReservationScreen() {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState('');
+  const pending = reservation?.estado === 'pendiente';
+  const returnPath = params.from === 'notificaciones' ? '/notificaciones' : '/agenda';
 
   // Load reservation & locations
   const load = useCallback(async () => {
@@ -119,9 +125,7 @@ export default function ReservationScreen() {
         setInput(reservationInputFromDetail(detail));
         setCustomTime(detail.hora_local);
         setTimeError('');
-        if (!params.mode && detail.estado !== 'confirmada') {
-          setIsEditing(false);
-        }
+        setIsEditing(detail.estado === 'pendiente' || (params.mode === 'edit' && detail.estado === 'confirmada'));
       }
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'No se pudo cargar la reserva.');
@@ -246,18 +250,14 @@ export default function ReservationScreen() {
 
     setSaving(true);
     try {
-      const saved = id ? await api.updateReservation(id, input) : await api.createReservation(input);
+      const saved = id
+        ? pending ? await api.acceptRequest(id, input) : await api.updateReservation(id, input)
+        : await api.createReservation(input);
       setReservation(saved);
-      // Sincroniza el input con lo que realmente quedó asignado en el
-      // backend (p.ej. tras asignación automática), para que si se vuelve
-      // a editar se refleje en el plano de asignación manual.
-      setInput((current) => ({
-        ...current,
-        modo_asignacion: saved.modo_asignacion,
-        mesa_pks: saved.mesas.map((mesa) => mesa.pk),
-      }));
+      setInput(reservationInputFromDetail(saved));
+      setCustomTime(saved.hora_local);
       setSuccess(
-        saved.aviso_cliente?.solicitado && !saved.aviso_cliente.aceptado
+        pending ? 'Solicitud aceptada.' : saved.aviso_cliente?.solicitado && !saved.aviso_cliente.aceptado
           ? 'Reserva guardada. El aviso al cliente no pudo entregarse.'
           : 'Reserva guardada correctamente.'
       );
@@ -267,6 +267,25 @@ export default function ReservationScreen() {
       }
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'No se pudo guardar la reserva.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function rejectRequest() {
+    if (!id || !rejectReason.trim()) return;
+    setSaving(true);
+    setRejectError('');
+    try {
+      const updated = await api.rejectRequest(id, rejectReason.trim());
+      setReservation(updated);
+      setInput(reservationInputFromDetail(updated));
+      setIsEditing(false);
+      setRejectOpen(false);
+      setError('');
+      setSuccess('Solicitud rechazada.');
+    } catch (reason) {
+      setRejectError(reason instanceof ApiError ? reason.message : 'No se pudo rechazar la solicitud.');
     } finally {
       setSaving(false);
     }
@@ -348,7 +367,7 @@ export default function ReservationScreen() {
 
   if (loading) {
     return (
-      <AppShell title={id ? 'Reserva' : 'Nueva reserva'} backAction={() => router.navigate('/agenda')}>
+      <AppShell title={id ? 'Reserva' : 'Nueva reserva'} backAction={() => router.navigate(returnPath)}>
         <ScreenState
           loading
           title="Abriendo reserva"
@@ -360,7 +379,7 @@ export default function ReservationScreen() {
 
   if (error && id && !reservation) {
     return (
-      <AppShell title="Reserva" backAction={() => router.navigate('/agenda')}>
+      <AppShell title="Reserva" backAction={() => router.navigate(returnPath)}>
         <ScreenState
           title="No se puede abrir la reserva"
           message={error}
@@ -391,7 +410,7 @@ export default function ReservationScreen() {
       <AppShell
         title={reservation.nombre}
         subtitle={`${friendlyDate(deviceDate(reservation.inicio) || reservation.fecha_local)} · Horario: ${timeRangeDisplay}`}
-        backAction={() => router.navigate('/agenda')}
+        backAction={() => router.navigate(returnPath)}
         headerRight={<StatusBadge status={reservation.estado} />}
       >
         {/* Status Callout for Cancelled/Finished */}
@@ -523,10 +542,12 @@ export default function ReservationScreen() {
   // -------------------------------------------------------------
   return (
     <AppShell
-      title={id ? 'Editar reserva' : 'Nueva reserva'}
-      subtitle={id ? `Modificando reserva de ${input.nombre || 'cliente'}` : 'Alta rápida de mesa en sala'}
+      title={pending ? 'Revisar solicitud' : id ? 'Editar reserva' : 'Nueva reserva'}
+      subtitle={id ? `Reserva de ${input.nombre || 'cliente'}` : 'Alta rápida de mesa en sala'}
       backAction={() => {
-        if (id) {
+        if (pending) {
+          router.navigate(returnPath);
+        } else if (id) {
           setIsEditing(false);
         } else {
           router.navigate((params.from === 'mesas' ? '/mesas' : '/agenda') as any);
@@ -859,7 +880,7 @@ export default function ReservationScreen() {
           </SectionCard>
 
           {/* Notificación al cliente */}
-          <SectionCard>
+          {!pending ? <SectionCard>
             <View style={styles.switchRow}>
               <View style={{ flex: 1, paddingRight: spacing.md }}>
                 <Text style={styles.switchTitle}>Enviar confirmación al cliente</Text>
@@ -874,14 +895,14 @@ export default function ReservationScreen() {
                 thumbColor={colors.white}
               />
             </View>
-          </SectionCard>
+          </SectionCard> : null}
         </View>
       </View>
 
       {/* Sticky Bottom Actions Bar */}
       <View style={styles.footerActionWrap}>
         <PrimaryButton
-          label={saving ? 'Guardando reserva…' : id ? 'Guardar cambios' : 'Guardar reserva'}
+          label={saving ? 'Guardando…' : pending ? 'Aceptar solicitud' : id ? 'Guardar cambios' : 'Guardar reserva'}
           icon="check"
           size="lg"
           onPress={() => persist()}
@@ -889,7 +910,10 @@ export default function ReservationScreen() {
           loading={saving}
           style={styles.saveMainBtn}
         />
-        {id ? (
+        {pending ? (
+          <PrimaryButton label="Rechazar solicitud" tone="danger" size="lg" disabled={saving}
+            onPress={() => { setRejectReason(''); setRejectError(''); setRejectOpen(true); }} />
+        ) : id ? (
           <PrimaryButton
             label="Descartar cambios"
             tone="quiet"
@@ -899,6 +923,21 @@ export default function ReservationScreen() {
           />
         ) : null}
       </View>
+      <Modal transparent visible={rejectOpen} animationType="fade" onRequestClose={() => { if (!saving) setRejectOpen(false); }}>
+        <View style={styles.rejectOverlay}>
+          <View style={styles.rejectDialog} role="dialog" accessibilityLabel="Rechazar solicitud" accessibilityViewIsModal>
+            <Text style={styles.assignmentTitle}>Rechazar solicitud</Text>
+            <Field label="Motivo del rechazo" value={rejectReason} onChangeText={setRejectReason}
+              multiline maxLength={500} autoFocus placeholder="Indica el motivo del rechazo" />
+            {rejectError ? <CalloutBanner tone="danger" title={rejectError} /> : null}
+            <View style={styles.actionsBar}>
+              <PrimaryButton label="Volver" tone="quiet" onPress={() => setRejectOpen(false)} disabled={saving} />
+              <PrimaryButton label="Rechazar" tone="danger" onPress={rejectRequest}
+                disabled={saving || !rejectReason.trim()} loading={saving} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </AppShell>
   );
 }
@@ -908,6 +947,8 @@ export default function ReservationScreen() {
 // ==========================================
 
 const styles = StyleSheet.create({
+  rejectOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
+  rejectDialog: { width: '100%', maxWidth: 480, borderRadius: radius.lg, backgroundColor: colors.surface, padding: spacing.lg, gap: spacing.md },
   pressed: {
     opacity: 0.75,
   },

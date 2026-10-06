@@ -188,6 +188,95 @@ def _future_request_time():
     raise AssertionError("No se encontró un día abierto para la prueba")
 
 
+def _request_client():
+    client = TestClient(app)
+    login = client.post('/api/v1/auth/login', json={
+        'username': 'alchiburger', 'password': 'alchiburger', 'client_type': 'web',
+    })
+    assert login.status_code == 200, login.text
+    client.headers.update({'Authorization': f"Bearer {login.json()['access_token']}"})
+    return client
+
+
+def _request_form(start, **changes):
+    return {
+        'fecha': start.strftime('%Y-%m-%d'), 'hora': start.strftime('%H:%M'),
+        'personas': 4, 'nombre': 'Ana editada', 'telefono': '600123456',
+        'ubicacion_id': '1', 'observaciones': 'Trona',
+        'modo_asignacion': 'automatica', 'mesa_pks': [], 'notificar': False,
+        **changes,
+    }
+
+
+@pytest.mark.parametrize('mode', ['automatica', 'manual'])
+def test_request_accepts_normal_reservation_form_and_assignment(db_session, monkeypatch, mode):
+    monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'none')
+    repository = PostgresRepository()
+    start = _future_request_time()
+    request_id = repository.crear_solicitud_pendiente(start, 2, 'Ana', '600123456', '2')['reserva_id']
+    table = next(item for item in repository.listar_mesas() if item['ubicacion_id'] == '1')
+    form = _request_form(start, modo_asignacion=mode, mesa_pks=[table['pk']] if mode == 'manual' else [])
+    response = _request_client().post(f'/api/v1/solicitudes/{request_id}/aceptacion', json={'reserva': form})
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail['id'] == request_id
+    assert detail['estado'] == 'confirmada'
+    assert detail['modo_asignacion'] == mode
+    assert detail['nombre'] == 'Ana editada'
+    assert detail['personas'] == 4
+    assert detail['observaciones'] == 'Trona'
+    assert detail['ubicacion']['id'] == '1'
+    assert detail['mesas']
+    if mode == 'manual':
+        assert [item['pk'] for item in detail['mesas']] == [table['pk']]
+
+
+def test_manual_request_conflict_keeps_original_draft_and_decision(db_session, monkeypatch):
+    monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'none')
+    repository = PostgresRepository()
+    start = _future_request_time()
+    table = next(item for item in repository.listar_mesas() if item['ubicacion_id'] == '1')
+    occupied = repository.crear_reserva_confirmada(start, 2, 'Otra reserva', '600123456', '1',
+        modo_asignacion='manual', mesa_pks=[table['pk']])
+    assert occupied['ok']
+    request_id = repository.crear_solicitud_pendiente(start, 2, 'Ana', '600123456', '2')['reserva_id']
+    client = _request_client()
+    response = client.post(f'/api/v1/solicitudes/{request_id}/aceptacion', json={
+        'reserva': _request_form(start, modo_asignacion='manual', mesa_pks=[table['pk']]),
+    })
+    assert response.status_code == 409, response.text
+    detail = client.get(f'/api/v1/reservas/{request_id}').json()
+    assert detail['estado'] == 'pendiente'
+    assert detail['nombre'] == 'Ana'
+    assert detail['ubicacion']['id'] == '2'
+    assert detail['observaciones'] is None
+    assert detail['mesas'] == []
+    assert detail['decidida_en'] is None
+
+
+def test_request_rejection_saves_reason_without_assignment(db_session, monkeypatch):
+    monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'none')
+    repository = PostgresRepository()
+    request_id = repository.crear_solicitud_pendiente(_future_request_time(), 2, 'Ana', '600123456', '1')['reserva_id']
+    response = _request_client().post(f'/api/v1/solicitudes/{request_id}/rechazo', json={'motivo': 'Aforo completo'})
+    assert response.status_code == 200, response.text
+    assert response.json()['estado'] == 'cancelada'
+    assert response.json()['motivo_decision'] == 'Aforo completo'
+    assert response.json()['nombre'] == 'Ana'
+    assert response.json()['mesas'] == []
+
+
+def test_request_manual_assignment_uses_normal_payload_validation(db_session):
+    repository = PostgresRepository()
+    start = _future_request_time()
+    request_id = repository.crear_solicitud_pendiente(start, 2, 'Ana', '600123456', '1')['reserva_id']
+    response = _request_client().post(f'/api/v1/solicitudes/{request_id}/aceptacion', json={
+        'reserva': _request_form(start, modo_asignacion='manual'),
+    })
+    assert response.status_code == 422, response.text
+    assert repository.obtener_reserva_por_id(request_id)['estado'] == 'pendiente'
+
+
 @pytest.mark.parametrize(
     ("channel", "expected_deliveries"),
     [("sms", 1), ("whatsapp", 1), ("none", 0)],

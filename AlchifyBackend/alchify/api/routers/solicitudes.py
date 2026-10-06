@@ -14,6 +14,7 @@ from alchify.api.errors import ERROR_RESPONSES
 from alchify.api.schemas.reservas import ReservaDetalle
 from alchify.api.schemas.solicitudes import (
     SolicitudActualizar,
+    SolicitudAceptacion,
     SolicitudDecision,
     SolicitudLista,
     SolicitudUbicaciones,
@@ -79,12 +80,13 @@ def actualizar_solicitud(
 @router.post("/{solicitud_id}/aceptacion", response_model=ReservaDetalle, responses=ERROR_RESPONSES)
 def aceptar_solicitud(
     solicitud_id: int,
-    payload: SolicitudDecision | None = None,
+    payload: SolicitudAceptacion | None = None,
     context: UserContext = Depends(get_user_context),
     service: ManagementService = Depends(get_management_service),
 ) -> dict:
     return service.decidir_solicitud(
-        solicitud_id, aceptar=True, user_id=int(context.subject), motivo=(payload.motivo if payload else None),
+        solicitud_id, aceptar=True, user_id=int(context.subject),
+        reserva=payload.reserva.model_dump() if payload and payload.reserva else None,
     )
 
 
