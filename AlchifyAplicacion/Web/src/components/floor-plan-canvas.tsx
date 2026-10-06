@@ -24,12 +24,13 @@ function revoke(uri: string | null) {
   if (Platform.OS === 'web' && uri?.startsWith('blob:')) URL.revokeObjectURL(uri);
 }
 
-export function FloorPlanCanvas({ locationId, tables, renderTable, onEditingChange, onGuardChange }: {
+export function FloorPlanCanvas({ locationId, tables, renderTable, editable = true, onEditingChange, onGuardChange }: {
   locationId: string;
   tables: TableAvailability[];
   renderTable: (table: TableAvailability) => ReactNode;
-  onEditingChange: (editing: boolean) => void;
-  onGuardChange: (guard: (() => boolean) | null) => void;
+  editable?: boolean;
+  onEditingChange?: (editing: boolean) => void;
+  onGuardChange?: (guard: (() => boolean) | null) => void;
 }) {
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
@@ -130,11 +131,11 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, onEditingChan
   }, [cancel]);
 
   useEffect(() => {
-    onEditingChange(editing);
-    onGuardChange(leave);
-    return () => onGuardChange(null);
+    onEditingChange?.(editing);
+    onGuardChange?.(leave);
+    return () => onGuardChange?.(null);
   }, [editing, leave, onEditingChange, onGuardChange]);
-  useEffect(() => () => onEditingChange(false), [onEditingChange]);
+  useEffect(() => () => onEditingChange?.(false), [onEditingChange]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -219,7 +220,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, onEditingChan
             }} /> : null}
             <PrimaryButton label="Guardar" icon="content-save-outline" size="sm" onPress={save} loading={saving} disabled={importing || !desktop || !dirty} />
             <PrimaryButton label="Cancelar" tone="quiet" size="sm" onPress={cancel} disabled={saving || importing} />
-          </> : desktop ? <PrimaryButton label="Editar plano" icon="pencil-outline" tone="secondary" size="sm" disabled={!saved || loading} onPress={() => {
+          </> : desktop && editable ? <PrimaryButton label="Editar plano" icon="pencil-outline" tone="secondary" size="sm" disabled={!saved || loading} onPress={() => {
             editingRef.current = true; setDraft(saved); setEditing(true); setNotice(''); setError('');
           }} /> : null}
         </View>

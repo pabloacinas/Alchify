@@ -18,6 +18,7 @@ import {
 
 import { AppShell } from '@/components/app-shell';
 import { TableTile } from '@/components/table-tile';
+import { FloorPlanCanvas } from '@/components/floor-plan-canvas';
 import {
   CalloutBanner,
   Field,
@@ -102,6 +103,8 @@ export default function ReservationScreen() {
   const [loading, setLoading] = useState(Boolean(id));
   const [saving, setSaving] = useState(false);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityFor, setAvailabilityFor] = useState('');
+  const availabilityKey = JSON.stringify([id, input.fecha, input.hora, input.ubicacion_id]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -150,6 +153,7 @@ export default function ReservationScreen() {
         .then((result) => {
           if (!active) return;
           setTables(result.mesas);
+          setAvailabilityFor(availabilityKey);
           // Si al cambiar de hora alguna mesa previamente seleccionada ya no
           // está disponible, se descarta para que el plano refleje el estado
           // real de ocupación en el nuevo horario.
@@ -171,7 +175,7 @@ export default function ReservationScreen() {
       active = false;
       clearTimeout(timer);
     };
-  }, [id, input.fecha, input.hora, input.modo_asignacion, input.ubicacion_id]);
+  }, [id, input.fecha, input.hora, input.modo_asignacion, input.ubicacion_id, availabilityKey]);
 
   // Al cambiar de fecha, una hora ya elegida puede quedar en el pasado.
   useEffect(() => {
@@ -605,7 +609,7 @@ export default function ReservationScreen() {
           </SectionCard>
         </View>
 
-        {/* Columna 2: Fecha, Hora y Mesas */}
+        {/* Columna 2: Fecha, Hora y Notificación */}
         <View style={styles.formCol}>
           <SectionCard title="Fecha y Hora" subtitle={`Horario del restaurante · ${schedule?.timezone || ""}`}>
             {/* Labels */}
@@ -764,121 +768,6 @@ export default function ReservationScreen() {
             ))}
           </SectionCard>
 
-          <SectionCard title="Asignación de Mesa">
-            <View style={styles.assignmentModes}>
-              {/* Option 1: Automática (Recomendada) */}
-              <Pressable
-                onPress={() => {
-                  setTables([]);
-                  setInput({ ...input, modo_asignacion: 'automatica', mesa_pks: [] });
-                }}
-                style={[
-                  styles.assignmentCard,
-                  input.modo_asignacion === 'automatica' && styles.assignmentCardActive,
-                ]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: input.modo_asignacion === 'automatica' }}
-              >
-                <View style={styles.assignmentHead}>
-                  <MaterialCommunityIcons
-                    name="magic-staff"
-                    size={20}
-                    color={input.modo_asignacion === 'automatica' ? colors.primary : colors.inkSecondary}
-                  />
-                  <Text style={styles.assignmentTitle}>Asignación automática</Text>
-                  <View style={styles.recommendedBadge}>
-                    <Text style={styles.recommendedBadgeText}>Recomendado</Text>
-                  </View>
-                </View>
-                <Text style={styles.assignmentDesc}>
-                  Alchify elegirá la combinación óptima de mesas según disponibilidad y comensales.
-                </Text>
-              </Pressable>
-
-              {/* Option 2: Manual */}
-              <Pressable
-                onPress={() => setInput({ ...input, modo_asignacion: 'manual' })}
-                style={[
-                  styles.assignmentCard,
-                  input.modo_asignacion === 'manual' && styles.assignmentCardActive,
-                ]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: input.modo_asignacion === 'manual' }}
-              >
-                <View style={styles.assignmentHead}>
-                  <MaterialCommunityIcons
-                    name="hand-pointing-right"
-                    size={20}
-                    color={input.modo_asignacion === 'manual' ? colors.primary : colors.inkSecondary}
-                  />
-                  <Text style={styles.assignmentTitle}>Elegir manualmente</Text>
-                </View>
-                <Text style={styles.assignmentDesc}>
-                  Selecciona mesas específicas para la reserva en sala.
-                </Text>
-              </Pressable>
-
-              {input.modo_asignacion === 'manual' ? (
-                <View style={styles.manualTableGrid} accessibilityRole="list" accessibilityLabel="Mesas disponibles">
-                  {availabilityLoading ? (
-                    <Text style={styles.availabilityLoadingText}>Comprobando disponibilidad de mesas…</Text>
-                  ) : tables.length === 0 ? (
-                    <Text style={styles.availabilityLoadingText}>No hay mesas configuradas en esta zona.</Text>
-                  ) : (
-                    <>
-                      <View style={styles.tablesWrap}>
-                        {tables.map((table) => {
-                          const isSelected = input.mesa_pks.includes(table.pk);
-                          const isUnavailable = !table.disponible && !isSelected;
-
-                          return (
-                            <TableTile
-                              key={table.pk}
-                              id={table.id}
-                              namePrefix="M"
-                              capacity={table.capacidad}
-                              status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
-                              detail={table.conflicto
-                                ? formatStartEnd(table.conflicto.inicio, table.conflicto.fin, undefined)
-                                : undefined}
-                              disabled={isUnavailable}
-                              compact
-                              onPress={() =>
-                                setInput({
-                                  ...input,
-                                  mesa_pks: isSelected
-                                    ? input.mesa_pks.filter((id) => id !== table.pk)
-                                    : [...input.mesa_pks, table.pk],
-                                })
-                              }
-                            />
-                          );
-                        })}
-                      </View>
-
-                      {/* Capacity balance */}
-                      <View style={[styles.capacityBar, capacityDeficit < 0 && styles.capacityBarWarning]}>
-                        <Text style={styles.capacityBarText}>
-                          {assignedCapacity} plazas para {input.personas} comensales
-                        </Text>
-                        <Text
-                          style={[
-                            styles.capacityBarSub,
-                            capacityDeficit < 0 ? styles.capacityDeficitText : styles.capacityOkText,
-                          ]}
-                        >
-                          {capacityDeficit >= 0
-                            ? `${capacityDeficit} plazas libres`
-                            : `Faltan ${Math.abs(capacityDeficit)} plazas`}
-                        </Text>
-                      </View>
-                    </>
-                  )}
-                </View>
-              ) : null}
-            </View>
-          </SectionCard>
-
           {/* Notificación al cliente */}
           {!pending ? <SectionCard>
             <View style={styles.switchRow}>
@@ -897,6 +786,125 @@ export default function ReservationScreen() {
             </View>
           </SectionCard> : null}
         </View>
+      </View>
+
+      <View style={styles.assignmentPanel}>
+        <SectionCard title="Asignación de Mesa">
+          <View style={styles.assignmentModes}>
+            {/* Option 1: Automática (Recomendada) */}
+            <Pressable
+              onPress={() => {
+                setTables([]);
+                setAvailabilityFor('');
+                setInput({ ...input, modo_asignacion: 'automatica', mesa_pks: [] });
+              }}
+              style={[
+                styles.assignmentCard,
+                input.modo_asignacion === 'automatica' && styles.assignmentCardActive,
+              ]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: input.modo_asignacion === 'automatica' }}
+            >
+              <View style={styles.assignmentHead}>
+                <MaterialCommunityIcons
+                  name="magic-staff"
+                  size={20}
+                  color={input.modo_asignacion === 'automatica' ? colors.primary : colors.inkSecondary}
+                />
+                <Text style={styles.assignmentTitle}>Asignación automática</Text>
+                <View style={styles.recommendedBadge}>
+                  <Text style={styles.recommendedBadgeText}>Recomendado</Text>
+                </View>
+              </View>
+              <Text style={styles.assignmentDesc}>
+                Alchify elegirá la combinación óptima de mesas según disponibilidad y comensales.
+              </Text>
+            </Pressable>
+
+            {/* Option 2: Manual */}
+            <Pressable
+              onPress={() => setInput({ ...input, modo_asignacion: 'manual' })}
+              style={[
+                styles.assignmentCard,
+                input.modo_asignacion === 'manual' && styles.assignmentCardActive,
+              ]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: input.modo_asignacion === 'manual' }}
+            >
+              <View style={styles.assignmentHead}>
+                <MaterialCommunityIcons
+                  name="hand-pointing-right"
+                  size={20}
+                  color={input.modo_asignacion === 'manual' ? colors.primary : colors.inkSecondary}
+                />
+                <Text style={styles.assignmentTitle}>Elegir manualmente</Text>
+              </View>
+              <Text style={styles.assignmentDesc}>
+                Selecciona mesas específicas para la reserva en sala.
+              </Text>
+            </Pressable>
+
+            {input.modo_asignacion === 'manual' ? (
+              <View style={styles.manualTableGrid} accessibilityRole="list" accessibilityLabel="Mesas disponibles">
+                {!input.hora ? (
+                  <Text style={styles.availabilityLoadingText}>Elige fecha y hora para consultar las mesas.</Text>
+                ) : availabilityLoading || availabilityFor !== availabilityKey ? (
+                  <Text style={styles.availabilityLoadingText}>Comprobando disponibilidad de mesas…</Text>
+                ) : tables.length === 0 ? (
+                  <Text style={styles.availabilityLoadingText}>No hay mesas configuradas en esta zona.</Text>
+                ) : (
+                  <>
+                    <FloorPlanCanvas
+                      key={input.ubicacion_id}
+                      locationId={input.ubicacion_id}
+                      tables={tables}
+                      editable={false}
+                      renderTable={(table) => {
+                        const isSelected = input.mesa_pks.includes(table.pk);
+                        const isUnavailable = !table.disponible;
+                        return (
+                          <TableTile
+                            id={table.id}
+                            namePrefix="M"
+                            capacity={table.capacidad}
+                            status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
+                            detail={table.conflicto
+                              ? formatStartEnd(table.conflicto.inicio, table.conflicto.fin, schedule?.timezone)
+                              : undefined}
+                            disabled={saving || isUnavailable}
+                            onPress={() => setInput((current) => ({
+                              ...current,
+                              mesa_pks: current.mesa_pks.includes(table.pk)
+                                ? current.mesa_pks.filter((pk) => pk !== table.pk)
+                                : [...current.mesa_pks, table.pk],
+                            }))}
+                          />
+                        );
+                      }}
+                    />
+
+                    {/* Capacity balance */}
+                    <View style={[styles.capacityBar, capacityDeficit < 0 && styles.capacityBarWarning]}>
+                      <Text style={styles.capacityBarText}>
+                        {assignedCapacity} plazas para {input.personas} comensales
+                      </Text>
+                      <Text
+                        style={[
+                          styles.capacityBarSub,
+                          capacityDeficit < 0 ? styles.capacityDeficitText : styles.capacityOkText,
+                        ]}
+                      >
+                        {capacityDeficit >= 0
+                          ? `${capacityDeficit} plazas libres`
+                          : `Faltan ${Math.abs(capacityDeficit)} plazas`}
+                      </Text>
+                    </View>
+                  </>
+                )}
+              </View>
+            ) : null}
+          </View>
+        </SectionCard>
       </View>
 
       {/* Sticky Bottom Actions Bar */}
@@ -1021,7 +1029,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.lg,
     flexWrap: 'wrap',
-    marginBottom: spacing.xxl,
+  },
+  assignmentPanel: {
+    marginTop: spacing.lg,
   },
   formCol: {
     flexGrow: 1,
@@ -1273,60 +1283,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.muted,
     fontStyle: 'italic',
-  },
-  tablesWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  tableItem: {
-    width: 100,
-    minHeight: 84,
-    padding: spacing.sm,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  tableItemSelected: {
-    backgroundColor: colors.charcoal,
-    borderColor: colors.charcoal,
-  },
-  tableItemUnavailable: {
-    backgroundColor: colors.surfaceSubtle,
-    opacity: 0.5,
-  },
-  tableName: {
-    fontFamily: typography.fontFamily,
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  tableNameSelected: {
-    color: colors.white,
-  },
-  tableCapacity: {
-    fontFamily: typography.fontFamily,
-    fontSize: 11,
-    color: colors.muted,
-  },
-  tableStatus: {
-    fontFamily: typography.fontFamily,
-    fontSize: 10,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  tableStatusSelected: {
-    color: colors.primarySubtle,
-  },
-  tableStatusAvailable: {
-    color: colors.success,
-  },
-  tableStatusUnavailable: {
-    color: colors.danger,
   },
   capacityBar: {
     flexDirection: 'row',
