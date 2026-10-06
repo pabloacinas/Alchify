@@ -18,6 +18,9 @@ def _caller_phone_context(caller_phone: str | None) -> str:
         return (
             "El sistema ya ha capturado el teléfono real desde el que llama el cliente. "
             "Úsalo automáticamente para la reserva; nunca muestres ni recites sus dígitos. "
+            "Omite por completo el argumento telefono de preparar_reserva salvo que el cliente "
+            "dicte explícitamente un número alternativo: no escribas frases como «este número», "
+            "«el número desde el que llama» ni ningún marcador en ese campo. "
             "En el resumen di solo «He apuntado el número desde el que llamas». Si el cliente "
             "dicta expresamente otro teléfono, úsalo como sustituto, valídalo y ese sí puedes "
             "repetirlo para comprobarlo."

@@ -183,6 +183,18 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
 def public_tool_payload(name: str, payload: Any) -> Any:
     """Oculta secretos operativos que Gemini no necesita verbalizar."""
     if (
+        tool_name(name) == LiveToolName.CHECK_AVAILABILITY
+        and isinstance(payload, dict)
+        and payload.get("estado") == "solicitud_admisible"
+        and payload.get("requiere_confirmacion_restaurante") is True
+    ):
+        # ``disponible`` es una señal interna para permitir preparar la
+        # solicitud. No representa mesas comprobadas y resulta contradictoria
+        # para el modelo junto a una confirmación todavía pendiente.
+        return _voice_safe_payload({
+            key: value for key, value in payload.items() if key != "disponible"
+        })
+    if (
         tool_name(name) in CONFIRMATION_TOOLS
         and isinstance(payload, dict)
         and payload.get("exito") is True

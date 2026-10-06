@@ -515,6 +515,57 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.orchestrator._telefono_contacto, "684633443")
         self.assertEqual(self.orchestrator._telefono_origen, "llamante")
 
+    async def test_preparar_usa_caller_id_cuando_modelo_omite_telefono(self):
+        self.orchestrator = LiveTurnOrchestrator(
+            gestor=self.gestor, telefono_llamante="+34 684 633 443"
+        )
+        self._datos_cliente()
+        datos = {
+            "fecha": "2026-08-28", "hora": "21:00", "personas": 2,
+            "ubicacion": "Comedor", "nombre": "María",
+        }
+
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"disponible": True},
+        ):
+            resultado = await self.orchestrator.procesar(
+                "telefono-llamante-omitido", "preparar_reserva", datos
+            )
+
+        self.assertEqual(resultado["estado"], "propuesta_preparada")
+        self.assertEqual(resultado["datos"]["telefono_origen"], "llamante")
+        self.assertEqual(
+            self.orchestrator._obtener_propuesta_pendiente()["datos"]["telefono"],
+            "684633443",
+        )
+
+    async def test_frase_sobre_numero_llamante_no_desplaza_caller_id(self):
+        self.orchestrator = LiveTurnOrchestrator(
+            gestor=self.gestor, telefono_llamante="+34 684 633 443"
+        )
+        self._datos_cliente()
+        datos = {
+            "fecha": "2026-08-28", "hora": "21:00", "personas": 2,
+            "ubicacion": "Comedor", "nombre": "María",
+            "telefono": "el número desde el que llama",
+        }
+
+        with patch(
+            "alchify.voice.live.orchestrator.ejecutar_herramienta_live",
+            return_value={"disponible": True},
+        ):
+            resultado = await self.orchestrator.procesar(
+                "telefono-llamante-descrito", "preparar_reserva", datos
+            )
+
+        self.assertEqual(resultado["estado"], "propuesta_preparada")
+        self.assertEqual(resultado["datos"]["telefono_origen"], "llamante")
+        self.assertEqual(
+            self.orchestrator._obtener_propuesta_pendiente()["datos"]["telefono"],
+            "684633443",
+        )
+
     async def test_preparar_acepta_telefono_interpretado_si_no_hay_caller_id(self):
         self.orchestrator.registrar_turno_cliente("A nombre de María, el viernes a las nueve para dos personas en comedor")
         datos = {"fecha": "2026-08-28", "hora": "21:00", "personas": 2,

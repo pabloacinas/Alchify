@@ -1080,6 +1080,7 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         visible = session.send_tool_response.await_args.kwargs["function_responses"].response
         self.assertEqual(visible["estado"], "solicitud_admisible")
         self.assertTrue(visible["requiere_confirmacion_restaurante"])
+        self.assertNotIn("disponible", visible)
         self.assertNotIn("siguiente_paso", visible)
 
     async def test_nuevo_codigo_de_modificacion_tampoco_se_expone(self):

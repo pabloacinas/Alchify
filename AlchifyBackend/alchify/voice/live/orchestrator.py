@@ -355,7 +355,16 @@ class LiveTurnOrchestrator:
             return self._limpiar_resultado(bloqueo_fecha)
         if grupo_supera_limite_asistente(datos.get("personas")):
             return bloqueo_grupo_grande(incluir_transferencia=True)
-        if not datos.get("telefono") and self._telefono_contacto:
+        telefono_argumento = str(args.get("telefono") or "").strip()
+        telefono_argumento_digitos = re.sub(r"\D", "", telefono_argumento)
+        # Gemini no conoce los dígitos privados del caller ID. Si expresa ese
+        # origen con una frase dentro del campo opcional, esa frase no debe
+        # desplazar el teléfono real que Twilio ya entregó al servidor.
+        if telefono_argumento and not telefono_argumento_digitos and self._telefono_llamante:
+            datos["telefono"] = self._telefono_llamante
+            self._telefono_contacto = self._telefono_llamante
+            self._telefono_origen = "llamante"
+        elif not datos.get("telefono") and self._telefono_contacto:
             datos["telefono"] = self._telefono_contacto
         requeridos = ("fecha", "hora", "personas", "nombre", "telefono") if Config.ALCHIFY_MODE == "integrated" else ("fecha", "hora", "personas", "ubicacion", "nombre", "telefono")
         faltantes = [campo for campo in requeridos if not str(datos.get(campo, "")).strip()]

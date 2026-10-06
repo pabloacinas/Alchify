@@ -80,6 +80,10 @@ basada en información documentada. No se sustituye la respuesta del modelo
 por palabras clave de accesibilidad. Los resultados de las herramientas
 conservan `requiere_confirmacion_restaurante`: `solicitud_admisible` permite
 recoger una solicitud pendiente y no acredita disponibilidad de mesas.
+La señal interna `disponible` no se expone al modelo en ese estado, para evitar
+que la interprete como mesas confirmadas. El teléfono capturado por Twilio se
+usa automáticamente aunque el modelo describa ese origen con palabras en el
+campo opcional; solo un número alternativo dictado aporta nuevos dígitos.
 
 `guardar_observaciones` recibe el resumen completo actualizado, sin admitir
 un identificador de reserva. El servidor lo vincula al borrador activo o a la
