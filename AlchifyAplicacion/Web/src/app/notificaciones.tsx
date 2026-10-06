@@ -1,8 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { ObservationsNotice } from '@/components/observations-notice';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
@@ -231,6 +230,13 @@ function NotificationItemRow({
   onPress: () => void;
 }) {
   const data = (item.datos || {}) as Record<string, any>;
+  const wide = useWindowDimensions().width >= 1024;
+  const observations = typeof data.observaciones === 'string' ? data.observaciones.trim() : '';
+  const originLabels = { voz: 'Llamada', whatsapp: 'WhatsApp', aplicacion: 'Manual', asistente_textual: 'Asistente textual' };
+  const origin = originLabels[data.origen_reserva as NotificationItem['origen']]
+    || (['alta', 'solicitud'].includes(item.tipo) ? originLabels[item.origen] : undefined);
+  const location = typeof data.ubicacion === 'string' ? data.ubicacion : '';
+  const code = typeof data.codigo_confirmacion === 'string' ? data.codigo_confirmacion : '';
 
   const config = {
     alta: { title: 'Nueva reserva', icon: 'calendar-plus' as const, color: colors.success, bg: colors.successBg },
@@ -258,7 +264,7 @@ function NotificationItemRow({
       style={({ pressed }) => [
         styles.notifRow,
         !item.leida && styles.notifRowUnread,
-        typeof data.observaciones === 'string' && data.observaciones.trim() ? { backgroundColor: colors.warningBg } : null,
+        observations ? { backgroundColor: colors.warningBg } : null,
         isLast && styles.notifRowLast,
         pressed && styles.notifRowPressed,
       ]}
@@ -277,22 +283,34 @@ function NotificationItemRow({
           <Text style={styles.notifTime}>{timeAgo(item.creada_en)}</Text>
         </View>
 
-        <ObservationsNotice value={data.observaciones} compact />
-        <Text style={styles.notifGuestName} numberOfLines={1}>
-          {String(data.nombre || 'Reserva')}
-        </Text>
+        <View style={[styles.notifContent, !wide && styles.notifContentNarrow]}>
+          <View style={styles.notifDetails}>
+            <Text style={styles.notifGuestName} numberOfLines={1}>
+              {String(data.nombre || 'Reserva')}
+            </Text>
 
-        <View style={styles.notifMetaRow}>
-          <Text style={styles.notifMetaText}>
-            {String(data.personas || '2')} comensales · {typeof data.inicio === 'string' ? deviceDate(data.inicio) : String(data.fecha || '')} {typeof data.inicio === 'string' ? formatReservationTime(data.inicio) : String(data.hora || '')}
-          </Text>
-          <Text style={styles.notifMetaDot}>·</Text>
-          <Text style={styles.notifMetaTables}>{tablesDisplay}</Text>
+            <View style={styles.notifMetaRow}>
+              <Text style={styles.notifMetaText}>
+                {String(data.personas || '2')} comensales · {typeof data.inicio === 'string' ? deviceDate(data.inicio) : String(data.fecha || '')} {typeof data.inicio === 'string' ? formatReservationTime(data.inicio) : String(data.hora || '')}
+              </Text>
+              <Text style={styles.notifMetaDot}>·</Text>
+              <Text style={styles.notifMetaTables}>{tablesDisplay}</Text>
+              {location ? <Text style={styles.notifMetaText}>· {location}</Text> : null}
+              {code ? <Text style={styles.notifMetaText}>· Código {code}</Text> : null}
+              {origin ? <Text style={styles.notifOrigin}>· {origin}</Text> : null}
+            </View>
+
+            {data.telefono ? (
+              <Text style={styles.notifPhone}>{formatPhone(String(data.telefono))}</Text>
+            ) : null}
+          </View>
+          {observations ? (
+            <View style={[styles.notifObservations, wide && styles.notifObservationsWide]}>
+              <Text style={styles.notifObservationsTitle}>⚠️ CON OBSERVACIONES</Text>
+              <Text style={styles.notifObservationsPreview} numberOfLines={1}>{observations}</Text>
+            </View>
+          ) : null}
         </View>
-
-        {data.telefono ? (
-          <Text style={styles.notifPhone}>{formatPhone(String(data.telefono))}</Text>
-        ) : null}
       </View>
 
       {!item.leida ? (
@@ -323,7 +341,14 @@ const styles = StyleSheet.create({
   notifRowLast: { borderBottomWidth: 0 },
   notifRowPressed: { backgroundColor: colors.surfaceHighlight },
   notifIconCircle: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  notifBody: { flex: 1, gap: 2 },
+  notifBody: { flex: 1, minWidth: 0, gap: 2 },
+  notifContent: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  notifContentNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
+  notifDetails: { flex: 1, minWidth: 0, gap: 2 },
+  notifObservations: { minWidth: 0, gap: 2 },
+  notifObservationsWide: { width: '35%', maxWidth: 480 },
+  notifObservationsTitle: { ...typography.badge, color: colors.warning },
+  notifObservationsPreview: { ...typography.caption, color: colors.ink },
   notifHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   notifTitle: { fontFamily: typography.fontFamily, fontSize: 13, fontWeight: '600', color: colors.inkSecondary },
   notifTitleUnread: { fontWeight: '800', color: colors.ink },

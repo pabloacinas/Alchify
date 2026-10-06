@@ -138,6 +138,7 @@ class PostgresRepository:
         notificar_cliente: bool = True,
     ) -> NotificationEvent:
         inicio = reserva.inicio.astimezone(self._timezone)
+        ubicacion = session.get(Ubicacion, reserva.ubicacion_id)
         snapshot = {
             "reserva_id": reserva.id,
             "nombre": reserva.nombre,
@@ -149,6 +150,8 @@ class PostgresRepository:
             "timezone": str(self._timezone),
             "personas": reserva.personas,
             "ubicacion_id": reserva.ubicacion_id,
+            "ubicacion": ubicacion.nombre if ubicacion else None,
+            "codigo_confirmacion": reserva.codigo_confirmacion,
             "mesa_pks": [mesa.pk for mesa in mesas],
             "mesas": [{"pk": mesa.pk, "id": mesa.id, "ubicacion_id": mesa.ubicacion_id} for mesa in mesas],
             "capacidad_asignada": sum(mesa.capacidad for mesa in mesas),

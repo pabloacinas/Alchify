@@ -20,7 +20,10 @@ antiguos de Solicitudes redirigen a Avisos o a la ficha de reserva.
 Creación y edición admiten **Observaciones** opcionales (hasta 1.000 caracteres).
 Agenda, ficha y notificaciones muestran el distintivo
 «⚠️ CON OBSERVACIONES» y fondo ámbar. Las notas completas están en la ficha;
-las push muestran una vista previa. Cambiar solo las notas conserva el código,
+las push muestran una vista previa. En Avisos, el distintivo y la vista previa
+se sitúan a la derecha en escritorio, sin añadir altura; en pantallas pequeñas
+se apilan. Los nuevos avisos incluyen ubicación, código (cuando ya existe) y
+origen de la reserva. Los históricos muestran solo los datos de su instantánea. Cambiar solo las notas conserva el código,
 las mesas y el comprobante del cliente. Véase [reservas](../../docs/reservas.md).
 
 Para esta entrega debe publicarse primero el backend con la migración

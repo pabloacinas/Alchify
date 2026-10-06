@@ -58,7 +58,7 @@ def _subscribe_web(client) -> int:
     return response.json()["id"]
 
 
-def test_eventos_del_asistente_lectura_compartida_y_sin_codigo(client, db_session):
+def test_eventos_del_asistente_lectura_compartida_y_datos_reserva(client, db_session):
     _subscribe_web(client)
     fecha, hora, inicio = _future_open()
     result = PostgresRepository().crear_reserva_confirmada(
@@ -73,7 +73,9 @@ def test_eventos_del_asistente_lectura_compartida_y_sin_codigo(client, db_sessio
     event = items[0]
     assert event["tipo"] == "alta"
     assert event["datos"]["fecha"] == fecha
-    assert "codigo_confirmacion" not in event["datos"]
+    assert event["datos"]["codigo_confirmacion"] == result["codigo_confirmacion"]
+    assert event["datos"]["ubicacion"]
+    assert event["datos"]["origen_reserva"] == "asistente_textual"
     assert client.get("/api/v1/notificaciones/conteo").json() == {"no_leidas": 1}
 
     marked = client.post(f"/api/v1/notificaciones/{event['id']}/lectura")
