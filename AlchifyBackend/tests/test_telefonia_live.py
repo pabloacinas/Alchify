@@ -6,6 +6,8 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from google.genai import types
+
 from alchify.config import Config
 from alchify.telephony.audio import LiveToTwilioAudio, TwilioToLiveAudio, es_silencio_mulaw
 from alchify.telephony.live import (
@@ -16,7 +18,7 @@ from alchify.telephony.live import (
     gestionar_media_live,
 )
 from alchify.telephony import logger as telefonia_logger
-from alchify.voice.live.session import AUDIO_STREAM_END, AUDIO_STREAM_START
+from alchify.voice.live.session import AUDIO_STREAM_END, AUDIO_STREAM_START, GeminiLiveSession
 
 
 class TestTelefoniaLiveAudio(unittest.TestCase):
@@ -468,6 +470,65 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             "AUDIO_STREAM_END encolado para Gemini",
             controlador.log.call_args.args[0],
         )
+
+    async def test_ruido_sin_texto_reabre_escucha_sin_abandonar_la_reserva(self):
+        controlador = self.crear_controlador_parcial()
+        controlador._codec_entrada.convertir.return_value = b"\0" * 640
+        controlador._live_session = AsyncMock()
+        controlador.orchestrator = MagicMock()
+        controlador.orchestrator.procesar_function_call = AsyncMock()
+        controlador.live = GeminiLiveSession(None, "model", None, orchestrator=controlador.orchestrator)
+        audios = []
+        callbacks = dict(on_audio=audios.append,
+                         on_input_transcription=controlador._on_input_transcription,
+                         on_output_transcription=controlador._on_output_transcription,
+                         on_turn_complete=controlador._on_turn_complete,
+                         on_input_unrecognized=controlador._on_input_unrecognized)
+        try:
+            controlador._habilitar_escucha_usuario()
+            with patch.object(Config, "LIVE_SILENCE_DURATION_MS", 1000):
+                for _ in range(3):
+                    controlador.recibir_mulaw(b"\x00" * 160)
+                for _ in range(50):
+                    controlador.recibir_mulaw(b"\xff" * 160)
+            self.assertTrue(controlador._esperando_transcripcion_final)
+            self.assertFalse(controlador._texto_detectado_en_turno)
+
+            async def entrada():
+                while not controlador._entrada.empty():
+                    yield controlador._entrada.get_nowait()
+
+            await controlador.live.enviar_audio(controlador._live_session, entrada(), 16000)
+            await controlador.live.procesar_mensaje(controlador._live_session, types.LiveServerMessage(
+                tool_call=types.LiveServerToolCall(function_calls=[
+                    types.FunctionCall(id="abandono", name="abandonar_gestion_reserva", args={}),
+                ]),
+            ), **callbacks)
+            await controlador.live.procesar_mensaje(controlador._live_session, types.LiveServerMessage(
+                server_content=types.LiveServerContent(
+                    model_turn=types.Content(parts=[types.Part(inline_data=types.Blob(
+                        data=b"despedida", mime_type="audio/pcm;rate=24000",
+                    ))]),
+                    output_transcription=types.Transcription(text="Hasta pronto", finished=True),
+                    turn_complete=True,
+                ),
+            ), **callbacks)
+            controlador.orchestrator.procesar_function_call.assert_not_awaited()
+            controlador.orchestrator.registrar_turno_asistente.assert_not_called()
+            self.assertEqual(audios, [])
+            self.assertTrue(controlador._escuchando_usuario)
+            self.assertFalse(controlador._esperando_transcripcion_final)
+            self.assertIsNotNone(controlador._timeout_respuesta_task)
+            self.assertTrue(controlador._ignorar_transcripciones_hasta_nueva_voz)
+            await controlador.live.procesar_mensaje(controlador._live_session, types.LiveServerMessage(
+                server_content=types.LiveServerContent(input_transcription=types.Transcription(
+                    text="final tardío", finished=True,
+                )),
+            ), **callbacks)
+            controlador.orchestrator.registrar_turno_cliente.assert_not_called()
+            self.assertTrue(controlador.live._respuesta_audible_completada)
+        finally:
+            controlador.detener()
 
     async def test_transcripcion_parcial_cancela_espera_sin_cerrar_turno(self):
         controlador = self.crear_controlador_parcial()

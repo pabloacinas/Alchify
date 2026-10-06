@@ -57,6 +57,7 @@ class GeminiLiveSession:
         self._respuesta_audible_completada = False
         self._transcripcion_entrada_pendiente = []
         self._transcripcion_salida_pendiente = False
+        self._respuesta_sin_transcripcion = None
 
     @staticmethod
     def _correccion_herramienta_fallida(nombre, respuesta):
@@ -76,6 +77,13 @@ class GeminiLiveSession:
         """Abre una locución solicitada por el backend sin un nuevo audio cliente."""
         self._turno_tuvo_audio_audible = False
         self._respuesta_audible_completada = False
+        self._respuesta_sin_transcripcion = None
+
+    def esperar_respuesta_cliente(self):
+        """Mantiene cerrada la salida hasta reconocer un nuevo turno cliente."""
+        self._turno_tuvo_audio_audible = False
+        self._respuesta_audible_completada = True
+        self._respuesta_sin_transcripcion = None
 
     def sustituir_siguiente_respuesta(self, instruccion):
         """Descarta una generación no fiable y solicita una locución segura."""
@@ -106,11 +114,14 @@ class GeminiLiveSession:
         """Envía un iterador asíncrono de PCM16 a la sesión abierta."""
         async for pcm_bytes in fuente_audio:
             if pcm_bytes is AUDIO_STREAM_START:
+                self._respuesta_sin_transcripcion = None
                 await session.send_realtime_input(
                     activity_start=types.ActivityStart()
                 )
                 logger.info("[LIVE] activity_start enviado realmente a Gemini.")
             elif pcm_bytes is AUDIO_STREAM_END:
+                if self._respuesta_audible_completada:
+                    self._respuesta_sin_transcripcion = []
                 if self.input_context is not None:
                     context = self.input_context()
                     if context != self._last_input_context:
@@ -131,7 +142,10 @@ class GeminiLiveSession:
         texto = "".join(self._transcripcion_entrada_pendiente).strip()
         self._transcripcion_entrada_pendiente.clear()
         if texto:
-            await _invocar(callback, texto, True)
+            aceptada = await _invocar(callback, texto, True)
+            if aceptada is not False:
+                self._turno_tuvo_audio_audible = False
+                self._respuesta_audible_completada = False
 
     def _acumular_transcripcion_entrada(self, fragmento):
         """Une deltas y revisiones acumulativas sin duplicar palabras."""
@@ -175,6 +189,7 @@ class GeminiLiveSession:
         on_turn_complete=None,
         on_tool_response=None,
         on_usage_metadata=None,
+        on_input_unrecognized=None,
     ):
         """Procesa un mensaje del servidor respetando interrupciones y tool calls."""
         usage_metadata = getattr(mensaje, "usage_metadata", None)
@@ -212,19 +227,56 @@ class GeminiLiveSession:
                     self._audio_authorized = not self.require_tool_before_audio
                 final = transcripcion.finished is True
                 if final and transcripcion.text:
-                    self._turno_tuvo_audio_audible = False
-                    self._respuesta_audible_completada = False
                     self._transcripcion_entrada_pendiente.clear()
                 elif transcripcion.text:
                     self._acumular_transcripcion_entrada(transcripcion.text)
-                await _invocar(
+                aceptada = await _invocar(
                     on_input_transcription,
                     transcripcion.text or "",
                     final,
                 )
+                if aceptada is False and transcripcion.text:
+                    self._transcripcion_entrada_pendiente.clear()
+                elif aceptada is not False and final and (transcripcion.text or "").strip():
+                    self._turno_tuvo_audio_audible = False
+                    self._respuesta_audible_completada = False
+
+        if mensaje.tool_call is not None or (
+            contenido is not None and (
+                contenido.output_transcription is not None
+                or contenido.model_turn is not None
+                or contenido.turn_complete
+            )
+        ):
+            await self._finalizar_transcripcion_entrada(on_input_transcription)
+        if not self._respuesta_audible_completada and self._respuesta_sin_transcripcion:
+            pendientes = self._respuesta_sin_transcripcion
+            self._respuesta_sin_transcripcion = None
+            for pendiente in pendientes:
+                await self.procesar_mensaje(
+                    session, pendiente,
+                    on_audio=on_audio,
+                    on_input_transcription=on_input_transcription,
+                    on_output_transcription=on_output_transcription,
+                    on_turn_complete=on_turn_complete,
+                    on_input_unrecognized=on_input_unrecognized,
+                )
+
+        if contenido is not None:
+            if contenido.output_transcription is not None or contenido.model_turn is not None:
+                if self._respuesta_audible_completada:
+                    # Audio y texto pueden llegar antes que la transcripción.
+                    # Se conservan hasta reconocer entrada o terminar el turno.
+                    if self._respuesta_sin_transcripcion is not None:
+                        self._respuesta_sin_transcripcion.append(types.LiveServerMessage(
+                            server_content=types.LiveServerContent(
+                                output_transcription=contenido.output_transcription,
+                                model_turn=contenido.model_turn,
+                            ),
+                        ))
+                    contenido = types.LiveServerContent(turn_complete=contenido.turn_complete)
 
             if contenido.output_transcription is not None:
-                await self._finalizar_transcripcion_entrada(on_input_transcription)
                 transcripcion = contenido.output_transcription
                 correccion_salida = (
                     self.output_correction(transcripcion.text)
@@ -249,7 +301,6 @@ class GeminiLiveSession:
                     )
 
             if contenido.model_turn is not None:
-                await self._finalizar_transcripcion_entrada(on_input_transcription)
                 for parte in contenido.model_turn.parts or []:
                     inline_data = parte.inline_data
                     if (
@@ -266,7 +317,9 @@ class GeminiLiveSession:
                             self._turno_tuvo_audio_audible = True
 
             if contenido.turn_complete:
-                await self._finalizar_transcripcion_entrada(on_input_transcription)
+                if self._respuesta_audible_completada and self._respuesta_sin_transcripcion is not None:
+                    self._respuesta_sin_transcripcion = None
+                    await _invocar(on_input_unrecognized)
                 if self._descartar_audio_hasta_fin_turno:
                     # Una herramienta crítica rechazó la operación. Nada de
                     # ese turno llega al cliente; iniciamos otro con una
@@ -298,7 +351,6 @@ class GeminiLiveSession:
                     await _invocar(on_turn_complete)
 
         if mensaje.tool_call is not None:
-            await self._finalizar_transcripcion_entrada(on_input_transcription)
             if self.orchestrator is None:
                 raise RuntimeError("La sesión recibió una tool call sin orquestador")
             respuestas_modelo = []
@@ -308,6 +360,16 @@ class GeminiLiveSession:
             # medias cuando llegaba la siguiente comprobación.
             retener_respuesta_posterior = self._retener_audio_hasta_herramienta
             for function_call in mensaje.tool_call.function_calls or []:
+                if self._respuesta_audible_completada:
+                    # Responder al id mantiene el protocolo sin ejecutar una
+                    # operación basada en ruido o en el turno anterior.
+                    respuestas_modelo.append(types.FunctionResponse(
+                        id=function_call.id,
+                        name=function_call.name,
+                        response={"exito": False, "estado": "sin_transcripcion_cliente"},
+                    ))
+                    logger.warning("[LIVE] Herramienta descartada sin nueva transcripción: %s", function_call.name)
+                    continue
                 # El modelo ya pudo haber generado audio antes de pedir la
                 # herramienta. En un turno protegido nunca debe llegar al
                 # cliente ni competir con la respuesta posterior al resultado.
@@ -366,6 +428,7 @@ class GeminiLiveSession:
         on_turn_complete=None,
         on_tool_response=None,
         on_usage_metadata=None,
+        on_input_unrecognized=None,
     ):
         """Consume todos los turnos hasta que el SDK cierre la conexión."""
         while True:
@@ -383,6 +446,7 @@ class GeminiLiveSession:
                     on_turn_complete=on_turn_complete,
                     on_tool_response=on_tool_response,
                     on_usage_metadata=on_usage_metadata,
+                    on_input_unrecognized=on_input_unrecognized,
                 )
             if not recibio_mensaje:
                 return

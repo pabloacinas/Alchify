@@ -423,7 +423,6 @@ class ControladorTelefoniaLive:
             self._estado_audio = AudioTurnState.PROCESSING
             self._esperando_transcripcion_final = True
             self._cancelar_temporizadores_escucha()
-            self.live.iniciar_respuesta_interna()
             self._entrada.put_nowait(AUDIO_STREAM_END)
             self.log(
                 "[LIVE] Fin de intervención detectado por silencio de Twilio; "
@@ -614,6 +613,7 @@ class ControladorTelefoniaLive:
         self._frames_audio_activo_consecutivos = 0
         self._frames_silencio_consecutivos = 0
         self._esperando_transcripcion_final = False
+        self.live.esperar_respuesta_cliente()
         if self._live_session is not None:
             self._entrada.put_nowait(AUDIO_STREAM_START)
         if self._live_session is not None:
@@ -862,11 +862,11 @@ class ControladorTelefoniaLive:
             not self._escuchando_usuario
             and not self._esperando_transcripcion_final
         ):
-            return
+            return False
         if self._ignorar_transcripciones_hasta_nueva_voz:
             self._contar_audio("late_transcripts_discarded")
             self.log("[LIVE] Transcripción tardía de un turno cerrado descartada.")
-            return
+            return False
 
         # Una parcial no debe cerrar el turno, pero demuestra inmediatamente
         # que el usuario está hablando y que el audio es comprensible.
@@ -903,6 +903,14 @@ class ControladorTelefoniaLive:
                 self.live.retener_siguiente_respuesta_para_herramienta()
             self.log(f"[LIVE] Usuario: {texto_limpio!r}")
             self._registrar_linea_conversacion("Cliente", texto_limpio)
+
+    def _on_input_unrecognized(self):
+        if not self._esperando_transcripcion_final or self._texto_detectado_en_turno:
+            return
+        self._diagnosticar("client_turn_without_transcript", severity="WARNING")
+        self.log("[LIVE] Turno finalizado sin transcripción; respuesta descartada y escucha reabierta.")
+        self._ignorar_transcripciones_hasta_nueva_voz = True
+        self._habilitar_escucha_usuario()
 
     async def _on_output_transcription(self, texto, final):
         if texto:
@@ -1210,6 +1218,7 @@ class ControladorTelefoniaLive:
                                 session,
                                 on_audio=self._on_audio,
                                 on_interrupted=self._on_interrupted,
+                                on_input_unrecognized=self._on_input_unrecognized,
                                 on_input_activity=self._on_input_activity,
                                 on_input_transcription=self._on_input_transcription,
                                 on_output_transcription=self._on_output_transcription,
