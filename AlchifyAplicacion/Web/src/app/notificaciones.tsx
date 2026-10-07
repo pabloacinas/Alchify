@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
@@ -230,13 +230,17 @@ function NotificationItemRow({
   onPress: () => void;
 }) {
   const data = (item.datos || {}) as Record<string, any>;
-  const wide = useWindowDimensions().width >= 1024;
   const observations = typeof data.observaciones === 'string' ? data.observaciones.trim() : '';
   const originLabels = { voz: 'Llamada', whatsapp: 'WhatsApp', aplicacion: 'Manual', asistente_textual: 'Asistente textual' };
   const origin = originLabels[data.origen_reserva as NotificationItem['origen']]
-    || (['alta', 'solicitud'].includes(item.tipo) ? originLabels[item.origen] : undefined);
-  const location = typeof data.ubicacion === 'string' ? data.ubicacion : '';
+    || originLabels[item.origen];
+  const location = typeof data.ubicacion === 'string' && data.ubicacion.trim()
+    ? data.ubicacion.trim()
+    : typeof data.ubicacion_id === 'string'
+      ? data.ubicacion_id
+      : '';
   const code = typeof data.codigo_confirmacion === 'string' ? data.codigo_confirmacion : '';
+  const codeLabel = code ? `Código ${code}` : item.tipo === 'solicitud' ? 'Código pendiente' : '';
 
   const config = {
     alta: { title: 'Nueva reserva', icon: 'calendar-plus' as const, color: colors.success, bg: colors.successBg },
@@ -256,7 +260,9 @@ function NotificationItemRow({
     ? data.mesas.map((mesa: { id: number }) => `M${mesa.id}`).join(' + ')
     : Array.isArray(data.mesa_ids) && data.mesa_ids.length > 0
     ? data.mesa_ids.map((id: number) => `M${id}`).join(' + ')
-    : 'Asignación automática';
+    : item.tipo === 'solicitud' || data.estado === 'pendiente'
+      ? 'Pendiente de asignación'
+      : 'Asignación automática';
 
   return (
     <Pressable
@@ -283,7 +289,7 @@ function NotificationItemRow({
           <Text style={styles.notifTime}>{timeAgo(item.creada_en)}</Text>
         </View>
 
-        <View style={[styles.notifContent, !wide && styles.notifContentNarrow]}>
+        <View style={styles.notifContent}>
           <View style={styles.notifDetails}>
             <Text style={styles.notifGuestName} numberOfLines={1}>
               {String(data.nombre || 'Reserva')}
@@ -295,9 +301,9 @@ function NotificationItemRow({
               </Text>
               <Text style={styles.notifMetaDot}>·</Text>
               <Text style={styles.notifMetaTables}>{tablesDisplay}</Text>
-              {location ? <Text style={styles.notifMetaText}>· {location}</Text> : null}
-              {code ? <Text style={styles.notifMetaText}>· Código {code}</Text> : null}
-              {origin ? <Text style={styles.notifOrigin}>· {origin}</Text> : null}
+              {location ? <Text style={styles.notifMetaText}>· Zona {location}</Text> : null}
+              {codeLabel ? <Text style={styles.notifMetaText}>· {codeLabel}</Text> : null}
+              {origin ? <Text style={styles.notifOrigin}>· Origen {origin}</Text> : null}
             </View>
 
             {data.telefono ? (
@@ -305,8 +311,8 @@ function NotificationItemRow({
             ) : null}
           </View>
           {observations ? (
-            <View style={[styles.notifObservations, wide && styles.notifObservationsWide]}>
-              <Text style={styles.notifObservationsTitle}>⚠️ CON OBSERVACIONES</Text>
+            <View style={styles.notifObservations}>
+              <Text style={styles.notifObservationsTitle} numberOfLines={1}>⚠️ Observaciones</Text>
               <Text style={styles.notifObservationsPreview} numberOfLines={1}>{observations}</Text>
             </View>
           ) : null}
@@ -343,10 +349,8 @@ const styles = StyleSheet.create({
   notifIconCircle: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   notifBody: { flex: 1, minWidth: 0, gap: 2 },
   notifContent: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  notifContentNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
   notifDetails: { flex: 1, minWidth: 0, gap: 2 },
-  notifObservations: { minWidth: 0, gap: 2 },
-  notifObservationsWide: { width: '35%', maxWidth: 480 },
+  notifObservations: { width: '32%', minWidth: 96, maxWidth: 360, minHeight: 38, justifyContent: 'center', gap: 2 },
   notifObservationsTitle: { ...typography.badge, color: colors.warning },
   notifObservationsPreview: { ...typography.caption, color: colors.ink },
   notifHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -89,7 +89,12 @@ def test_eventos_del_asistente_lectura_compartida_y_datos_reserva(client, db_ses
     assert second_session.get("/api/v1/notificaciones/conteo").json() == {"no_leidas": 0}
 
 
-def test_operaciones_de_aplicacion_dejan_historial_sin_encolar_push(client, db_session):
+def test_operaciones_de_aplicacion_dejan_historial_y_envian_push(client, db_session, monkeypatch):
+    _subscribe_web(client)
+    monkeypatch.setattr(
+        "alchify.notifications.service.send_push",
+        lambda *args, **kwargs: PushResult(True),
+    )
     fecha, hora, _inicio = _future_open()
     manual = client.post(
         "/api/v1/reservas",
@@ -107,7 +112,12 @@ def test_operaciones_de_aplicacion_dejan_historial_sin_encolar_push(client, db_s
     assert len(listing) == 1
     assert listing[0]["tipo"] == "alta"
     assert listing[0]["origen"] == "aplicacion"
-    assert db_session.scalar(select(func.count()).select_from(PushDelivery)) == 0
+    db_session.expire_all()
+    deliveries = db_session.execute(select(PushDelivery).order_by(PushDelivery.id)).scalars().all()
+    assert len(deliveries) == 1
+    assert deliveries[0].status == "sent"
+    assert listing[0]["datos"]["ubicacion"]
+    assert listing[0]["datos"]["codigo_confirmacion"] == manual.json()["codigo_confirmacion"]
 
     codigo_anterior = manual.json()["codigo_confirmacion"]
     modificada = client.patch(
@@ -119,7 +129,24 @@ def test_operaciones_de_aplicacion_dejan_historial_sin_encolar_push(client, db_s
     historial = client.get("/api/v1/notificaciones").json()["items"]
     assert historial[0]["tipo"] == "modificacion"
     assert historial[0]["origen"] == "aplicacion"
-    assert db_session.scalar(select(func.count()).select_from(PushDelivery)) == 0
+    assert historial[0]["datos"]["ubicacion"]
+    assert historial[0]["datos"]["codigo_confirmacion"] == modificada.json()["codigo_confirmacion"]
+    db_session.expire_all()
+    deliveries = db_session.execute(select(PushDelivery).order_by(PushDelivery.id)).scalars().all()
+    assert len(deliveries) == 2
+    assert all(delivery.status == "sent" for delivery in deliveries)
+
+    cancelada = client.post(f"/api/v1/reservas/{manual.json()['id']}/cancelacion", json={})
+    assert cancelada.status_code == 200, cancelada.text
+    historial = client.get("/api/v1/notificaciones").json()["items"]
+    assert historial[0]["tipo"] == "cancelacion"
+    assert historial[0]["datos"]["ubicacion"]
+    assert historial[0]["datos"]["codigo_confirmacion"] == modificada.json()["codigo_confirmacion"]
+    assert historial[0]["datos"]["mesas"]
+    db_session.expire_all()
+    deliveries = db_session.execute(select(PushDelivery).order_by(PushDelivery.id)).scalars().all()
+    assert len(deliveries) == 3
+    assert all(delivery.status == "sent" for delivery in deliveries)
 
     assistant = PostgresRepository().crear_reserva_confirmada(
         _inicio + timedelta(hours=3), 2, "Asistente", "+34 600 200 011", "1", origen="voz"
@@ -127,7 +154,52 @@ def test_operaciones_de_aplicacion_dejan_historial_sin_encolar_push(client, db_s
     repository = PostgresRepository()
     assert repository.cancelar_reserva(assistant["reserva_id"], origen="voz") == "cancelada"
     assert repository.cancelar_reserva(assistant["reserva_id"], origen="voz") == "ya_cancelada"
-    assert db_session.scalar(select(func.count()).select_from(NotificationEvent)) == 4
+    assert db_session.scalar(select(func.count()).select_from(NotificationEvent)) == 5
+
+
+def test_solicitud_incluye_zona_origen_observaciones_y_push(client, db_session):
+    _subscribe_web(client)
+    _fecha, _hora, inicio = _future_open()
+    result = PostgresRepository().crear_solicitud_pendiente(
+        inicio,
+        3,
+        "Solicitud",
+        "+34 600 200 012",
+        "1",
+        origen="voz",
+        observaciones="Necesita trona",
+    )
+    assert result["ok"] is True
+
+    event = client.get("/api/v1/notificaciones").json()["items"][0]
+    assert event["tipo"] == "solicitud"
+    assert event["datos"]["estado"] == "pendiente"
+    assert event["datos"]["ubicacion"]
+    assert event["datos"]["codigo_confirmacion"] is None
+    assert event["datos"]["origen_reserva"] == "voz"
+    assert event["datos"]["observaciones"] == "Necesita trona"
+    assert event["datos"]["mesas"] == []
+    assert db_session.scalar(select(func.count()).select_from(PushDelivery)) == 1
+
+
+def test_dispatch_no_deja_push_sin_cupo_por_backlog_de_mensajes(monkeypatch):
+    service = NotificationService()
+    monkeypatch.setattr(service, "_check_expo_receipts", lambda **kwargs: None)
+    monkeypatch.setattr(
+        service,
+        "_dispatch_message_pending",
+        lambda *, limit: {"claimed": limit, "sent": limit, "retried": 0, "dead": 0},
+    )
+    push_limits = []
+
+    def dispatch_push(*, limit):
+        push_limits.append(limit)
+        return {"claimed": 1, "sent": 1, "retried": 0, "dead": 0}
+
+    monkeypatch.setattr(service, "_dispatch_push_pending", dispatch_push)
+    result = service.dispatch_pending(limit=20)
+    assert push_limits == [20]
+    assert result == {"claimed": 21, "sent": 21, "retried": 0, "dead": 0}
 
 
 def test_dispatch_reintenta_y_desactiva_destino_invalido(client, db_session, monkeypatch):

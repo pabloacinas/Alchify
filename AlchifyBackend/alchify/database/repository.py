@@ -138,7 +138,12 @@ class PostgresRepository:
         notificar_cliente: bool = True,
     ) -> NotificationEvent:
         inicio = reserva.inicio.astimezone(self._timezone)
-        ubicacion = session.get(Ubicacion, reserva.ubicacion_id)
+        ubicacion = session.execute(
+            select(Ubicacion).where(
+                Ubicacion.restaurant_id == self.restaurant_id,
+                Ubicacion.id == reserva.ubicacion_id,
+            )
+        ).scalar_one_or_none()
         snapshot = {
             "reserva_id": reserva.id,
             "nombre": reserva.nombre,
@@ -174,12 +179,6 @@ class PostgresRepository:
         if encolar_mensaje_cliente or (
             notificar_cliente and origin == "voz" and event_type in {"alta", "modificacion", "cancelacion"}
         ):
-            ubicacion = session.execute(
-                select(Ubicacion).where(
-                    Ubicacion.restaurant_id == self.restaurant_id,
-                    Ubicacion.id == reserva.ubicacion_id,
-                )
-            ).scalar_one_or_none()
             channel = str(Config.MESSAGE_CHANNEL or "").lower()
             if channel in {"sms", "whatsapp"}:
                 session.add(MessageDelivery(
@@ -209,12 +208,13 @@ class PostgresRepository:
                 PushSettings.enabled.is_(True),
             )
         ).scalars().all()
-        # Las acciones del panel quedan en el historial compartido, pero no se
-        # reenvían como push al mismo equipo que acaba de realizarlas.
-        if origin != "aplicacion":
-            session.add_all(
-                [PushDelivery(restaurant_id=self.restaurant_id, event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
-            )
+        # Todas las suscripciones activas reciben el evento. Una acción hecha
+        # desde web puede necesitar llegar al móvil (y viceversa), por lo que
+        # filtrar por ``origin == aplicacion`` hacía perder cambios entre
+        # dispositivos del mismo restaurante.
+        session.add_all(
+            [PushDelivery(restaurant_id=self.restaurant_id, event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
+        )
         return evento
 
     def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:

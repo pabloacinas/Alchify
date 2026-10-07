@@ -21,6 +21,8 @@ class PushResult:
 def _payload(event, *, sound: bool) -> dict:
     data = event.snapshot
     mesas = ", ".join(str(item["id"]) for item in data["mesas"]) if data.get("mesas") else ", ".join(str(value) for value in data.get("mesa_ids", [])) or "sin asignar"
+    ubicacion = data.get("ubicacion") or data.get("ubicacion_id") or "sin zona"
+    codigo = str(data.get("codigo_confirmacion") or "").strip()
     titles = {
         "alta": "Nueva reserva de Alchify",
         "modificacion": "Reserva modificada por Alchify",
@@ -31,8 +33,10 @@ def _payload(event, *, sound: bool) -> dict:
     }
     body = (
         f"{data.get('nombre')} · {data.get('telefono')} · {data.get('fecha')} {data.get('hora')} · "
-        f"{data.get('personas')} pax · zona {data.get('ubicacion_id')} · mesas {mesas}"
+        f"{data.get('personas')} pax · zona {ubicacion} · mesas {mesas}"
     )
+    if codigo:
+        body += f" · código {codigo}"
     notes = str(data.get("observaciones") or "").strip()
     title = titles[event.event_type]
     if notes:

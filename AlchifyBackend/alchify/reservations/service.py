@@ -260,9 +260,6 @@ class ServicioReservasReal:
 
     @staticmethod
     def _despachar_notificaciones(origen: str) -> None:
-        if origen == "aplicacion":
-            return
-
         try:
             from alchify.notifications.service import NotificationService
 
@@ -338,12 +335,15 @@ class ServicioReservasReal:
         return result
 
     def actualizar_solicitud_pendiente(self, *args, **kwargs):
-        return self.db.actualizar_solicitud_pendiente(*args, **kwargs)
+        result = self.db.actualizar_solicitud_pendiente(*args, **kwargs)
+        if isinstance(result, dict) and result.get("ok") and result.get("changed"):
+            self._despachar_notificaciones("aplicacion")
+        return result
 
     def decidir_solicitud(self, *args, **kwargs):
         result = self.db.decidir_solicitud(*args, **kwargs)
         if isinstance(result, dict) and result.get("ok"):
-            self._despachar_notificaciones("asistente_textual")
+            self._despachar_notificaciones("aplicacion")
         return result
 
     def obtener_reserva_por_codigo(self, *args, **kwargs):

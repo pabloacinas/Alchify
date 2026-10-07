@@ -222,11 +222,10 @@ class NotificationService:
 
     def dispatch_pending(self, *, limit: int = 50) -> dict:
         self._check_expo_receipts(limit=100)
+        # Las dos colas son independientes. Compartir un único cupo hacía que
+        # un backlog de SMS/WhatsApp pudiera dejar los push sin procesar.
         messages = self._dispatch_message_pending(limit=limit)
-        remaining = max(0, limit - messages["claimed"])
-        push = self._dispatch_push_pending(limit=remaining) if remaining else {
-            "claimed": 0, "sent": 0, "retried": 0, "dead": 0,
-        }
+        push = self._dispatch_push_pending(limit=limit)
         return {key: push[key] + messages[key] for key in ("claimed", "sent", "retried", "dead")}
 
     def _dispatch_push_pending(self, *, limit: int) -> dict:

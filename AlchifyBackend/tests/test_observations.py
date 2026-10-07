@@ -233,10 +233,15 @@ def test_prompt_distinguishes_clear_ambiguity_from_routine_questions():
 
 
 def test_push_notes_highlight_and_legacy_event():
-    event = SimpleNamespace(snapshot={'nombre': 'Ana', 'observaciones': 'Alergia ' + 'x' * 200}, event_type='modificacion', reservation_id=1, id=2)
+    event = SimpleNamespace(snapshot={
+        'nombre': 'Ana', 'observaciones': 'Alergia ' + 'x' * 200,
+        'ubicacion_id': '1', 'ubicacion': 'Terraza', 'codigo_confirmacion': '812345',
+    }, event_type='modificacion', reservation_id=1, id=2)
     payload = _payload(event, sound=False)
     assert '⚠️ CON OBSERVACIONES' in payload['title']
     assert len(payload['body'].split('Observaciones: ')[1]) == 160
+    assert 'zona Terraza' in payload['body']
+    assert 'código 812345' in payload['body']
     del event.snapshot['observaciones']
     assert _payload(event, sound=False)['title'] == 'Reserva modificada por Alchify'
 
