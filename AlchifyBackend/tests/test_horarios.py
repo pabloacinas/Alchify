@@ -1,7 +1,9 @@
 import unittest
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from alchify.reservations import GestorReservas
+from alchify.restaurant.runtime import get_restaurant_config
 
 class TestHorarios(unittest.TestCase):
 
@@ -20,7 +22,7 @@ class TestHorarios(unittest.TestCase):
             "jueves": 3, "viernes": 4, "sabado": 5, "sábado": 5, "domingo": 6
         }
         objetivo = dias[nombre_dia.lower()]
-        hoy = datetime.now()
+        hoy = datetime.now(ZoneInfo(get_restaurant_config().timezone))
         for i in range(0, 8):
             futuro = hoy + timedelta(days=i)
             if futuro.weekday() == objetivo:
