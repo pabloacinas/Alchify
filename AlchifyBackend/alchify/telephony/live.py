@@ -482,12 +482,15 @@ class ControladorTelefoniaLive:
         ):
             return
         self.log(f"[LIVE] {motivo}; solicitando repetición.")
+        if self._esperando_transcripcion_final and not self._texto_detectado_en_turno:
+            self._diagnosticar("client_turn_without_transcript", severity="WARNING")
         self._diagnosticar("client_repeat_requested", severity="WARNING", reason=safe_text(motivo), voice_detected=self._voz_detectada_en_turno, text_detected=self._texto_detectado_en_turno)
         # Cualquier final que llegue después pertenece al turno que acabamos
         # de cerrar. No se vuelve a aceptar hasta que Gemini señale voz nueva.
         self._ignorar_transcripciones_hasta_nueva_voz = True
         self._esperando_transcripcion_final = False
         self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
+        await self.live.descartar_respuesta_sin_transcripcion(self._live_session)
         self.live.iniciar_respuesta_interna()
         await self._live_session.send_realtime_input(
             text=(
@@ -517,10 +520,10 @@ class ControladorTelefoniaLive:
             if self._timeout_respuesta_task is asyncio.current_task():
                 self._timeout_respuesta_task = None
 
-    async def _reintentar_si_audio_incomprensible(self, turno_escucha):
+    async def _reintentar_si_audio_incomprensible(self, turno_escucha, espera=None):
         """Interviene si hay señal de voz pero Gemini no obtiene texto."""
         try:
-            await asyncio.sleep(Config.LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS)
+            await asyncio.sleep(Config.LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS if espera is None else espera)
             if self._texto_detectado_en_turno:
                 return
             await self._pedir_repeticion(
@@ -901,10 +904,12 @@ class ControladorTelefoniaLive:
     def _on_input_unrecognized(self):
         if not self._esperando_transcripcion_final or self._texto_detectado_en_turno:
             return
-        self._diagnosticar("client_turn_without_transcript", severity="WARNING")
-        self.log("[LIVE] Turno finalizado sin transcripción; respuesta descartada y escucha reabierta.")
-        self._ignorar_transcripciones_hasta_nueva_voz = True
-        self._habilitar_escucha_usuario()
+        # El cierre de Gemini no garantiza que ya haya llegado la transcripción.
+        # Reutilizamos la recuperación existente sin bloquear el receptor.
+        self._cancelar_tarea_escucha("_timeout_audio_incomprensible_task")
+        self._timeout_audio_incomprensible_task = asyncio.create_task(
+            self._reintentar_si_audio_incomprensible(self._turno_escucha, espera=0.4)
+        )
 
     async def _on_output_transcription(self, texto, final):
         if texto:

@@ -85,6 +85,14 @@ class GeminiLiveSession:
         self._respuesta_audible_completada = True
         self._respuesta_sin_transcripcion = None
 
+    async def descartar_respuesta_sin_transcripcion(self, session):
+        """Rechaza tools retenidas sin ejecutar efectos ni perder sus ids."""
+        pendientes = self._respuesta_sin_transcripcion or []
+        self._respuesta_sin_transcripcion = None
+        for pendiente in pendientes:
+            if pendiente.tool_call is not None:
+                await self.procesar_mensaje(session, pendiente)
+
     def sustituir_siguiente_respuesta(self, instruccion):
         """Descarta una generación no fiable y solicita una locución segura."""
         self._audio_retenido.clear()
@@ -192,6 +200,9 @@ class GeminiLiveSession:
         on_input_unrecognized=None,
     ):
         """Procesa un mensaje del servidor respetando interrupciones y tool calls."""
+        actualizacion = mensaje.session_resumption_update
+        if actualizacion is not None and actualizacion.new_handle:
+            self.session_handle = actualizacion.new_handle
         usage_metadata = getattr(mensaje, "usage_metadata", None)
         if usage_metadata is not None:
             await _invocar(on_usage_metadata, mensaje)
@@ -241,7 +252,11 @@ class GeminiLiveSession:
                     self._turno_tuvo_audio_audible = False
                     self._respuesta_audible_completada = False
 
-        if mensaje.tool_call is not None or (
+        cierre_retenido = any(
+            p.server_content is not None and p.server_content.turn_complete
+            for p in self._respuesta_sin_transcripcion or []
+        )
+        if mensaje.tool_call is not None or cierre_retenido or (
             contenido is not None and (
                 contenido.output_transcription is not None
                 or contenido.model_turn is not None
@@ -259,21 +274,38 @@ class GeminiLiveSession:
                     on_input_transcription=on_input_transcription,
                     on_output_transcription=on_output_transcription,
                     on_turn_complete=on_turn_complete,
+                    on_tool_response=on_tool_response,
                     on_input_unrecognized=on_input_unrecognized,
                 )
+
+        if self._respuesta_audible_completada and self._respuesta_sin_transcripcion is not None:
+            # turn_complete puede preceder al final de entrada. Conservamos
+            # también el cierre y las tools hasta validar texto o pedir repetir.
+            if mensaje.tool_call is not None or (contenido is not None and (
+                contenido.output_transcription is not None
+                or contenido.model_turn is not None
+                or contenido.turn_complete
+            )):
+                pendientes = self._respuesta_sin_transcripcion
+                cierre_nuevo = contenido is not None and contenido.turn_complete and not cierre_retenido
+                primera_tool = mensaje.tool_call is not None and not any(p.tool_call is not None for p in pendientes)
+                pendientes.append(types.LiveServerMessage(
+                    server_content=types.LiveServerContent(
+                        output_transcription=contenido.output_transcription,
+                        model_turn=contenido.model_turn,
+                        turn_complete=contenido.turn_complete,
+                    ) if contenido is not None else None,
+                    tool_call=mensaje.tool_call,
+                ))
+                # Una tool también necesita resolver la entrada antes de
+                # contestar al SDK; no se ejecuta mientras falte texto válido.
+                if cierre_nuevo or primera_tool:
+                    await _invocar(on_input_unrecognized)
+                return
 
         if contenido is not None:
             if contenido.output_transcription is not None or contenido.model_turn is not None:
                 if self._respuesta_audible_completada:
-                    # Audio y texto pueden llegar antes que la transcripción.
-                    # Se conservan hasta reconocer entrada o terminar el turno.
-                    if self._respuesta_sin_transcripcion is not None:
-                        self._respuesta_sin_transcripcion.append(types.LiveServerMessage(
-                            server_content=types.LiveServerContent(
-                                output_transcription=contenido.output_transcription,
-                                model_turn=contenido.model_turn,
-                            ),
-                        ))
                     contenido = types.LiveServerContent(turn_complete=contenido.turn_complete)
 
             if contenido.output_transcription is not None:
@@ -317,9 +349,6 @@ class GeminiLiveSession:
                             self._turno_tuvo_audio_audible = True
 
             if contenido.turn_complete:
-                if self._respuesta_audible_completada and self._respuesta_sin_transcripcion is not None:
-                    self._respuesta_sin_transcripcion = None
-                    await _invocar(on_input_unrecognized)
                 if self._descartar_audio_hasta_fin_turno:
                     # Una herramienta crítica rechazó la operación. Nada de
                     # ese turno llega al cliente; iniciamos otro con una
@@ -412,10 +441,6 @@ class GeminiLiveSession:
                 )
                 if retener_respuesta_posterior and not self._descartar_audio_hasta_fin_turno:
                     self._retener_audio_hasta_herramienta = True
-
-        actualizacion = mensaje.session_resumption_update
-        if actualizacion is not None and actualizacion.new_handle:
-            self.session_handle = actualizacion.new_handle
 
     async def recibir(
         self,

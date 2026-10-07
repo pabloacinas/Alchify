@@ -158,6 +158,20 @@ excepciones y zona del restaurante. Se actualiza al cambiar el estado durante
 la llamada, sin herramientas ni anuncios de la hora. El cierre de apertura es
 exclusivo; los límites de los horarios reservables de cocina se conservan.
 
+## Cierre de turnos Live
+
+Después de enviar `activity_end`, la salida y las herramientas se retienen
+hasta reconocer entrada válida. `turn_complete` puede llegar antes que la
+transcripción final: el controlador mantiene la recepción activa y reutiliza
+la tarea de recuperación de audio incomprensible para dar un margen interno
+de 400 ms. Una herramienta pendiente también inicia ese margen para no dejar
+al SDK esperando indefinidamente; el primer cierre establece el margen final.
+La transcripción cancela la recuperación y libera los mensajes retenidos,
+incluido su cierre. Si no llega texto, se rechazan las herramientas pendientes
+y se usa la petición de repetición existente. La escucha se reabre al terminar
+esa locución, nunca silenciosamente por ausencia de transcripción. No añade
+variables de entorno ni modifica la espera inicial o el detector de silencio.
+
 ## Diagnóstico de llamadas
 
 Los eventos estructurados en Cloud Logging incluyen `restaurant_id`,

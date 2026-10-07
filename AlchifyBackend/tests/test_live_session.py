@@ -42,9 +42,7 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         await adaptador.procesar_mensaje(session, types.LiveServerMessage(
             tool_call=types.LiveServerToolCall(function_calls=llamadas),
         ))
-        respuestas = session.send_tool_response.await_args.kwargs["function_responses"]
-        self.assertEqual([r.id for r in respuestas], ["abandono", "confirmar"])
-        self.assertTrue(all(r.response["estado"] == "sin_transcripcion_cliente" for r in respuestas))
+        session.send_tool_response.assert_not_awaited()
         orchestrator.procesar_function_call.assert_not_awaited()
         await adaptador.procesar_mensaje(
             session, self.mensaje_audio(b"despedida", texto="Hasta pronto", completo=True),
@@ -55,8 +53,61 @@ class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(audios, [])
         self.assertEqual(textos, [])
         recuperar.assert_called_once()
+        await adaptador.descartar_respuesta_sin_transcripcion(session)
+        respuestas = session.send_tool_response.await_args.kwargs["function_responses"]
+        self.assertEqual([r.id for r in respuestas], ["abandono", "confirmar"])
+        self.assertTrue(all(r.response["estado"] == "sin_transcripcion_cliente" for r in respuestas))
+        orchestrator.procesar_function_call.assert_not_awaited()
         session.send_realtime_input.assert_awaited()  # Solo los límites de actividad.
         self.assertTrue(all("text" not in c.kwargs for c in session.send_realtime_input.await_args_list))
+
+    async def test_tool_y_cierre_retenidos_se_procesan_una_vez_tras_final_valido(self):
+        orchestrator = AsyncMock()
+        llamada = types.FunctionCall(id="disponibilidad", name="comprobar_disponibilidad", args={})
+        respuesta = types.FunctionResponse(id=llamada.id, name=llamada.name, response={"disponible": True})
+        orchestrator.procesar_function_call.return_value = respuesta
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator,
+                                     require_tool_before_audio=True)
+        audios, completo, tool_result = [], MagicMock(), AsyncMock()
+        callbacks = dict(on_audio=audios.append, on_turn_complete=completo,
+                         on_tool_response=tool_result)
+        await self.cerrar_entrada(adaptador, session)
+        await adaptador.procesar_mensaje(session, types.LiveServerMessage(
+            tool_call=types.LiveServerToolCall(function_calls=[llamada]),
+        ), **callbacks)
+        await adaptador.procesar_mensaje(session, self.mensaje_audio(b"respuesta", completo=True), **callbacks)
+        orchestrator.procesar_function_call.assert_not_awaited()
+        session.send_tool_response.assert_not_awaited()
+        self.assertEqual(audios, [])
+
+        def registrar(texto, final):
+            if final:
+                adaptador.retener_siguiente_respuesta_para_herramienta()
+
+        await adaptador.procesar_mensaje(session, types.LiveServerMessage(server_content=types.LiveServerContent(
+            input_transcription=types.Transcription(text="seis, Planta Baja, a las 20:30", finished=True),
+        )), on_input_transcription=registrar, **callbacks)
+        orchestrator.procesar_function_call.assert_awaited_once_with(llamada)
+        tool_result.assert_awaited_once_with(llamada, respuesta)
+        session.send_tool_response.assert_awaited_once()
+        self.assertEqual(audios, [b"respuesta"])
+        completo.assert_called_once()
+
+    async def test_parcial_tras_cierre_retenido_se_finaliza_sin_esperar_otro_cierre(self):
+        session = AsyncMock()
+        adaptador = GeminiLiveSession(None, "model", None)
+        audios, entrada, completo = [], [], MagicMock()
+        callbacks = dict(on_audio=audios.append, on_turn_complete=completo,
+                         on_input_transcription=lambda texto, final: entrada.append((texto, final)))
+        await self.cerrar_entrada(adaptador, session)
+        await adaptador.procesar_mensaje(session, self.mensaje_audio(b"respuesta", completo=True), **callbacks)
+        await adaptador.procesar_mensaje(session, types.LiveServerMessage(server_content=types.LiveServerContent(
+            input_transcription=types.Transcription(text="para seis", finished=False),
+        )), **callbacks)
+        self.assertEqual(entrada, [("para seis", False), ("para seis", True)])
+        self.assertEqual(audios, [b"respuesta"])
+        completo.assert_called_once()
 
     async def test_audio_adelantado_se_conserva_si_llega_transcripcion_valida(self):
         for texto_final in ("terraza", "para dos", "sí", "no, gracias"):
