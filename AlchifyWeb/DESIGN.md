@@ -142,7 +142,7 @@ La geometría es cuadrada: `border-radius: 0` para tarjetas, botones, inputs, ta
 - El acceso a la descarga Android permanece visible en escritorio y móvil, siempre con texto inequívoco y una superficie táctil mínima de 44 px.
 
 ### Android Download
-- `/descargar` es la única página pública de instalación. Mantiene el lenguaje editorial existente con hero naranja, marca Android sobre bloque negro, CTA de descarga dominante, metadatos compactos y tres instrucciones breves separadas por reglas.
+- `/descargar` es la única página pública de instalación. Un único bloque naranja contiene título, botón de descarga, metadatos y tres pasos en una lista sencilla, sin ilustración ni tarjetas de instrucciones. El enlace del header apunta a `/descargar#descarga` para llegar siempre al contenido de instalación.
 - El CTA ocupa todo el ancho disponible en móvil y conserva una altura mínima de 56 px; el acceso persistente del header mantiene una superficie táctil mínima de 44 px en escritorio y móvil.
 - La URL y los metadatos del botón proceden de `src/data/android-release.json`; nunca se codifican directamente en el componente. La interfaz muestra versión, compilación y tamaño, mientras el manifiesto versionado conserva además fecha, SHA-256 y URL pública.
 - El APK se publica fuera de Git en Vercel Blob. `npm run sync:android:apk` selecciona o recibe la APK, la sube y actualiza el manifiesto; el flujo `/build apk` añade validación, compilación, comprobación de URL y checksum, y publicación de Git/Vercel.
@@ -173,8 +173,8 @@ La geometría es cuadrada: `border-radius: 0` para tarjetas, botones, inputs, ta
 The public shell remains orange/paper/black, with typography and thin rules. Use
 `src/app/product.css` for the product surfaces; do not extend the legacy class
 normalization rules for new components. The hero includes a small interactive
-preview, services give Alchify App the primary position, and each service has its
-own route. Hover, focus and touch navigation must all work.
+preview, followed by visible call, WhatsApp and Alchify App demonstrations
+in that order, each with a direct anchor. Telephone setup is explained in the FAQ. Hover, focus and touch navigation must all work.
 
 **Operational preview exception:** `.app-demo` deliberately mirrors the real app's
 compact controls, copper primary color and semantic status colors from
@@ -187,5 +187,6 @@ No autoplay audio, decorative scrolling loops or mandatory animations. Honor
 reduced motion. Demo dialogs use native modal focus handling and Escape dismissal.
 
 All demo data are fictional and come from `src/lib/demo-data.ts`. Never embed
-customer data or credentials. Read-only means no create, edit, accept or cancel
-operation is sent to a backend. Filters and navigation remain interactive.
+customer data or credentials. The App demo can simulate creation, editing, acceptance,
+rejection and occupation locally. It must identify those actions as simulations,
+offer reset and never send changes to a backend or persist visitor input.

@@ -5,44 +5,11 @@ import ConsumptionFields from "./ConsumptionFields";
 import { usePlanSelection } from "./PlanSelectionProvider";
 import {
   ArrowUpRight,
-  Building2,
   Check,
   ChevronDown,
   MessageCircle,
-  Network,
   Phone,
-  PlugZap,
 } from "lucide-react";
-
-const solutions = [
-  {
-    id: "caso-restaurante",
-    icon: Building2,
-    label: "Un restaurante",
-    title: "Un sistema principal para toda la gestión.",
-    description:
-      "Gestiona reservas y mesas desde Alchify App, automatiza las llamadas con Alchify AI y añade los canales que necesites.",
-    cta: "Quiero automatizar mi restaurante",
-  },
-  {
-    id: "caso-grupos",
-    icon: Network,
-    label: "Grupos de restauración",
-    title: "Cada local conserva su propia operativa.",
-    description:
-      "Gestiona diferentes establecimientos manteniendo la configuración, horarios y reglas de cada ubicación.",
-    cta: "Tengo varios restaurantes",
-  },
-  {
-    id: "caso-integracion",
-    icon: PlugZap,
-    label: "Software existente",
-    title: "Automatiza sin sustituir tu herramienta.",
-    description:
-      "Estudiamos cómo conectar Alchify con tu sistema actual para añadir una capa de atención y automatización.",
-    cta: "Consultar integración",
-  },
-] as const;
 
 const plans = [
   {
@@ -73,7 +40,7 @@ const plans = [
     basePrice: 99,
     features: [
       "Todas las funciones de Alchify App",
-      "1 número de reservas incluido",
+      "Configuración telefónica adaptada a tu restaurante",
       "Atención de llamadas con IA",
       "Personalización total del asistente de llamadas",
       "Respuestas sobre carta, menú del día, horarios, alérgenos e información del restaurante",
@@ -113,30 +80,6 @@ export default function PlansSection() {
 
   return (
     <>
-      <section id="soluciones" className="solutions-section use-cases-section">
-        <div className="site-container">
-          <span className="alchify-rule-label">Nos adaptamos a ti</span>
-          <div className="section-heading">
-            <h2>Se adapta a cómo gestionas tus reservas.</h2>
-            <p>
-              Tanto si empiezas desde cero como si ya tienes un sistema, preparamos
-              la configuración adecuada para tu operativa.
-            </p>
-          </div>
-          <div className="solutions-grid use-cases-grid">
-            {solutions.map(({ id, icon: Icon, label, title, description, cta }, index) => (
-              <article id={id} key={id}>
-                <div><span>0{index + 1}</span><Icon size={24} /></div>
-                <p className="eyebrow">{label}</p>
-                <h3>{title}</h3>
-                <p>{description}</p>
-                <a href="#contacto">{cta} <ArrowUpRight size={17} /></a>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <section id="planes" className="plans-section">
         <div className="site-container">
           <span className="alchify-rule-label">Planes</span>

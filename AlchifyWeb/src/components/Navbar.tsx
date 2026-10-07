@@ -21,22 +21,17 @@ import {
 
 const groups = {
   Demo: [
-    { name: "Llamadas", detail: "Escucha una conversación completa", href: "/?demo=llamada#demostracion", icon: PhoneCall },
-    { name: "WhatsApp", detail: "Prueba una conversación", href: "/?demo=whatsapp#demostracion", icon: MessageCircle },
-    { name: "Alchify App", detail: "Explora agenda y mesas", href: "/?demo=app#demostracion", icon: CalendarDays },
+    { name: "Llamadas", detail: "Escucha una conversación completa", href: "/#demo-llamada", icon: PhoneCall },
+    { name: "WhatsApp", detail: "Prueba una conversación", href: "/#demo-whatsapp", icon: MessageCircle },
+    { name: "Alchify App", detail: "Explora agenda y mesas", href: "/#demo-app", icon: CalendarDays },
     { name: "Voces", detail: "Escucha las voces del asistente", href: "/#voces", icon: AudioLines },
   ],
   Producto: [
     { name: "El problema", detail: "Por qué las reservas interrumpen el servicio", href: "/#problema", icon: CircleHelp },
-    { name: "Calculadora", detail: "Estima el impacto en tu restaurante", href: "/#calculadora-roi", icon: CalendarDays },
-    { name: "Cómo funciona", detail: "De una conversación a una reserva", href: "/#como-funciona", icon: Sparkles },
+    { name: "Calculadora de oportunidades", detail: "Estima el impacto en tu restaurante", href: "/#calculadora-roi", icon: CalendarDays },
+    { name: "Cómo funciona Alchify", detail: "De una conversación a una reserva", href: "/#como-funciona", icon: Sparkles },
     { name: "Situaciones reales", detail: "Lo que tus clientes preguntan cada día", href: "/#situaciones", icon: MessageCircle },
-    { name: "Servicios", detail: "Llamadas, WhatsApp y Alchify App", href: "/#servicios", icon: PhoneCall },
-  ],
-  "Cómo funciona": [
-    { name: "Número de teléfono", detail: "Un número específico para tus reservas", href: "/#numero-actual", icon: PhoneCall },
     { name: "Puesta en marcha", detail: "Configuramos Alchify contigo", href: "/#puesta-en-marcha", icon: Rocket },
-    { name: "Nos adaptamos a ti", detail: "La solución adecuada para tu operativa", href: "/#soluciones", icon: Sparkles },
   ],
   Planes: [
     { name: "Alchify App", detail: "Gestión completa de reservas", href: "/#plan-app", icon: CalendarDays },
@@ -48,14 +43,12 @@ const groups = {
 const groupDescriptions = {
   Demo: "Pruébalo en acción",
   Producto: "Conoce el sistema",
-  "Cómo funciona": "Del número a la puesta en marcha",
   Planes: "Elige cuánto automatizar",
 };
 
 const groupLinks = {
   Demo: { href: "/#demostracion", label: "Ver demostración" },
   Producto: { href: "/#problema", label: "Ver el producto" },
-  "Cómo funciona": { href: "/#numero-actual", label: "Ver cómo funciona" },
   Planes: { href: "/#planes", label: "Comparar planes" },
 };
 
@@ -108,10 +101,6 @@ function Dropdown({ name, close }: { name: keyof typeof groups; close: () => voi
             href={href}
             key={label}
             onClick={() => {
-              if (name === "Demo" && href.includes("?demo=")) {
-                const demo = new URL(href, window.location.origin).searchParams.get("demo");
-                window.dispatchEvent(new CustomEvent("alchify-demo", { detail: demo }));
-              }
               setOpen(false);
               close();
             }}
@@ -154,15 +143,17 @@ export default function Navbar() {
         <nav aria-label="Navegación principal" className={mobile ? "main-nav is-open" : "main-nav"}>
           <Dropdown name="Demo" close={() => setMobile(false)} />
           <Dropdown name="Producto" close={() => setMobile(false)} />
-          <Dropdown name="Cómo funciona" close={() => setMobile(false)} />
           <Dropdown name="Planes" close={() => setMobile(false)} />
           <Link href="/#faq" onClick={() => setMobile(false)}>
             Preguntas Frecuentes
           </Link>
+          <Link href="/#contacto" onClick={() => setMobile(false)}>
+            Contacto
+          </Link>
         </nav>
 
         <div className="nav-actions">
-          <Link className="nav-download" href="/descargar" aria-label="Descargar la aplicación de Alchify para Android">
+          <Link className="nav-download" href="/descargar#descarga" onClick={() => setMobile(false)} aria-label="Descargar la aplicación de Alchify para Android">
             <Download size={16} aria-hidden="true" /><span>Descargar app</span>
           </Link>
           <a className="nav-login" href="https://app.alchify.co/login" aria-label="Acceso a sala de Alchify">

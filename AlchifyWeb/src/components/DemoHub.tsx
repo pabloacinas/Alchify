@@ -1,8 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import {
-  ArrowUpRight,
   CalendarDays,
   MessageCircle,
   PhoneCall,
@@ -17,48 +16,34 @@ const ChatDemo = dynamic(() => import("./ChatDemo"), {
   loading: () => <p className="demo-loading">Cargando la conversación…</p>,
 });
 
-const tabs = [
+const channels = [
   {
     id: "llamada",
     label: "Llamadas",
-    detail: "Escucha situaciones reales",
+    detail: "Escucha cómo Alchify atiende consultas y gestiona reservas por teléfono.",
     icon: PhoneCall,
   },
   {
     id: "whatsapp",
     label: "WhatsApp",
-    detail: "Prueba una conversación",
+    detail: "Explora cómo el asistente responde y gestiona reservas por conversación.",
     icon: MessageCircle,
   },
   {
     id: "app",
     label: "Alchify App",
-    detail: "Explora agenda y mesas",
+    detail: "Explora los planos de sala, la agenda, la analítica y los avisos del restaurante.",
     icon: CalendarDays,
   },
 ] as const;
 
 export default function DemoHub() {
-  const [active, setActive] = useState(0);
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-
   useEffect(() => {
-    const selectDemo = (requestedDemo: string | null) => {
-      const index = tabs.findIndex((tab) => tab.id === requestedDemo);
-      if (index >= 0) setActive(index);
-    };
-    const handleDemoChange = (event: Event) => {
-      selectDemo((event as CustomEvent<string | null>).detail);
-    };
-    const timer = window.setTimeout(() => {
-      selectDemo(new URLSearchParams(window.location.search).get("demo"));
-    }, 0);
-
-    window.addEventListener("alchify-demo", handleDemoChange);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("alchify-demo", handleDemoChange);
-    };
+    // Preserve previously shared URLs for the former demo tabs.
+    const requestedDemo = new URLSearchParams(window.location.search).get("demo");
+    if (channels.some((channel) => channel.id === requestedDemo)) {
+      document.getElementById(`demo-${requestedDemo}`)?.scrollIntoView();
+    }
   }, []);
 
   return (
@@ -77,66 +62,24 @@ export default function DemoHub() {
           </p>
         </div>
 
-        <DemoContact />
-
-        <div className="demo-proof-row" aria-label="Características de la demostración">
-          <span><strong>01</strong> Escucha situaciones completas</span>
-          <span><strong>02</strong> Explora conversaciones de WhatsApp</span>
-          <span><strong>03</strong> Conoce la aplicación</span>
-        </div>
-
-        <div
-          className="demo-hub-tabs"
-          role="tablist"
-          aria-label="Demostraciones de Alchify"
-        >
-          {tabs.map(({ id, label, detail, icon: Icon }, i) => (
-            <button
-              key={id}
-              ref={(el) => {
-                buttons.current[i] = el;
-              }}
-              role="tab"
-              id={`demo-tab-${id}`}
-              aria-selected={active === i}
-              aria-controls={`demo-panel-${id}`}
-              tabIndex={active === i ? 0 : -1}
-              onClick={() => setActive(i)}
-              onKeyDown={(e) => {
-                let next = active;
-                if (e.key === "ArrowRight") next = (active + 1) % tabs.length;
-                else if (e.key === "ArrowLeft") next = (active + tabs.length - 1) % tabs.length;
-                else if (e.key === "Home") next = 0;
-                else if (e.key === "End") next = tabs.length - 1;
-                else return;
-                e.preventDefault();
-                setActive(next);
-                buttons.current[next]?.focus();
-              }}
-            >
-              <Icon size={20} />
-              <span>
-                <strong>{label}</strong>
-                <small>{detail}</small>
-              </span>
-              <ArrowUpRight size={18} />
-            </button>
-          ))}
-        </div>
-
-        {tabs.map((tab, i) => (
-          <div
-            key={tab.id}
-            role="tabpanel"
-            id={`demo-panel-${tab.id}`}
-            aria-labelledby={`demo-tab-${tab.id}`}
-            hidden={active !== i}
-            tabIndex={0}
+        {channels.map(({ id, label, detail, icon: Icon }, index) => (
+          <section
+            key={id}
+            className="demo-channel"
+            id={`demo-${id}`}
+            aria-labelledby={`demo-heading-${id}`}
           >
-            {active === i ? (
-              tab.id === "llamada" ? <CallDemo /> : tab.id === "whatsapp" ? <ChatDemo /> : <AppDemo compact />
-            ) : null}
-          </div>
+            <div className="demo-channel-heading">
+              <div>
+                <span className="alchify-rule-label">0{index + 1}</span>
+                <h3 id={`demo-heading-${id}`}><Icon size={28} aria-hidden="true" />{label}</h3>
+              </div>
+              <p>{detail}</p>
+            </div>
+            {id === "llamada" ? (
+              <><DemoContact /><CallDemo /></>
+            ) : id === "whatsapp" ? <ChatDemo /> : <AppDemo compact />}
+          </section>
         ))}
 
         <div className="demo-section-footer">

@@ -1222,3 +1222,14 @@
     transform: none;
   }
 }
+
+/* Keep all header actions visible on narrow phones. */
+@media (max-width: 360px) {
+  .site-nav .site-nav-inner { padding-inline: 10px; gap: 6px; }
+  .site-nav .brand { font-size: 18px; gap: 5px; }
+  .site-nav .brand img { width: 24px; height: 24px; }
+  .site-nav .nav-actions { gap: 4px; }
+  .site-nav .nav-login { font-size: 8px; padding-inline: 8px; }
+  .site-nav .nav-download,
+  .site-nav .nav-mobile-toggle { width: 44px; min-width: 44px; min-height: 44px; flex-basis: 44px; }
+}

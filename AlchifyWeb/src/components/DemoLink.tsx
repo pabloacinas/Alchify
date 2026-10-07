@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
@@ -14,9 +12,8 @@ export default function DemoLink({
 }) {
   return (
     <Link
-      href={`/?demo=${demo}#demostracion`}
+      href={`/#demo-${demo}`}
       className={className}
-      onClick={() => window.dispatchEvent(new CustomEvent("alchify-demo", { detail: demo }))}
     >
       {children}
     </Link>

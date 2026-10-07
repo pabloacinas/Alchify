@@ -9,7 +9,7 @@ export const minutePackages = [
 
 export const whatsappPackages = Array.from({ length: 11 }, (_, index) => ({
   amount: 500 + index * 250,
-  price: 20 + index * 5,
+  price: (1999 + index * 500) / 100,
 }));
 
 export const smsPackages = Array.from({ length: 10 }, (_, index) => ({
@@ -56,7 +56,7 @@ export function getSmsPackage(selection: PlanSelection) {
 export function getMonthlyTotal(selection: PlanSelection) {
   if (selection.plan === "enterprise") return null;
   const base = selection.plan === "app" ? 49 : getMinutePackage(selection).price;
-  return base + (getWhatsappPackage(selection)?.price ?? 0) + (getSmsPackage(selection)?.price ?? 0);
+  return Math.round((base + (getWhatsappPackage(selection)?.price ?? 0) + (getSmsPackage(selection)?.price ?? 0)) * 100) / 100;
 }
 
 export function buildProposalDetails(selection: PlanSelection) {

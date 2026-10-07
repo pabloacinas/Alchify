@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildProposalDetails, defaultSelection, getMonthlyTotal } from "./pricing.ts";
+import { buildProposalDetails, defaultSelection, getMonthlyTotal, whatsappPackages } from "./pricing.ts";
 
 test("the initial AI proposal excludes optional channels", () => {
   const details = buildProposalDetails(defaultSelection);
@@ -14,17 +14,17 @@ test("the initial AI proposal excludes optional channels", () => {
 test("the proposal includes selected volumes and adds each channel once", () => {
   const selection = { ...defaultSelection, minutes: 1000, whatsappMessages: 1000, smsMessages: 100 };
   const details = buildProposalDetails(selection);
-  assert.equal(getMonthlyTotal(selection), 181.99);
+  assert.equal(getMonthlyTotal(selection), 181.98);
   assert.match(details["Minutos solicitados"], /1000 min/);
   assert.match(details["WhatsApp AI"], /1000 mensajes/);
   assert.match(details.SMS, /100 SMS/);
-  assert.match(details["Importe mensual solicitado"], /181,99/);
+  assert.match(details["Importe mensual solicitado"], /181,98/);
 });
 
 test("switching to App omits calls while retaining optional channels", () => {
   const selection = { ...defaultSelection, plan: "app", minutes: 3000, whatsappMessages: 3000, smsMessages: 100 };
   const details = buildProposalDetails(selection);
-  assert.equal(getMonthlyTotal(selection), 131.99);
+  assert.equal(getMonthlyTotal(selection), 131.98);
   assert.equal(details["Minutos solicitados"], "Sin asistente de llamadas");
   assert.match(details["WhatsApp AI"], /3000 mensajes/);
   assert.equal("Sistema de Reservas" in details, false);
@@ -42,11 +42,11 @@ test("Enterprise requests a custom quote without a fixed total", () => {
 test("a larger SMS package changes both the quote and the requested volume", () => {
   const selection = { ...defaultSelection, minutes: 1000, whatsappMessages: 1000, smsMessages: 500 };
   const details = buildProposalDetails(selection);
-  assert.equal(getMonthlyTotal(selection), 217.99);
+  assert.equal(getMonthlyTotal(selection), 217.98);
   assert.match(details.SMS, /500 SMS/);
   assert.match(details.SMS, /48,99/);
   const withoutSms = { ...selection, smsMessages: 0 };
-  assert.equal(getMonthlyTotal(withoutSms), 169);
+  assert.equal(getMonthlyTotal(withoutSms), 168.99);
   assert.equal(buildProposalDetails(withoutSms).SMS, "No solicitado");
 });
 
@@ -55,4 +55,13 @@ test("App can request the largest SMS package without paying for calls", () => {
   assert.equal(getMonthlyTotal(selection), 142.99);
   assert.match(buildProposalDetails(selection).SMS, /1000 SMS/);
   assert.match(buildProposalDetails(selection).SMS, /93,99/);
+});
+
+test("WhatsApp starts at 19.99 and keeps the package increments in the proposal", () => {
+  assert.equal(whatsappPackages[0].price, 19.99);
+  assert.equal(whatsappPackages[1].price, 24.99);
+  assert.equal(whatsappPackages.at(-1).price, 69.99);
+  const selection = { ...defaultSelection, whatsappMessages: 500 };
+  assert.equal(getMonthlyTotal(selection), 118.99);
+  assert.match(buildProposalDetails(selection)["WhatsApp AI"], /19,99/);
 });

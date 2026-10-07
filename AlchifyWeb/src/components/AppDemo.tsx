@@ -2,120 +2,334 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  BarChart3,
+  Bell,
   CalendarDays,
-  Inbox,
-  LayoutGrid,
-  Search,
-  Users,
-  MapPin,
-  Phone,
-  ArrowUpRight,
-  X,
-  LockKeyhole,
+  Check,
   ChevronRight,
   Clock,
-  Check,
-  Bell,
+  LayoutGrid,
+  MapPin,
+  Plus,
+  RotateCcw,
+  Search,
+  Utensils,
+  Users,
+  X,
 } from "lucide-react";
+import DemoAnalytics from "./DemoAnalytics";
+import DemoFloorPlan from "./DemoFloorPlan";
+import DemoMenu from "./DemoMenu";
+import DemoReservationForm from "./DemoReservationForm";
 import {
   DEMO_DATE,
+  addMinutes,
   demoDays,
   demoTables,
+  demoTimes,
+  demoZones,
   formatDemoDate,
+  initialOccupations,
+  releaseOccupation,
   reservations,
   statusLabels,
+  tableAvailable,
+  tableLabels,
+  tableOccupation,
   tableReservation,
+  type Occupation,
   type Reservation,
   type Status,
   type Zone,
 } from "@/lib/demo-data";
 
-type View = "agenda" | "bandeja" | "mesas";
 const views = [
   { id: "agenda", name: "Agenda", icon: CalendarDays },
-  { id: "bandeja", name: "Bandeja", icon: Inbox },
   { id: "mesas", name: "Mesas", icon: LayoutGrid },
+  { id: "analitica", name: "Analítica", icon: BarChart3 },
+  { id: "avisos", name: "Avisos", icon: Bell },
 ] as const;
+type View = (typeof views)[number]["id"];
+type Modal = "table" | "booking" | "reserve" | "reject" | "menu" | null;
+
+function ReservationRow({
+  booking: r,
+  observations = false,
+  onSelect,
+}: {
+  booking: Reservation;
+  observations?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      className="demo-reservation"
+      onClick={onSelect}
+      aria-label={`Ver reserva de ${r.name}`}
+    >
+      <span className="reservation-time">
+        {r.time}
+        <small>{r.id}</small>
+      </span>
+      <span className="reservation-person">
+        <strong>{r.name}</strong>
+        <span>
+          <Users size={13} />
+          {r.people} personas <i>·</i>
+          <MapPin size={13} />
+          {r.zone}
+        </span>
+        {observations && (
+          <small className="demo-row-observation">{r.notes}</small>
+        )}
+      </span>
+      <span className={`demo-status status-${r.status}`}>
+        {r.rejection ? "Rechazada" : statusLabels[r.status]}
+      </span>
+      <span className="reservation-tables">
+        {tableLabels(r.tables) || "Sin mesa"}
+        <small>{r.channel}</small>
+      </span>
+      <ChevronRight size={17} />
+    </button>
+  );
+}
+
 export default function AppDemo({ compact = false }: { compact?: boolean }) {
-  const [view, setView] = useState<View>("agenda");
+  const [view, setView] = useState<View>("mesas");
+  const [bookings, setBookings] = useState<Reservation[]>(reservations);
+  const [occupations, setOccupations] =
+    useState<Occupation[]>(initialOccupations);
   const [date, setDate] = useState(DEMO_DATE);
-  const [zone, setZone] = useState<Zone | "Todas">("Todas");
+  const [zone, setZone] = useState<Zone>("Planta baja");
+  const [agendaZone, setAgendaZone] = useState<Zone | "Todas">("Todas");
+  const [time, setTime] = useState("21:30");
   const [service, setService] = useState("Todo el día");
   const [status, setStatus] = useState<Status | "todas">("confirmada");
   const [query, setQuery] = useState("");
   const [inbox, setInbox] = useState("pendientes");
-  const [time, setTime] = useState("21:30");
-  const [selected, setSelected] = useState<Reservation | null>(null);
+  const [modal, setModal] = useState<Modal>(null);
+  const [bookingId, setBookingId] = useState<string | null>(null);
   const [tableId, setTableId] = useState<number | null>(null);
+  const [duration, setDuration] = useState(60);
+  const [rejection, setRejection] = useState("");
+  const [message, setMessage] = useState("");
+  const [savedMenu, setSavedMenu] = useState("");
+  const counter = useRef(0);
   const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (modal) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [modal]);
   const selectedTable = demoTables.find((t) => t.id === tableId);
   const activeBooking = tableId
-    ? tableReservation(tableId, date, time)
+    ? tableReservation(tableId, date, time, bookings)
     : undefined;
-  useEffect(() => {
-    if (selected || tableId) dialog.current?.showModal();
-    else dialog.current?.close();
-  }, [selected, tableId]);
-  function closeDetail() {
-    setSelected(null);
-    setTableId(null);
+  const occupation = tableId
+    ? tableOccupation(tableId, date, time, occupations)
+    : undefined;
+  const booking =
+    modal === "table"
+      ? activeBooking
+      : bookings.find((r) => r.id === bookingId);
+  const pendingCount = bookings.filter((r) => r.status === "pendiente").length;
+  const tables = demoTables.filter((t) => t.zone === zone);
+  const occupied = tables.filter(
+    (t) =>
+      tableReservation(t.id, date, time, bookings) ||
+      tableOccupation(t.id, date, time, occupations),
+  );
+  const filtered = bookings
+    .filter(
+      (r) =>
+        r.date === date &&
+        (agendaZone === "Todas" || r.zone === agendaZone) &&
+        (status === "todas" || r.status === status) &&
+        (service === "Todo el día" ||
+          (service === "Comida" ? r.time < "18:00" : r.time >= "18:00")) &&
+        `${r.name} ${r.id} ${r.phone}`
+          .toLocaleLowerCase("es")
+          .includes(query.toLocaleLowerCase("es")),
+    )
+    .sort((a, b) => a.time.localeCompare(b.time));
+  const notices = bookings.filter((r) =>
+    inbox === "pendientes"
+      ? r.request && r.status === "pendiente"
+      : inbox === "historial"
+        ? r.request && r.status !== "pendiente"
+        : r.status !== "cancelada" && r.notes !== "Sin observaciones.",
+  );
+  const canOccupy = Boolean(
+    tableId &&
+    tableAvailable(
+      tableId,
+      date,
+      time,
+      addMinutes(time, duration),
+      bookings,
+      occupations,
+    ),
+  );
+  const ViewIcon = views.find((v) => v.id === view)!.icon;
+  function openBooking(r: Reservation) {
+    setBookingId(r.id);
+    setModal("booking");
   }
-  const filtered = reservations.filter(
-    (r) =>
-      r.date === date &&
-      (zone === "Todas" || r.zone === zone) &&
-      (status === "todas" || r.status === status) &&
-      (service === "Todo el día" ||
-        (service === "Comida" ? r.time < "18:00" : r.time >= "18:00")) &&
-      `${r.name} ${r.id} ${r.phone}`
-        .toLocaleLowerCase("es")
-        .includes(query.toLocaleLowerCase("es")),
-  );
-  const requests = reservations.filter(
-    (r) =>
-      r.request &&
-      (inbox === "pendientes"
-        ? r.status === "pendiente"
-        : r.status !== "pendiente"),
-  );
-  const tables = demoTables.filter((t) => zone === "Todas" || t.zone === zone);
-  const occupied = tables.filter((t) => tableReservation(t.id, date, time));
-  const booking = selected || activeBooking;
-  function Row({ r }: { r: Reservation }) {
+  function newReservation(prefill: number | null = null) {
+    setBookingId(null);
+    setTableId(prefill);
+    setModal("reserve");
+  }
+  function updateBooking(r: Reservation, newStatus: Status, notice: string) {
+    setBookings((current) =>
+      current.map((item) =>
+        item.id === r.id ? { ...item, status: newStatus } : item,
+      ),
+    );
+    setMessage(notice);
+    setModal(null);
+  }
+  function saveReservation(data: Omit<Reservation, "id" | "createdAt">) {
+    if (bookingId) {
+      setBookings((current) =>
+        current.map((r) => (r.id === bookingId ? { ...r, ...data } : r)),
+      );
+      setMessage(
+        "Reserva guardada. La agenda, el plano y los avisos ya reflejan el cambio.",
+      );
+    } else {
+      counter.current += 1;
+      setBookings((current) => [
+        ...current,
+        {
+          ...data,
+          id: `D${counter.current.toString().padStart(3, "0")}`,
+          createdAt: DEMO_DATE,
+        },
+      ]);
+      setMessage(
+        "Reserva de ejemplo creada. Puedes encontrarla en Agenda y en su mesa.",
+      );
+    }
+    setDate(data.date);
+    setZone(data.zone);
+    setTime(data.time);
+    setModal(null);
+  }
+  function reset() {
+    setBookings(reservations);
+    setOccupations(initialOccupations);
+    setSavedMenu("");
+    setDate(DEMO_DATE);
+    setTime("21:30");
+    setZone("Planta baja");
+    setAgendaZone("Todas");
+    setQuery("");
+    setStatus("confirmada");
+    setService("Todo el día");
+    setInbox("pendientes");
+    setMessage("Demo reiniciada.");
+    counter.current = 0;
+    setModal(null);
+  }
+  function bookingDetail(r: Reservation) {
     return (
-      <button
-        className="demo-reservation"
-        onClick={() => setSelected(r)}
-        aria-label={`Ver reserva de ${r.name}`}
-      >
-        <span className="reservation-time">
-          {r.time}
-          <small>{view === "bandeja" ? formatDemoDate(r.date) : r.id}</small>
-        </span>
-        <span className="reservation-person">
-          <strong>{r.name}</strong>
-          <span>
-            <Users size={13} />
-            {r.people} personas <i>·</i>
-            <MapPin size={13} />
-            {r.zone}
-          </span>
-        </span>
+      <>
         <span className={`demo-status status-${r.status}`}>
-          {statusLabels[r.status]}
+          {r.rejection ? "Rechazada" : statusLabels[r.status]}
         </span>
-        <span className="reservation-tables">
-          {r.tables.length
-            ? r.tables.map((t) => `M${t}`).join(" + ")
-            : "Sin mesa"}
-          <small>{r.channel}</small>
-        </span>
-        <ChevronRight size={17} />
-      </button>
+        <dl className="detail-grid">
+          <div>
+            <dt>Fecha y horario</dt>
+            <dd>
+              {formatDemoDate(r.date)} · {r.time}–{r.end}
+            </dd>
+          </div>
+          <div>
+            <dt>Personas</dt>
+            <dd>{r.people}</dd>
+          </div>
+          <div>
+            <dt>Zona y mesas</dt>
+            <dd>
+              {r.zone} · {tableLabels(r.tables) || "Por asignar"}
+            </dd>
+          </div>
+          <div>
+            <dt>Código y origen</dt>
+            <dd>
+              {r.id} · {r.channel}
+            </dd>
+          </div>
+          <div>
+            <dt>Teléfono de ejemplo</dt>
+            <dd>{r.phone}</dd>
+          </div>
+        </dl>
+        <div className="detail-notes">
+          <strong>Observaciones</strong>
+          <p>{r.notes}</p>
+          {r.rejection && <p>Motivo del rechazo: {r.rejection}</p>}
+        </div>
+        <div className="demo-detail-actions">
+          {(r.status === "pendiente" || r.status === "confirmada") && (
+            <button
+              className="demo-action primary"
+              onClick={() => {
+                setBookingId(r.id);
+                setTableId(null);
+                setModal("reserve");
+              }}
+            >
+              {r.status === "pendiente"
+                ? "Aceptar y asignar mesas"
+                : "Editar reserva"}
+            </button>
+          )}
+          {r.status === "pendiente" && (
+            <button
+              className="demo-action"
+              onClick={() => {
+                setRejection("");
+                setBookingId(r.id);
+                setModal("reject");
+              }}
+            >
+              Rechazar solicitud
+            </button>
+          )}
+          {r.status === "confirmada" && (
+            <>
+              <button
+                className="demo-action"
+                onClick={() =>
+                  updateBooking(
+                    r,
+                    "finalizada",
+                    "Servicio finalizado. Todas las mesas de esta reserva están libres.",
+                  )
+                }
+              >
+                Finalizar y liberar mesas
+              </button>
+              <button
+                className="demo-action danger"
+                onClick={() =>
+                  updateBooking(r, "cancelada", "Reserva cancelada en la demo.")
+                }
+              >
+                Cancelar reserva
+              </button>
+            </>
+          )}
+        </div>
+      </>
     );
   }
   return (
-    <div className={`app-demo ${compact ? "app-demo-compact" : ""}`}>
+    <div
+      className={`app-demo app-demo-current ${compact ? "app-demo-compact" : ""}`}
+    >
       <div className="demo-browserbar">
         <span className="demo-window-dots" aria-hidden="true">
           <i />
@@ -123,11 +337,11 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
           <i />
         </span>
         <span>
-          Alchify App <span className="browserbar-divider">/</span> Restaurante
-          de ejemplo
+          Alchify App <span className="browserbar-divider">/</span> El
+          Alquimista
         </span>
         <span className="demo-readonly">
-          <LockKeyhole size={12} /> Demo · Solo lectura
+          Demo interactiva · Datos ficticios
         </span>
       </div>
       <div className="demo-workspace">
@@ -136,7 +350,7 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
             Alchi<span>fy</span>
           </div>
           <div className="demo-restaurant">
-            Alchi Burger<small>Tu espacio de sala</small>
+            El Alquimista<small>Tu espacio de sala</small>
           </div>
           <nav aria-label="Vistas de la aplicación de ejemplo">
             {views.map(({ id, name, icon: Icon }) => (
@@ -148,14 +362,7 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
               >
                 <Icon size={18} />
                 <span>{name}</span>
-                {id === "bandeja" && (
-                  <b>
-                    {
-                      reservations.filter((r) => r.status === "pendiente")
-                        .length
-                    }
-                  </b>
-                )}
+                {id === "avisos" && pendingCount > 0 && <b>{pendingCount}</b>}
               </button>
             ))}
           </nav>
@@ -169,30 +376,40 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
         <div className="demo-main">
           <div className="demo-page-heading">
             <div>
-              <h3>
-                {view === "agenda"
-                  ? "Agenda"
-                  : view === "mesas"
-                    ? "Mesas"
-                    : "Solicitudes"}
-              </h3>
+              <h3>{views.find((v) => v.id === view)!.name}</h3>
               <p>
-                {view === "bandeja"
-                  ? "Solicitudes del restaurante"
-                  : `${formatDemoDate(date)} de 2026 · Restaurante de ejemplo`}
+                {view === "analitica"
+                  ? "Actividad y carga de servicio del restaurante"
+                  : view === "avisos"
+                    ? "Solicitudes, historial y observaciones"
+                    : `${formatDemoDate(date)} de 2026 · El Alquimista`}
               </p>
             </div>
             <span className="demo-page-icon">
-              {view === "bandeja" ? (
-                <Bell size={22} />
-              ) : view === "mesas" ? (
-                <LayoutGrid size={22} />
-              ) : (
-                <CalendarDays size={22} />
-              )}
+              <ViewIcon size={22} />
             </span>
           </div>
-          {view !== "bandeja" && (
+          <div className="demo-utility">
+            <button className="demo-action" onClick={() => setModal("menu")}>
+              <Utensils size={14} /> Menú del día
+              {savedMenu && <Check size={13} />}
+            </button>
+            <button className="demo-action" onClick={reset}>
+              <RotateCcw size={14} /> Reiniciar demo
+            </button>
+          </div>
+          {message && (
+            <p className="demo-feedback" role="status">
+              {message}
+              <button
+                aria-label="Cerrar mensaje"
+                onClick={() => setMessage("")}
+              >
+                <X size={13} />
+              </button>
+            </p>
+          )}
+          {(view === "agenda" || view === "mesas") && (
             <div className="demo-days" aria-label="Fecha de la demo">
               {demoDays.map((d) => (
                 <button
@@ -205,6 +422,66 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
                 </button>
               ))}
             </div>
+          )}
+          {view === "mesas" && (
+            <>
+              <div className="demo-table-controls">
+                <label>
+                  Zona
+                  <select
+                    value={zone}
+                    onChange={(event) => setZone(event.target.value as Zone)}
+                  >
+                    {demoZones.map((z) => (
+                      <option key={z.name}>{z.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Hora
+                  <select
+                    value={time}
+                    onChange={(event) => setTime(event.target.value)}
+                  >
+                    {demoTimes.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  className="demo-action primary"
+                  onClick={() => newReservation()}
+                >
+                  <Plus size={15} /> Nueva reserva
+                </button>
+              </div>
+              <div className="demo-table-metrics">
+                <span>
+                  <strong>{tables.length - occupied.length}</strong> libres
+                </span>
+                <span>
+                  <strong>{occupied.length}</strong> ocupadas
+                </span>
+                <span>
+                  <strong>
+                    {tables.reduce((sum, t) => sum + t.capacity, 0)}
+                  </strong>{" "}
+                  plazas
+                </span>
+              </div>
+              <DemoFloorPlan
+                zone={zone}
+                date={date}
+                time={time}
+                bookings={bookings}
+                occupations={occupations}
+                onSelect={(id) => {
+                  setTableId(id);
+                  setDuration(60);
+                  setModal("table");
+                }}
+              />
+            </>
           )}
           {view === "agenda" && (
             <>
@@ -222,316 +499,342 @@ export default function AppDemo({ compact = false }: { compact?: boolean }) {
               </div>
               <div className="demo-filters">
                 <label className="demo-search">
-                  <Search size={16} />
+                  <Search size={15} />
                   <input
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Buscar cliente o código…"
-                    aria-label="Buscar reservas de ejemplo"
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Buscar nombre, código o teléfono"
+                    aria-label="Buscar reservas"
                   />
                 </label>
                 <div className="demo-filter-row">
                   <label>
-                    Estado
+                    Zona
                     <select
-                      aria-label="Estado de reserva"
-                      value={status}
-                      onChange={(e) =>
-                        setStatus(e.target.value as Status | "todas")
+                      value={agendaZone}
+                      onChange={(event) =>
+                        setAgendaZone(event.target.value as Zone | "Todas")
                       }
                     >
-                      <option value="confirmada">Confirmadas</option>
-                      <option value="pendiente">Pendientes</option>
-                      <option value="cancelada">Canceladas</option>
-                      <option value="finalizada">Finalizadas</option>
-                      <option value="todas">Todas</option>
+                      {["Todas", ...demoZones.map((z) => z.name)].map((z) => (
+                        <option key={z}>{z}</option>
+                      ))}
                     </select>
                   </label>
                   <label>
-                    Zona
+                    Estado
                     <select
-                      aria-label="Zona de la agenda"
-                      value={zone}
-                      onChange={(e) =>
-                        setZone(e.target.value as Zone | "Todas")
+                      value={status}
+                      onChange={(event) =>
+                        setStatus(event.target.value as Status | "todas")
                       }
                     >
-                      <option>Todas</option>
-                      <option>Comedor</option>
-                      <option>Terraza</option>
+                      <option value="todas">Todos</option>
+                      {Object.entries(statusLabels).map(([value, label]) => (
+                        <option value={value} key={value}>
+                          {label}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 </div>
               </div>
-              <div className="demo-count">
-                <strong>
-                  {filtered
-                    .filter((r) => r.status === "confirmada")
-                    .reduce((n, r) => n + r.people, 0)}
-                </strong>{" "}
-                comensales confirmados <span>·</span>
-                <strong>{filtered.length}</strong>{" "}
-                {filtered.length === 1 ? "reserva" : "reservas"}
+              <div className="demo-agenda-summary">
+                <span className="demo-count">
+                  <strong>{filtered.length}</strong> reservas ·{" "}
+                  <strong>
+                    {filtered.reduce((sum, r) => sum + r.people, 0)}
+                  </strong>{" "}
+                  personas
+                </span>
+                <button
+                  className="demo-action primary"
+                  onClick={() => newReservation()}
+                >
+                  <Plus size={14} /> Nueva reserva
+                </button>
               </div>
               <div className="demo-rows">
                 {filtered.map((r) => (
-                  <Row key={r.id} r={r} />
+                  <ReservationRow
+                    key={r.id}
+                    booking={r}
+                    onSelect={() => openBooking(r)}
+                  />
                 ))}
                 {!filtered.length && (
                   <div className="demo-empty">
-                    <Search size={28} />
-                    <strong>No hay reservas con estos filtros</strong>
+                    No hay reservas con estos filtros.
                     <button
                       onClick={() => {
-                        setQuery("");
                         setStatus("todas");
-                        setZone("Todas");
+                        setAgendaZone("Todas");
                         setService("Todo el día");
+                        setQuery("");
                       }}
                     >
-                      Ver todas las reservas del día
+                      Quitar filtros
                     </button>
                   </div>
                 )}
               </div>
             </>
           )}
-          {view === "bandeja" && (
+          {view === "analitica" && <DemoAnalytics bookings={bookings} />}
+          {view === "avisos" && (
             <>
-              <div className="demo-segments">
-                <button
-                  aria-pressed={inbox === "pendientes"}
-                  onClick={() => setInbox("pendientes")}
-                >
-                  Pendientes (
-                  {reservations.filter((r) => r.status === "pendiente").length})
-                </button>
-                <button
-                  aria-pressed={inbox === "historial"}
-                  onClick={() => setInbox("historial")}
-                >
-                  Historial
-                </button>
-              </div>
-              <p className="demo-callout">
-                <Inbox size={17} />
-                <span>
-                  Las solicitudes pendientes no bloquean mesas ni capacidad.
-                  Abre una para consultar sus datos. Alchify App reúne agenda,
-                  disponibilidad y mesas; Alchify AI añade la gestión automática.
-                </span>
-              </p>
-              <div className="demo-rows">
-                {requests.map((r) => (
-                  <Row key={r.id} r={r} />
+              <div className="demo-segments" aria-label="Filtro de avisos">
+                {[
+                  { id: "pendientes", label: `Pendientes (${pendingCount})` },
+                  { id: "historial", label: "Historial" },
+                  { id: "observaciones", label: "Observaciones" },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    aria-pressed={inbox === item.id}
+                    onClick={() => setInbox(item.id)}
+                  >
+                    {item.label}
+                  </button>
                 ))}
               </div>
-            </>
-          )}
-          {view === "mesas" && (
-            <>
-              <div className="demo-table-controls">
-                <label>
-                  Zona
-                  <select
-                    aria-label="Zona de las mesas"
-                    value={zone}
-                    onChange={(e) => setZone(e.target.value as Zone | "Todas")}
-                  >
-                    <option>Todas</option>
-                    <option>Comedor</option>
-                    <option>Terraza</option>
-                  </select>
-                </label>
-                <label>
-                  Hora de consulta
-                  <select
-                    aria-label="Hora de las mesas"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                  >
-                    {[
-                      "13:00",
-                      "14:00",
-                      "20:30",
-                      "21:00",
-                      "21:30",
-                      "22:00",
-                      "22:30",
-                      "23:00",
-                    ].map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div className="demo-table-metrics">
-                <span>
-                  <strong>{tables.length - occupied.length}</strong> libres
-                </span>
-                <span>
-                  <strong>{occupied.length}</strong> ocupadas
-                </span>
-                <span>
-                  <strong>
-                    {tables
-                      .filter((t) => !tableReservation(t.id, date, time))
-                      .reduce((n, t) => n + t.capacity, 0)}
-                  </strong>{" "}
-                  plazas libres
-                </span>
-              </div>
-              <div className="demo-table-grid">
-                {tables.map((t) => {
-                  const r = tableReservation(t.id, date, time);
-                  return (
-                    <button
-                      key={t.id}
-                      className={`demo-table ${r ? "is-occupied" : ""}`}
-                      onClick={() => setTableId(t.id)}
-                      aria-label={`Ver mesa ${t.id}, ${t.zone}, ${r ? "ocupada por " + r.name : "disponible"}`}
-                    >
-                      <span className="table-zone">{t.zone}</span>
-                      <span className="table-shape">
-                        <span>M{t.id}</span>
-                      </span>
-                      <strong>{t.capacity} plazas</strong>
-                      <small>{r ? r.name : "Disponible"}</small>
-                      <span className="table-state">
-                        {r ? "Ocupada" : "Libre"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="demo-footnote">
-                Consulta una mesa para ver su reserva. Las mesas M7 y M8
-                comparten la reserva de Rosario a las 21:30.
+              <p className="demo-callout">
+                <Bell size={16} />
+                {inbox === "pendientes"
+                  ? "Revisa la petición y sus observaciones. Al aceptar, asigna las mesas en el plano."
+                  : inbox === "observaciones"
+                    ? "Peticiones y notas del cliente, a mano para el equipo de sala."
+                    : "Solicitudes ya revisadas y cancelaciones del ejemplo."}
               </p>
+              <div className="demo-rows">
+                {notices.map((r) => (
+                  <ReservationRow
+                    key={r.id}
+                    booking={r}
+                    observations
+                    onSelect={() => openBooking(r)}
+                  />
+                ))}
+                {!notices.length && (
+                  <div className="demo-empty">No hay avisos en esta vista.</div>
+                )}
+              </div>
             </>
           )}
-          <div className="demo-bottom-note">
-            <LockKeyhole size={12} /> Explora fechas, filtros y detalles. Los
-            datos de ejemplo no se pueden modificar.
-          </div>
+          <p className="demo-bottom-note">
+            Puedes probar las acciones con datos ficticios. Los cambios solo
+            duran en esta demo y se descartan al reiniciarla.
+          </p>
         </div>
       </div>
       <dialog
         ref={dialog}
-        className="demo-dialog"
-        onCancel={closeDetail}
-        onClose={closeDetail}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) closeDetail();
+        className={`demo-dialog ${modal === "reserve" ? "demo-dialog-wide" : ""}`}
+        aria-labelledby="app-demo-detail-title"
+        onCancel={() => setModal(null)}
+        onClose={() => setModal(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setModal(null);
         }}
       >
         <div className="demo-detail">
           <button
             className="detail-close"
             aria-label="Cerrar detalle"
-            onClick={closeDetail}
+            onClick={() => setModal(null)}
           >
             <X size={20} />
           </button>
-          <div className="eyebrow">
-            {selectedTable
-              ? `Mesa ${selectedTable.id} · ${selectedTable.zone}`
-              : "Detalle de reserva"}
-          </div>
-          <h3>{booking?.name || `Mesa ${tableId}`}</h3>
-          {booking ? (
+          <span className="eyebrow">Alchify App · Simulación</span>
+          <h3 id="app-demo-detail-title">
+            {modal === "menu"
+              ? "Menú del día"
+              : modal === "reject"
+                ? "Rechazar solicitud"
+                : modal === "reserve"
+                  ? bookingId
+                    ? "Revisar reserva"
+                    : "Nueva reserva"
+                  : modal === "table"
+                    ? `Mesa ${selectedTable?.label}`
+                    : booking?.name}
+          </h3>
+          {modal === "table" && selectedTable && (
             <>
-              <span className={`demo-status status-${booking.status}`}>
-                {statusLabels[booking.status]}
-              </span>
-              <dl className="detail-grid">
-                <div>
-                  <dt>Fecha</dt>
-                  <dd>{formatDemoDate(booking.date)}</dd>
-                </div>
-                <div>
-                  <dt>Hora</dt>
-                  <dd>{booking.time}</dd>
-                </div>
-                <div>
-                  <dt>Comensales</dt>
-                  <dd>{booking.people} personas</dd>
-                </div>
-                <div>
-                  <dt>Zona</dt>
-                  <dd>{booking.zone}</dd>
-                </div>
-                <div>
-                  <dt>Mesas</dt>
-                  <dd>
-                    {booking.tables.length
-                      ? booking.tables.map((t) => `M${t}`).join(" + ")
-                      : "Sin asignar"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Código</dt>
-                  <dd>{booking.id}</dd>
-                </div>
-                <div>
-                  <dt>Teléfono de ejemplo</dt>
-                  <dd>{booking.phone}</dd>
-                </div>
-                <div>
-                  <dt>Origen</dt>
-                  <dd>{booking.channel}</dd>
-                </div>
-              </dl>
-              <div className="detail-notes">
-                <strong>Observaciones</strong>
-                <p>{booking.notes}</p>
-              </div>
-              {booking.status === "pendiente" && (
-                <p className="demo-callout">
-                  En la aplicación real puedes aceptar o rechazar esta
-                  solicitud. Esta demo es de consulta.
-                </p>
+              <p className="demo-table-detail-meta">
+                {selectedTable.zone} · {selectedTable.capacity} plazas · {time}
+              </p>
+              {activeBooking ? (
+                <>
+                  <h4 className="demo-table-booking-name">
+                    {activeBooking.name}
+                  </h4>
+                  {bookingDetail(activeBooking)}
+                </>
+              ) : occupation ? (
+                <>
+                  <p className="demo-callout">
+                    Ocupación de sala · {tableLabels(occupation.tables)} · Hasta
+                    las {occupation.end}
+                  </p>
+                  <p className="demo-footnote">
+                    Sin datos del cliente. Esta ocupación no es una reserva y no
+                    se suma a Agenda ni a Analítica.
+                  </p>
+                  <button
+                    className="demo-action primary"
+                    onClick={() => {
+                      setOccupations(
+                        releaseOccupation(occupation.id, occupations),
+                      );
+                      setMessage(
+                        `Ocupación de sala liberada: ${tableLabels(occupation.tables)}.`,
+                      );
+                      setModal(null);
+                    }}
+                  >
+                    Liberar{" "}
+                    {occupation.tables.length > 1 ? "grupo de mesas" : "mesa"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="detail-available">
+                    <Check size={18} /> Libre a las {time}
+                  </p>
+                  <div className="demo-occupy-controls">
+                    <label>
+                      Ocupar hasta
+                      <select
+                        value={duration}
+                        onChange={(event) =>
+                          setDuration(Number(event.target.value))
+                        }
+                      >
+                        {[30, 60, 90].map((minutes) => (
+                          <option key={minutes} value={minutes}>
+                            {addMinutes(time, minutes)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      className="demo-action primary"
+                      disabled={!canOccupy}
+                      onClick={() => {
+                        counter.current += 1;
+                        setOccupations([
+                          ...occupations,
+                          {
+                            id: `O-demo-${counter.current}`,
+                            date,
+                            time,
+                            end: addMinutes(time, duration),
+                            tables: [selectedTable.id],
+                          },
+                        ]);
+                        setMessage(
+                          `${selectedTable.label} ocupada en sala hasta las ${addMinutes(time, duration)}.`,
+                        );
+                        setModal(null);
+                      }}
+                    >
+                      Ocupar sin datos del cliente
+                    </button>
+                  </div>
+                  {!canOccupy && (
+                    <p className="demo-callout">
+                      Hay una reserva en ese intervalo. Reduce la duración para
+                      respetar la siguiente llegada.
+                    </p>
+                  )}
+                  <button
+                    className="demo-action"
+                    onClick={() => newReservation(selectedTable.id)}
+                  >
+                    Crear una reserva en esta mesa
+                  </button>
+                </>
               )}
-            </>
-          ) : (
-            <>
-              <p className="detail-available">
-                <Check size={18} /> Disponible a las {time}
-              </p>
-              <p>
-                {selectedTable?.capacity} plazas · {formatDemoDate(date)}
-              </p>
-              <div className="detail-notes">
-                <strong>Reservas del día</strong>
-                {reservations
+              <div className="demo-table-schedule">
+                <strong>Reservas de esta mesa · {formatDemoDate(date)}</strong>
+                {bookings
                   .filter(
                     (r) =>
                       r.date === date &&
-                      r.status === "confirmada" &&
-                      r.tables.includes(tableId || 0),
+                      r.tables.includes(selectedTable.id) &&
+                      r.status !== "cancelada",
                   )
                   .map((r) => (
-                    <button
-                      className="table-booking-link"
-                      key={r.id}
-                      onClick={() => setSelected(r)}
-                    >
-                      {r.time} · {r.name}
-                      <ArrowUpRight size={15} />
+                    <button key={r.id} onClick={() => openBooking(r)}>
+                      {r.time}–{r.end} · {r.name}
+                      <ChevronRight size={14} />
                     </button>
                   ))}
-                {!reservations.some(
-                  (r) =>
-                    r.date === date &&
-                    r.status === "confirmada" &&
-                    r.tables.includes(tableId || 0),
-                ) && <p>Sin reservas asignadas.</p>}
               </div>
             </>
           )}
-          <p className="demo-footnote">
-            <Phone size={12} /> Información ficticia · Solo lectura
-          </p>
+          {modal === "booking" && booking && bookingDetail(booking)}
+          {modal === "reserve" && (
+            <DemoReservationForm
+              key={bookingId ?? `new-${tableId}`}
+              existing={bookings.find((r) => r.id === bookingId)}
+              prefillTable={tableId ?? undefined}
+              initialDate={date}
+              initialTime={time}
+              initialZone={zone}
+              bookings={bookings}
+              occupations={occupations}
+              onSave={saveReservation}
+            />
+          )}
+          {modal === "reject" && booking && (
+            <form
+              className="demo-reject-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!rejection.trim()) return;
+                setBookings(
+                  bookings.map((r) =>
+                    r.id === booking.id
+                      ? {
+                          ...r,
+                          status: "cancelada",
+                          rejection: rejection.trim(),
+                        }
+                      : r,
+                  ),
+                );
+                setMessage(
+                  "Solicitud rechazada. El motivo aparece en el historial de Avisos.",
+                );
+                setModal(null);
+              }}
+            >
+              <p>
+                {booking.name} · {booking.people} personas · {booking.zone}
+              </p>
+              <label>
+                Motivo del rechazo
+                <textarea
+                  required
+                  maxLength={1000}
+                  value={rejection}
+                  onChange={(event) => setRejection(event.target.value)}
+                  rows={3}
+                />
+              </label>
+              <button
+                className="demo-action danger"
+                disabled={!rejection.trim()}
+              >
+                Rechazar en la demo
+              </button>
+            </form>
+          )}
+          {modal === "menu" && (
+            <DemoMenu savedMenu={savedMenu} onSave={setSavedMenu} />
+          )}
         </div>
       </dialog>
     </div>

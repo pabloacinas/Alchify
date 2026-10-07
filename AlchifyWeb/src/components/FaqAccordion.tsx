@@ -5,7 +5,7 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 
 const faqs = [
   ["¿Qué diferencia hay entre Alchify App y Alchify AI?", "Alchify App incluye la gestión completa de reservas, disponibilidad, zonas y mesas, con plano interactivo, informes y estadísticas. Alchify AI incluye toda la aplicación y añade el asistente de llamadas y la gestión automática de reservas."],
-  ["¿Qué número reciben las llamadas de reservas?", "Alchify AI incluye un número de reservas independiente. El restaurante lo publica en su web, Google Maps y otros canales. Cada número adicional cuesta 12,99 €/mes y comparte la bolsa de minutos contratada."],
+  ["¿Puedo mantener el número de teléfono de mi restaurante?", "La configuración depende de cómo esté montada la telefonía de tu restaurante. Lo habitual será mantener tu número y desviar las llamadas a Alchify. También podemos configurar una centralita según tus necesidades. Antes de activarlo, acordamos contigo la opción más adecuada para tu operativa."],
   ["¿WhatsApp y SMS están incluidos en el plan?", "Se contratan como complementos independientes para Alchify App o Alchify AI. WhatsApp AI incluye el asistente y las confirmaciones automáticas; SMS permite enviar confirmaciones de reservas."],
   ["¿Alchify puede transferir una llamada a una persona?", "Sí. Cuando la conversación requiere la intervención del equipo, Alchify puede transferirla de forma natural al número del restaurante, sin menús ni pedir al cliente que pulse ninguna tecla."],
   ["¿Qué ocurre si un cliente pregunta algo que Alchify no sabe?", "El comportamiento depende de la configuración del restaurante. Puede indicar que no dispone de esa información, solicitar otros datos o derivar la conversación cuando sea necesario."],

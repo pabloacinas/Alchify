@@ -2,7 +2,6 @@ import React from "react";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import RoiCalculator from "@/components/RoiCalculator";
-import ServicesSection from "@/components/ServicesSection";
 import DemoHub from "@/components/DemoHub";
 import VoiceAudition from "@/components/VoiceAudition";
 import PlansSection from "@/components/PlansSection";
@@ -11,7 +10,6 @@ import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
 import FaqAccordion from "@/components/FaqAccordion";
 import {
-  CurrentNumberSection,
   GuaranteeSection,
   OnboardingSection,
   ProblemSection,
@@ -42,8 +40,6 @@ export default function Home() {
       <RoiCalculator />
       <ProcessSection />
       <RealSituationsSection />
-      <ServicesSection />
-      <CurrentNumberSection />
       <OnboardingSection />
       <PlanSelectionProvider>
         <PlansSection />

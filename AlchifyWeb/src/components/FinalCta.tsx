@@ -15,12 +15,12 @@ export default function FinalCta() {
         </div>
         <nav aria-label="Navegación del pie">
           <Link href="/#como-funciona">Producto</Link>
-          <Link href="/#servicio-llamadas">Asistente de llamadas</Link>
-          <Link href="/#servicio-whatsapp">WhatsApp</Link>
-          <Link href="/#servicio-app">Alchify App</Link>
+          <Link href="/#demo-llamada">Asistente de llamadas</Link>
+          <Link href="/#demo-whatsapp">WhatsApp</Link>
+          <Link href="/#demo-app">Alchify App</Link>
           <Link href="/#demostracion">Demostración</Link>
           <Link href="/#planes">Planes</Link>
-          <Link href="/#soluciones">Integraciones</Link>
+          <Link href="/#faq">Preguntas frecuentes</Link>
           <Link href="/#contacto">Contacto</Link>
         </nav>
         <div className="footer-legal">

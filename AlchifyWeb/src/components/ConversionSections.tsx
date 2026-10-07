@@ -1,8 +1,6 @@
-import DemoLink from "./DemoLink";
 import ProductJourney from "./ProductJourney";
 import {
   ArrowDown,
-  ArrowRight,
   ArrowUpRight,
   CalendarCheck,
   CalendarX2,
@@ -114,40 +112,6 @@ export function RealSituationsSection() {
               <div className="conversation-bubble alchify-bubble"><small>Alchify</small><p>{answer}</p></div>
             </article>
           ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function CurrentNumberSection() {
-  return (
-    <section id="numero-actual" className="conversion-section number-conversion">
-      <div className="site-container number-layout">
-        <div>
-          <span className="alchify-rule-label">Un número para tus reservas</span>
-          <h2>Alchify atiende desde un número de reservas independiente.</h2>
-          <p>
-            Al contratar Alchify AI, dispones de un número específico gestionado
-            mediante Twilio. Solo tienes que publicarlo como teléfono de reservas
-            en tu web, Google Maps y los canales donde te encuentran tus clientes.
-          </p>
-          <p>
-            Tu línea original no se modifica. Si un cliente necesita hablar con
-            alguien, Alchify transfiere la conversación al restaurante de forma
-            natural, sin menús ni tener que pulsar ninguna tecla. Si cancelas el
-            servicio, basta con volver a publicar tu número habitual.
-          </p>
-          <DemoLink demo="llamada" className="service-link">
-            Escuchar una llamada <ArrowUpRight size={19} />
-          </DemoLink>
-        </div>
-        <div className="number-flow number-flow-v2" aria-label="Flujo de una llamada">
-          <span><PhoneCall /> Número de reservas Alchify</span>
-          <ArrowRight />
-          <span><CalendarCheck /> Alchify gestiona</span>
-          <ArrowRight />
-          <span><PhoneForwarded /> Transferencia natural, si hace falta</span>
         </div>
       </div>
     </section>

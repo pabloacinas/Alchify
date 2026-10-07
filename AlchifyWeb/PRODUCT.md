@@ -50,12 +50,12 @@ configuration into the contact form, where it can also be edited.
 
 - **Alchify App:** 49 EUR/month, full reservation management; no call-minute slider.
 - **Alchify AI:** recommended; App plus AI calls, full assistant personalization,
-  reservation automation and one phone number. Packages: 500/750/1,000/1,500/2,000/3,000
+  reservation automation and telephone setup adapted to the restaurant. Packages: 500/750/1,000/1,500/2,000/3,000
   minutes at 99/119/139/179/219/299 EUR/month. Overage: 0.15 EUR/minute.
 - **Enterprise:** custom pricing, AI features, custom volumes, multi-venue
   operations, feasible external integrations and personalized support.
 - **WhatsApp AI:** assistant and automatic confirmations, from 500 messages at
-  20 EUR/month. Each additional 250 messages adds 5 EUR, up to 3,000 at 70 EUR.
+  19.99 EUR/month. Each additional 250 messages adds 5 EUR, up to 3,000 at 69.99 EUR.
   Overage: 0.04 EUR/message. The selector maximum is the largest public package,
   not a service cap.
 - **SMS:** reservation confirmations, from 100 SMS at 12.99 EUR/month. Each
@@ -77,12 +77,14 @@ form with an error instead of displaying a success message.
 ## Website structure
 
 1. Hero.
-2. Services and shared reservation engine.
-3. Interactive demonstrations: call, agenda, tables and WhatsApp.
-4. Voice auditions using the existing greeting recordings.
-5. ROI calculator.
+2. Visible interactive demonstrations in order: calls, WhatsApp and Alchify App.
+3. Voice auditions using the existing greeting recordings.
+4. The problem, ROI calculator, reservation process and real situations.
+5. Assisted onboarding.
 6. App / AI / Enterprise plans, consumption selectors and independent add-ons.
-7. Proposal request.
+7. Guarantee and FAQ, including telephone setup: usually retain the existing number
+   with call forwarding; configure a switchboard when needed.
+8. Proposal request.
 
 ## Communication rules
 
