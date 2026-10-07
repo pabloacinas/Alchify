@@ -59,6 +59,8 @@ class TestLiveAudio(unittest.TestCase):
         schema = por_nombre["confirmar_reserva"].parameters_json_schema
         self.assertEqual(schema["properties"], {})
         self.assertNotIn("required", schema)
+        self.assertIn("elección explícita del cliente", por_nombre["comprobar_disponibilidad"].description)
+        self.assertIn("no confirmes en ese mismo turno", por_nombre["confirmar_reserva"].description)
         disponibilidad = por_nombre["comprobar_disponibilidad"].parameters_json_schema
         self.assertEqual(
             disponibilidad["required"],

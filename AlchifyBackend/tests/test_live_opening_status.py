@@ -18,6 +18,22 @@ def test_call_after_midnight_uses_computed_closed_state():
     assert _hora_para_voz("00:28") == "las doce y veintiocho de la madrugada"
 
 
+def test_live_prompt_requires_explicit_location_and_reconfirmation_after_changes():
+    instruction = build_live_system_instruction(
+        carta_md="",
+        horario_md="",
+        restaurant=get_restaurant_config(),
+        caller_phone="34600111222",
+        dynamic_greeting=True,
+    )
+
+    assert "nunca autoriza a escoger una por el cliente" in instruction
+    assert "¿Confirmas todos los datos de la reserva?" in instruction
+    assert "no preguntes aparte si ese número es correcto" in instruction
+    assert "no invoques la herramienta de confirmación en ese turno" in instruction
+    assert "aunque la misma frase también contenga una afirmación" in instruction
+
+
 def test_opening_close_is_exclusive_without_changing_kitchen_slots():
     configure_restaurant(replace(get_restaurant_config(), schedule_periods=(
         SchedulePeriod(6, "opening", time(19), time(0)),

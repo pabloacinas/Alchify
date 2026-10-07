@@ -223,7 +223,9 @@ def _obtener_herramientas_live(location_names):
             name=LiveToolName.CHECK_AVAILABILITY,
             description=(
                 "Comprueba mesas únicamente cuando fecha, hora, comensales y zona ya proceden "
-                "de la conversación. En una reserva nueva, si falta cualquiera, pregunta por él y "
+                "de la conversación. La zona debe ser una elección explícita del cliente; conocer "
+                "la lista de zonas no permite escoger una por defecto. En una reserva nueva, si falta "
+                "cualquiera, pregunta por él y "
                 "no invoques esta herramienta. Si ya existe una modificación activa sobre una "
                 "reserva identificada, los datos que el cliente no haya cambiado se conservan de "
                 "esa reserva: no vuelvas a pedir nombre, teléfono ni una zona que siga siendo la "
@@ -244,7 +246,12 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name=LiveToolName.CONFIRM_RESERVATION,
-            description="Confirma la última propuesta presentada. Úsala sin argumentos en el turno posterior a una aceptación clara.",
+            description=(
+                "Confirma la última propuesta presentada. Úsala sin argumentos solo en el turno "
+                "posterior a una aceptación clara de toda la propuesta. Si el cliente añade o corrige "
+                "un dato u observación, pregunta algo o introduce una condición, actualiza y vuelve a "
+                "presentar la propuesta: no confirmes en ese mismo turno aunque también diga que sí."
+            ),
             parameters_json_schema=confirmar_schema,
         ),
         types.FunctionDeclaration(
