@@ -75,6 +75,29 @@ local. Si otro dispositivo modifica el plano o cambia el inventario, el
 guardado devuelve un conflicto y conserva el borrador. **Descartar y recargar**
 permite recuperar la versión actual después de confirmar el descarte.
 
+## Menú del día desde una foto
+
+El acceso **Menú del día** y el documento activo `context/menu_del_dia.md`
+del explorador abren el mismo editor, con el contenido actual y su vista previa
+Markdown. Al volver se consulta de nuevo el menú si no hay un borrador pendiente.
+Guardar actualiza el mismo documento y conserva su identificador; no crea copias.
+
+En Ajustes → Menú del día, **Subir foto** abre la galería y **Hacer foto**
+abre la cámara (en web depende del navegador/dispositivo). Se prepara un JPEG
+con orientación corregida, proporción original y hasta 4096 px por lado;
+si supera 5 MB se pide otra imagen. La aplicación usa las dependencias Expo
+existentes, sin claves de Vertex en el cliente.
+
+**Transcribir menú** muestra el Markdown extraído y las advertencias.
+**Usar este texto** sustituye el editor; el documento solo se publica con
+**Guardar**. Se pueden corregir nombres y precios o escribir manualmente.
+Los errores y cancelaciones conservan el borrador. Ante un conflicto se puede
+recargar la versión del servidor conservando el texto que se está editando.
+
+El backend debe publicarse antes que esta aplicación. Los permisos de cámara
+y fotos en español requieren una nueva compilación nativa; no basta con
+publicar el export web. No se solicita permiso de micrófono.
+
 ## Comprobaciones
 
 ```bash

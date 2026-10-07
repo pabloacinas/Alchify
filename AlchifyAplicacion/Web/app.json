@@ -34,6 +34,14 @@
       ],
       "expo-secure-store",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Permite a Alchify acceder a la cámara para fotografiar el menú del día.",
+          "photosPermission": "Permite a Alchify acceder a tus fotos para transcribir el menú del día.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#B85F32",

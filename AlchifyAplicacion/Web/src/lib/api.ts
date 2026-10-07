@@ -18,10 +18,12 @@ import type {
   RestaurantSettings,
   ContextDocument,
   ContextDocumentDetail,
+  MenuTranscription,
   FloorPlan,
   FloorPlanInput,
 } from '@/types/api';
 import { defaultRestaurant, type RestaurantOption } from '../config/restaurants';
+import type { MenuPhoto } from './menu-photo';
 
 const REFRESH_KEY_PREFIX = 'alchify_refresh_token';
 
@@ -201,6 +203,25 @@ export const api = {
     return request<RestaurantSettings>('/api/v1/ajustes/restaurante', { method: 'PUT', body: JSON.stringify(values) });
   },
   documents() { return request<ContextDocument[]>('/api/v1/documentos'); },
+  dailyMenu() { return request<ContextDocumentDetail | null>('/api/v1/ajustes/menu-del-dia'); },
+  saveDailyMenu(content: string, version: string | null) {
+    return request<ContextDocumentDetail>('/api/v1/ajustes/menu-del-dia', {
+      method: 'PUT', body: JSON.stringify({ content, version }),
+    });
+  },
+  transcribeDailyMenu(photo: MenuPhoto) {
+    const form = new FormData();
+    if (Platform.OS === 'web') {
+      if (!photo.file) throw new Error('No se pudo preparar la foto para subirla.');
+      form.append('imagen', photo.file, photo.name);
+    } else {
+      // React Native serializa multipart a partir de la URI local.
+      form.append('imagen', { uri: photo.uri, name: photo.name, type: photo.type } as unknown as Blob);
+    }
+    return request<MenuTranscription>('/api/v1/ajustes/menu-del-dia/transcribir', {
+      method: 'POST', body: form,
+    });
+  },
   document(id: number) { return request<ContextDocumentDetail>(`/api/v1/documentos/${id}`); },
   createDocument(filename: string, content: string) {
     return request<ContextDocumentDetail>('/api/v1/documentos', { method: 'POST', body: JSON.stringify({ filename, content }) });

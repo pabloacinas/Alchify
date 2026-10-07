@@ -30,6 +30,10 @@ export default function DocumentEditorScreen() {
     let active = true;
     api.document(documentId).then((item) => {
       if (!active) return;
+      if (item.enabled && item.object_path === 'context/menu_del_dia.md') {
+        router.replace('/ajustes-menu?from=documentos' as any);
+        return;
+      }
       setDocument(item); setName(item.name); setContent(item.content);
     }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'No se pudo abrir el documento.'); })
       .finally(() => { if (active) setLoading(false); });

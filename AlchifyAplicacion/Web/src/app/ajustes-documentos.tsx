@@ -24,7 +24,8 @@ export default function DocumentsScreen() {
     {loading ? <ScreenState loading title="Cargando documentos" message="Consultando los recursos del restaurante." /> : null}
     {!loading && !error && documents.length === 0 ? <ScreenState title="Aún no hay documentos" message="Crea un documento de texto para compartirlo con el asistente." /> : null}
     <View style={styles.list}>{documents.map((item) => <Pressable
-      key={item.id} onPress={() => router.push(`/ajustes-documento?id=${item.id}` as any)}
+      key={item.id} onPress={() => router.push((item.enabled && item.object_path === 'context/menu_del_dia.md'
+        ? '/ajustes-menu?from=documentos' : `/ajustes-documento?id=${item.id}`) as any)}
       accessibilityRole="link" accessibilityLabel={`Abrir ${item.name}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >

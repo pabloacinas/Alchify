@@ -16,6 +16,7 @@ export type ContextDocument = {
   editable: boolean;
 };
 export type ContextDocumentDetail = ContextDocument & { content: string; version: string };
+export type MenuTranscription = { content: string; warnings: string[] };
 export type ReservationStatus = 'pendiente' | 'confirmada' | 'cancelada' | 'finalizada';
 export type AssignmentMode = 'automatica' | 'manual' | 'externa';
 

@@ -64,6 +64,22 @@ describe('API client', () => {
     expect((first?.body as FormData).get('imagen')).toBeInstanceOf(Blob);
   });
 
+  it('transcribes a menu with authenticated multipart and keeps saving a separate request', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ content: '## Primeros', warnings: [] }))
+      .mockResolvedValueOnce(json({ object_path: 'context/menu_del_dia.md' }));
+    await api.transcribeDailyMenu({ uri: 'data:image/jpeg;base64,aGVsbG8=', name: 'menu.jpg', type: 'image/jpeg',
+      file: new File(['photo'], 'menu.jpg', { type: 'image/jpeg' }) });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, upload] = fetchMock.mock.calls[0];
+    expect(url).toContain('/ajustes/menu-del-dia/transcribir');
+    expect(new Headers(upload?.headers).has('Content-Type')).toBe(false);
+    expect((upload?.body as FormData).get('imagen')).toBeInstanceOf(Blob);
+    expect(upload?.credentials).toBe('include');
+    await api.saveDailyMenu('## Primeros', null);
+    expect(fetchMock.mock.calls[1][1]?.body).toBe(JSON.stringify({ content: '## Primeros', version: null }));
+  });
+
   it('downloads private floor images as binary and retains authentication on retry', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({ code: 'token_expirado', message: 'Caducada' }, 401))
