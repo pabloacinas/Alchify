@@ -89,7 +89,14 @@ nuevas variables de entorno.
 La aplicación gestiona exclusivamente recursos `context_document` del tenant
 autenticado mediante `/api/v1/documentos`. Los archivos nuevos se guardan en
 `context/*.txt` y se registran en `restaurant_resources`; no existe una tabla
-adicional. `context/menu_del_dia.txt` usa el mismo contrato. Los PDF se muestran
+adicional. `context/menu_del_dia.txt` es el formato antiguo. El menú se gestiona
+mediante `/api/v1/ajustes/menu-del-dia`: guardar crea/actualiza
+`context/menu_del_dia.md` y desactiva el TXT conservándolo como respaldo.
+La transcripción multipart en `/api/v1/ajustes/menu-del-dia/transcribir` usa
+Vertex AI (ADC, `roles/aiplatform.user`, `GEMINI_MENU_MODEL` y
+`GEMINI_MENU_LOCATION`) sin persistir la foto ni publicar el resultado.
+Publicar backend antes de la app; no necesita migración de esquema.
+Los PDF se muestran
 para consulta y los textos `.txt` y `.md` se pueden editar.
 
 El backend comprueba el manifiesto al construir nuevas instrucciones del

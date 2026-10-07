@@ -320,6 +320,22 @@
     "scope": "production"
   },
   {
+    "name": "GEMINI_MENU_LOCATION",
+    "defaultValue": "eu",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Región de transcripción del menú",
+    "description": "Región de Vertex AI para extraer el menú del día desde una foto.",
+    "scope": "production"
+  },
+  {
+    "name": "GEMINI_MENU_MODEL",
+    "defaultValue": "gemini-3.1-flash-lite",
+    "group": "Modelos de inteligencia artificial",
+    "label": "Modelo de transcripción del menú",
+    "description": "Modelo Gemini multimodal para transcribir fotos de menús a Markdown.",
+    "scope": "production"
+  },
+  {
     "name": "GEMINI_MAX_TOKENS",
     "defaultValue": "800",
     "group": "Modelos de inteligencia artificial",

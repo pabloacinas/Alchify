@@ -137,6 +137,8 @@ class Config:
     # de modelos independientes.
     GEMINI_WHATSAPP_LOCATION = _setting("GEMINI_WHATSAPP_LOCATION", "eu")
     GEMINI_TEXT_MODEL = _setting("GEMINI_TEXT_MODEL", DEFAULT_GEMINI_TEXT_MODEL)
+    GEMINI_MENU_MODEL = _setting("GEMINI_MENU_MODEL", "gemini-3.1-flash-lite")
+    GEMINI_MENU_LOCATION = _setting("GEMINI_MENU_LOCATION", "eu")
     GEMINI_WHATSAPP_MODEL = _setting("GEMINI_WHATSAPP_MODEL", "gemini-3.5-flash")
     GEMINI_LIVE_MODEL = _setting(
         "GEMINI_LIVE_MODEL",

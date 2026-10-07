@@ -57,6 +57,37 @@ reservas en una transacción, incluso si estaba desactivada o tenía reservas.
 Las reservas permanecen como registros sin esa mesa asignada. El administrador
 usa la misma política al quitar una mesa y guardar. Se admite inventario vacío.
 
+## Menú del día desde una foto
+
+La aplicación permite seleccionar o fotografiar un menú, transcribirlo con
+Vertex AI y revisarlo antes de guardar. El backend usa ADC y `GCP_PROJECT_ID`;
+la identidad de Cloud Run necesita `roles/aiplatform.user`.
+`GEMINI_MENU_MODEL=gemini-3.1-flash-lite` y `GEMINI_MENU_LOCATION=eu` son
+independientes de los modelos de texto, voz y WhatsApp.
+
+Contrato autenticado (sin `restaurant_id` en las peticiones):
+
+- `GET /api/v1/ajustes/menu-del-dia`: documento actual o `null`.
+- `PUT /api/v1/ajustes/menu-del-dia`: `{content, version}`; `version` es el
+  SHA-256 leído o `null` para un menú inexistente. Devuelve el documento.
+- `POST /api/v1/ajustes/menu-del-dia/transcribir`: multipart `imagen`;
+  devuelve `{content, warnings}`. JPEG, PNG y WebP estáticos, hasta 5 MB,
+  8192 px por lado y 32 megapíxeles. Se verifican los bytes reales.
+
+La transcripción no guarda la foto ni modifica el contexto. Vertex tiene un
+límite de 30 segundos y un único intento. Los logs solo incluyen tenant,
+modelo, resultado y duración. Errores: imagen inválida (400), menú ilegible o
+respuesta incompleta (422), proveedor no disponible/timeout (503).
+
+Guardar escribe `context/menu_del_dia.md` (`text/markdown`) y desactiva el
+TXT antiguo conservando su fila y archivo como respaldo. Si coexisten ambos,
+la lectura prefiere el Markdown activo. Un conflicto devuelve 409 y no
+sobrescribe el menú. Las nuevas conversaciones refrescan el contexto sin
+reiniciar Cloud Run; las llamadas en curso conservan su prompt.
+
+No cambia el esquema. Publicar primero el backend y después la aplicación.
+La cámara nativa requiere recompilar la APK/iOS para incorporar los permisos.
+
 ## Fuentes de configuración
 
 - PostgreSQL: restaurantes, mensajes, horarios, ubicaciones, mesas y manifiesto de recursos.

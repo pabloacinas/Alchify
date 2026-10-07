@@ -1,11 +1,13 @@
 """Ajustes consultables y documentos del restaurante autenticado."""
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, File, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from alchify.api.dependencies import UserContext, get_user_context, require_complete_mode
 from alchify.api.errors import ERROR_RESPONSES
 from alchify.config import Config
+from alchify.restaurant.daily_menu import get_daily_menu, save_daily_menu
+from alchify.restaurant.menu_transcription import MAX_IMAGE_BYTES, MenuTranscription, transcribe_menu
 from alchify.restaurant.documents import (
     create_document, delete_document, get_document, list_documents, update_document,
 )
@@ -47,6 +49,31 @@ class DocumentUpdate(BaseModel):
 class DocumentDelete(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class DailyMenuUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    content: str = Field(min_length=1, max_length=100_000)
+    version: str | None = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+@router.get("/ajustes/menu-del-dia", responses=ERROR_RESPONSES)
+def daily_menu(_context: UserContext = Depends(get_user_context)) -> dict | None:
+    return get_daily_menu()
+
+
+@router.put("/ajustes/menu-del-dia", responses=ERROR_RESPONSES)
+def edit_daily_menu(payload: DailyMenuUpdate, _context: UserContext = Depends(get_user_context)) -> dict:
+    return save_daily_menu(payload.content, payload.version)
+
+
+@router.post("/ajustes/menu-del-dia/transcribir", response_model=MenuTranscription, responses=ERROR_RESPONSES)
+async def transcribe_daily_menu(imagen: UploadFile = File(...), _context: UserContext = Depends(get_user_context)):
+    try:
+        raw = await imagen.read(MAX_IMAGE_BYTES + 1)
+        return await transcribe_menu(raw)
+    finally:
+        await imagen.close()
 
 
 class RestaurantSettingsUpdate(BaseModel):
