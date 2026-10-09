@@ -124,6 +124,18 @@ class ServicioReservasReal:
             raise ValueError("El reloj de reservas debe devolver un instante con zona horaria.")
         return now.astimezone(timezone.utc) + timedelta(minutes=Config.MIN_BOOKING_NOTICE_MINUTES)
 
+    def validar_antelacion_nueva_reserva(self, fecha, hora, *, origen="voz"):
+        """Comprueba solo el margen temporal, sin consultar inventario ni alternativas."""
+        if not self._notice_enabled(origen) or requires_restaurant_confirmation(origen):
+            return None
+        start = self._booking_start(fecha, hora)
+        if self._notice_write_guard(start):
+            return {
+                "reason": "antelacion_insuficiente",
+                "fecha": start.strftime("%Y-%m-%d"), "hora": start.strftime("%H:%M"),
+            }
+        return None
+
     def _notice_write_guard(self, start, current_start=None):
         """Validación sin consultas, ejecutada tras obtener los bloqueos de escritura."""
         start = start.astimezone(timezone.utc)

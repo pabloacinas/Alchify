@@ -142,6 +142,14 @@ para evitar perder su historial o convertirlo en reservas de clientes.
 
 ## Antelación mínima de confirmación automática
 
+En nuevas reservas telefónicas de modos locales, `validar_fecha_hora_reserva`
+valida la fecha y, cuando se conoce, la hora antes de pedir personas o zona.
+Reutiliza el calendario, horario de cocina y margen de antelación existentes,
+sin consultar mesas ni buscar alternativas. Un resultado admisible solo permite
+continuar recogiendo datos. No se aplica a modificaciones, cancelaciones ni
+proveedores integrados; conserva la exención de solicitudes manuales al margen
+de antelación. Las comprobaciones finales de disponibilidad y escritura permanecen.
+
 `MIN_BOOKING_NOTICE_MINUTES` es un entero no negativo configurado por
 restaurante en Cloud Run, desde **Restaurante y reservas** del administrador.
 Ausente, vacío o `0` desactiva la restricción. No cambia la disponibilidad ni

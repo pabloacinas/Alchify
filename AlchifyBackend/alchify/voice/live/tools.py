@@ -220,6 +220,26 @@ def _obtener_herramientas_live(location_names):
             parameters_json_schema={"type": "object", "properties": {}},
         ),
         types.FunctionDeclaration(
+            name=LiveToolName.VALIDATE_BOOKING_TIME,
+            description=(
+                "Solo para reservas NUEVAS en modos locales: valida la fecha en cuanto se conoce, "
+                "y vuelve a validar cuando se conoce o cambia la hora, ANTES de pedir personas o zona. "
+                "Recibe solo datos temporales aportados por el cliente; no exige personas ni zona. "
+                "No consulta mesas ni verifica alternativas. Un resultado temporal válido permite "
+                "seguir recogiendo datos, nunca anunciar disponibilidad. No la uses para modificar "
+                "o cancelar reservas ni en modo integrado."
+            ),
+            parameters_json_schema={
+                "type": "object",
+                "properties": {
+                    "fecha": disponibilidad_schema["properties"]["fecha"],
+                    "dia_semana_indicado": disponibilidad_schema["properties"]["dia_semana_indicado"],
+                    "hora": disponibilidad_schema["properties"]["hora"],
+                },
+                "required": ["fecha", "dia_semana_indicado"],
+            },
+        ),
+        types.FunctionDeclaration(
             name=LiveToolName.CHECK_AVAILABILITY,
             description=(
                 "Comprueba mesas únicamente cuando fecha, hora, comensales y zona ya proceden "
@@ -350,6 +370,26 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
         return consultar_hora_actual()
 
     db = _reservation_service(reservation_source)
+
+    if nombre == LiveToolName.VALIDATE_BOOKING_TIME:
+        if Config.ALCHIFY_MODE == "integrated":
+            return {"estado": "validacion_no_aplicable", "consulta_realizada": False}
+        fecha = str(args.get("fecha") or "").strip()
+        if not fecha or fecha.lower() in {"null", "none", "indefinida", "desconocida", "0000-00-00", "empty"}:
+            return {"estado": "datos_incompletos", "datos_faltantes": ["fecha"], "consulta_realizada": False}
+        bloqueo = validar_fecha_disponibilidad(fecha, args.get("dia_semana_indicado"))
+        if bloqueo:
+            return {**bloqueo, "consulta_realizada": False}
+        hora = args.get("hora")
+        if hora:
+            ok, hora_o_error = _validar_fecha_y_hora(fecha, hora)
+            if not ok:
+                hora_o_error = str(hora_o_error).replace("fuera del horario de apertura", "fuera del horario de cocina")
+                return {"estado": "hora_invalida", "razon": hora_o_error, "consulta_realizada": False}
+            bloqueo = db.validar_antelacion_nueva_reserva(fecha, hora_o_error, origen="voz")
+            if bloqueo:
+                return {**bloqueo_antelacion_para_voz(bloqueo), "consulta_realizada": False}
+        return {"estado": "fecha_hora_admisible" if hora else "fecha_admisible", "consulta_realizada": False}
     
     if nombre == "comprobar_disponibilidad":
         fecha_iso = str(args.get("fecha") or "").strip()

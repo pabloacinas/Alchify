@@ -24,6 +24,82 @@ ZONE = ZoneInfo("Europe/Madrid")
 
 
 @pytest.fixture
+def temporal_booking(booking, monkeypatch):
+    monkeypatch.setattr("alchify.reservations.validators._ahora_restaurante", lambda ahora=None: booking.clock[0])
+    return booking
+
+
+@pytest.mark.parametrize("args,status", [
+    ({"fecha": "2030-10-05"}, "fecha_invalida"),
+    ({"fecha": "2030-10-07"}, "fecha_invalida"),
+    ({"fecha": DATE, "dia_semana_indicado": "lunes"}, "fecha_ambigua"),
+    ({"fecha": DATE, "hora": "12:00"}, "hora_invalida"),
+    ({"fecha": DATE, "hora": "13:00"}, "hora_invalida"),
+    ({"fecha": DATE, "hora": "14:30"}, "antelacion_insuficiente"),
+    ({"fecha": DATE, "hora": "15:00"}, "fecha_hora_admisible"),
+    ({"fecha": DATE}, "fecha_admisible"),
+])
+def test_early_validation_without_people_or_location(temporal_booking, args, status):
+    result = ejecutar_herramienta_live("validar_fecha_hora_reserva", args, temporal_booking.service)
+    assert result["estado"] == status
+    assert result["consulta_realizada"] is False
+    assert not result.get("alternativas")
+    assert temporal_booking.repo.mock_calls == []
+
+
+@pytest.mark.parametrize("manual,minutes", [(True, 60), (False, 0)])
+def test_early_notice_preserves_manual_and_disabled_policy(temporal_booking, monkeypatch, manual, minutes):
+    monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", manual)
+    monkeypatch.setattr(Config, "MIN_BOOKING_NOTICE_MINUTES", minutes)
+    result = ejecutar_herramienta_live("validar_fecha_hora_reserva", {"fecha": DATE, "hora": "14:30"}, temporal_booking.service)
+    assert result["estado"] == "fecha_hora_admisible"
+    assert temporal_booking.repo.mock_calls == []
+
+
+def test_early_validation_observes_exceptional_closure(temporal_booking):
+    from dataclasses import replace
+    from datetime import date
+    from alchify.restaurant.runtime import ScheduleException, configure_restaurant, get_restaurant_config
+    config = get_restaurant_config()
+    configure_restaurant(replace(config, schedule_exceptions=(ScheduleException(date(2030, 10, 6), "kitchen", True, None, None),)))
+    result = ejecutar_herramienta_live("validar_fecha_hora_reserva", {"fecha": DATE}, temporal_booking.service)
+    assert result["estado"] == "fecha_invalida"
+    assert temporal_booking.repo.mock_calls == []
+
+
+def test_early_validation_does_not_apply_to_integrated_provider(temporal_booking, monkeypatch):
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", "integrated")
+    result = ejecutar_herramienta_live("validar_fecha_hora_reserva", {"fecha": "2030-10-07"}, temporal_booking.service)
+    assert result["estado"] == "validacion_no_aplicable"
+    assert temporal_booking.repo.mock_calls == []
+
+
+def test_early_validation_cannot_block_active_modification(temporal_booking, monkeypatch):
+    orchestrator = LiveTurnOrchestrator(gestor=SimpleNamespace(servicio=temporal_booking.service), logger=lambda *_: None)
+    monkeypatch.setattr(orchestrator, "_obtener_modificacion_activa", lambda: {"codigo": "ABC123"})
+    result = asyncio.run(orchestrator.procesar("early-modification", "validar_fecha_hora_reserva", {"fecha": DATE, "hora": "14:30"}))
+    assert result["estado"] == "validacion_no_aplicable"
+    assert temporal_booking.repo.mock_calls == []
+
+
+def test_early_validation_cannot_block_active_cancellation(temporal_booking):
+    orchestrator = LiveTurnOrchestrator(gestor=SimpleNamespace(servicio=temporal_booking.service), logger=lambda *_: None)
+    orchestrator._crear_propuesta("cancelacion", {"fecha": DATE, "hora": "14:30"})
+    result = asyncio.run(orchestrator.procesar("early-cancellation", "validar_fecha_hora_reserva", {"fecha": DATE, "hora": "14:30"}))
+    assert result["estado"] == "validacion_no_aplicable"
+    assert temporal_booking.repo.mock_calls == []
+
+
+def test_early_validation_invalidates_previous_new_booking_proposal(temporal_booking):
+    orchestrator = LiveTurnOrchestrator(gestor=SimpleNamespace(servicio=temporal_booking.service), logger=lambda *_: None)
+    proposal = orchestrator._crear_propuesta("reserva", {"fecha": DATE, "hora": "15:00", "personas": 2, "ubicacion": "Comedor", "nombre": "Ana"})
+    result = asyncio.run(orchestrator.procesar("early-correction", "validar_fecha_hora_reserva", {"fecha": DATE, "hora": "14:30"}))
+    assert result["estado"] == "antelacion_insuficiente"
+    assert orchestrator._obtener_propuesta_pendiente() is None
+    assert temporal_booking.repo.mock_calls == []
+
+
+@pytest.fixture
 def booking(monkeypatch):
     monkeypatch.setattr(Config, "ALCHIFY_MODE", "complete")
     monkeypatch.setattr(Config, "MIN_BOOKING_NOTICE_MINUTES", 60)

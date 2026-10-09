@@ -614,6 +614,14 @@ class LiveTurnOrchestrator:
         return {"exito": bool(result.get("ok")), "estado": "observaciones_guardadas" if result.get("ok") else result.get("reason"), "silencioso": True}
 
     def _procesar_sincrono(self, nombre, argumentos):
+        if nombre == LiveToolName.VALIDATE_BOOKING_TIME:
+            pendiente = self._obtener_propuesta_pendiente()
+            if self._obtener_modificacion_activa() or (pendiente and pendiente.get("operacion") != "reserva"):
+                return {"estado": "validacion_no_aplicable", "consulta_realizada": False}
+            resultado = ejecutar_herramienta_live(nombre, argumentos, self.gestor)
+            if resultado.get("estado") in {"antelacion_insuficiente", "fecha_invalida", "fecha_ambigua", "hora_invalida"}:
+                self._invalidar_propuesta_por_antelacion()
+            return self._limpiar_resultado(resultado)
         if nombre == LiveToolName.SAVE_OBSERVATIONS:
             return self._guardar_observaciones(argumentos)
         if nombre == LiveToolName.LOOKUP_RESERVATION:

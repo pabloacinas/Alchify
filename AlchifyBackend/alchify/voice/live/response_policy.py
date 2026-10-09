@@ -70,6 +70,14 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     missing = list(payload.get("datos_faltantes") or [])
     name = tool_name(name)
 
+    if name == LiveToolName.VALIDATE_BOOKING_TIME and status in {"hora_invalida", "fecha_invalida", "fecha_ambigua"}:
+        return (
+            "No se ha consultado disponibilidad. Explica únicamente este motivo: "
+            f"{payload.get('razon')}. Si fecha y día se contradicen, pide aclaración; "
+            "en los demás casos pide otra fecha u hora. No pidas personas ni zona mientras "
+            "siga este bloqueo, ni lo atribuyas a falta de mesas."
+        )
+
     if status == "antelacion_insuficiente":
         alternatives = payload.get("alternativas_para_voz") or payload.get("alternativas") or []
         hour = payload.get("hora_para_voz") or "la hora solicitada"

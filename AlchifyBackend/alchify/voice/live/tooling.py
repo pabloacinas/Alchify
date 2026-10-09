@@ -13,6 +13,7 @@ from enum import StrEnum
 class LiveToolName(StrEnum):
     SAVE_OBSERVATIONS = "guardar_observaciones"
     CURRENT_TIME = "consultar_hora_actual"
+    VALIDATE_BOOKING_TIME = "validar_fecha_hora_reserva"
     CHECK_AVAILABILITY = "comprobar_disponibilidad"
     PREPARE_RESERVATION = "preparar_reserva"
     CONFIRM_RESERVATION = "confirmar_reserva"
@@ -32,6 +33,7 @@ class LiveToolName(StrEnum):
 
 
 RESERVATION_FLOW_TOOLS = frozenset({
+    LiveToolName.VALIDATE_BOOKING_TIME,
     LiveToolName.CHECK_AVAILABILITY,
     LiveToolName.PREPARE_RESERVATION,
     LiveToolName.CONFIRM_RESERVATION,
