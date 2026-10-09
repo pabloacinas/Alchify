@@ -23,7 +23,7 @@ from alchify.reservations.observations import normalize_observations
 from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.reservations.service import ServicioReservasReal
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
-from alchify.voice.live.prompt import _observations_rule
+from alchify.core.prompts import _observations_rule
 from alchify.voice.live.tools import ejecutar_herramienta_live
 from tests.test_manual_confirmation import _future_request_time
 

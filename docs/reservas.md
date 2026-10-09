@@ -155,15 +155,18 @@ habituales. Las reservas del personal y las solicitudes de confirmación manual 
 sujetas a esta política.
 
 El resultado `antelacion_insuficiente` no significa que el restaurante esté
-lleno. El bot explica que no puede confirmar automáticamente para esa hora y
+lleno. En voz, el system prompt incluye el mínimo configurado y el bot explica
+que por teléfono no puede reservar con menos de esos minutos de antelación,
+sin decir que no hay disponibilidad. El recordatorio posterior a la herramienta
+refuerza la misma explicación sin cambiar el contrato de la API. El motor
 busca alternativas para el mismo día, grupo y zona desde la primera hora en
 punto o media hora permitida, cada 30 minutos hasta tres horas después,
 devolviendo como máximo tres opciones comprobadas. En `integrated` decide el
 proveedor; no se usa el inventario local. Una alternativa nunca confirma por
 sí sola una reserva y vuelve a validarse antes de escribir.
 
-Si no hay alternativas adecuadas, el cliente las rechaza o insiste en la hora
-original, voz puede ofrecer transferencia: primero se solicita la aceptación
+En esa misma respuesta, incluso si hay alternativas, voz puede ofrecer
+transferencia si el cliente necesita la hora original: primero se solicita la aceptación
 y solo se transfiere tras la respuesta afirmativa del turno siguiente. Si la
 transferencia está deshabilitada, o en WhatsApp, se indica contacto directo.
 No se crean reservas pendientes ni se permite saltar el bloqueo por insistencia.

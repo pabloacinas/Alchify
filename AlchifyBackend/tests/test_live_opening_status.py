@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 from alchify.restaurant.runtime import ScheduleException, SchedulePeriod, configure_restaurant, get_restaurant_config
 from alchify.restaurant.schedule import is_service_open, opening_status_context
 from alchify.voice.live.orchestrator import _hora_para_voz
-from alchify.voice.live.prompt import build_live_system_instruction
+from alchify.core.prompts import build_live_system_instruction
 from alchify.voice.live.session import AUDIO_STREAM_END, GeminiLiveSession
 
 

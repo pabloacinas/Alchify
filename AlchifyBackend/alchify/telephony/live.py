@@ -17,7 +17,7 @@ from alchify.voice.live.client import (
     obtener_metadatos_economia_live,
 )
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
-from alchify.voice.live.prompt import build_live_system_instruction
+from alchify.core.prompts import build_live_system_instruction
 from alchify.voice.live.reservations import LiveReservationContext
 from alchify.voice.live.session import (
     AUDIO_STREAM_END,

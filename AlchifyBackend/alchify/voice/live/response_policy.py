@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from alchify.config import Config
+
 from .tooling import CONFIRMATION_TOOLS, LiveToolName, tool_name
 
 
@@ -71,10 +73,16 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     if status == "antelacion_insuficiente":
         alternatives = payload.get("alternativas_para_voz") or payload.get("alternativas") or []
         hour = payload.get("hora_para_voz") or "la hora solicitada"
+        notice = (
+            f"Por teléfono no puedo reservar con menos de {Config.MIN_BOOKING_NOTICE_MINUTES} "
+            "minutos de antelación"
+            if Config.MIN_BOOKING_NOTICE_MINUTES > 0
+            else "Por teléfono no puedo reservar con tan poca antelación"
+        )
         message = (
             "No se ha creado ni modificado la reserva. El bloqueo es por antelación mínima, "
-            "no por falta de mesas. Di: 'No puedo confirmarte automáticamente la reserva para "
-            f"{hour}.' "
+            "no por falta de mesas. No digas que no hay disponibilidad. Explica de forma natural: "
+            f"'{notice} para {hour}.' "
         )
         if alternatives:
             message += (
@@ -83,13 +91,14 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
             )
         if payload.get("transferencia_disponible"):
             message += (
-                "Si no hay alternativas o el cliente las rechaza o insiste en la hora original, "
-                "usa solicitar_confirmacion_transferencia y pregunta si quiere que le pases con "
-                "el restaurante para consultar esa reserva. Espera su aceptación en el turno "
+                "En esa misma respuesta, incluso si hay alternativas, ofrece pasarle con el "
+                "restaurante si necesita la hora original para que lo consulte con ellos. "
+                "Antes de preguntar si acepta la transferencia, usa solicitar_confirmacion_transferencia. "
+                "Espera su aceptación en el turno "
                 "siguiente antes de transferir. No prometas que el restaurante la aceptará."
             )
         else:
-            message += "Si no hay alternativas adecuadas, indica que contacte directamente con el restaurante."
+            message += "Si necesita la hora original, indica que contacte directamente con el restaurante; no ofrezcas transferir."
         return message
 
     if name == LiveToolName.CURRENT_TIME and status == "herramienta_no_autorizada":

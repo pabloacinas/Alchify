@@ -90,9 +90,17 @@ La cámara nativa requiere recompilar la APK/iOS para incorporar los permisos.
 
 ## Fuentes de configuración
 
+- `alchify/core/prompts.py`: composición del prompt general y del canal telefónico
+  Live en un único módulo. El controlador de llamadas usa
+  `build_live_system_instruction`; chat y WhatsApp conservan `crear_system_prompt`.
 - PostgreSQL: restaurantes, mensajes, horarios, ubicaciones, mesas y manifiesto de recursos.
 - Cloud Storage: prompt, instrucciones, documentos PDF/Markdown/texto y saludo WAV.
 - Cloud Run: identidad del restaurante, bucket, configuración técnica y credenciales mediante variables de entorno.
+
+Las plantillas externas insertan una sola vez `{documents_context}`,
+`{specific_instructions}` y `{schedule_context}`. Los nombres de zonas deben
+coincidir con las ubicaciones configuradas para cada restaurante. El manifiesto
+de PostgreSQL y los checksums de los objetos deben mantenerse sincronizados.
 
 El runtime carga una instantánea completa al arrancar. Si falta una dependencia
 obligatoria, `/health/ready` no queda disponible. Los datos operativos

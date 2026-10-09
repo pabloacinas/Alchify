@@ -323,7 +323,7 @@ def _obtener_herramientas_live(location_names):
         declaraciones.extend([
             types.FunctionDeclaration(
                 name=LiveToolName.REQUEST_TRANSFER_CONFIRMATION,
-                description="Prepara la pregunta de aceptación de transferencia cuando el cliente la pide, o rechaza las alternativas de una reserva bloqueada por antelación mínima. No transfiere todavía.",
+                description="Prepara la pregunta de aceptación de transferencia cuando el cliente la pide, o una reserva está bloqueada por antelación mínima, incluso al ofrecer alternativas. No transfiere todavía.",
                 parameters_json_schema={"type": "object", "properties": {}},
             ),
             types.FunctionDeclaration(

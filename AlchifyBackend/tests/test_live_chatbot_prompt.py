@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock
 
+import pytest
+
 from alchify.config import Config
 from alchify.telephony import live as live_module
 from alchify.telephony.live import ControladorTelefoniaLive
@@ -173,3 +175,21 @@ def test_hora_actual_no_se_usa_ante_audio_dudoso_ni_se_anuncia_al_resolver_fecha
     assert "usa el resultado internamente" in instruction
     assert "no anuncies la hora, la fecha ni el día actuales" in instruction
     assert "ruido, audio dudoso, muletillas, asentimientos o pausas" in instruction
+
+
+@pytest.mark.parametrize("minutes", [0, 30, 60])
+@pytest.mark.parametrize("transfer_enabled", [False, True])
+def test_prompt_live_comunica_minimo_real_y_permite_transferencia(monkeypatch, minutes, transfer_enabled):
+    monkeypatch.setattr(Config, "MIN_BOOKING_NOTICE_MINUTES", minutes)
+    monkeypatch.setattr(Config, "TRANSFER_ENABLED", transfer_enabled)
+
+    instruction = _crear_controlador(monkeypatch)
+
+    if minutes:
+        assert f"Por teléfono no puedo reservar con menos de {minutes} minutos" in instruction
+        assert "las herramientas deciden cuándo corresponde" in instruction
+    else:
+        assert "ANTELACIÓN MÍNIMA POR TELÉFONO:" not in instruction
+    if transfer_enabled:
+        assert "indica grupo_supera_limite o antelacion_insuficiente" in instruction
+    assert "No deduzcas este motivo a partir de sin_disponibilidad" in instruction

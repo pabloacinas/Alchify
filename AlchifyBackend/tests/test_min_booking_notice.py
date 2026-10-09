@@ -182,20 +182,30 @@ def test_integrated_provider_checks_candidates_without_local_inventory(booking, 
     booking.service._despachar_notificaciones.assert_not_called()
 
 
-def test_voice_keeps_distinct_status_and_transfer_policy(booking, monkeypatch):
+@pytest.mark.parametrize("minutes", [30, 60])
+@pytest.mark.parametrize("has_alternatives", [False, True])
+def test_voice_keeps_distinct_status_and_transfer_policy(booking, monkeypatch, minutes, has_alternatives):
+    monkeypatch.setattr(Config, "MIN_BOOKING_NOTICE_MINUTES", minutes)
+    booking.repo.encontrar_combinacion_mesas_disponibles.return_value = [{"id": 1}] if has_alternatives else []
     for enabled in (True, False):
         monkeypatch.setattr(Config, "TRANSFER_ENABLED", enabled)
         result = ejecutar_herramienta_live("comprobar_disponibilidad", {
-            "fecha": DATE, "hora": "14:30", "personas": 2, "ubicacion": "1",
+            "fecha": DATE, "hora": "14:15", "personas": 2, "ubicacion": "1",
         }, booking.service)
         assert result["estado"] == "antelacion_insuficiente"
         assert result["transferencia_disponible"] is enabled
-        result["hora_para_voz"] = "las dos y media de la tarde"
-        result["alternativas_para_voz"] = ["las tres de la tarde"]
+        result["hora_para_voz"] = "las dos y cuarto de la tarde"
+        result["alternativas_para_voz"] = ["las tres de la tarde"] if has_alternatives else []
         instruction = correction_after_tool_failure("preparar_reserva", result)
-        assert "No puedo confirmarte automáticamente" in instruction
-        assert "las tres de la tarde" in instruction
+        assert f"Por teléfono no puedo reservar con menos de {minutes} minutos de antelación" in instruction
+        assert "las dos y cuarto de la tarde" in instruction
+        assert ("las tres de la tarde" in instruction) is has_alternatives
         assert ("solicitar_confirmacion_transferencia" in instruction) is enabled
+        if enabled:
+            assert "En esa misma respuesta, incluso si hay alternativas" in instruction
+            assert "Espera su aceptación en el turno siguiente" in instruction
+        else:
+            assert "contacte directamente con el restaurante; no ofrezcas transferir" in instruction
     booking.repo.crear_reserva_confirmada.assert_not_called()
 
 
