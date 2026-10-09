@@ -27,7 +27,10 @@ def test_live_prompt_requires_explicit_location_and_reconfirmation_after_changes
         dynamic_greeting=True,
     )
 
-    assert "nunca autoriza a escoger una por el cliente" in instruction
+    assert "Haber preguntado no equivale a haber recibido el dato" in instruction
+    assert "No consultes para adelantar la gestión ni para obtener alternativas mientras falten datos" in instruction
+    assert "'¿Hay sitio?' no indican que sea una persona" in instruction
+    assert "nunca autoriza a escoger Terraza ni ninguna otra por defecto" in instruction
     assert "¿Confirmas todos los datos de la reserva?" in instruction
     assert "no preguntes aparte si ese número es correcto" in instruction
     assert "no invoques la herramienta de confirmación en ese turno" in instruction

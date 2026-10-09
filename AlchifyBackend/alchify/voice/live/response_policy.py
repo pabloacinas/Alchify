@@ -191,6 +191,12 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
 
 def public_tool_payload(name: str, payload: Any) -> Any:
     """Oculta secretos operativos que Gemini no necesita verbalizar."""
+    if isinstance(payload, dict) and payload.get("estado") == "antelacion_insuficiente":
+        # El bloqueo de antelación no informa de la disponibilidad de mesas.
+        # Conservamos el estado y las alternativas, sin la señal interna ambigua.
+        return _voice_safe_payload({
+            key: value for key, value in payload.items() if key != "disponible"
+        })
     if (
         tool_name(name) == LiveToolName.CHECK_AVAILABILITY
         and isinstance(payload, dict)
