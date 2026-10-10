@@ -193,3 +193,30 @@ def test_prompt_live_comunica_minimo_real_y_permite_transferencia(monkeypatch, m
     if transfer_enabled:
         assert "indica grupo_supera_limite o antelacion_insuficiente" in instruction
     assert "No deduzcas este motivo a partir de sin_disponibilidad" in instruction
+
+
+@pytest.mark.parametrize("limit", [0, 15, 20])
+def test_prompt_distingue_maximo_permitido_y_umbral_de_grupos(monkeypatch, limit):
+    from alchify.assistant_policy import grupo_supera_limite_asistente
+    monkeypatch.setattr(Config, "ASSISTANT_MAX_PARTY_SIZE", limit)
+    instruction = _crear_controlador(monkeypatch)
+    if limit:
+        assert f"máximo para gestionar reservas por este medio es {limit - 1} personas" in instruction
+        assert f"para grupos de {limit} personas o más" in instruction
+        assert not grupo_supera_limite_asistente(limit - 1)
+        assert grupo_supera_limite_asistente(limit)
+    else:
+        assert "GRUPOS GRANDES:" not in instruction
+        assert not grupo_supera_limite_asistente(100)
+
+
+@pytest.mark.parametrize("transfer", [False, True])
+def test_bloqueo_de_grupo_comunica_umbral_del_resultado(transfer):
+    from alchify.voice.live.response_policy import correction_after_tool_failure
+    correction = correction_after_tool_failure("comprobar_disponibilidad", {
+        "estado": "grupo_supera_limite", "limite": 15,
+        "transferencia_disponible": transfer,
+    })
+    assert "Para grupos de 15 personas o más" in correction
+    assert "grupos de ese tamaño" not in correction
+    assert ("¿Quieres que te pase" in correction) is transfer

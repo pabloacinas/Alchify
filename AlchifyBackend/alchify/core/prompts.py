@@ -322,6 +322,13 @@ def build_live_system_instruction(
         else "La bienvenida ya fue reproducida. No vuelvas a saludar; si necesitas preguntar, haz una sola pregunta cada vez."
     )
     locations = " o ".join(location["nombre"] for location in restaurant.locations)
+    group_limit = Config.ASSISTANT_MAX_PARTY_SIZE
+    group_rule = (
+        f"GRUPOS GRANDES: el máximo para gestionar reservas por este medio es {group_limit - 1} personas; "
+        f"para grupos de {group_limit} personas o más deben consultar con el restaurante. "
+        "Estar por debajo de este umbral permite consultar, pero no garantiza disponibilidad."
+        if group_limit > 0 else ""
+    )
     voice_rules = (
         "Los argumentos de herramientas conservan el formato técnico HH:MM. "
         "Para hablar de una reserva o de la hora actual, usa `hora_para_voz`; "
@@ -416,6 +423,7 @@ def build_live_system_instruction(
         _completion_channel_rule(),
         _post_completion_rule(),
         _service_mode_rule(),
+        group_rule,
         _booking_notice_rule(),
         _transfer_rule(),
         recordatorio_estilo_live(),

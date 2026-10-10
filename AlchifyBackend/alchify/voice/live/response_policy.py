@@ -118,15 +118,17 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
         )
 
     if status == "grupo_supera_limite":
+        limit = payload.get("limite")
+        group = f"{limit} personas o más" if isinstance(limit, int) and limit > 0 else "ese tamaño"
         if payload.get("transferencia_disponible"):
             return (
                 "No se ha comprobado disponibilidad ni creado una reserva. Di exactamente: "
-                "'Para grupos de ese tamaño no puedo gestionar la reserva automáticamente. "
+                f"'Para grupos de {group} no puedo gestionar la reserva automáticamente. "
                 "Te recomiendo hablar con el restaurante. ¿Quieres que te pase con el equipo?'"
             )
         return (
             "No se ha comprobado disponibilidad ni creado una reserva. Di exactamente: "
-            "'Para grupos de ese tamaño no puedo gestionar la reserva automáticamente. "
+            f"'Para grupos de {group} no puedo gestionar la reserva automáticamente. "
             "Te recomiendo contactar directamente con el restaurante.'"
         )
 
