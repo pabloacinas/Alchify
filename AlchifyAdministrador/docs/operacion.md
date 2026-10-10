@@ -7,7 +7,7 @@
 3. En Vercel, añadir a producción las variables de `.env.example`. `GCP_AUDIENCE` debe ser `https://oidc.vercel.com/alchify`; `INSTANCE_CONNECTION_NAME` es `alchify:europe-southwest1:alchify-database`.
 4. Generar `ADMIN_SESSION_SECRET` con un generador criptográfico y guardarlo como variable sensible. Nunca lo subas a Git.
 5. Añadir `admin.alchify.co` al proyecto `alchify-administrador` y verificar el CNAME que indique Vercel.
-6. Conceder a `alchify-admin-vercel@alchify.iam.gserviceaccount.com` permisos para leer/listar/actualizar servicios y Jobs de Cloud Run. La opción simple es `roles/run.admin`; con rol personalizado hacen falta `run.services.get`, `run.services.list`, `run.services.update`, `run.jobs.get` y `run.jobs.update`. Para actualizar un Job también necesita `iam.serviceAccounts.actAs` sobre la cuenta de servicio que ejecuta ese Job. Conceder `roles/iam.serviceAccountUser` en esa cuenta concreta, no en todo el proyecto. El Job `alchify-economics-reconcile` usa actualmente `alchify-migrate@alchify.iam.gserviceaccount.com`:
+6. Conceder a `alchify-admin-vercel@alchify.iam.gserviceaccount.com` permisos para leer/listar/actualizar servicios y Jobs de Cloud Run. La opción simple es `roles/run.admin`; con rol personalizado hacen falta `run.services.get`, `run.services.list`, `run.services.update`, `run.jobs.get` y `run.jobs.update`. Para actualizar un Job también necesita `iam.serviceAccounts.actAs` sobre la cuenta de servicio que ejecuta ese Job. Conceder `roles/iam.serviceAccountUser` en esa cuenta concreta, no en todo el proyecto. El Job `alchify-economics-reconcile-alchiburger` usa actualmente `alchify-migrate@alchify.iam.gserviceaccount.com`:
 
    ```powershell
    gcloud iam service-accounts add-iam-policy-binding alchify-migrate@alchify.iam.gserviceaccount.com `
@@ -93,6 +93,6 @@ No borres filas de `admin_audit_log`. Para un borrado físico usa la zona de pel
 ## Incidencias y rollback
 
 - Si el readiness del backend falla por revisión, despliega una imagen con `EXPECTED_SCHEMA_REVISION` igual a Alembic; no edites la tabla de versión a mano.
-- Si una migración falla, consulta la ejecución del job `alchify-migrate` y sus logs antes de reintentar.
+- Si una migración falla, consulta la ejecución del job `alchify-migrate-economics` y sus logs antes de reintentar.
 - Revocar el acceso del panel consiste en quitar `roles/iam.workloadIdentityUser` al principal WIF o desactivar `admin_users.active`; no es necesario tocar reservas ni otras tablas operativas.
 - La contraseña inicial es `alchify/alchify` y es pública por decisión del proyecto: rótala antes de dar acceso a la URL.

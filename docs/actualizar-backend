@@ -40,7 +40,7 @@ foreach ($Target in $Deployments) {
 
 
 ##Para migraciones
-$MigrationJob = "alchify-migrate"
+$MigrationJob = "alchify-migrate-economics"
 $MigrationSa = "alchify-migrate@alchify.iam.gserviceaccount.com"
 $SqlInstance = "alchify-database"
 

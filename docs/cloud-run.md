@@ -21,7 +21,7 @@ $ProjectId = "alchify"
 $Region = "europe-southwest1"
 $Repository = "alchify"
 $Service = "alchify-backend"
-$MigrationJob = "alchify-migrate"
+$MigrationJob = "alchify-migrate-economics"
 $SqlInstance = "alchify-postgres"
 $Tag = "v1"
 

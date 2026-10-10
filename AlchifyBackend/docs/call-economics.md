@@ -86,11 +86,12 @@ GROUP BY provider;
 ```
 
 En producción queda un Cloud Run Job y un Cloud Scheduler por restaurante:
-`alchify-economics-reconcile`,
+`alchify-economics-reconcile-alchiburger`,
 `alchify-economics-reconcile-caprichos-oviedo` y
-`alchify-economics-reconcile-caprichos-salinas` (con sus jobs `-5m`). Cada
+`alchify-economics-reconcile-caprichos-salinas` (con sus programaciones `-daily`). Cada
 uno usa solo las credenciales Twilio del servicio correspondiente y se ejecuta
-cada cinco minutos. Así no se añade latencia al servicio de voz ni se expone un
+una vez al día: Alchi Burger a las 03:00, Oviedo a las 03:05 y Salinas a las
+03:10, hora de Madrid. Así no se añade latencia al servicio de voz ni se expone un
 endpoint de reconciliación a Internet. Manualmente se puede ejecutar
 `python scripts/reconcile_call_economics.py --limit 200` con las mismas
 variables de entorno del servicio. El workflow de despliegue sincroniza la
@@ -102,7 +103,8 @@ El workflow falla si falta alguno de los Jobs asociados a los servicios
 seleccionados; deben provisionarse antes de publicar. Cada Job usa una tarea,
 `python scripts/reconcile_call_economics.py --limit 200`, conexión Cloud SQL y
 cuenta de servicio con `roles/cloudsql.client`. Cloud Scheduler está en
-`europe-west1`, usa `*/5 * * * *` y `Europe/Madrid`, y llama por POST al endpoint
+`europe-west1`, usa `0 3 * * *`, `5 3 * * *` y `10 3 * * *`, respectivamente,
+con zona `Europe/Madrid`, y llama por POST al endpoint
 `https://run.googleapis.com/v2/projects/PROJECT/locations/europe-southwest1/jobs/JOB:run`
 con OAuth de una cuenta autorizada con `roles/run.invoker` sobre el Job.
 
@@ -121,6 +123,13 @@ pueda actualizarse a precio real.
 
 Para una comprobación operativa sin payloads sensibles está disponible
 `python scripts/report_call_economics.py --limit 10`.
+
+El 10 de octubre de 2026 se retiraron los Jobs históricos
+`alchify-economics-backfill` y `alchify-migrate`. El Job de migraciones activo
+es `alchify-migrate-economics`. Los scripts de mantenimiento siguen disponibles
+para operaciones explícitas. La conciliación diaria procesa hasta 200 registros
+por ejecución; si el volumen supera ese límite o quedan precios pendientes de
+Twilio, harán falta lotes posteriores antes de dar el mes por definitivo.
 
 ## Backfill y limitaciones
 

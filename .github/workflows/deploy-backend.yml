@@ -274,7 +274,7 @@ jobs:
           for SERVICE in ${SERVICES}; do
             case "${SERVICE}" in
               alchify-alchi-burger)
-                JOB="alchify-economics-reconcile"
+                JOB="alchify-economics-reconcile-alchiburger"
                 ;;
               alchify-caprichos-oviedo)
                 JOB="alchify-economics-reconcile-caprichos-oviedo"

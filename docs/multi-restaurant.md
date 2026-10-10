@@ -24,7 +24,7 @@ filas. El aislamiento se aplica en el servicio Cloud Run, que fija un único
    las rutas registradas por la migración. Los antiguos recursos siguen
    disponibles en el commit anterior de Git si todavía deben copiarse.
 3. Pausar webhooks y escrituras del servicio actual.
-4. Ejecutar una sola vez el Job `alchify-migrate` con `alembic upgrade head`.
+4. Ejecutar una sola vez el Job `alchify-migrate-economics` con `alembic upgrade head`.
 5. Verificar que todas las filas contienen `restaurant_id='alchi-burger'`, que
    no existen huérfanas y que `alembic_version` coincide con
    `Config.EXPECTED_SCHEMA_REVISION`.

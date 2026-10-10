@@ -20,7 +20,7 @@ ejecucion:
    publica en Artifact Registry;
 4. si cambiaron Alembic, `alembic.ini`, `Dockerfile.migrate` o
    `requirements-migration.txt`, construye la imagen de migracion y ejecuta una
-   vez el Job global `alchify-migrate`;
+   vez el Job global `alchify-migrate-economics`;
 5. despliega secuencialmente la misma imagen en:
    - `alchify-alchi-burger`;
    - `alchify-caprichos-oviedo`;

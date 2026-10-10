@@ -64,7 +64,7 @@ type RunOperation = {
 };
 
 const ECONOMICS_JOB_BY_SERVICE: Record<string, string> = {
-  'alchify-alchi-burger': 'alchify-economics-reconcile',
+  'alchify-alchi-burger': 'alchify-economics-reconcile-alchiburger',
   'alchify-caprichos-oviedo': 'alchify-economics-reconcile-caprichos-oviedo',
   'alchify-caprichos-salinas': 'alchify-economics-reconcile-caprichos-salinas',
 };
