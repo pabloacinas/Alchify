@@ -2,19 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Send, CheckCircle2, Building2, User, Mail, Phone, MapPin, Clock } from "lucide-react";
-
-import { buildProposalDetails, formatMoney, getMonthlyTotal } from "@/lib/pricing";
-import type { PlanId } from "@/lib/pricing";
-import ConsumptionFields from "./ConsumptionFields";
-import { usePlanSelection } from "./PlanSelectionProvider";
+import { Send, CheckCircle2, User, Mail, Phone, MapPin, MessageCircle } from "lucide-react";
 
 // Keep the privacy notice available without blocking the form while hidden.
 const showPrivacyNotice = false;
 
 export default function ContactForm() {
-  const { selection, setSelection } = usePlanSelection();
-  const monthlyTotal = getMonthlyTotal(selection);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -22,14 +15,12 @@ export default function ContactForm() {
 
   const [formData, setFormData] = useState({
     fullName: "",
-    restaurantName: "",
     city: "",
     email: "",
     phone: "",
-    needs: "",
   });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
@@ -39,7 +30,7 @@ export default function ContactForm() {
     setError("");
 
     try {
-      const response = await fetch("https://formsubmit.co/ajax/alchify.ai@gmail.com", {
+      const response = await fetch("https://formsubmit.co/ajax/contacto@alchify.co", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -47,13 +38,10 @@ export default function ContactForm() {
         },
         body: JSON.stringify({
           Nombre: formData.fullName,
-          Restaurante: formData.restaurantName,
           Email: formData.email,
           Ciudad: formData.city,
           Telefono: formData.phone || "No especificado",
-          ...buildProposalDetails(selection),
-          "Necesidades o Comentarios": formData.needs || "Sin comentarios adicionales",
-          _subject: `🔔 Nueva Solicitud de Propuesta - ${formData.restaurantName}`,
+          _subject: `Nueva solicitud de información - ${formData.fullName}`,
           _template: "table",
           _captcha: "false",
         }),
@@ -63,10 +51,14 @@ export default function ContactForm() {
         throw new Error("No se pudo completar el envío en este momento");
       }
 
+      const result = await response.json();
+      if (result.success !== true && result.success !== "true") {
+        throw new Error("El servicio no ha confirmado el envío");
+      }
       setSubmitted(true);
     } catch (err) {
       console.error("Error al enviar el formulario:", err);
-      setError("No hemos podido enviar la solicitud. Inténtalo de nuevo o escríbenos a alchify.ai@gmail.com.");
+      setError("No hemos podido enviar la solicitud. Inténtalo de nuevo o escríbenos a contacto@alchify.co.");
     } finally {
       setLoading(false);
     }
@@ -83,23 +75,29 @@ export default function ContactForm() {
             <div className="space-y-6">
               {/* Headline */}
               <h2 className="font-['Outfit'] text-3xl sm:text-4xl font-extrabold text-stone-900 leading-tight">
-                Tu equipo tiene cosas más importantes que hacer que estar pendiente del teléfono.
+                Hablemos de tu restaurante.
               </h2>
 
               <p className="text-stone-700 text-sm sm:text-base leading-relaxed">
-                Deja que Alchify atienda a tus clientes y gestione las reservas mientras tu equipo se ocupa del restaurante.
+                Solicita información sobre Alchify o contacta directamente con nosotros. Te ayudaremos a resolver tus dudas.
               </p>
             </div>
 
-            {/* SLA Guarantee Box */}
-            <div className="contact-guarantee bg-white p-5 rounded-2xl border border-stone-300 shadow-xs space-y-3">
-              <div className="flex items-center gap-2.5 text-amber-900 font-extrabold text-sm sm:text-base">
-                <Clock className="w-5 h-5 text-amber-600 shrink-0" />
-                <span>30 días sin riesgo · Sin permanencia</span>
-              </div>
-              <p className="text-stone-600 text-xs leading-relaxed">
-                Cuéntanos cómo trabajáis y prepararemos una configuración adaptada a tu restaurante.
-              </p>
+            <div className="contact-direct" aria-label="Contacto directo">
+              <h3>Contacta con nosotros</h3>
+              <a className="contact-direct-link" href="mailto:contacto@alchify.co">
+                <Mail aria-hidden="true" />
+                <span>contacto@alchify.co</span>
+              </a>
+              <a className="contact-direct-link" href="tel:+34684633443">
+                <Phone aria-hidden="true" />
+                <span>+34 684 633 443</span>
+              </a>
+              <a className="contact-whatsapp" href="https://wa.me/34684633443" target="_blank" rel="noopener noreferrer">
+                <MessageCircle aria-hidden="true" />
+                Contactar por WhatsApp
+              </a>
+              <p>30 días sin riesgo · Sin permanencia</p>
             </div>
           </div>
 
@@ -116,7 +114,7 @@ export default function ContactForm() {
                     Solicitud enviada con éxito
                   </h3>
                   <p className="text-stone-600 text-sm sm:text-base leading-relaxed">
-                    Muchas gracias, <strong>{formData.fullName}</strong>. Nuestro equipo ha recibido los datos de <strong>{formData.restaurantName}</strong>.
+                    Muchas gracias, <strong>{formData.fullName}</strong>. Hemos recibido tu solicitud de información.
                   </p>
                   <div className="p-4 bg-amber-50 rounded-xl border border-amber-200 mt-4 text-amber-900 font-bold text-sm">
                     Recibirás una respuesta personalizada en menos de 24 horas.
@@ -128,11 +126,9 @@ export default function ContactForm() {
                     setPrivacyRead(false);
                     setFormData({
                       fullName: "",
-                      restaurantName: "",
                       city: "",
                       email: "",
                       phone: "",
-                      needs: "",
                     });
                   }}
                   className="text-xs text-stone-500 hover:text-stone-800 underline font-semibold pt-4"
@@ -143,11 +139,11 @@ export default function ContactForm() {
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col justify-between h-full space-y-6">
                 <h3 className="font-['Outfit'] font-bold text-xl text-stone-900 mb-2 border-b border-stone-100 pb-3">
-                  Datos de contacto del restaurante
+                  Solicitar información
                 </h3>
 
-                {/* Name & Restaurant */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {/* Nombre y apellidos */}
+                <div className="grid grid-cols-1 gap-5">
                   <div className="space-y-1.5">
                     <label htmlFor="contact-full-name" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
                       Nombre y Apellidos *
@@ -158,6 +154,7 @@ export default function ContactForm() {
                         id="contact-full-name"
                         type="text"
                         name="fullName"
+                        autoComplete="name"
                         required
                         value={formData.fullName}
                         onChange={handleChange}
@@ -166,23 +163,6 @@ export default function ContactForm() {
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label htmlFor="contact-restaurant" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
-                      Nombre del Restaurante *
-                    </label>
-                    <div className="relative">
-                      <Building2 className="absolute left-3.5 top-3 w-4 h-4 text-stone-400" />
-                      <input
-                        id="contact-restaurant"
-                        type="text"
-                        name="restaurantName"
-                        required
-                        value={formData.restaurantName}
-                        onChange={handleChange}
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm text-stone-900 outline-none transition-all"
-                      />
-                    </div>
-                  </div>
                 </div>
 
                 {/* Email & City */}
@@ -197,6 +177,7 @@ export default function ContactForm() {
                         id="contact-email"
                         type="email"
                         name="email"
+                        autoComplete="email"
                         required
                         value={formData.email}
                         onChange={handleChange}
@@ -215,6 +196,7 @@ export default function ContactForm() {
                         id="contact-city"
                         type="text"
                         name="city"
+                        autoComplete="address-level2"
                         required
                         value={formData.city}
                         onChange={handleChange}
@@ -234,49 +216,10 @@ export default function ContactForm() {
                       id="contact-phone"
                       type="tel"
                       name="phone"
+                      autoComplete="tel"
                       value={formData.phone}
                       onChange={handleChange}
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm text-stone-900 outline-none transition-all"
-                    />
-                  </div>
-                </div>
-
-                <fieldset className="proposal-config">
-                  <legend>Plan y consumo solicitado</legend>
-                  <div className="consumption-field">
-                    <label htmlFor="contact-plan">Plan</label>
-                    <select
-                      id="contact-plan"
-                      name="plan"
-                      value={selection.plan}
-                      onChange={(event) => setSelection((current) => ({ ...current, plan: event.target.value as PlanId }))}
-                    >
-                      <option value="app">Alchify App · 49 €/mes</option>
-                      <option value="ai">Alchify AI · desde 99 €/mes</option>
-                      <option value="enterprise">Enterprise · Precio personalizado</option>
-                    </select>
-                  </div>
-                  {selection.plan === "enterprise" && <p className="proposal-custom-note">Indica los minutos, mensajes y necesidades a medida en los comentarios.</p>}
-                  <ConsumptionFields prefix="proposal" showVoice={selection.plan === "ai"} />
-                  <p className="proposal-total" aria-live="polite">
-                    <span>Tu configuración</span>
-                    <strong>{monthlyTotal === null ? "Precio personalizado" : `${formatMoney(monthlyTotal)}/mes`}</strong>
-                  </p>
-                </fieldset>
-
-                {/* Needs / Comments */}
-                <div className="space-y-1.5">
-                  <label htmlFor="contact-needs" className="block text-xs font-bold text-stone-700 uppercase tracking-wider">
-                    Necesidades o comentarios específicos <span className="text-stone-400 font-normal">(Opcional)</span>
-                  </label>
-                  <div className="relative">
-                    <textarea
-                      id="contact-needs"
-                      name="needs"
-                      rows={3}
-                      value={formData.needs}
-                      onChange={handleChange}
-                      className="w-full p-3.5 rounded-xl bg-stone-50 border border-stone-300 focus:border-amber-600 focus:bg-white focus:ring-1 focus:ring-amber-600 text-sm text-stone-900 outline-none transition-all resize-none"
                     />
                   </div>
                 </div>
@@ -297,9 +240,9 @@ export default function ContactForm() {
                   </div>
                   <p>
                     <strong>Responsable:</strong> Pablo Acinas Suárez (Alchify).{" "}
-                    <strong>Finalidad:</strong> atender tu solicitud y preparar una propuesta o demostración.{" "}
+                    <strong>Finalidad:</strong> atender tu solicitud de información.{" "}
                     <strong>Base jurídica:</strong> medidas precontractuales solicitadas por ti. Puedes ejercer tus derechos escribiendo a{" "}
-                    <a href="mailto:alchify.ai@gmail.com">alchify.ai@gmail.com</a>.
+                    <a href="mailto:contacto@alchify.co">contacto@alchify.co</a>.
                   </p>
                 </div>}
 
@@ -313,10 +256,10 @@ export default function ContactForm() {
                     className="contact-submit w-full py-4 px-8 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold text-base shadow-lg shadow-amber-950/20 flex items-center justify-center gap-3 transition-all duration-200 disabled:opacity-50 hover:scale-[1.01]"
                   >
                     {loading ? (
-                      <span>Enviando solicitud de demostración...</span>
+                      <span>Enviando solicitud...</span>
                     ) : (
                       <>
-                        <span>Solicitar propuesta y demostración</span>
+                        <span>Solicitar información</span>
                         <Send className="w-5 h-5" />
                       </>
                     )}

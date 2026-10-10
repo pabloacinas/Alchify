@@ -7,6 +7,7 @@ import "./phase2.css";
 import "./phase3.css";
 import "./legal.css";
 import "./app-demo.css";
+import "./contact.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
