@@ -153,3 +153,20 @@ ruta nueva. La publicación y sus resultados se registran al final de este docum
   requiera reconstruir la imagen copiada o redesplegar los otros restaurantes.
 - App y administrador se publican por su integración Git con `main`. La URL
   de La Chalana ya se añadió a la variable pública de producción de la app.
+
+### Resultado remoto
+
+- Commit de integración: `a9c9923e87bf7d15edf4f2c66d15d559d74b387b` en `main`.
+- [GitHub Actions 38279340145](https://github.com/pabloacinas/Asistente-IA-Restaurantes/actions/runs/38279340145):
+  **success**, backend **922 passed, 6 skipped** con PostgreSQL efímero.
+  Las fases de construcción, migración y despliegue backend quedaron omitidas
+  al tratarse de cambios de pruebas/documentación e integración frontend.
+- App Vercel: `alchify-aplicacion-4zygw0e0u-alchify.vercel.app`, **READY**, con
+  el commit anterior y alias `app.alchify.co`.
+- Administrador Vercel: `alchify-administrador-njjfk0fgd-alchify.vercel.app`,
+  **READY**, mismo commit y alias `admin.alchify.co`.
+- Los tres servicios existentes respondieron **200** en `/health/ready`.
+  La comprobación final de La Chalana confirma bucket vacío, 89 claves,
+  digest correcto, Job sincronizado y variables originales de Alchi Burger
+  sin cambios. La Chalana mantiene el 503 de readiness esperado por su estado
+  inactivo; la activación y las pruebas reales de canales siguen pendientes.
