@@ -22,8 +22,9 @@ def update_confirmation(required: bool, expected: bool, username: str) -> dict:
         before = Config.RESERVATIONS_REQUIRE_CONFIRMATION if row.reservations_require_confirmation is None else row.reservations_require_confirmation
         if before != expected:
             raise ReservationDomainError("configuracion_cambiada", "La configuración ha cambiado. Recarga y vuelve a intentarlo.")
+        changed = row.reservations_require_confirmation != required
         row.reservations_require_confirmation = required
-        if before != required:
+        if changed:
             session.execute(text("""INSERT INTO admin_audit_log
                 (username_snapshot, action, entity_type, entity_id, restaurant_id, before_snapshot, after_snapshot)
                 VALUES (:username, 'reservation_confirmation.updated', 'restaurant', :restaurant, :restaurant, CAST(:before AS jsonb), CAST(:after AS jsonb))"""), {
