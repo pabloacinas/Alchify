@@ -55,6 +55,50 @@ El nombre de usuario debe ser único entre todos los clientes de Alchify. La
 aplicación lo utiliza internamente para decidir a qué servicio Cloud Run enviar
 el login. No muestra la lista de restaurantes en pantalla.
 
+### 1.1. Elegir el alcance del alta
+
+Antes de crear recursos, concreta si se prepara un restaurante listo para
+operar, una copia provisional de configuración o un alta vacía para completar
+desde el administrador. Confirma usuario/contraseña, datos que se copiarán,
+suscripción (o ninguna), canales y publicación de la app/panel.
+
+Para un **alta vacía**, aplica estas diferencias al resto de la guía:
+
+- Crea el tenant con `active=false`, nombre e identidad propios y un usuario
+  de personal. Deja vacíos nombre del asistente, contacto, mensajes, horarios,
+  excepciones, ubicaciones, mesas y recursos. No asignes una suscripción si
+  no se ha pedido. Crea el bucket, pero no copies archivos del origen.
+- Conserva los defaults obligatorios del esquema: duración 60 minutos,
+  máximo 40 personas, `Europe/Madrid`, `es-ES` y numeración global. No son
+  datos confirmados del restaurante; deben revisarse antes de activarlo.
+  El bootstrap de manifiestos exige campos no vacíos, por lo que este caso
+  requiere una transacción administrativa adaptada, sin DDL, con auditoría
+  y contraseña almacenada únicamente como hash Argon2id.
+- Copia imagen, credenciales y configuración técnica. Vacía los teléfonos,
+  remitentes, caller ID, Content SID y contacto propios del restaurante.
+  Configura `MESSAGE_CHANNEL=none`, `SMS_ENABLED=false`,
+  `WHATSAPP_ENABLED=false`, `WHATSAPP_CHATBOT_ENABLED=false` y
+  `CALL_TRANSFER_ENABLED=false` mientras falten sus datos. Documenta las
+  diferencias respecto al origen sin imprimir credenciales.
+- Registra el servicio y Job en el workflow y el administrador, y el usuario
+  en ambas fuentes de enrutamiento de la app. Añade la anotación de revisión
+  `alchify.co/onboarding=pending` y adapta la selección de `all` para omitir
+  **ese servicio** mientras tenga el marcador. La selección actual solo
+  implementa esta excepción para La Chalana: el marcador por sí solo no
+  añade automáticamente la excepción a futuros restaurantes.
+- Verifica infraestructura, permisos, bucket vacío, usuario, ausencia de datos
+  ajenos y coherencia servicio/Job. `/health/live` debe responder 200; el 503
+  de `/health/ready` es esperado mientras esté inactivo. La ruta de login puede
+  publicarse, pero el login y las pruebas de reservas/canales quedan pendientes.
+
+Para activarlo desde **Restaurantes → Configuración**, completa nombre del
+asistente, email válido, duración/máximo, ubicación, horario de cocina y un
+prompt principal habilitado. Añade mesas, documentos e instrucciones según
+su operación. Marca **activo** y usa **Guardar y desplegar**: el administrador
+retira el marcador y exige readiness correcto. Configura canales desde
+**Infraestructura** y webhooks desde Twilio. Si eliges saludo pregrabado,
+debes subir también su WAV; el saludo dinámico no lo exige.
+
 ## 2. Preparar los recursos
 
 Crea una carpeta local con esta estructura:
@@ -126,7 +170,8 @@ desde el administrador. La cuenta runtime necesita `roles/aiplatform.user`
 para la transcripción del menú y los modelos Vertex; comprueba el permiso si
 eliges una cuenta distinta de la compartida.
 
-Sube únicamente las rutas utilizadas por el restaurante:
+Sube únicamente las rutas utilizadas por el restaurante. Omite esta subida
+en el alta vacía:
 
 ```powershell
 gcloud storage rsync ".\alchify-nuevo-restaurante-assets\prompts" "gs://$BucketName/prompts" --recursive
@@ -161,7 +206,7 @@ El manifiesto admite `numeracion_por_zona`; el bootstrap no copia geometría
 ni fondos de plano, y sustituye horarios, excepciones y recursos del tenant.
 No lo reapliques sobre un cliente editado sin revisar esa sustitución.
 
-El SQL nuevo debe incluir, como mínimo:
+Para un alta con configuración operativa, el SQL nuevo debe incluir:
 
 1. `restaurantes` con `id=$RestaurantId`;
 2. `ubicaciones` y `mesas` con el mismo `restaurant_id`;
@@ -302,7 +347,9 @@ Invoke-RestMethod "$ServiceUrl/health/live"
 Invoke-RestMethod "$ServiceUrl/health/ready"
 ```
 
-`ready` debe responder correctamente antes de configurar Twilio o Vercel.
+`ready` debe responder correctamente antes de conectar Twilio y habilitar el
+uso de la app. En el alta vacía puedes publicar previamente su enrutamiento en
+Vercel, dejando claramente pendiente el acceso hasta la activación.
 
 Compara el entorno final con el origen en memoria e imprime solo nombres de
 claves faltantes o diferentes. Las diferencias iniciales deben estar limitadas
@@ -415,6 +462,12 @@ $Restaurants = @(
     name = "Caprichos"
     location = "Salinas"
     apiUrl = "https://alchify-caprichos-salinas-os6f3lu2qa-no.a.run.app"
+  },
+  [PSCustomObject]@{
+    id = "la-chalana"
+    username = "chalana"
+    name = "La Chalana"
+    apiUrl = "https://alchify-la-chalana-os6f3lu2qa-no.a.run.app"
   },
   [PSCustomObject]@{
     id = $RestaurantId

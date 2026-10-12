@@ -55,6 +55,13 @@ vigente y la copia desde `alchify-alchi-burger`:
    administrador; añadir el enrutamiento de personal y publicar cuando proceda.
    Twilio puede personalizarse después en una copia provisional.
 
+Si se pide un alta vacía, sigue la sección **Elegir el alcance del alta** de
+la guía: tenant inactivo, bucket y colecciones vacíos, usuario propio, canales
+desactivados y configuración manual posterior desde el administrador.
+Los defaults numéricos obligatorios deben revisarse. La excepción de onboarding
+del workflow está implementada actualmente para La Chalana; otro restaurante
+vacío necesita su propia incorporación a esa selección, además del marcador.
+
 ## Recursos y prompt
 
 `restaurant_resources` permite `system_prompt`, `restaurant_instructions`,
