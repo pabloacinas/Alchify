@@ -38,19 +38,22 @@ hacia delante para no perder nuevas reservas.
 
 ## Alta de otro restaurante
 
-1. Crear un bucket exclusivo y subir:
-   - `prompts/system.md`
-   - `instructions/restaurant.md` si aplica
-   - uno o varios objetos bajo `context/`
-   - `audio/greeting.wav`
-2. Copiar y editar `scripts/restaurant.manifest.example.json`.
-3. Ejecutar `scripts/bootstrap_restaurant.py` con `RESTAURANT_ID` y credenciales
-   administrativas; después crear el primer usuario con `alchify.database.seed`.
-4. Crear secretos versionados y una cuenta de servicio exclusiva.
-5. Conceder únicamente Cloud SQL Client, Secret Accessor sobre sus secretos y
-   Storage Object Viewer sobre su bucket.
-6. Desplegar el mismo digest de imagen en `alchify-<restaurant-id>` y apuntar los
-   webhooks/números de Twilio a su URL.
+Sigue [alta-nuevo-cliente.md](alta-nuevo-cliente.md), que recoge el procedimiento
+vigente y la copia desde `alchify-alchi-burger`:
+
+1. Crear un bucket exclusivo y copiar/preparar prompt, instrucciones y contexto.
+   El WAV solo es necesario con `SALUDO_GRABACION=false`.
+2. Preparar un manifiesto actual y aplicar la configuración del tenant, sin
+   DDL ni datos operativos de otro restaurante. Crear un usuario propio.
+3. Reutilizar la cuenta runtime y variables actuales si se solicita una copia;
+   no es obligatorio crear otra cuenta ni migrar credenciales a Secret Manager.
+4. Conceder `roles/storage.objectUser` sobre el bucket al runtime y al
+   administrador. Comprobar Cloud SQL Client y Vertex AI para la cuenta runtime.
+5. Copiar el servicio con el mismo digest y configuración, cambiando identidad,
+   bucket y host. Verificar revisión, tráfico y salud antes de conectar canales.
+6. Crear Job/Scheduler económicos y registrar el destino en workflow y
+   administrador; añadir el enrutamiento de personal y publicar cuando proceda.
+   Twilio puede personalizarse después en una copia provisional.
 
 ## Recursos y prompt
 
@@ -115,16 +118,14 @@ contexto para conversaciones nuevas.
 Los datos generales (nombre, zona horaria, correo, duración de reserva y máximo
 de personas) se pueden editar desde Ajustes con el usuario autenticado del
 restaurante. El backend los guarda en `restaurantes` para el tenant fijado por
-`RESTAURANT_ID` y las instancias refrescan esos campos cada 30 segundos. Si
-`RESERVATION_DURATION_OVERRIDE_MINUTES` está configurada en Cloud Run, la
-duración aparece bloqueada hasta quitar ese override. La voz de Gemini, el modo
-de saludo, el teléfono de transferencia y su activación se editan también desde
-Ajustes → Asistente. La migración añade cuatro columnas anulables a
-`restaurantes`; mientras no se editen, prevalecen los valores de la revisión de
-Cloud Run. Antes de activar el saludo grabado se valida el WAV del bucket; un
-cambio de voz en ese modo exige las tres variantes de la nueva voz. Los
-cambios se aplican a nuevas llamadas en la instancia que los recibe y las demás
-refrescan estos ajustes como máximo 30 segundos después de atender actividad.
+`RESTAURANT_ID` y las instancias refrescan esos campos cada 30 segundos.
+La duración efectiva procede exclusivamente de PostgreSQL; las variables
+históricas de duración están retiradas. Voz, modo de saludo y transferencia se
+gestionan exclusivamente desde **Configuración → Infraestructura** del
+administrador y se activan mediante una revisión de Cloud Run. Las columnas
+históricas `assistant_*` no alteran el runtime; el endpoint de escritura desde
+la aplicación de personal se ha retirado. El saludo pregrabado requiere un
+WAV válido; al cambiar la voz, comprobar sus variantes y el respaldo general.
 
 Los documentos `.md` muestran una previsualización formateada junto al editor;
 el archivo guardado conserva el Markdown original.

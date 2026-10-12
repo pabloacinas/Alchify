@@ -67,6 +67,7 @@ const ECONOMICS_JOB_BY_SERVICE: Record<string, string> = {
   'alchify-alchi-burger': 'alchify-economics-reconcile-alchiburger',
   'alchify-caprichos-oviedo': 'alchify-economics-reconcile-caprichos-oviedo',
   'alchify-caprichos-salinas': 'alchify-economics-reconcile-caprichos-salinas',
+  'alchify-la-chalana': 'alchify-economics-reconcile-la-chalana',
 };
 
 function required(name: string) {
@@ -187,10 +188,12 @@ export async function startRestaurantRevision(serviceName: string, restaurantId:
   const service = await getCloudRunService(serviceName);
   if (!service.template?.containers?.[0]?.env?.some((item) => item.name === 'RESTAURANT_ID' && item.value === restaurantId)) throw new Error('El servicio no pertenece a este restaurante.');
   if (!expectedEtag || service.etag !== expectedEtag) throw new Error('Cloud Run cambió. Recarga la configuración antes de desplegar.');
+  const annotations: Record<string, string> = { ...service.template.annotations, 'alchify.co/configuration-batch': batchId };
+  delete annotations['alchify.co/onboarding'];
   const operation = await request<RunOperation>(`https://run.googleapis.com/v2/${service.name}?updateMask=template.annotations,traffic`, {
     method: 'PATCH',
     body: JSON.stringify({ name: service.name, etag: service.etag,
-      template: { annotations: { ...service.template.annotations, 'alchify.co/configuration-batch': batchId } },
+      template: { annotations },
       traffic: [{ type: 'TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST', percent: 100 }],
     }),
   });

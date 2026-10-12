@@ -57,7 +57,14 @@ Infraestructura agrupa las variables por ámbito, con etiquetas y descripciones 
 
 `npm test` incluye pruebas de validación, permisos, interfaz, Cloud Run y Storage simulados, además de SQL contra PostgreSQL efímero en memoria mediante PGlite. Su fixture reducido reproduce los contratos relevantes de las migraciones del backend y se crea únicamente en el esquema `alchify_configuration_test`; no es un segundo sistema de migración y nunca usa `DATABASE_URL`. Esta comprobación no sustituye las pruebas de Alembic ni la verificación operativa con Cloud SQL/Cloud Run reales.
 
-El despliegue de backend/migración se hace primero para que `EXPECTED_SCHEMA_REVISION` coincida con Alembic. Después despliega esta carpeta con `vercel --prod` y comprueba login, lectura de restaurantes, escritura auditada y permisos negativos.
+Un alta vacía como La Chalana puede permanecer inactiva, sin inventario ni recursos,
+para completarse desde el panel. Su servicio conserva el marcador
+`alchify.co/onboarding=pending`, que lo excluye temporalmente del destino `all`
+del workflow. **Guardar y desplegar**, después de completar y activar el
+restaurante, elimina ese marcador sin cambiar el resto de la configuración;
+la confirmación sigue exigiendo revisión lista y `/health/ready` correcto.
+
+El despliegue de backend/migración se hace primero para que `EXPECTED_SCHEMA_REVISION` coincida con Alembic. Publica después este panel mediante la integración Git de Vercel y comprueba login, lectura de restaurantes, escritura auditada y permisos negativos.
 
 ## Operación segura
 

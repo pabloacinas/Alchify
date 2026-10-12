@@ -3,12 +3,38 @@
 import json
 import re
 import sys
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/deploy-backend.yml"
+
+
+@pytest.mark.parametrize("target,onboarding,expected", [
+    ("all", "pending", "alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"),
+    ("all", "", "alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas alchify-la-chalana"),
+    ("la-chalana", "pending", "alchify-la-chalana"),
+])
+def test_workflow_selects_empty_onboarding_and_activated_services(tmp_path, target, onboarding, expected):
+    git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+    bash = str(git_bash) if os.name == "nt" and git_bash.exists() else shutil.which("bash")
+    if not bash:
+        pytest.skip("Bash is required to execute the actual workflow selection script")
+    source = WORKFLOW.read_text(encoding="utf-8")
+    block = re.search(r"- name: Select Cloud Run services.*?        run: \|\n(.*?)\n      - name:", source, re.S).group(1)
+    script = "\n".join(line[10:] for line in block.splitlines())
+    script = 'gcloud() { printf "%s\\n" "$ONBOARDING_FIXTURE"; }\n' + script
+    env_file = tmp_path / "github-env"
+    env = {**os.environ, "REQUESTED_TARGET": target, "PROJECT_ID": "synthetic", "REGION": "test",
+           "GITHUB_ENV": env_file.as_posix(), "ONBOARDING_FIXTURE": json.dumps({
+               "spec": {"template": {"metadata": {"annotations": {"alchify.co/onboarding": onboarding}}}}
+           })}
+    subprocess.run([bash, "-c", script], env=env, check=True, capture_output=True, text=True)
+    assert env_file.read_text().strip() == f"SERVICES={expected}"
 
 
 def workflow_script(marker):

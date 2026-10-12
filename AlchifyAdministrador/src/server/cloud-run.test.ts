@@ -37,6 +37,14 @@ describe('restaurant Cloud Run deployment', () => {
     await expect(startRestaurantRevision(serviceName, 'different', 'batch', 'etag')).rejects.toThrow('no pertenece');
     expect(fetchMock.mock.calls.every((call) => call[1]?.method !== 'PATCH')).toBe(true);
   });
+  it('includes a completed onboarding tenant in future releases while preserving other annotations', async () => {
+    const onboarding = { ...service, template: { ...service.template, annotations: { ...service.template.annotations, 'alchify.co/onboarding': 'pending' } } };
+    fetchMock.mockResolvedValueOnce(Response.json(onboarding)).mockResolvedValueOnce(Response.json({ name: operation }));
+    await startRestaurantRevision(serviceName, 'test', 'activation-batch', 'etag');
+    const body = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(body.template.annotations).toEqual({ preserved: 'yes', 'alchify.co/configuration-batch': 'activation-batch' });
+    expect(body.template.annotations).not.toHaveProperty('alchify.co/onboarding');
+  });
   it('requires completed operation, ready revision, 100% traffic and a healthy endpoint', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ done: false }));
     await expect(restaurantRevisionStatus(serviceName, 'test', operation, 'batch')).resolves.toEqual({ status: 'pending' });

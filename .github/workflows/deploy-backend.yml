@@ -20,6 +20,7 @@ on:
           - alchi-burger
           - caprichos-oviedo
           - caprichos-salinas
+          - la-chalana
       run_migrations:
         description: Construir y ejecutar el Job de migraciones
         required: true
@@ -191,8 +192,19 @@ jobs:
           case "${REQUESTED_TARGET}" in
             all)
               SERVICES="alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"
+              # An empty onboarding tenant is deliberately unready. Activation
+              # from the administrator removes this marker; subsequent all
+              # releases then include it with the normal readiness checks.
+              ONBOARDING_STATE="$(gcloud run services describe alchify-la-chalana \
+                --project="${PROJECT_ID}" --region="${REGION}" --format=json \
+                | python -c 'import json,sys; print(json.load(sys.stdin)["spec"]["template"]["metadata"].get("annotations", {}).get("alchify.co/onboarding", ""))')"
+              if [[ "${ONBOARDING_STATE}" == "pending" ]]; then
+                echo "La Chalana: onboarding pendiente; completar y activar desde el administrador."
+              else
+                SERVICES="${SERVICES} alchify-la-chalana"
+              fi
               ;;
-            alchi-burger|caprichos-oviedo|caprichos-salinas)
+            alchi-burger|caprichos-oviedo|caprichos-salinas|la-chalana)
               SERVICES="alchify-${REQUESTED_TARGET}"
               ;;
             *)
@@ -281,6 +293,9 @@ jobs:
                 ;;
               alchify-caprichos-salinas)
                 JOB="alchify-economics-reconcile-caprichos-salinas"
+                ;;
+              alchify-la-chalana)
+                JOB="alchify-economics-reconcile-la-chalana"
                 ;;
               *)
                 continue

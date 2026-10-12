@@ -10,11 +10,14 @@ describe('restaurant login routing', () => {
       .toBe('https://alchify-caprichos-oviedo-os6f3lu2qa-no.a.run.app');
     expect(findRestaurantByUsername('caprichos-salinas')?.apiUrl)
       .toBe('https://alchify-caprichos-salinas-os6f3lu2qa-no.a.run.app');
+    expect(findRestaurantByUsername('chalana')?.apiUrl)
+      .toBe('https://alchify-la-chalana-os6f3lu2qa-no.a.run.app');
   });
 
   it('resolves each shared restaurant account without exposing a selector', () => {
     expect(findRestaurantByUsername('caprichos-salinas')?.id).toBe('caprichos-salinas');
     expect(findRestaurantByUsername(' CAPRICHOS-OVIEDO ')?.id).toBe('caprichos-oviedo');
+    expect(findRestaurantByUsername(' CHALANA ')?.id).toBe('la-chalana');
   });
 
   it('keeps the legacy Alchi Burger username', () => {

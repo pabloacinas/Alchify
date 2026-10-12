@@ -31,6 +31,12 @@ const builtInRestaurants: RestaurantOption[] = [
     location: 'Salinas',
     apiUrl: 'https://alchify-caprichos-salinas-os6f3lu2qa-no.a.run.app',
   },
+  {
+    id: 'la-chalana',
+    username: 'chalana',
+    name: 'La Chalana',
+    apiUrl: 'https://alchify-la-chalana-os6f3lu2qa-no.a.run.app',
+  },
 ];
 
 function normalizeRestaurant(value: unknown): RestaurantOption | null {

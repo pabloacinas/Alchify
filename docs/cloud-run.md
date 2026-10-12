@@ -3,10 +3,17 @@
 Esta guía no ejecuta ni crea recursos automáticamente. Los comandos son una
 plantilla para PowerShell y deben completarse con los identificadores reales.
 
+Para incorporar un restaurante al proyecto existente usa
+[alta-nuevo-cliente.md](alta-nuevo-cliente.md); para publicar código, usa
+[build.md](build.md). Los límites de esta plantilla no representan necesariamente
+los servicios desplegados: una copia debe conservar la configuración real del
+origen, no sustituirla por estos valores de ejemplo.
+
 ## Arquitectura
 
 - Cloud Run Service: FastAPI, Twilio Voice/Media Streams y API administrativa.
-- Cloud Run Job: Alembic y seed, ejecutado antes de publicar una imagen nueva.
+- Cloud Run Job de migraciones: únicamente Alembic cuando cambia el esquema.
+- Cloud Run Job económico por restaurante: conciliación diaria vía Scheduler.
 - Cloud SQL PostgreSQL 16: persistencia operativa.
 - Variables de entorno de Cloud Run: contraseñas, tokens y claves privadas.
 - Cuenta de servicio: ADC para Vertex AI, sin archivos JSON en Cloud Run.
@@ -20,9 +27,9 @@ mantiene en `gemini-live-2.5-flash-native-audio`.
 $ProjectId = "alchify"
 $Region = "europe-southwest1"
 $Repository = "alchify"
-$Service = "alchify-backend"
+$Service = "alchify-alchi-burger"
 $MigrationJob = "alchify-migrate-economics"
-$SqlInstance = "alchify-postgres"
+$SqlInstance = "alchify-database"
 $Tag = "v1"
 
 $RuntimeSaName = "alchify-runtime"
@@ -236,7 +243,9 @@ docker push "${Registry}/alchify-migrate:$Tag"
 
 ## 8. Job de migración
 
-`Dockerfile.migrate` ya ejecuta `alembic upgrade head` y el seed por defecto.
+`Dockerfile.migrate` ejecuta únicamente `alembic upgrade head`. El bootstrap
+del restaurante y su usuario se aplican por separado; el Job global no se
+ejecuta una vez por restaurante.
 
 ```powershell
 gcloud run jobs deploy $MigrationJob `
@@ -244,7 +253,7 @@ gcloud run jobs deploy $MigrationJob `
   --region=$Region `
   --service-account=$MigrationSa `
   --set-cloudsql-instances=$ConnectionName `
-  --set-env-vars="DB_NAME=alchify,DB_USER=alchify,INSTANCE_CONNECTION_NAME=$ConnectionName,INITIAL_APP_USERNAME=alchiburger,DB_PASSWORD=VALOR_CONFIGURADO_FUERA_DEL_REPO,INITIAL_APP_PASSWORD=VALOR_CONFIGURADO_FUERA_DEL_REPO" `
+  --set-env-vars="DB_NAME=alchify,DB_USER=alchify,INSTANCE_CONNECTION_NAME=$ConnectionName,DB_PASSWORD=VALOR_CONFIGURADO_FUERA_DEL_REPO" `
   --tasks=1 `
   --parallelism=1 `
   --max-retries=0 `
@@ -257,8 +266,10 @@ No desplegar la revisión web si el Job falla.
 
 ## 9. Servicio Cloud Run
 
-Primero se puede desplegar la imagen y completar variables/secretos desde
-`Cloud Run > Edit and deploy new revision > Containers > Variables and secrets`.
+Configura tenant, bucket, conexión y credenciales antes de la primera revisión.
+No despliegues una imagen sin su entorno para completarlo después. El comando
+siguiente es una plantilla y requiere incorporar la configuración completa de
+[alta-nuevo-cliente.md](alta-nuevo-cliente.md).
 
 ```powershell
 gcloud run deploy $Service `
@@ -292,8 +303,9 @@ GEMINI_API_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO
 ```
 
 Omitir las variables de funciones no utilizadas. La validación de producción
-impide arrancar con JWT/dispatcher locales, cookies inseguras, firmas Twilio
-desactivadas o credenciales obligatorias ausentes.
+impide arrancar con JWT/dispatcher locales, cookies inseguras o credenciales
+obligatorias ausentes. Las firmas Twilio se activan por defecto en producción,
+pero el código permite desactivarlas expresamente: comprobar el valor efectivo.
 
 Configurar checks desde la consola:
 
@@ -322,14 +334,18 @@ En Twilio configurar mediante POST:
 
 El backend valida `X-Twilio-Signature`, incluido el handshake de `/media`.
 
-Actualizar el frontend:
+Actualizar el enrutamiento multi-restaurante del frontend mediante la lista
+completa `EXPO_PUBLIC_RESTAURANTS_JSON`, como explica la guía de alta.
+`EXPO_PUBLIC_API_URL` solo configura el destino de Alchi Burger en la lista
+incorporada:
 
 ```text
 EXPO_PUBLIC_API_URL=https://URL-DEL-SERVICIO
 ```
 
-La URL debe aparecer exactamente en `CORS_ALLOWED_ORIGINS` y producción debe
-usar `AUTH_COOKIE_SECURE=true`.
+El origen de la app (por ejemplo, `https://app.alchify.co`) debe aparecer en
+`CORS_ALLOWED_ORIGINS`; esa variable no es una lista de URLs de backend.
+Producción debe usar `AUTH_COOKIE_SECURE=true`.
 
 El domain mapping directo de Cloud Run no está disponible en todas las regiones.
 Para `api.alchify.co` desde Madrid se puede usar inicialmente `run.app` o añadir
@@ -374,5 +390,9 @@ gcloud run services update $Service `
 ```
 
 Cada cambio crea una revisión de Cloud Run, pero no reconstruye la imagen.
-Carta, horario, audios, mesas, ubicaciones y código sí requieren una imagen
-nueva; los cambios de mesas/ubicaciones requieren además ejecutar el Job.
+Carta, prompt y audios viven en Storage/manifiesto; horarios, mesas y ubicaciones
+viven en PostgreSQL. Sus ediciones no requieren una imagen nueva ni Alembic.
+Los documentos se refrescan para nuevas conversaciones; usa **Guardar y
+desplegar** del administrador para una recarga de configuración mediante nueva
+revisión. Solo los cambios de código requieren reconstruir la imagen, y solo
+los cambios de esquema requieren el Job global de migraciones.

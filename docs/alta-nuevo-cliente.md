@@ -2,6 +2,11 @@
 
 Este tutorial describe cómo incorporar un restaurante nuevo reutilizando la
 misma base PostgreSQL, la misma imagen Docker y la misma aplicación Alchify.
+Revisado el 12 de octubre de 2026 contra el código, el workflow, el historial
+de Ronda 14 y el servicio desplegado de Alchi Burger. Para el alta de La Chalana
+con infraestructura copiada y configuración vacía, consulta
+[alta-la-chalana.md](alta-la-chalana.md).
+
 Cada restaurante tiene:
 
 - un registro propio en `restaurantes`;
@@ -22,6 +27,17 @@ obligatorios, pero el inventario local no decide la disponibilidad.
 No se crea un usuario PostgreSQL por cliente. Todos los servicios usan por
 ahora el usuario PostgreSQL administrativo `alchify`. El usuario de los
 camareros pertenece a `app_users` y es distinto del usuario de PostgreSQL.
+
+La copia de un servicio no crea automáticamente el tenant, el bucket, el usuario,
+la suscripción, el Job económico ni el enrutamiento de la app.
+
+Un alta deliberadamente vacía permanece inactiva hasta configurar ubicación,
+horario de cocina y prompt. El backend no queda listo ni admite login mientras
+falten estos datos. Usa los defaults obligatorios del esquema para duración y
+máximo, y deja vacíos textos, colecciones y recursos según el alcance pedido.
+La Chalana usa la anotación `alchify.co/onboarding=pending` para quedar fuera de
+`all` hasta su activación desde el administrador; las comprobaciones de salud
+siguen siendo obligatorias para los despliegues de servicios configurados.
 
 ## 1. Elegir los identificadores
 
@@ -57,8 +73,10 @@ alchify-nuevo-restaurante-assets/
 ```
 
 Solo los restaurantes con `SALUDO_GRABACION=false` necesitan
-`audio/greeting.wav` o sus variantes por voz. Con saludo dinámico no se declara
-el recurso `greeting_audio` ni se suben WAV.
+`audio/greeting.wav` o sus variantes por voz. Con saludo dinámico
+(`SALUDO_GRABACION=true`) el runtime omite la carga de `greeting_audio`;
+un alta nueva puede prescindir del recurso y de los WAV. Una copia puede
+conservarlos para usar posteriormente el saludo pregrabado.
 
 Revisa antes de continuar:
 
@@ -101,6 +119,13 @@ Verifica una creación, edición y eliminación de prueba. El permiso
 `roles/storage.objectViewer` anterior no basta para guardar documentos y se
 puede retirar después de conceder el nuevo rol.
 
+El mismo permiso de escritura es necesario para el menú del día y los fondos
+de planos. Concede también `roles/storage.objectUser` en el bucket nuevo a
+`alchify-admin-vercel@alchify.iam.gserviceaccount.com`, para editar recursos
+desde el administrador. La cuenta runtime necesita `roles/aiplatform.user`
+para la transcripción del menú y los modelos Vertex; comprueba el permiso si
+eliges una cuenta distinta de la compartida.
+
 Sube únicamente las rutas utilizadas por el restaurante:
 
 ```powershell
@@ -110,6 +135,13 @@ gcloud storage rsync ".\alchify-nuevo-restaurante-assets\context" "gs://$BucketN
 gcloud storage cp ".\alchify-nuevo-restaurante-assets\audio\greeting.wav" "gs://$BucketName/audio/greeting.wav"
 ```
 
+El último comando solo se ejecuta si ese WAV existe y se necesita. Para una
+copia provisional de Alchi Burger, copia sus recursos a un bucket independiente
+y conserva rutas y checksums del manifiesto. No apuntes ambos restaurantes al
+bucket original: una edición posterior afectaría a los dos. Los fondos de planos
+usan `floor-plans/<restaurant-id>/`; si se copian planos, cambia el prefijo del
+objeto y su referencia `ubicaciones.plano_fondo` de forma coherente.
+
 ## 4. Dar de alta los datos
 
 No es necesario ejecutar Alembic para incorporar un restaurante si la base ya
@@ -118,8 +150,16 @@ está en la última revisión. Alembic solo se ejecuta cuando cambia el esquema.
 Usa como plantilla:
 
 - `scripts/restaurant.manifest.example.json` para conocer todos los campos;
-- `scripts/caprichos_onboarding.sql` como ejemplo de SQL transaccional e
-  idempotente.
+- `scripts/bootstrap_restaurant.py` para aplicar ese manifiesto;
+- `scripts/caprichos_onboarding.sql` como referencia histórica de una
+  transacción; no ejecutarlo sin adaptar al esquema actual.
+
+El SQL histórico de Caprichos usa `ON CONFLICT (restaurant_id, id)` en mesas.
+El esquema actual identifica mesas por `pk` y su clave única visible es
+`(restaurant_id, ubicacion_id, id)`. No copies sus PK al nuevo tenant.
+El manifiesto admite `numeracion_por_zona`; el bootstrap no copia geometría
+ni fondos de plano, y sustituye horarios, excepciones y recursos del tenant.
+No lo reapliques sobre un cliente editado sin revisar esa sustitución.
 
 El SQL nuevo debe incluir, como mínimo:
 
@@ -128,6 +168,20 @@ El SQL nuevo debe incluir, como mínimo:
 3. periodos `opening` y `kitchen` en `restaurant_schedule_periods`;
 4. los objetos del bucket en `restaurant_resources`;
 5. una fila en `app_users` con `username=$AppUsername`.
+
+Incluye también las excepciones de horario existentes cuando se clone un
+restaurante. La duración y el máximo general se guardan en
+`restaurantes.reservation_duration_minutes` y `restaurantes.max_party_size`.
+Las antiguas variables `RESERVATION_DURATION_*` y `MAX_PARTY_SIZE` están
+retiradas; `ASSISTANT_MAX_PARTY_SIZE` sigue siendo un límite independiente
+del bot, aplicado desde el umbral inclusive.
+
+Una copia inicial reutiliza la configuración, pero empieza sin reservas,
+llamadas, clientes, sesiones, notificaciones, dispositivos push ni consumo
+histórico de Alchi Burger. Crea un usuario propio; no copies sus sesiones.
+La pertenencia a una suscripción se configura por separado desde el
+administrador. El seed de ejemplos solo contempla los tres restaurantes
+existentes y no asigna automáticamente un plan al restaurante nuevo.
 
 Genera el hash de la contraseña sin escribir la contraseña en el repositorio:
 
@@ -165,15 +219,17 @@ No guardes la contraseña en el SQL ni en Git.
 Obtén el digest que ya está funcionando en Alchi Burger:
 
 ```powershell
-$ExistingService = "alchify-backend"
+$ExistingService = "alchify-alchi-burger"
 
 $LatestRevision = gcloud run services describe $ExistingService `
+  --project=$ProjectId `
   --region=$Region `
   --format="value(status.latestReadyRevisionName)"
 
 $RuntimeImage = gcloud run revisions describe $LatestRevision `
+  --project=$ProjectId `
   --region=$Region `
-  --format="value(spec.containers[0].image)"
+  --format="value(status.imageDigest)"
 
 $RuntimeImage
 ```
@@ -181,10 +237,17 @@ $RuntimeImage
 El nuevo servicio debe usar exactamente ese digest. No se construye una imagen
 específica para el cliente.
 
+`spec.containers[0].image` puede ser una etiqueta; `status.imageDigest` es
+la imagen resuelta de la revisión lista. Comprueba que esa revisión recibe
+el tráfico y que no hay otro despliegue en curso antes de copiar su entorno.
+
 ## 6. Crear el servicio Cloud Run
 
-En Google Cloud Console abre Cloud Run y crea un servicio nuevo. Durante la
-creación, antes de desplegar la primera revisión:
+En Google Cloud Console abre Cloud Run, selecciona el servicio origen y usa
+**Copiar**. El [procedimiento oficial de copia](https://docs.cloud.google.com/run/docs/managing/services#copy-a-service)
+también permite exportar YAML y cambiar el nombre antes de crear el servicio.
+Un archivo exportado contiene credenciales: úsalo fuera del repositorio y
+elimínalo al terminar. Antes de desplegar la primera revisión:
 
 1. usa `$ServiceName` como nombre y `europe-southwest1` como región;
 2. selecciona `$RuntimeImage` como imagen;
@@ -192,9 +255,17 @@ creación, antes de desplegar la primera revisión:
 4. configura la cuenta de servicio `alchify-runtime`;
 5. añade la conexión Cloud SQL
    `alchify:europe-southwest1:alchify-database`;
-6. copia todas las variables y referencias a secretos de `alchify-backend` o
-   de otro restaurante que ya funcione;
-7. configura 1 CPU, 1 GiB, concurrencia 4, mínimo 0 y máximo 1 instancia.
+6. conserva todas las variables de la revisión lista de
+   `alchify-alchi-burger`, incluidos valores vacíos, credenciales opcionales y
+   claves adicionales al catálogo; si hay referencias a secretos, consérvalas;
+7. conserva CPU, memoria, concurrencia, escalado de servicio y de revisión,
+   timeout, puerto, probes, ingress, Cloud SQL y cuenta de servicio del origen.
+
+Para una copia exacta no sustituyas estos ajustes por valores históricos de
+esta guía. El 12 de octubre Alchi Burger usa 1 CPU, 512 MiB, concurrencia 80,
+mínimo 0, máximo 20 instancias y timeout de 300 segundos. Vuelve a consultarlos
+durante el alta. No reutilices el nombre de revisión, destinos de tráfico ni
+el marcador administrativo `alchify.co/configuration-batch` del servicio origen.
 
 No crees primero una revisión sin configuración: el backend necesita la base,
 los secretos y el bucket durante el arranque. Sobre la copia modifica solamente:
@@ -203,9 +274,14 @@ los secretos y el bucket durante el arranque. Sobre la copia modifica solamente:
 |---|---|
 | `RESTAURANT_ID` | `$RestaurantId` |
 | `RESTAURANT_ASSETS_BUCKET` | `$BucketName` |
-| `TWILIO_SMS_FROM_NUMBER` | número Twilio del cliente en formato E.164 |
-| `TWILIO_TRANSFER_PHONE_NUMBER` | teléfono real del restaurante |
 | `TELEFONIA_PUBLIC_HOST` | host del nuevo servicio, sin `https://` |
+
+El nombre efectivo se configura en `restaurantes.name`. Si existe la clave
+adicional `RESTAURANT_NAME`, actualízala por coherencia, pero no sustituye al
+nombre de PostgreSQL. Los teléfonos, remitentes, Content SID, transferencia
+y documentos pueden conservarse provisionalmente cuando se pide una copia,
+dejando su personalización para después. Copiar esos valores no mueve los
+webhooks ni transfiere la propiedad de un número.
 
 Conserva el usuario de base de datos `alchify`, los secretos compartidos y
 `CORS_ALLOWED_ORIGINS=https://app.alchify.co`. Despliega y obtén su URL:
@@ -228,22 +304,79 @@ Invoke-RestMethod "$ServiceUrl/health/ready"
 
 `ready` debe responder correctamente antes de configurar Twilio o Vercel.
 
+Compara el entorno final con el origen en memoria e imprime solo nombres de
+claves faltantes o diferentes. Las diferencias iniciales deben estar limitadas
+a identidad, bucket, host y cualquier personalización expresamente elegida.
+No vuelques credenciales a logs ni a un manifiesto versionado. Contrasta las
+claves con `alchify/environment-catalog.json`; la normalización habitual está
+en `scripts/complete_cloud_run_environment.py` y conserva valores declarados,
+pero retira claves obsoletas y opciones vacías locales/avanzadas. Ese script
+rechaza referencias a secretos: no lo uses para aplanarlas.
+
+### 6.1. Incorporar el servicio al ciclo de publicación
+
+Antes de considerar el alta terminada, adapta
+`.github/workflows/deploy-backend.yml`: añade el slug a las opciones de
+`workflow_dispatch`, al caso individual y a la lista de `all`. Añade también
+su asociación servicio → Job en **Keep economics Jobs on deployed backend
+image**, y en `ECONOMICS_JOB_BY_SERVICE` de
+`AlchifyAdministrador/src/server/cloud-run.ts`. Sin esos cambios, el servicio
+nuevo no recibe la publicación habitual y el administrador no sincroniza su
+Job económico. Actualiza `docs/build.md` con los nuevos destinos y ejecuta
+las comprobaciones de los componentes que se modifiquen.
+
+### 6.2. Conciliación económica
+
+Crea un Job independiente `alchify-economics-reconcile-<slug>` en
+`europe-southwest1`, con la imagen y las variables del servicio nuevo,
+conexión Cloud SQL, una tarea, cero reintentos y timeout de 600 segundos.
+El comando actual es `python scripts/reconcile_call_economics.py --limit 200`;
+no copies el comando del Job de migraciones.
+
+Los Jobs actuales usan `alchify-migrate@alchify.iam.gserviceaccount.com`.
+Comprueba `roles/cloudsql.client` y `iam.serviceAccounts.actAs` de las
+identidades de despliegue y del administrador sobre la cuenta elegida.
+Cloud Scheduler está en **europe-west1**, no en la región del servicio.
+Programa el Job diariamente en `Europe/Madrid`, por ejemplo a las 03:15
+si ese turno sigue libre, con POST a
+`https://run.googleapis.com/v2/projects/alchify/locations/europe-southwest1/jobs/JOB:run`
+y OAuth de una cuenta con `roles/run.invoker` sobre el Job. Véase
+[call-economics.md](../AlchifyBackend/docs/call-economics.md).
+
+El workflow sincroniza imagen y entorno del Job y falla si falta un Job
+registrado para un servicio seleccionado. El administrador necesita también
+`run.jobs.get`, `run.jobs.update` y `iam.serviceAccounts.actAs` para sincronizarlo.
+No ejecutes una reconciliación real como simple prueba local.
+
 ## 7. Configurar Twilio
 
 En el número asignado al cliente configura:
 
 ```text
 Voice webhook: https://HOST-DEL-NUEVO-SERVICIO/voice
+WhatsApp incoming message: https://HOST-DEL-NUEVO-SERVICIO/whatsapp/reply
 Método: POST
 ```
 
 Comprueba que el número no siga apuntando a otro servicio. Haz una llamada y
 verifica el saludo, el nombre del restaurante y sus ubicaciones.
 
+Este paso puede posponerse en una copia provisional. Conserva los webhooks de
+Alchi Burger y personaliza después remitentes, transferencia y plantillas desde
+**Configuración → Infraestructura**. Revisa `TWILIO_VALIDATE_SIGNATURES` con
+el host definitivo: el código permite desactivarlo expresamente; no asumas
+que `/health/ready` garantiza que esté activado.
+
 ## 8. Añadir el enrutamiento a la aplicación
 
 La contraseña nunca se añade a Vercel. Solo se registra la asociación pública
 entre usuario y backend.
+
+Añade también el cliente a `builtInRestaurants` en
+`AlchifyAplicacion/Web/src/config/restaurants.ts` si debe estar disponible en
+compilaciones que no definan `EXPO_PUBLIC_RESTAURANTS_JSON`, incluidas las
+nativas. La variable pública sustituye esa lista cuando contiene JSON válido;
+no combina automáticamente ambas listas.
 
 Desde `AlchifyAplicacion/Web`, recupera el JSON actual desde la configuración
 del proyecto o reconstruye la lista completa incluyendo todos los restaurantes.
@@ -267,7 +400,7 @@ $Restaurants = @(
     id = "alchi-burger"
     username = "alchiburger"
     name = "Alchi Burger"
-    apiUrl = "https://api.alchify.co"
+    apiUrl = "https://alchify-alchi-burger-os6f3lu2qa-no.a.run.app"
   },
   [PSCustomObject]@{
     id = "caprichos-oviedo"
@@ -301,7 +434,8 @@ npx vercel env add EXPO_PUBLIC_RESTAURANTS_JSON production `
   --force `
   --yes
 
-npx vercel --prod --yes
+# Publicar después mediante la integración Git descrita en docs/build.md.
+# vercel --prod se reserva para una publicación manual expresamente solicitada.
 ```
 
 La lista del ejemplo debe ampliarse con todos los clientes existentes; no se
@@ -320,13 +454,26 @@ Realiza estas comprobaciones:
 6. Las notificaciones no contienen datos de otro restaurante.
 7. El número Twilio reproduce el saludo correcto y usa el contexto del cliente.
 8. Un usuario o contraseña incorrectos devuelve el mensaje genérico de acceso.
+9. El administrador resuelve un único servicio por `RESTAURANT_ID` y puede
+   gestionar sus documentos y crear una revisión sin alterar otros tenants.
+10. Servicio y Job económico tienen la misma imagen y entorno; Scheduler
+    apunta al Job nuevo y el workflow contempla el destino individual y `all`.
+
+Si se han pospuesto la app o Twilio, registra esas comprobaciones como
+pendientes; un servicio listo no equivale a un canal o login ya habilitado.
 
 ## 10. Cambios posteriores
 
 - Contraseña: genera un hash nuevo y actualiza `app_users.password_hash`.
 - Mesas y ubicaciones: actualiza la base de datos con `restaurant_id` correcto.
-- Prompt, documentos o WAV: sustituye los objetos del bucket y crea una nueva
-  revisión de Cloud Run para recargar la configuración.
+- Documentos: usa la app o el administrador, que actualizan objeto y
+  manifiesto/checksum; las conversaciones nuevas refrescan el contexto sin
+  reiniciar. Para una sustitución manual, sincroniza también el checksum.
+- Prompt, instrucciones o WAV: sincroniza objeto y manifiesto y usa el flujo
+  **Guardar y desplegar** del administrador para recargar con una revisión.
+- Voz, saludo y transferencia: se gestionan desde **Configuración →
+  Infraestructura**; las columnas históricas `assistant_*` ya no gobiernan
+  el runtime y el endpoint de edición desde la app se ha retirado.
 - Nombre de usuario: actualiza tanto `app_users.username` como `username` en
   `EXPO_PUBLIC_RESTAURANTS_JSON` y vuelve a desplegar Vercel.
 - Imagen backend: despliega el mismo digest nuevo en todos los servicios que
