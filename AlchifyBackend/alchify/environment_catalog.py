@@ -16,9 +16,9 @@ def complete_environment(values: dict[str, str]) -> dict[str, str]:
         result["RESERVATIONS_REQUIRE_CONFIRMATION"] = values["RESERVAS_REQUIEREN_CONFIRMACION"]
     if not result.get("MESSAGE_CHANNEL", "").strip() and values.get("MESSAGE_MODEL", "").strip():
         result["MESSAGE_CHANNEL"] = values["MESSAGE_MODEL"]
-    if result.get("ALCHIFY_MODE", "").strip().lower() == "basic":
-        result["ALCHIFY_MODE"] = "complete"
-        result.setdefault("RESERVATIONS_REQUIRE_CONFIRMATION", "true")
+    mode = result.get("ALCHIFY_MODE", "complete").strip().lower()
+    if mode not in {"complete", "integrated"}:
+        raise ValueError("ALCHIFY_MODE debe ser 'complete' o 'integrated'.")
     for item in CATALOG:
         name = item["name"]
         if item["scope"] == "development":

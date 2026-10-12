@@ -11,10 +11,6 @@ export function completeBackendEnvironment(env: Variable[]): Variable[] {
   const values = new Map(env.filter((item) => !RETIRED.includes(item.name)).map((item) => [item.name, item.value]));
   if (!values.has('RESERVATIONS_REQUIRE_CONFIRMATION') && original.has('RESERVAS_REQUIEREN_CONFIRMACION')) values.set('RESERVATIONS_REQUIRE_CONFIRMATION', original.get('RESERVAS_REQUIEREN_CONFIRMACION')!);
   if (!values.get('MESSAGE_CHANNEL')?.trim() && original.get('MESSAGE_MODEL')?.trim()) values.set('MESSAGE_CHANNEL', original.get('MESSAGE_MODEL')!);
-  if (values.get('ALCHIFY_MODE')?.trim().toLowerCase() === 'basic') {
-    values.set('ALCHIFY_MODE', 'complete');
-    if (!values.has('RESERVATIONS_REQUIRE_CONFIRMATION')) values.set('RESERVATIONS_REQUIRE_CONFIRMATION', 'true');
-  }
   for (const item of catalog) {
     if (item.scope !== 'production') {
       if (item.name === 'TELEFONIA_PORT' || !values.get(item.name)?.trim()) values.delete(item.name);

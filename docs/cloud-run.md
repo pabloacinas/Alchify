@@ -222,7 +222,7 @@ COVERMANAGER_API_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO
 ```
 
 `mock` solo se admite en desarrollo. Antes de activar `integrated` deben
-resolverse las solicitudes basic pendientes y las reservas locales futuras;
+resolverse las solicitudes de confirmación manual pendientes y las reservas locales futuras;
 el cambio de modo no migra reservas. No activar el transporte `http` hasta
 haber validado con CoverManager permisos, campos obligatorios, token/ID,
 estados, paginación, zonas, notificaciones e idempotencia para ese restaurante.

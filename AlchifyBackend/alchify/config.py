@@ -161,7 +161,7 @@ class Config:
     # del restaurante. En runtime la zona autoritativa procede de PostgreSQL.
     RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La duración autoritativa procede exclusivamente de PostgreSQL.
-    EXPECTED_SCHEMA_REVISION = "d9f2a3b4c5e6"
+    EXPECTED_SCHEMA_REVISION = "e0a3b4c5d6f7"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -293,7 +293,7 @@ class Config:
     def validate_runtime(cls) -> None:
         """Impide publicar una revisión productiva con valores locales o incompletos."""
         if cls.ALCHIFY_MODE not in {"complete", "integrated"}:
-            raise RuntimeError("ALCHIFY_MODE debe ser 'complete' o 'integrated'. basic se ha retirado; usa complete y RESERVATIONS_REQUIRE_CONFIRMATION=true.")
+            raise RuntimeError("ALCHIFY_MODE debe ser 'complete' o 'integrated'.")
         if cls.ALCHIFY_MODE == "integrated":
             if cls.INTEGRATED_PROVIDER != "covermanager":
                 raise RuntimeError("INTEGRATED_PROVIDER=covermanager es obligatorio en modo integrated.")

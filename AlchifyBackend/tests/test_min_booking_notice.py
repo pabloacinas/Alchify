@@ -176,8 +176,8 @@ def test_block_prevents_write_and_notifications_even_after_insistence(booking, c
     booking.service._despachar_notificaciones.assert_not_called()
 
 
-@pytest.mark.parametrize("disabled", ["zero", "staff", "basic"])
-def test_disabled_staff_and_basic_preserve_previous_creation(booking, monkeypatch, disabled):
+@pytest.mark.parametrize("disabled", ["zero", "staff", "manual_confirmation"])
+def test_disabled_staff_and_manual_confirmation_preserve_creation(booking, monkeypatch, disabled):
     origin = "voz"
     if disabled == "zero":
         monkeypatch.setattr(Config, "MIN_BOOKING_NOTICE_MINUTES", 0)
@@ -186,7 +186,7 @@ def test_disabled_staff_and_basic_preserve_previous_creation(booking, monkeypatc
     else:
         monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", True)
     assert booking.service.crear_reserva_confirmada(DATE, "14:30", 2, "Ana", "600111222", origen=origin)["ok"]
-    method = booking.repo.crear_solicitud_pendiente if disabled == "basic" else booking.repo.crear_reserva_confirmada
+    method = booking.repo.crear_solicitud_pendiente if disabled == "manual_confirmation" else booking.repo.crear_reserva_confirmada
     method.assert_called_once()
     booking.repo.encontrar_combinacion_mesas_disponibles.assert_not_called()
 

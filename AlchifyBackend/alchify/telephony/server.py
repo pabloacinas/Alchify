@@ -129,7 +129,7 @@ def _comprobar_base_de_datos():
             conflicts = db.scalar(text(
                 "SELECT COUNT(*) FROM reservas "
                 "WHERE restaurant_id = :restaurant_id AND ("
-                "((confirmacion_manual OR modo_servicio = 'basic') AND estado = 'pendiente') OR "
+                "(confirmacion_manual AND estado = 'pendiente') OR "
                 "(estado = 'confirmada' AND inicio >= now()))"
             ), {"restaurant_id": Config.RESTAURANT_ID})
             if conflicts:

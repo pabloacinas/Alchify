@@ -41,12 +41,26 @@ describe('backend environment catalog', () => {
 });
 
 
-it('converts retired basic mode without replacing an explicit confirmation policy', () => {
-  const converted = completeBackendEnvironment([{ name: 'RESTAURANT_ID', value: 'test' }, { name: 'ALCHIFY_MODE', value: 'basic' }]);
-  expect(converted).toContainEqual({ name: 'ALCHIFY_MODE', value: 'complete' });
-  expect(converted).toContainEqual({ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'true' });
-  expect(completeBackendEnvironment(converted)).toEqual(converted);
-  expect(completeBackendEnvironment([...converted, { name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'false' }])).toContainEqual({ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'false' });
+it('preserves supported modes and their explicit confirmation policies', () => {
+  for (const mode of ['complete', 'integrated']) {
+    for (const confirmation of ['true', 'false']) {
+      const env = [{ name: 'RESTAURANT_ID', value: 'test' }, { name: 'ALCHIFY_MODE', value: mode }, { name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: confirmation }];
+      const completed = completeBackendEnvironment(env);
+      expect(completed).toContainEqual({ name: 'ALCHIFY_MODE', value: mode });
+      expect(completed).toContainEqual({ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: confirmation });
+      expect(completeBackendEnvironment(completed)).toEqual(completed);
+      expect(validateCloudRunEnvironment(completed)).toBeNull();
+    }
+  }
+});
+
+it('rejects unsupported modes without silently changing the confirmation policy', () => {
+  for (const mode of ['basic', ' BASIC ', 'unknown', '']) {
+    const completed = completeBackendEnvironment([{ name: 'RESTAURANT_ID', value: 'test' }, { name: 'ALCHIFY_MODE', value: mode }]);
+    expect(completed).toContainEqual({ name: 'ALCHIFY_MODE', value: mode });
+    expect(completed).toContainEqual({ name: 'RESERVATIONS_REQUIRE_CONFIRMATION', value: 'false' });
+    expect(validateCloudRunEnvironment(completed)).toContain('ALCHIFY_MODE debe ser complete o integrated');
+  }
 });
 
 it('groups the English confirmation setting and removes its retired spelling', () => {

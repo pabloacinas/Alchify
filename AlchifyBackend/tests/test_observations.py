@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
-from sqlalchemy import text, delete
+from sqlalchemy import delete
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.util import load_python_file
@@ -57,18 +57,13 @@ def test_api_notes_create_patch_and_staff_confirmation(db_session, monkeypatch):
     assert historical[-1].snapshot['observaciones'] is None
 
 
-def test_manual_confirmation_migration_backfill_and_downgrade_guard(db_session):
+def test_manual_confirmation_marker_cannot_be_dropped_with_requests(db_session):
     repository = PostgresRepository()
-    created = repository.crear_solicitud_pendiente(_future_request_time(), 2, 'Ana', '600123456', '1')
+    repository.crear_solicitud_pendiente(_future_request_time(), 2, 'Ana', '600123456', '1')
     migration = load_python_file(str(Path(__file__).resolve().parents[1] / 'alembic' / 'versions'), 'c8e1f2a3b4d5_manual_reservation_confirmation.py')
     with Operations.context(MigrationContext.configure(db_session.connection())):
         with pytest.raises(RuntimeError, match='solicitudes de confirmación manual'):
             migration.downgrade()
-        db_session.execute(text("UPDATE reservas SET modo_servicio='basic' WHERE id=:id"), {'id': created['reserva_id']})
-        migration.downgrade()
-        migration.upgrade()
-        assert db_session.scalar(text('SELECT confirmacion_manual FROM reservas WHERE id=:id'), {'id': created['reserva_id']}) is True
-    db_session.commit()
 
 
 def test_acceptance_concurrency_assigns_capacity_once(db_session):
@@ -174,9 +169,9 @@ def test_confirmation_policy_does_not_change_staff_or_integrated(monkeypatch):
     assert not requires_restaurant_confirmation('aplicacion')
     monkeypatch.setattr(Config, 'ALCHIFY_MODE', 'integrated')
     assert not requires_restaurant_confirmation('voz')
-    monkeypatch.setattr(Config, 'ALCHIFY_MODE', 'basic')
+    monkeypatch.setattr(Config, 'ALCHIFY_MODE', 'invalid')
     monkeypatch.setattr(Config, 'APP_ENV', 'development')
-    with pytest.raises(RuntimeError, match='basic se ha retirado'):
+    with pytest.raises(RuntimeError, match="ALCHIFY_MODE debe ser 'complete' o 'integrated'"):
         Config.validate_runtime()
 
 

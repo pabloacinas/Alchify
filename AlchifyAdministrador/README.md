@@ -2,6 +2,10 @@
 
 Panel interno para gestionar planes, suscripciones, pools, consumo y configuración runtime de restaurantes Alchify. La aplicación es una app independiente de Next.js; Cloud SQL y Cloud Run se administran exclusivamente desde Server Components/Server Actions.
 
+El guardado de variables admite únicamente `ALCHIFY_MODE=complete` o
+`integrated`, sin convertir modos antiguos. La confirmación manual de nuevas
+reservas de IA se controla por separado con `RESERVATIONS_REQUIRE_CONFIRMATION`.
+
 ## Desarrollo local
 
 Utiliza Node.js 24, también declarado en `package.json` para el runtime de Vercel y la validación de PDF.

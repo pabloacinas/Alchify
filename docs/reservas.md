@@ -21,10 +21,10 @@ no reinterpretan ni cambian su capitalización.
 
 ## Confirmación opcional y observaciones
 
-`ALCHIFY_MODE=complete` conserva toda la aplicación. El modo `basic` está
-retirado: el catálogo del administrador convierte configuraciones antiguas a
-`complete` con confirmación activada, respetando un valor explícito existente.
-`integrated` conserva su implementación y queda fuera de estos cambios.
+`ALCHIFY_MODE` admite únicamente `complete` e `integrated`. `complete`
+conserva toda la aplicación y gestiona las reservas propias; `integrated`
+delega en el proveedor externo. La confirmación manual se configura por separado.
+Los valores de modo no admitidos se rechazan, sin conversiones automáticas.
 
 `RESERVATIONS_REQUIRE_CONFIRMATION` admite `true` o `false` y vale `false` por
 defecto. Con `true`, solo las nuevas reservas de IA (voz, WhatsApp y asistente
@@ -103,12 +103,27 @@ push Web y Expo añaden el distintivo al título habitual y una vista previa de
 160 caracteres al cuerpo. Cada evento guarda sus propias observaciones; las
 notificaciones históricas no se reconstruyen a partir del contenido actual.
 
-Antes de publicar se aplica `c8e1f2a3b4d5`, nueva revisión esperada del backend,
-que añade `confirmacion_manual` y marca los registros históricos `basic`.
-No añade otra columna de observaciones. El downgrade se bloquea si existen
-solicitudes nuevas `complete` para impedir perder su procedencia. Publicar
-primero backend y migración, después aplicación y administrador por sus
-mecanismos existentes. Esta entrega no realiza ningún despliegue.
+La revisión previa `c8e1f2a3b4d5` añadió `confirmacion_manual` y marcó los
+registros del modo anterior, sin añadir otra columna de observaciones.
+Su downgrade se bloquea si existen solicitudes nuevas `complete` para impedir
+perder su procedencia. La aplicación conserva los contratos de confirmación
+manual descritos anteriormente.
+
+La revisión `e0a3b4c5d6f7` completa la retirada del modo anterior: normaliza
+sus reservas a `complete` con `confirmacion_manual=true`, conservando todos
+los estados, identificadores, códigos, asignaciones, observaciones y decisiones.
+La restricción de PostgreSQL admite únicamente `complete` e `integrated`.
+El código operativo utiliza exclusivamente `confirmacion_manual` para reconocer
+solicitudes. Las migraciones ya aplicadas conservan su historial de actualización.
+El downgrade restaura la restricción anterior, pero no intenta reconstruir la
+procedencia de reservas ya normalizadas ni cambia su estado o confirmación.
+
+Aplicar primero `e0a3b4c5d6f7` mediante el Job de migraciones, después publicar
+backend y administrador. Antes del despliegue, comprobar que los servicios y
+sus Jobs declaran un modo admitido; una configuración antigua debe cambiarse
+expresamente a `complete` y `RESERVATIONS_REQUIRE_CONFIRMATION=true` para
+conservar la revisión manual. La preparación local no aplica esta migración
+en producción ni realiza ningún push o despliegue.
 
 ## Ocupación manual de mesas
 

@@ -412,7 +412,7 @@ class Reserva(Base):
         CheckConstraint("tipo IN ('reserva', 'ocupacion_manual')", name="reservas_tipo_check"),
         CheckConstraint("estado IN ('pendiente', 'confirmada', 'cancelada', 'finalizada')", name="reservas_estado_check"),
         CheckConstraint("modo_asignacion IN ('automatica', 'manual', 'externa')", name="reservas_modo_asignacion_check"),
-        CheckConstraint("modo_servicio IN ('basic', 'complete', 'integrated')", name="reservas_modo_servicio_check"),
+        CheckConstraint("modo_servicio IN ('complete', 'integrated')", name="reservas_modo_servicio_check"),
         CheckConstraint("estado = 'pendiente' OR codigo_confirmacion IS NOT NULL", name="reservas_codigo_estado_check"),
         CheckConstraint(
             "origen IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')",

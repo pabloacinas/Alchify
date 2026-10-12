@@ -76,7 +76,7 @@ Agrupar lo común, comparar solo diferencias y crear una versión vertical o car
 
 ## Observaciones menores
 
-- Unificar Basic/Complete/Integrated y Add-ons con el idioma del resto de la pieza.
+- Unificar Complete/Integrated y Add-ons con el idioma del resto de la pieza.
 - Sustituir “resguardo” por “confirmación”.
 - Marcar implantación como pago único.
 - Incluir plazo de puesta en marcha y soporte.

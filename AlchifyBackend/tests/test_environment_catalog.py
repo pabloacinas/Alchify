@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import sys
+import pytest
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
@@ -69,14 +70,19 @@ def test_cleanup_preserves_optional_credentials_and_legacy_channel():
     assert all(item['label'] and item['description'] and item['group'] for item in CATALOG)
 
 
-def test_basic_environment_becomes_complete_with_manual_confirmation():
-    from alchify.environment_catalog import complete_environment
-    env = complete_environment({"ALCHIFY_MODE": "basic", "RESTAURANT_ID": "test"})
-    assert env["ALCHIFY_MODE"] == "complete"
-    assert env["RESERVATIONS_REQUIRE_CONFIRMATION"] == "true"
-    explicit = complete_environment({"ALCHIFY_MODE": "basic", "RESERVATIONS_REQUIRE_CONFIRMATION": "false"})
-    assert explicit["RESERVATIONS_REQUIRE_CONFIRMATION"] == "false"
-    assert complete_environment(env) == env
+@pytest.mark.parametrize("mode", ["complete", "integrated", " COMPLETE "])
+def test_supported_modes_preserve_the_explicit_confirmation_policy(mode):
+    for confirmation in ("true", "false"):
+        env = complete_environment({"ALCHIFY_MODE": mode, "RESTAURANT_ID": "test", "RESERVATIONS_REQUIRE_CONFIRMATION": confirmation})
+        assert env["ALCHIFY_MODE"] == mode
+        assert env["RESERVATIONS_REQUIRE_CONFIRMATION"] == confirmation
+        assert complete_environment(env) == env
+
+
+@pytest.mark.parametrize("mode", ["basic", "unknown", "", " BASIC "])
+def test_unsupported_modes_are_rejected_instead_of_converted(mode):
+    with pytest.raises(ValueError, match="ALCHIFY_MODE debe ser 'complete' o 'integrated'"):
+        complete_environment({"ALCHIFY_MODE": mode, "RESTAURANT_ID": "test"})
 
 
 def test_confirmation_setting_uses_english_name_and_reservation_group():

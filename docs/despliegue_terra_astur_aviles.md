@@ -1,28 +1,32 @@
-# Piloto Terra Astur Avilés — modo `basic`
+# Piloto Terra Astur Avilés — confirmación manual
 
-Este piloto atiende únicamente el local de Avilés y deja las decisiones de
-capacidad en manos del encargado. No se crean mesas ni se consulta la
-disponibilidad de Cover Manager/Bookline.
+Este piloto utiliza `ALCHIFY_MODE=complete` con
+`RESERVATIONS_REQUIRE_CONFIRMATION=true`: las reservas de IA llegan como
+solicitudes pendientes, sin consultar ni bloquear mesas. El encargado conserva
+la aplicación completa y acepta o rechaza desde Avisos. La aceptación necesita
+ubicaciones y mesas configuradas, porque comprueba y asigna capacidad.
 
-## Variable del servicio
+## Configuración del servicio
 
-En la revisión de Cloud Run del servicio que atienda Avilés, establece:
+Cuando se autorice el despliegue, configurar en el servicio del restaurante:
 
-```powershell
-$AvilesService = "REEMPLAZAR_CON_SERVICIO_TERRA_ASTUR_AVILES"
-$Region = "europe-southwest1"
-
-gcloud run services update $AvilesService `
-  --region=$Region `
-  --update-env-vars="ALCHIFY_MODE=basic"
+```text
+ALCHIFY_MODE=complete
+RESERVATIONS_REQUIRE_CONFIRMATION=true
 ```
 
-Conserva `MESSAGE_CHANNEL` tal y como esté configurado actualmente (`sms`,
-`whatsapp` o `none`). La aplicación seguirá avisando al encargado mediante
-push y el cliente solo recibirá el resultado por el canal contratado.
+Conservar `MESSAGE_CHANNEL` según el canal contratado (`sms`, `whatsapp` o
+`none`). Al enviar la solicitud, la IA comunica que está pendiente; el
+comprobante se envía después de aceptar y asignar mesas.
 
-## Cambio de vuelta a `complete`
+Aplicar primero la revisión Alembic `e0a3b4c5d6f7` mediante el Job de
+migraciones, después publicar el backend y el administrador por los mecanismos
+descritos en `build.md`. Este documento no ejecuta ninguna operación.
 
-Antes de ejecutar `ALCHIFY_MODE=complete`, comprueba que no quedan solicitudes
-pendientes en `/api/v1/solicitudes`. El backend rechazará el arranque si existe
-alguna para evitar perder decisiones manuales.
+## Activar la confirmación automática
+
+Mantener `ALCHIFY_MODE=complete` y cambiar
+`RESERVATIONS_REQUIRE_CONFIRMATION=false`. Las nuevas reservas de IA se
+confirman y asignan mesas si hay disponibilidad. Las solicitudes existentes
+continúan pendientes en Avisos y se resuelven individualmente; el cambio
+de variable no las acepta ni las oculta.

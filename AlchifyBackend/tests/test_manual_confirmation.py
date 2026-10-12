@@ -37,6 +37,7 @@ def test_runtime_accepts_integrated_covermanager_mock_in_development(monkeypatch
 @pytest.mark.parametrize(
     ("mode", "message"),
     [
+        ("basic", "debe ser 'complete' o 'integrated'"),
         ("unknown", "debe ser 'complete' o 'integrated'"),
     ],
 )
@@ -66,7 +67,7 @@ def test_runtime_rejects_incomplete_or_unsafe_integrated_config(monkeypatch):
         Config.validate_runtime()
 
 
-def test_basic_creation_uses_pending_request_repository_without_availability(monkeypatch):
+def test_manual_confirmation_uses_pending_request_repository_without_availability(monkeypatch):
     repository = Mock()
     repository.crear_solicitud_pendiente.return_value = {
         "ok": True,
@@ -140,7 +141,7 @@ def test_complete_creation_keeps_existing_repository_path(monkeypatch):
     repository.crear_solicitud_pendiente.assert_not_called()
 
 
-def test_basic_request_listing_allows_operational_default_range():
+def test_manual_request_listing_allows_operational_default_range():
     repository = Mock()
     repository.listar_reservas.return_value = {"items": [], "next_cursor": None}
     service = ServicioReservasReal(repository)
@@ -281,14 +282,14 @@ def test_request_manual_assignment_uses_normal_payload_validation(db_session):
     ("channel", "expected_deliveries"),
     [("sms", 1), ("whatsapp", 1), ("none", 0)],
 )
-def test_basic_api_decision_is_atomic_and_uses_configured_channel(
+def test_manual_api_decision_is_atomic_and_uses_configured_channel(
     db_session, monkeypatch, channel, expected_deliveries,
 ):
     monkeypatch.setattr(Config, "ALCHIFY_MODE", "complete")
     monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", True)
     monkeypatch.setattr(Config, "MESSAGE_CHANNEL", channel)
     request = PostgresRepository().crear_solicitud_pendiente(
-        _future_request_time(), 4, "Solicitud basic", "+34 600 100 100", "2",
+        _future_request_time(), 4, "Solicitud manual", "+34 600 100 100", "2",
         origen="whatsapp",
     )
     request_id = request["reserva_id"]

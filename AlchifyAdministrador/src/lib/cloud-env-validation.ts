@@ -1,5 +1,7 @@
 export function validateCloudRunEnvironment(env: Array<{ name: string; value: string }>): string | null {
   const values = new Map(env.map(({ name, value }) => [name.trim(), value.trim()]));
+  const mode = values.get('ALCHIFY_MODE')?.toLowerCase();
+  if (mode !== undefined && !['complete', 'integrated'].includes(mode)) return 'ALCHIFY_MODE debe ser complete o integrated.';
   const channel = values.get('MESSAGE_CHANNEL')?.toLowerCase();
   const chatbot = values.get('WHATSAPP_CHATBOT_ENABLED')?.toLowerCase() === 'true';
   const whatsapp = values.get('WHATSAPP_ENABLED')?.toLowerCase() === 'true';

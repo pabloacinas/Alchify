@@ -1,9 +1,11 @@
 # AlchifyBackend
 
 Las reservas propias usan `ALCHIFY_MODE=complete`.
-`RESERVATIONS_REQUIRE_CONFIRMATION=false` controla si las nuevas reservas de IA
-quedan pendientes; el personal conserva toda la aplicación. Antes de publicar
-esta funcionalidad se aplica `c8e1f2a3b4d5`. `observaciones` reutiliza su columna
+`RESERVATIONS_REQUIRE_CONFIRMATION=true` deja las nuevas reservas de IA
+pendientes; `false` las confirma automáticamente si hay disponibilidad.
+El personal conserva toda la aplicación. Los únicos modos admitidos son
+`complete` e `integrated`; antes de publicar este backend se aplica
+`e0a3b4c5d6f7`. `observaciones` reutiliza su columna
 existente. Detalles y orden de publicación en [reservas.md](../docs/reservas.md).
 
 En llamadas, el modelo interpreta los datos y las ambigüedades de la conversación;

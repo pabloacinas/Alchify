@@ -163,7 +163,7 @@ class PostgresRepository:
             "estado": reserva.estado,
             "observaciones": reserva.observaciones,
             "origen_reserva": reserva.origen,
-            "confirmacion_manual": bool(reserva.confirmacion_manual or reserva.modo_servicio == "basic"),
+            "confirmacion_manual": bool(reserva.confirmacion_manual),
         }
         evento = NotificationEvent(
             restaurant_id=self.restaurant_id,
@@ -246,7 +246,7 @@ class PostgresRepository:
                 .where(
                     Reserva.restaurant_id == self.restaurant_id,
                     Reserva.estado == "confirmada",
-                    Reserva.modo_servicio.in_(("complete", "basic")),
+                    Reserva.modo_servicio == "complete",
                     Reserva.fin <= instante,
                 )
                 .with_for_update()
@@ -661,8 +661,8 @@ class PostgresRepository:
             "telefono": reserva.telefono,
             "estado": reserva.estado,
             "modo_asignacion": reserva.modo_asignacion,
-            "modo_servicio": "complete" if reserva.modo_servicio == "basic" else reserva.modo_servicio,
-            "confirmacion_manual": bool(reserva.confirmacion_manual or reserva.modo_servicio == "basic"),
+            "modo_servicio": reserva.modo_servicio,
+            "confirmacion_manual": bool(reserva.confirmacion_manual),
             "origen": reserva.origen,
             "observaciones": reserva.observaciones,
             "decidida_en": en_utc(reserva.decidida_en),
@@ -746,7 +746,7 @@ class PostgresRepository:
         if modo_servicio:
             query = query.where(Reserva.modo_servicio == modo_servicio)
         if confirmacion_manual is not None:
-            manual = or_(Reserva.confirmacion_manual.is_(True), Reserva.modo_servicio == "basic")
+            manual = Reserva.confirmacion_manual.is_(True)
             query = query.where(manual if confirmacion_manual else ~manual)
         if ubicacion_id:
             query = query.where(Reserva.ubicacion_id == ubicacion_id)
@@ -1179,7 +1179,7 @@ class PostgresRepository:
             ).scalar_one_or_none()
             if reserva is None:
                 return {"ok": False, "reason": "no_encontrada"}
-            if reserva.estado != "pendiente" or not (reserva.confirmacion_manual or reserva.modo_servicio == "basic"):
+            if reserva.estado != "pendiente" or not reserva.confirmacion_manual:
                 return {"ok": False, "reason": "estado_no_modificable"}
             if version_esperada is not None and not self._version_coincide(reserva.actualizado_en, version_esperada):
                 return {"ok": False, "reason": "reserva_cambiada"}
@@ -1221,7 +1221,7 @@ class PostgresRepository:
                     ).scalar_one_or_none()
                     if reserva is None:
                         return {"ok": False, "reason": "no_encontrada"}
-                    if not (reserva.confirmacion_manual or reserva.modo_servicio == "basic") or reserva.estado != "pendiente":
+                    if not reserva.confirmacion_manual or reserva.estado != "pendiente":
                         return {"ok": False, "reason": "decision_ya_realizada"}
                     inicio = cambios.get("inicio", reserva.inicio)
                     if inicio.tzinfo is None:
