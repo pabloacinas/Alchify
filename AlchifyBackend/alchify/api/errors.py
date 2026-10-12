@@ -43,6 +43,7 @@ def _is_api_request(request: Request) -> bool:
 
 
 DOMAIN_ERROR_STATUS = {
+    "configuracion_cambiada": 409,
     "personas_invalidas": 400,
     "fecha_invalida": 400,
     "fecha_hora_pasada": 400,

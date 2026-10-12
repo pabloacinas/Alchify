@@ -1,4 +1,5 @@
 'use client';
+import { ReservationConfirmationControl } from './reservation-confirmation-control';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -178,6 +179,7 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
   return <form onSubmit={(event) => void save(event)} className="restaurant-config-form">
     <div className="notice info">Los cambios se guardan juntos y se aplican con una nueva revisión. Algunos datos generales y documentos se refrescan antes de terminar el despliegue. <Link href={environmentLink(restaurantId)}>Variables de entorno</Link></div>
     {data.cloudError ? <div className="notice warning">No se pudo verificar Cloud Run: {data.cloudError}. La edición se conserva como borrador hasta poder verificar el servicio.</div> : null}
+    <ReservationConfirmationControl restaurantId={restaurantId} />
     <fieldset disabled={busy}>
       <section className="section" style={{ marginTop: 0 }}>
         <div className="section-head"><div><h2>Información del restaurante</h2><p>Datos operativos almacenados en PostgreSQL.</p></div></div>

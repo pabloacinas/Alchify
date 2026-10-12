@@ -23,6 +23,7 @@ class Restaurant(Base):
     id = Column(String(64), primary_key=True)
     name = Column(String(160), nullable=False)
     assistant_name = Column(String(80), nullable=False)
+    reservations_require_confirmation = Column(Boolean, nullable=True)
     timezone = Column(String(64), nullable=False, server_default=text("'Europe/Madrid'"))
     language = Column(String(16), nullable=False, server_default=text("'es-ES'"))
     reservation_duration_minutes = Column(Integer, nullable=False, server_default=text("60"))

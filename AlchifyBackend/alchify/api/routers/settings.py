@@ -19,6 +19,24 @@ from alchify.restaurant.settings import (
 router = APIRouter(tags=["Ajustes"])
 
 
+class ConfirmationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    required: bool
+    expected: bool
+
+
+@router.get("/ajustes/confirmacion", responses=ERROR_RESPONSES)
+def get_confirmation(_mode=Depends(require_complete_mode), _context=Depends(get_user_context)):
+    from alchify.restaurant.confirmation import confirmation_required
+    return {"required": confirmation_required()}
+
+
+@router.patch("/ajustes/confirmacion", responses=ERROR_RESPONSES)
+def edit_confirmation(payload: ConfirmationUpdate, _mode=Depends(require_complete_mode), context=Depends(get_user_context)):
+    from alchify.restaurant.confirmation import update_confirmation
+    return update_confirmation(payload.required, payload.expected, context.username or "restaurant")
+
+
 class TableSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     numeracion_por_zona: bool

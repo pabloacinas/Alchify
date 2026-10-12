@@ -21,6 +21,19 @@ no reinterpretan ni cambian su capitalización.
 
 ## Confirmación opcional y observaciones
 
+Desde **Administrador → Restaurantes → Configuración** y desde **Aplicación →
+Ajustes → Configuración general**, «Activar/Desactivar solicitudes» abre un
+aviso y guarda únicamente al confirmar. El ajuste se persiste por restaurante
+en `restaurantes.reservations_require_confirmation`, con auditoría y detección
+de cambios concurrentes. La IA lo consulta en cada operación; no exige reinicio.
+Mientras la columna sea NULL se hereda `RESERVATIONS_REQUIRE_CONFIRMATION` de
+Cloud Run. Una vez editado desde cualquiera de las interfaces, el valor guardado
+tiene prioridad. En modo integrado este control no está disponible.
+
+La revisión `f1b4c5d6e7a8` añade la columna sin cambiar las políticas existentes.
+Debe aplicarse antes de publicar los consumidores. Su downgrade se bloquea
+si hay políticas guardadas para evitar perder decisiones del restaurante.
+
 `ALCHIFY_MODE` admite únicamente `complete` e `integrated`. `complete`
 conserva toda la aplicación y gestiona las reservas propias; `integrated`
 delega en el proveedor externo. La confirmación manual se configura por separado.

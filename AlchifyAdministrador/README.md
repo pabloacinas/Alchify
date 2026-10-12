@@ -6,6 +6,12 @@ El guardado de variables admite únicamente `ALCHIFY_MODE=complete` o
 `integrated`, sin convertir modos antiguos. La confirmación manual de nuevas
 reservas de IA se controla por separado con `RESERVATIONS_REQUIRE_CONFIRMATION`.
 
+En Restaurantes → Configuración, el botón Activar/Desactivar solicitudes abre
+un modal explicativo y guarda el ajuste al confirmar. Comparte la política
+persistente con la aplicación, registra auditoría y no requiere desplegar una
+revisión. El valor de Cloud Run se hereda hasta la primera edición. Requiere
+la migración backend `f1b4c5d6e7a8` antes de publicar esta funcionalidad.
+
 ## Desarrollo local
 
 Utiliza Node.js 24, también declarado en `package.json` para el runtime de Vercel y la validación de PDF.

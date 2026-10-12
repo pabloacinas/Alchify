@@ -14,6 +14,7 @@ from alchify.auth.security import (
     verify_password,
 )
 from alchify.config import Config
+from alchify.restaurant.confirmation import confirmation_required
 from alchify.database.engine import get_db_session
 from alchify.database.models import AppUser, RefreshSession
 
@@ -39,7 +40,7 @@ class AuthService:
             "active": bool(user.active),
             "avatar_base64": user.avatar_base64,
             "service_mode": Config.ALCHIFY_MODE,
-            "reservas_requieren_confirmacion": Config.RESERVATIONS_REQUIRE_CONFIRMATION,
+            "reservas_requieren_confirmacion": confirmation_required(),
             "capabilities": {
                 "requests": not integrated,
                 "reservations": not integrated,

@@ -51,7 +51,7 @@
     "defaultValue": "false",
     "group": "Restaurante y reservas",
     "label": "Confirmación manual de reservas de la IA",
-    "description": "true registra solicitudes de voz y WhatsApp sin bloquear mesas hasta que el restaurante las acepta. false confirma automáticamente. El personal mantiene acceso completo y puede crear reservas confirmadas.",
+    "description": "Valor inicial: true registra solicitudes de IA sin bloquear mesas; false confirma automáticamente. Tras editar Solicitudes en la configuración del restaurante o la aplicación, tiene prioridad la política guardada en PostgreSQL. El personal confirma directamente.",
     "scope": "production"
   },
   {

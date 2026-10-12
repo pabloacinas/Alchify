@@ -6,6 +6,11 @@ Los ajustes de voz, saludo y transferencia se gestionan exclusivamente desde
 el administrador. La aplicación permite editar los datos operativos del
 restaurante y sus documentos; no modifica la configuración técnica del servicio.
 
+En Ajustes → Configuración general, el restaurante puede activar o desactivar
+las solicitudes de reservas de IA mediante un modal explicativo. Se comparte
+el ajuste persistente con el administrador y se aplica a nuevas operaciones.
+Requiere la migración `f1b4c5d6e7a8` y el backend publicados previamente.
+
 ## Desarrollo
 
 Las solicitudes aparecen en la bandeja de **Avisos**, también si está

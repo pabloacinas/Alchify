@@ -5,7 +5,9 @@ Las reservas propias usan `ALCHIFY_MODE=complete`.
 pendientes; `false` las confirma automáticamente si hay disponibilidad.
 El personal conserva toda la aplicación. Los únicos modos admitidos son
 `complete` e `integrated`; antes de publicar este backend se aplica
-`e0a3b4c5d6f7`. `observaciones` reutiliza su columna
+`f1b4c5d6e7a8`. La política de solicitudes puede editarse desde el administrador
+y la aplicación; se guarda por restaurante y se aplica sin reiniciar.
+`observaciones` reutiliza su columna
 existente. Detalles y orden de publicación en [reservas.md](../docs/reservas.md).
 
 En llamadas, el modelo interpreta los datos y las ambigüedades de la conversación;

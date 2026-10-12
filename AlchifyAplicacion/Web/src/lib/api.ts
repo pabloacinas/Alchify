@@ -199,6 +199,10 @@ export const api = {
     return request<Blob>(`/api/v1/ubicaciones/${encodeURIComponent(locationId)}/plano/fondo${suffix}`, {}, true, true);
   },
   settings() { return request<SettingsInfo>('/api/v1/ajustes'); },
+  confirmationPolicy() { return request<{ required: boolean }>('/api/v1/ajustes/confirmacion'); },
+  updateConfirmationPolicy(required: boolean, expected: boolean) {
+    return request<{ required: boolean }>('/api/v1/ajustes/confirmacion', { method: 'PATCH', body: JSON.stringify({ required, expected }) });
+  },
   updateRestaurantSettings(values: RestaurantSettings) {
     return request<RestaurantSettings>('/api/v1/ajustes/restaurante', { method: 'PUT', body: JSON.stringify(values) });
   },

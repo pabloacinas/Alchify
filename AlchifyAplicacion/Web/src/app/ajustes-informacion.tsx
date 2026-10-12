@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
+import { ReservationConfirmationControl } from '@/components/reservation-confirmation-control';
 import { CalloutBanner, Field, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
 import { api } from '@/lib/api';
 import { spacing } from '@/theme/tokens';
@@ -46,6 +47,7 @@ export default function SettingsInformationScreen() {
   }
 
   return <AppShell title="Restaurante" backAction={() => router.navigate('/ajustes' as any)}>
+    <ReservationConfirmationControl />
     {error ? <CalloutBanner tone="danger" title={error} /> : null}
     {success ? <CalloutBanner tone="success" title={success} /> : null}
     {!data && !error ? <ScreenState loading title="Cargando ajustes" message="Consultando la configuración actual." /> : null}
