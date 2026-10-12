@@ -32,7 +32,7 @@ class AuthService:
     LOCK_MINUTES = 15
 
     @staticmethod
-    def _public_user(user: AppUser) -> dict:
+    def _public_user(user: AppUser, session=None) -> dict:
         integrated = Config.ALCHIFY_MODE == "integrated"
         return {
             "id": int(user.id), 
@@ -40,7 +40,7 @@ class AuthService:
             "active": bool(user.active),
             "avatar_base64": user.avatar_base64,
             "service_mode": Config.ALCHIFY_MODE,
-            "reservas_requieren_confirmacion": confirmation_required(),
+            "reservas_requieren_confirmacion": confirmation_required(session),
             "capabilities": {
                 "requests": not integrated,
                 "reservations": not integrated,
@@ -91,7 +91,7 @@ class AuthService:
                     "access_token": access_token,
                     "expires_in": expires_in,
                     "refresh_token": refresh_token,
-                    "user": self._public_user(user),
+                    "user": self._public_user(user, session),
                 }
         if deferred_error:
             raise deferred_error
@@ -134,7 +134,7 @@ class AuthService:
                 "access_token": access_token,
                 "expires_in": expires_in,
                 "refresh_token": new_refresh,
-                "user": self._public_user(user),
+                "user": self._public_user(user, session),
             }
 
     def logout(self, raw_token: str | None) -> None:
@@ -164,7 +164,7 @@ class AuthService:
             user = session.get(AppUser, user_id)
             if user is None:
                 raise AuthenticationError("usuario_no_encontrado", "El usuario no existe.", 404)
-            return self._public_user(user)
+            return self._public_user(user, session)
 
     def update_avatar(self, user_id: int, avatar_base64: str | None) -> None:
         with get_db_session() as session:

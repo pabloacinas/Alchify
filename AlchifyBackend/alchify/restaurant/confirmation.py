@@ -8,11 +8,15 @@ from alchify.database.models import Restaurant
 from alchify.reservations.domain import ReservationDomainError
 
 
-def confirmation_required() -> bool:
+def confirmation_required(session=None) -> bool:
     if not Config.DATABASE_URL:
         return Config.RESERVATIONS_REQUIRE_CONFIRMATION
-    with get_db_session() as session:
-        value = session.scalar(select(Restaurant.reservations_require_confirmation).where(Restaurant.id == Config.RESTAURANT_ID))
+    query = select(Restaurant.reservations_require_confirmation).where(Restaurant.id == Config.RESTAURANT_ID)
+    if session is not None:
+        value = session.scalar(query)
+    else:
+        with get_db_session() as own_session:
+            value = own_session.scalar(query)
     return Config.RESERVATIONS_REQUIRE_CONFIRMATION if value is None else value
 
 
