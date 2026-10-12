@@ -1,14 +1,17 @@
 import { useFocusEffect, useNavigation } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Image, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Platform, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { CalloutBanner, PrimaryButton, ScreenState } from '@/components/ui';
 import FloorPlanTable from '@/components/floor-plan-table';
 import { api, ApiError } from '@/lib/api';
-import { floorPlanChanged, hasFloorOverlap, MAX_FLOOR_IMAGE_BYTES, moveFloorTable } from '@/lib/floor-plan';
+import { chairsFor, floorPlanChanged, hasFloorOverlap, MAX_FLOOR_IMAGE_BYTES, moveFloorChair, moveFloorTable, normalizeRotation, resetFloorChairs, rotateDelta, rotateFloorTable } from '@/lib/floor-plan';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import type { FloorPlan, TableAvailability } from '@/types/api';
+
+export type FloorNavigationGuard = (onDiscard?: () => void) => boolean;
 
 function imageUri(blob: Blob): Promise<string> {
   if (Platform.OS === 'web') return Promise.resolve(URL.createObjectURL(blob));
@@ -27,18 +30,20 @@ function revoke(uri: string | null) {
 export function FloorPlanCanvas({ locationId, tables, renderTable, editable = true, onEditingChange, onGuardChange }: {
   locationId: string;
   tables: TableAvailability[];
-  renderTable: (table: TableAvailability) => ReactNode;
+  renderTable: (table: TableAvailability, rotation: number) => ReactNode;
   editable?: boolean;
   onEditingChange?: (editing: boolean) => void;
-  onGuardChange?: (guard: (() => boolean) | null) => void;
+  onGuardChange?: (guard: FloorNavigationGuard | null) => void;
 }) {
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
-  const [desktop, setDesktop] = useState(false);
   const [saved, setSaved] = useState<FloorPlan | null>(null);
   const [draft, setDraft] = useState<FloorPlan | null>(null);
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
+  const [selectedChair, setSelectedChair] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [angleInput, setAngleInput] = useState<string | null>(null);
   const [background, setBackground] = useState<string | null>(null);
   const [pending, setPending] = useState<{ blob: Blob; uri: string } | null>(null);
   const [removeBackground, setRemoveBackground] = useState(false);
@@ -52,9 +57,14 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   const [zoom, setZoom] = useState<number | null>(width < 720 ? 1 : null);
   const editingRef = useRef(false);
   const busyRef = useRef(false);
+  const discardDialog = useRef(false);
   const loadSequence = useRef(0);
   const mounted = useRef(true);
-  const dirty = editing && floorPlanChanged(saved, draft, Boolean(pending) || removeBackground);
+  const draftSelection = draft?.posiciones.find((position) => position.pk === selected);
+  const pendingAngle = Number(angleInput?.replace(',', '.'));
+  const angleChanged = angleInput !== null && draftSelection && (!angleInput.trim() || !Number.isFinite(pendingAngle)
+    || normalizeRotation(pendingAngle) !== (draftSelection.rotacion ?? 0));
+  const dirty = editing && (floorPlanChanged(saved, draft, Boolean(pending) || removeBackground) || Boolean(angleChanged));
   const dirtyRef = useRef(false);
   useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
   const plan = editing ? draft : saved;
@@ -63,6 +73,8 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   const displayedBackground = pending?.uri ?? (removeBackground ? null : background);
   const tableById = useMemo(() => new Map(tables.filter((table) => table.activa).map((table) => [table.pk, table])), [tables]);
   const overlap = plan ? hasFloorOverlap(plan.posiciones, tables) : false;
+  const selectedPosition = plan?.posiciones.find((position) => position.pk === selected);
+  const selectedTable = selected == null ? undefined : tableById.get(selected);
 
   useEffect(() => {
     mounted.current = true;
@@ -70,15 +82,6 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   }, []);
   useEffect(() => () => revoke(background), [background]);
   useEffect(() => () => revoke(pending?.uri ?? null), [pending]);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const media = window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
-    const update = () => setDesktop(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
 
   const load = useCallback(async () => {
     if (editingRef.current) return;
@@ -120,15 +123,41 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
     setPending(null);
     setRemoveBackground(false);
     setSelected(null);
+    setSelectedChair(null);
+    setDragging(false);
     setError('');
   }, [saved]);
 
-  const leave = useCallback(() => {
+  const leave = useCallback((onDiscard?: () => void) => {
     if (busyRef.current) return false;
-    if (dirtyRef.current && Platform.OS === 'web' && !window.confirm('Hay cambios sin guardar en el plano. ¿Descartarlos y salir?')) return false;
+    if (dirtyRef.current) {
+      if (Platform.OS === 'web') {
+        if (!window.confirm('Hay cambios sin guardar en el plano. ¿Descartarlos y salir?')) return false;
+      } else {
+        if (!discardDialog.current) {
+          discardDialog.current = true;
+          Alert.alert('Cambios sin guardar', '¿Descartar los cambios del plano y salir?', [
+            { text: 'Seguir editando', style: 'cancel', onPress: () => { discardDialog.current = false; } },
+            { text: 'Descartar', style: 'destructive', onPress: () => {
+              discardDialog.current = false; cancel(); onDiscard?.();
+            } },
+          ], { cancelable: true, onDismiss: () => { discardDialog.current = false; } });
+        }
+        return false;
+      }
+    }
     if (editingRef.current) cancel();
     return true;
   }, [cancel]);
+
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS === 'web') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (navigation.canGoBack() || (!dirtyRef.current && !busyRef.current)) return false;
+      return !leave(() => BackHandler.exitApp());
+    });
+    return () => subscription.remove();
+  }, [leave, navigation]));
 
   useEffect(() => {
     onEditingChange?.(editing);
@@ -138,16 +167,16 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   useEffect(() => () => onEditingChange?.(false), [onEditingChange]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
     const unload = (event: BeforeUnloadEvent) => {
       if (dirtyRef.current || busyRef.current) { event.preventDefault(); event.returnValue = ''; }
     };
-    window.addEventListener('beforeunload', unload);
-    const unsubscribe = navigation.addListener('beforeRemove', (event) => {
-      if (!leave()) event.preventDefault();
-    });
-    return () => { window.removeEventListener('beforeunload', unload); unsubscribe(); };
-  }, [leave, navigation]);
+    if (Platform.OS === 'web') window.addEventListener('beforeunload', unload);
+    return () => { if (Platform.OS === 'web') window.removeEventListener('beforeunload', unload); };
+  }, []);
+  usePreventRemove(dirty || saving || importing, ({ data }) => {
+    const resume = () => navigation.dispatch(data.action);
+    if (leave(resume)) resume();
+  });
 
   async function importImage() {
     if (busyRef.current) return;
@@ -176,13 +205,23 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
 
   async function save() {
     if (!draft || busyRef.current) return;
+    let planToSave = draft;
+    if (angleInput !== null && selectedTable) {
+      if (!angleInput.trim() || !Number.isFinite(pendingAngle)) {
+        setError('Introduce un ángulo válido en grados.');
+        return;
+      }
+      planToSave = rotateFloorTable(draft, selectedTable.pk, selectedTable.capacidad, pendingAngle);
+      setDraft(planToSave);
+      setAngleInput(null);
+    }
     busyRef.current = true;
     setSaving(true);
     setError('');
     try {
       const next = await api.saveFloorPlan(locationId, {
-        version: draft.version, ancho: draft.ancho, alto: draft.alto,
-        posiciones: draft.posiciones, quitar_fondo: removeBackground,
+        version: planToSave.version, ancho: planToSave.ancho, alto: planToSave.alto,
+        posiciones: planToSave.posiciones, quitar_fondo: removeBackground,
       }, pending?.blob);
       if (!mounted.current) return;
       // The commit has succeeded even if reloading the background later fails.
@@ -194,6 +233,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       setPending(null);
       setRemoveBackground(false);
       setSelected(null);
+      setSelectedChair(null);
       setNotice('Plano guardado.');
       await load();
     } catch (reason) {
@@ -205,8 +245,26 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   }
 
   function reload() {
-    if (!leave()) return;
+    if (!leave(() => { void load(); })) return;
     void load();
+  }
+
+  function rotateSelected(angle: number) {
+    if (!selectedTable || saving || importing) return;
+    setAngleInput(null);
+    setDraft((current) => current ? rotateFloorTable(current, selectedTable.pk, selectedTable.capacidad, angle) : current);
+  }
+
+  function nudgeSelected(dx: number, dy: number) {
+    if (!selectedTable || !selectedPosition || saving || importing) return;
+    if (selectedChair == null) {
+      setDraft((current) => current ? moveFloorTable(current, selectedTable.pk, selectedTable.capacidad, selectedPosition.x + dx, selectedPosition.y + dy) : current);
+    } else {
+      const chair = chairsFor(selectedPosition, selectedTable.capacidad).find((item) => item.id === selectedChair);
+      if (!chair) return;
+      const delta = rotateDelta(dx, dy, -(selectedPosition.rotacion ?? 0));
+      setDraft((current) => current ? moveFloorChair(current, selectedTable.pk, selectedTable.capacidad, chair.id, chair.x + delta.x, chair.y + delta.y) : current);
+    }
   }
 
   return (
@@ -214,13 +272,13 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       <View style={styles.toolbar}>
         <View style={styles.actions}>
           {editing ? <>
-            <PrimaryButton label="Importar imagen" icon="image-plus" tone="secondary" size="sm" onPress={importImage} loading={importing} disabled={saving || !desktop} />
-            {displayedBackground ? <PrimaryButton label="Quitar imagen" icon="image-remove" tone="quiet" size="sm" disabled={saving || importing || !desktop} onPress={() => {
+            <PrimaryButton label="Importar imagen" icon="image-plus" tone="secondary" size="sm" onPress={importImage} loading={importing} disabled={saving} />
+            {displayedBackground ? <PrimaryButton label="Quitar imagen" icon="image-remove" tone="quiet" size="sm" disabled={saving || importing} onPress={() => {
               setPending(null); setRemoveBackground(Boolean(saved?.tiene_fondo));
             }} /> : null}
-            <PrimaryButton label="Guardar" icon="content-save-outline" size="sm" onPress={save} loading={saving} disabled={importing || !desktop || !dirty} />
-            <PrimaryButton label="Cancelar" tone="quiet" size="sm" onPress={cancel} disabled={saving || importing} />
-          </> : desktop && editable ? <PrimaryButton label="Editar plano" icon="pencil-outline" tone="secondary" size="sm" disabled={!saved || loading} onPress={() => {
+            <PrimaryButton label="Guardar" icon="content-save-outline" size="sm" onPress={save} loading={saving} disabled={importing || !dirty} />
+            <PrimaryButton label="Cancelar" tone="quiet" size="sm" onPress={() => { leave(); }} disabled={saving || importing} />
+          </> : editable ? <PrimaryButton label="Editar plano" icon="pencil-outline" tone="secondary" size="sm" disabled={!saved || loading} onPress={() => {
             editingRef.current = true; setDraft(saved); setEditing(true); setNotice(''); setError('');
           }} /> : null}
         </View>
@@ -232,9 +290,37 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
         </View> : null}
       </View>
       {editing ? <Text style={styles.instructions}>
-        {desktop ? 'Arrastra una mesa para colocarla. También puedes seleccionarla y usar las flechas; Mayús mueve 10 pasos. Guarda para aplicar los cambios.' : 'La edición requiere un ordenador. Puedes cancelar para volver a consultar el plano.'}
+        Arrastra una mesa o una silla para colocarla y el control ↻ para girar. Arrastra el fondo para recorrer el plano. En ordenador, las flechas mueven la selección y Mayús mueve 10 pasos. Guarda para aplicar los cambios.
       </Text> : null}
-      {editing && overlap ? <CalloutBanner tone="warning" title="Hay mesas superpuestas" message="Puedes recolocarlas o guardar esta distribución igualmente." /> : null}
+      {editing && selectedTable && selectedPosition ? <View style={styles.editorControls}>
+        <Text style={styles.instructions}>Mesa {selectedTable.id}{selectedChair == null ? '' : ` · Silla ${selectedChair}`}</Text>
+        <View style={styles.actions}>
+          <PrimaryButton label="←" size="md" tone="secondary" disabled={saving || importing} onPress={() => nudgeSelected(-5, 0)} />
+          <PrimaryButton label="↑" size="md" tone="secondary" disabled={saving || importing} onPress={() => nudgeSelected(0, -5)} />
+          <PrimaryButton label="↓" size="md" tone="secondary" disabled={saving || importing} onPress={() => nudgeSelected(0, 5)} />
+          <PrimaryButton label="→" size="md" tone="secondary" disabled={saving || importing} onPress={() => nudgeSelected(5, 0)} />
+        </View>
+        <View style={styles.actions}>
+          <PrimaryButton label="−15°" size="md" tone="secondary" disabled={saving || importing} onPress={() => rotateSelected((selectedPosition.rotacion ?? 0) - 15)} />
+          <TextInput accessibilityLabel="Ángulo de la mesa en grados" value={angleInput ?? String(Math.round((selectedPosition.rotacion ?? 0) * 100) / 100)} onChangeText={setAngleInput}
+            editable={!saving && !importing} keyboardType="numbers-and-punctuation" style={styles.angleInput}
+            onBlur={() => {
+              const value = Number(angleInput?.replace(',', '.'));
+              if (angleInput?.trim() && Number.isFinite(value)) rotateSelected(value);
+              else setAngleInput(null);
+            }}
+            onSubmitEditing={() => {
+              const value = Number(angleInput?.replace(',', '.'));
+              if (angleInput?.trim() && Number.isFinite(value)) rotateSelected(value);
+            }} />
+          <Text style={styles.instructions}>°</Text>
+          <PrimaryButton label="+15°" size="md" tone="secondary" disabled={saving || importing} onPress={() => rotateSelected((selectedPosition.rotacion ?? 0) + 15)} />
+          <PrimaryButton label="Restablecer sillas" size="md" tone="secondary" disabled={saving || importing} onPress={() => {
+            setDraft((current) => current ? resetFloorChairs(current, selectedTable.pk, selectedTable.capacidad) : current); setSelectedChair(null);
+          }} />
+        </View>
+      </View> : null}
+      {editing && overlap ? <CalloutBanner tone="warning" title="Hay mesas o sillas superpuestas" message="Puedes recolocarlas o guardar esta distribución igualmente." /> : null}
       {error ? <View style={styles.error}>
         <CalloutBanner tone="danger" title="No se pudo actualizar el plano" message={error} />
         <PrimaryButton label={editing ? 'Descartar y recargar' : 'Recargar plano'} tone="secondary" size="sm" onPress={reload} disabled={saving || importing} />
@@ -242,8 +328,8 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
       {!plan ? <ScreenState loading={loading} title={loading ? 'Cargando plano' : 'Plano no disponible'} message="Las posiciones y el fondo se comparten entre los dispositivos del restaurante." /> : null}
       <View style={styles.viewport} onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}>
-        {plan ? <ScrollView style={{ maxHeight: width < 720 ? 440 : 620 }} nestedScrollEnabled>
-          <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ minWidth: viewportWidth }}>
+        {plan ? <ScrollView scrollEnabled={!dragging} style={{ maxHeight: width < 720 ? 440 : 620 }} nestedScrollEnabled>
+          <ScrollView horizontal scrollEnabled={!dragging} nestedScrollEnabled contentContainerStyle={{ minWidth: viewportWidth }}>
             <View style={{ width: plan.ancho * scale, height: plan.alto * scale, backgroundColor: colors.white }}>
               {displayedBackground ? <Image source={{ uri: displayedBackground }} resizeMode="contain"
                 accessibilityIgnoresInvertColors accessible={false}
@@ -253,10 +339,16 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
                 const table = tableById.get(position.pk);
                 if (!table) return null;
                 return <FloorPlanTable key={position.pk} position={position} capacity={table.capacidad} number={table.id} scale={scale}
-                  editing={editing} selected={selected === position.pk} disabled={saving || importing || (editing && !desktop)}
-                  onSelect={() => setSelected(position.pk)}
+                  canvasWidth={plan.ancho} canvasHeight={plan.alto}
+                  editing={editing} selected={selected === position.pk} selectedChair={selected === position.pk ? selectedChair : null}
+                  disabled={saving || importing} occupiedSeats={table.ocupada_en_hora_consultada ? table.sillas_ocupadas ?? 0 : 0}
+                  onSelect={() => { setSelected(position.pk); setSelectedChair(null); setAngleInput(null); }}
+                  onSelectChair={(id) => { setSelected(position.pk); setSelectedChair(id); setAngleInput(null); }}
+                  onDraggingChange={setDragging}
+                  onRotate={(angle) => { setAngleInput(null); setDraft((current) => current ? rotateFloorTable(current, position.pk, table.capacidad, angle) : current); }}
+                  onMoveChair={(id, x, y) => setDraft((current) => current ? moveFloorChair(current, position.pk, table.capacidad, id, x, y) : current)}
                   onMove={(x, y) => setDraft((current) => current ? moveFloorTable(current, position.pk, table.capacidad, x, y) : current)}>
-                  {renderTable(table)}
+                  {renderTable(table, position.rotacion ?? 0)}
                 </FloorPlanTable>;
               })}
             </View>
@@ -268,6 +360,8 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
 }
 
 const styles = StyleSheet.create({
+  editorControls: { gap: spacing.sm, padding: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md },
+  angleInput: { minWidth: 70, minHeight: 44, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, color: colors.ink },
   container: { gap: spacing.md },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },

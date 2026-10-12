@@ -69,7 +69,7 @@ export function AppShell({
   backAction?: () => void;
   refreshing?: boolean;
   onRefresh?: () => void;
-  navigationGuard?: () => boolean;
+  navigationGuard?: (onDiscard?: () => void) => boolean;
 }) {
   const { width } = useWindowDimensions();
   const compact = width < 840;
@@ -144,7 +144,7 @@ export function AppShell({
               </Text>
             </View>
             <Pressable
-              onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate('/ajustes' as any); }}
+              onPress={() => { const go = () => router.navigate('/ajustes' as any); if (!navigationGuard || navigationGuard(go)) go(); }}
               style={styles.mobileSettingsBtn}
               accessibilityRole="link"
               accessibilityLabel="Abrir ajustes"
@@ -154,7 +154,7 @@ export function AppShell({
             </Pressable>
             {pathname !== '/notificaciones' && displayedUnread > 0 ? (
               <Pressable
-                onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate('/notificaciones'); }}
+                onPress={() => { const go = () => router.navigate('/notificaciones'); if (!navigationGuard || navigationGuard(go)) go(); }}
                 style={styles.mobileBellBtn}
                 accessibilityRole="button"
                 accessibilityLabel={`${displayedUnread} avisos nuevos`}
@@ -203,7 +203,7 @@ export function AppShell({
 // DESKTOP SIDEBAR
 // ==========================================
 
-function Sidebar({ pathname, unread, navigationGuard }: { pathname: string; unread: number; navigationGuard?: () => boolean }) {
+function Sidebar({ pathname, unread, navigationGuard }: { pathname: string; unread: number; navigationGuard?: (onDiscard?: () => void) => boolean }) {
   const { user, restaurant } = useAuth();
   const navItems = user?.service_mode === 'integrated' ? [] : completeNavItems;
   const avatarUri = user?.avatar_base64;
@@ -224,7 +224,7 @@ function Sidebar({ pathname, unread, navigationGuard }: { pathname: string; unre
           return (
             <Pressable
               key={item.href}
-              onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate(item.href as any); }}
+              onPress={() => { const go = () => router.navigate(item.href as any); if (!navigationGuard || navigationGuard(go)) go(); }}
               accessibilityRole="link"
               accessibilityState={{ selected: active }}
               style={({ pressed }) => [
@@ -253,7 +253,7 @@ function Sidebar({ pathname, unread, navigationGuard }: { pathname: string; unre
       </View>
 
       <Pressable
-        onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate('/ajustes' as any); }}
+        onPress={() => { const go = () => router.navigate('/ajustes' as any); if (!navigationGuard || navigationGuard(go)) go(); }}
         accessibilityRole="link"
         accessibilityState={{ selected: isSettingsPath(pathname) }}
         style={({ pressed }) => [styles.sidebarNavItem, isSettingsPath(pathname) && styles.sidebarNavActive, pressed && styles.sidebarNavPressed]}
@@ -265,7 +265,7 @@ function Sidebar({ pathname, unread, navigationGuard }: { pathname: string; unre
       {/* Sidebar Account / Footer */}
       <View style={styles.sidebarFooter}>
         <Pressable
-          onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate('/cuenta'); }}
+          onPress={() => { const go = () => router.navigate('/cuenta'); if (!navigationGuard || navigationGuard(go)) go(); }}
           accessibilityRole="link"
           accessibilityState={{ selected: accountActive }}
           style={({ pressed }) => [
@@ -311,7 +311,7 @@ function BottomNav({
   pathname: string;
   unread: number;
   bottomInset: number;
-  navigationGuard?: () => boolean;
+  navigationGuard?: (onDiscard?: () => void) => boolean;
 }) {
   const { user } = useAuth();
   const navItems = user?.service_mode === 'integrated' ? [] : completeNavItems;
@@ -333,7 +333,7 @@ function BottomNav({
         return (
           <Pressable
             key={item.href}
-            onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate(item.href as any); }}
+            onPress={() => { const go = () => router.navigate(item.href as any); if (!navigationGuard || navigationGuard(go)) go(); }}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [
@@ -363,7 +363,7 @@ function BottomNav({
       {/* Account Tab on Mobile */}
       <Pressable
         key="/cuenta"
-        onPress={() => { if (!navigationGuard || navigationGuard()) router.navigate('/cuenta'); }}
+        onPress={() => { const go = () => router.navigate('/cuenta'); if (!navigationGuard || navigationGuard(go)) go(); }}
         accessibilityRole="tab"
         accessibilityState={{ selected: accountActive }}
         style={({ pressed }) => [

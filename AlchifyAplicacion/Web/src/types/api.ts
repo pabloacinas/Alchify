@@ -39,7 +39,8 @@ export type AppUser = {
 export type Table = { pk: number; id: number; capacidad: number; activa: boolean; ubicacion_id?: string };
 export type Location = { id: string; nombre: string; mesas: Table[] };
 
-export type FloorPosition = { pk: number; x: number; y: number };
+export type FloorChair = { id: number; x: number; y: number };
+export type FloorPosition = { pk: number; x: number; y: number; rotacion?: number; sillas?: FloorChair[] | null };
 export type FloorPlan = {
   ubicacion_id: string;
   version: number;
@@ -96,6 +97,7 @@ export type ReservationInput = {
 };
 
 export type TableAvailability = Table & {
+  sillas_ocupadas?: number;
   disponible: boolean;
   ocupada_en_hora_consultada: boolean;
   conflicto: null | {

@@ -34,6 +34,7 @@ export function TableTile({
   onPress,
   compact = false,
   namePrefix = 'Mesa ',
+  floorRotation,
 }: {
   id: number;
   capacity: number;
@@ -44,6 +45,7 @@ export function TableTile({
   onPress?: () => void;
   compact?: boolean;
   namePrefix?: string;
+  floorRotation?: number;
 }) {
   const selected = status === 'selected';
   const occupied = status === 'occupied';
@@ -78,8 +80,17 @@ export function TableTile({
         unavailable && styles.tileUnavailable,
         disabled && styles.tileDisabled,
         pressed && !disabled && styles.tilePressed,
+        floorRotation !== undefined && { backgroundColor: 'transparent', borderWidth: 0, overflow: 'visible' },
       ]}
     >
+      {floorRotation !== undefined ? <View pointerEvents="none" style={[StyleSheet.absoluteFill,
+        { borderRadius: radius.md, borderWidth: 1.5,
+          backgroundColor: selected ? colors.charcoal : occupied ? colors.dangerBg : unavailable ? colors.surfaceSubtle : colors.surface,
+          borderColor: selected ? colors.charcoal : occupied ? colors.dangerBorder : colors.line,
+          transform: [{ rotate: `${floorRotation}deg` }] }]} /> : null}
+      <View style={{ flex: 1, justifyContent: 'space-between', gap: spacing.xs, alignSelf: 'center',
+        width: floorRotation === undefined ? '100%' : Math.max(64, Math.min(tableWidth(capacity),
+          Math.abs(Math.cos(floorRotation * Math.PI / 180)) * tableWidth(capacity) + Math.abs(Math.sin(floorRotation * Math.PI / 180)) * 92) - 20) }}>
       <View style={styles.titleRow}>
         <Text style={[styles.name, selected && styles.textSelected]} numberOfLines={1}>{namePrefix}{id}</Text>
         <Text style={[styles.capacity, selected && styles.textSelected]}>{capacity} plazas</Text>
@@ -128,6 +139,7 @@ export function TableTile({
           </Text>
         </View>
       )}
+      </View>
     </Pressable>
   );
 }

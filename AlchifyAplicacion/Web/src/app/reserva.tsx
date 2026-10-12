@@ -859,7 +859,7 @@ export default function ReservationScreen() {
                       locationId={input.ubicacion_id}
                       tables={tables}
                       editable={false}
-                      renderTable={(table) => {
+                      renderTable={(table, rotation) => {
                         const isSelected = input.mesa_pks.includes(table.pk);
                         const isUnavailable = !table.disponible;
                         return (
@@ -867,6 +867,7 @@ export default function ReservationScreen() {
                             id={table.id}
                             namePrefix="M"
                             capacity={table.capacidad}
+                            floorRotation={rotation}
                             status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
                             detail={table.conflicto
                               ? formatStartEnd(table.conflicto.inicio, table.conflicto.fin, schedule?.timezone)

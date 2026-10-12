@@ -17,6 +17,7 @@ vi.mock('expo-router', async () => {
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
   };
 });
+vi.mock('expo-router/react-navigation', () => ({ usePreventRemove: vi.fn() }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'web' }, Alert: { alert: vi.fn() },
   AppState: { addEventListener: () => ({ remove: () => {} }) },

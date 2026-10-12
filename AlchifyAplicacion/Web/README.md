@@ -55,19 +55,41 @@ reservas. Los horarios futuros mantienen la creación habitual de reservas.
 Eliminar una mesa borra su registro y sus asignaciones a reservas. Desaparece
 del plano y del inventario de ambas aplicaciones; no se guarda como desactivada.
 
-La pantalla Mesas muestra un lienzo independiente por zona. En ordenador
-(web con ratón y ancho mínimo de 1024 px), **Editar plano** permite arrastrar
-mesas o mover la seleccionada con las flechas (Mayús mueve 10 unidades).
-**Guardar** aplica posiciones e imagen conjuntamente; **Cancelar** descarta
-el borrador. El resto de dispositivos permite consultar, ampliar y recorrer
-el plano y mantiene las acciones habituales de reserva.
+La pantalla Mesas muestra un lienzo independiente por zona. **Editar plano**
+permite mover mesas y sillas con ratón o dedo en web, Android e iOS. Selecciona
+una mesa para girarla con el control ↻, introducir un ángulo o ajustar ±15°.
+Las flechas del teclado desplazan el elemento seleccionado; Mayús mueve 10
+unidades. Los botones de desplazamiento también están disponibles en móvil.
+Arrastrar el fondo permite recorrer el lienzo; el desplazamiento se bloquea
+mientras arrastras un elemento. Los textos de las mesas permanecen horizontales.
+
+Cada plaza tiene una silla blanca con borde. Por defecto se reparten entre los
+dos lados largos y, si la capacidad es impar, se añade una en el extremo derecho.
+Una mesa de cinco plazas tiene dos sillas a cada lado y una en el extremo.
+Puedes arrastrarlas individualmente fuera de la mesa y dentro del plano;
+**Restablecer sillas** recupera la distribución automática. Todas las sillas
+acompañan a la mesa cuando se mueve o gira.
+
+Las sillas ocupadas se muestran en rojo según la hora consultada. Las reservas
+reparten los comensales llenando mesas por número (PK como desempate): seis
+personas en dos mesas de cuatro plazas muestran 4+2 sillas rojas. Dentro de cada
+mesa se colorean por identificador estable. Es una representación automática,
+sin asignación de personas a sillas. **Ocupar** mantiene la acción inmediata y
+colorea todas las sillas del grupo. Las plazas blancas no permiten reservar una
+mesa ocupada parcialmente.
+
+**Guardar** aplica posiciones, giros, sillas e imagen conjuntamente;
+**Cancelar** descarta el borrador después de confirmar si hay cambios.
+Cambiar de pantalla o zona con cambios pendientes también pide confirmación.
+La asignación de mesas desde una reserva utiliza el mismo plano sin editor.
+
 En móvil, el plano se abre al 100 % para mantener legibles las mesas;
 **Ajustar** ofrece la vista completa. Una zona vacía también permite preparar
 su fondo antes de añadir mesas.
 
 El fondo admite PNG, JPEG y WebP estáticos de hasta 5 MB, 8192 px por lado
 y 32 megapíxeles. Se muestra completo, conservando su proporción. Se puede
-reemplazar o quitar sin borrar las posiciones. Los solapes visuales se
+reemplazar o quitar sin borrar las posiciones. Los solapes visuales de mesas y sillas se
 advierten, pero no impiden guardar ni alteran las reglas de disponibilidad.
 
 Las posiciones se comparten mediante el backend, no mediante almacenamiento

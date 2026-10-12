@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 
 import { AppShell } from '@/components/app-shell';
 import { TableTile } from '@/components/table-tile';
-import { FloorPlanCanvas } from '@/components/floor-plan-canvas';
+import { FloorPlanCanvas, type FloorNavigationGuard } from '@/components/floor-plan-canvas';
 import { CalloutBanner, PrimaryButton, ScreenState, SegmentedControl } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import {
@@ -52,13 +52,13 @@ export default function TablesScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingPlan, setEditingPlan] = useState(false);
-  const guard = useRef<(() => boolean) | null>(null);
-  const onGuardChange = useCallback((next: (() => boolean) | null) => { guard.current = next; }, []);
+  const guard = useRef<FloorNavigationGuard | null>(null);
+  const onGuardChange = useCallback((next: FloorNavigationGuard | null) => { guard.current = next; }, []);
   const onEditingChange = useCallback((editing: boolean) => {
     setEditingPlan(editing);
     if (editing) { setSelectedIds([]); setOccupiedId(null); }
   }, []);
-  const canLeave = useCallback(() => guard.current?.() ?? true, []);
+  const canLeave = useCallback((onDiscard?: () => void) => guard.current?.(onDiscard) ?? true, []);
 
   useEffect(() => {
     if (!schedule) return;
@@ -271,7 +271,7 @@ export default function TablesScreen() {
       navigationGuard={canLeave}
       headerRight={
         <Pressable
-          onPress={() => { if (canLeave()) router.push('/mesas-configuracion' as any); }}
+          onPress={() => { const go = () => router.push('/mesas-configuracion' as any); if (canLeave(go)) go(); }}
           accessibilityRole="button"
           accessibilityLabel="Configurar inventario de mesas"
           style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
@@ -316,10 +316,8 @@ export default function TablesScreen() {
               onSelect={(value) => {
                 if (busy) return;
                 if (value === locationId) return;
-                if (!canLeave()) return;
-                setLocationId(value);
-                setSelectedIds([]);
-                setOccupiedId(null);
+                const changeZone = () => { setLocationId(value); setSelectedIds([]); setOccupiedId(null); };
+                if (canLeave(changeZone)) changeZone();
               }}
               size="sm"
             />
@@ -433,7 +431,7 @@ export default function TablesScreen() {
           {tables.length === 0 && !error ? <Text style={styles.roomSubtitle}>Esta zona todavía no tiene mesas. Puedes preparar su fondo y añadir mesas desde Configurar.</Text> : null}
           <FloorPlanCanvas key={locationId} locationId={locationId} tables={tables}
             onEditingChange={onEditingChange} onGuardChange={onGuardChange}
-            renderTable={(table) => {
+            renderTable={(table, rotation) => {
               const selected = selectedIds.includes(table.pk) || occupiedTable?.pk === table.pk;
               const status = selected
                 ? 'selected'
@@ -448,6 +446,7 @@ export default function TablesScreen() {
                   id={table.id}
                   namePrefix="M"
                   capacity={table.capacidad}
+                  floorRotation={rotation}
                   status={status}
                   disabled={busy || (loading && !editingPlan)}
                   reservation={table.conflicto
