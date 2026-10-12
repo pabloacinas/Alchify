@@ -41,6 +41,7 @@ class MesaDisponibilidad(MesaResponse):
     ubicacion_id: str
     disponible: bool
     ocupada_en_hora_consultada: bool
+    sillas_ocupadas: int = Field(default=0, ge=0)
     conflicto: ReservaConflictiva | None = None
 
 

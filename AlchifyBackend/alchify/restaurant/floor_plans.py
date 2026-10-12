@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import logging
 import warnings
+from math import ceil
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,14 +17,11 @@ from alchify.database.engine import get_db_session
 from alchify.database.models import Mesa, Ubicacion
 from alchify.reservations.domain import ReservationDomainError
 from alchify.restaurant.runtime import _resource_reader
+from alchify.restaurant.floor_geometry import default_chairs, geometry_bounds, table_width, valid_chairs
 
 logger = logging.getLogger(__name__)
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 IMAGE_TYPES = {"PNG": ("png", "image/png"), "JPEG": ("jpg", "image/jpeg"), "WEBP": ("webp", "image/webp")}
-
-
-def table_width(capacity: int) -> int:
-    return 104 if capacity <= 2 else 126 if capacity <= 4 else 158 if capacity <= 6 else 186
 
 
 def _invalid(message):
@@ -71,35 +69,48 @@ def _tables(session, location_id: str):
 
 
 def _overlaps(a, b):
-    return a[0] < b[0] + b[2] and a[0] + a[2] > b[0] and a[1] < b[1] + 92 and a[1] + 92 > b[1]
+    return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
 
 
 def _summary(location, tables):
     width, height = location.plano_ancho, location.plano_alto
     placed, positions = [], {}
     for table in tables:
+        chairs = table.plano_sillas if table.plano_sillas is not None else default_chairs(table.capacidad)
+        bounds = geometry_bounds(table.capacidad, table.plano_rotacion, chairs)
+        left, top, right, bottom = bounds
+        if max(0, -left) + right > width or max(0, -top) + bottom > 10000:
+            _invalid("La mesa y sus sillas no caben en el lienzo.")
+        height = max(height, max(0, -top) + bottom)
         if table.plano_x is not None and table.plano_y is not None:
-            x = min(max(0, table.plano_x), width - table_width(table.capacidad))
-            y = min(max(0, table.plano_y), height - 92)
-            positions[table.pk] = {"pk": table.pk, "x": x, "y": y}
-            placed.append((x, y, table_width(table.capacidad)))
-    columns = max(1, (width - 32) // 202)
+            x = min(max(0, -left, table.plano_x), width - right)
+            y = min(max(0, -top, table.plano_y), height - bottom)
+            positions[table.pk] = {"pk": table.pk, "x": x, "y": y, "rotacion": table.plano_rotacion, "sillas": chairs}
+            placed.append((x + left, y + top, x + right, y + bottom))
+    columns = max(1, (width - 32) // 230)
     for table in tables:
         if table.pk in positions:
             continue
+        chairs = table.plano_sillas if table.plano_sillas is not None else default_chairs(table.capacidad)
+        left, top, right, bottom = geometry_bounds(table.capacidad, table.plano_rotacion, chairs)
         for slot in range(10000):
-            x, y = 24 + (slot % columns) * 202, 24 + (slot // columns) * 108
-            candidate = (x, y, table_width(table.capacidad))
-            if y + 92 > 10000:
+            x = max(24, -left) + (slot % columns) * 230
+            y = max(26, -top) + (slot // columns) * 148
+            candidate = (x + left, y + top, x + right, y + bottom)
+            if y + bottom > 10000:
                 _invalid("No quedan posiciones libres en el lienzo.")
+            if x + right > width:
+                continue
             if not any(_overlaps(candidate, other) for other in placed):
                 placed.append(candidate)
-                positions[table.pk] = {"pk": table.pk, "x": x, "y": y}
-                height = max(height, y + 116)
+                positions[table.pk] = {"pk": table.pk, "x": x, "y": y, "rotacion": table.plano_rotacion, "sillas": chairs}
+                height = max(height, y + bottom + 24)
                 break
+        else:
+            _invalid("No quedan posiciones libres en el lienzo.")
     return {
         "ubicacion_id": location.id, "version": location.plano_version,
-        "ancho": width, "alto": min(10000, height),
+        "ancho": width, "alto": min(10000, ceil(height)),
         "posiciones": [positions[table.pk] for table in tables], "tiene_fondo": bool(location.plano_fondo),
     }
 
@@ -165,9 +176,19 @@ def save_plan(location_id: str, payload: PlanoGuardar, image: bytes | None = Non
                 _invalid("Las posiciones deben incluir exactamente las mesas activas de esta zona.")
             for position in payload.posiciones:
                 table = by_id[position.pk]
-                if position.x + table_width(table.capacidad) > payload.ancho or position.y + 92 > payload.alto:
-                    _invalid("Las mesas deben quedar dentro del lienzo.")
+                rotation = table.plano_rotacion if position.rotacion is None else position.rotacion
+                custom = table.plano_sillas
+                if "sillas" in position.model_fields_set:
+                    custom = [chair.model_dump() for chair in position.sillas] if position.sillas is not None else None
+                chairs = custom if custom is not None else default_chairs(table.capacidad)
+                if not valid_chairs(table.capacidad, chairs):
+                    _invalid("Las sillas deben coincidir con las plazas, tener identificadores únicos y quedar fuera de la mesa.")
+                left, top, right, bottom = geometry_bounds(table.capacidad, rotation, chairs)
+                if (position.x + left < -1e-7 or position.y + top < -1e-7
+                        or position.x + right > payload.ancho + 1e-7 or position.y + bottom > payload.alto + 1e-7):
+                    _invalid("Las mesas y sus sillas deben quedar dentro del lienzo.")
                 table.plano_x, table.plano_y = position.x, position.y
+                table.plano_rotacion, table.plano_sillas = rotation, custom
             old_path = location.plano_fondo
             if image_type is not None:
                 extension, content_type = image_type

@@ -354,9 +354,13 @@ class Mesa(Base):
     activa = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     plano_x = Column(Float, nullable=True)
     plano_y = Column(Float, nullable=True)
+    plano_rotacion = Column(Float, nullable=False, server_default=text("0"))
+    plano_sillas = Column(JSONB(none_as_null=True), nullable=True)
 
     __table_args__ = (
         CheckConstraint("capacidad > 0", name="mesas_capacidad_check"),
+        CheckConstraint("plano_rotacion >= 0 AND plano_rotacion < 360", name="mesas_plano_rotacion"),
+        CheckConstraint("plano_sillas IS NULL OR jsonb_typeof(plano_sillas) = 'array'", name="mesas_plano_sillas"),
         CheckConstraint("(plano_x IS NULL AND plano_y IS NULL) OR (plano_x IS NOT NULL AND plano_y IS NOT NULL AND plano_x >= 0 AND plano_y >= 0)", name="mesas_plano_posicion"),
         UniqueConstraint("restaurant_id", "pk", name="uq_mesas_restaurant_pk"),
         UniqueConstraint("restaurant_id", "ubicacion_id", "id", name="uq_mesas_restaurant_zona_numero"),

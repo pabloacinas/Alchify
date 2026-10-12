@@ -27,14 +27,16 @@ migración una vez por restaurante ni por réplica web.
 
 ## Cambios futuros de mesas y ubicaciones
 
-El plano visual se persiste en `ubicaciones.plano_*` y `mesas.plano_x/y`.
+El plano visual se persiste en `ubicaciones.plano_*`, `mesas.plano_x/y`,
+`mesas.plano_rotacion` y `mesas.plano_sillas` (migración `d9f2a3b4c5e6`).
 Los cambios de distribución se hacen desde la aplicación y no requieren
 reconstrucción ni reinicio. La migración `f5b8c9d0e1f2` añade un trigger que
 incrementa la versión del plano ante altas, bajas, renumeraciones, cambios
 de capacidad o traslado de mesas; los cambios de coordenadas se versionan
 por lote en el endpoint de guardado. Las escrituras administrativas y el
-bootstrap no deben sobrescribir esos campos. El traslado limpia coordenadas;
-una renumeración conserva la fila y su PK, las coordenadas y las asignaciones.
+bootstrap no deben sobrescribir esos campos. El traslado limpia coordenadas,
+giro y sillas; cambiar capacidad regenera las sillas conservando el giro.
+Una renumeración conserva la fila y su PK, la geometría y las asignaciones.
 
 La revisión `ab13c4d5e6f7` convierte `reservas_mesas.mesa_id` en `mesa_pk`,
 con una FK compuesta de restaurante y PK. `mesas.id` es exclusivamente el

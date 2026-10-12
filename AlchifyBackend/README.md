@@ -33,7 +33,7 @@ Los endpoints autenticados de modo completo son:
 - `GET /api/v1/ubicaciones/{id}/plano`: dimensiones, versión, posiciones
   efectivas y `tiene_fondo`.
 - `PUT /api/v1/ubicaciones/{id}/plano`: multipart con `datos` (JSON:
-  `version`, `ancho`, `alto`, `posiciones: [{id,x,y}]`, `quitar_fondo`) e
+  `version`, `ancho`, `alto`, `posiciones: [{pk,x,y,rotacion,sillas}]`, `quitar_fondo`) e
   `imagen` opcional. Requiere exactamente las mesas activas de la zona.
 - `GET /api/v1/ubicaciones/{id}/plano/fondo`: bytes privados de la imagen.
   La aplicación añade `?version=` para evitar combinar geometría antigua con
@@ -52,7 +52,26 @@ SQL administrativo y limpia posiciones al cambiar de zona. La renumeración
 desde la API conserva las coordenadas. El plano se lee de PostgreSQL en cada
 consulta: editarlo no requiere reiniciar Cloud Run.
 
-`DELETE /api/v1/mesas/{id}` elimina físicamente la mesa y sus asignaciones a
+La migración `d9f2a3b4c5e6` añade `mesas.plano_rotacion` (grados, 0–<360)
+y `mesas.plano_sillas` (JSONB nullable). El GET devuelve giro y sillas efectivas
+`[{id,x,y}]`; sus coordenadas son locales al rectángulo sin girar. Las coordenadas
+`x/y` de mesa siguen siendo el origen de ese rectángulo y el giro usa su centro.
+Omitir los nuevos campos al guardar conserva sus valores; `sillas: null` recupera
+la distribución automática. Se valida una silla por plaza, IDs consecutivos
+1..capacidad, coordenadas finitas, círculos fuera de la mesa y geometría completa
+dentro del lienzo. El traslado restablece giro/sillas; un cambio de capacidad
+regenera sillas conservando el giro; renumerar conserva toda la geometría.
+
+La disponibilidad incorpora `sillas_ocupadas` por mesa. Las reservas se reparten
+por número y PK sobre todas sus mesas; las ocupaciones manuales llenan todas
+las plazas. Los conflictos futuros no colorean el instante consultado. No cambia
+la disponibilidad por mesa ni admite reservas de sillas individuales.
+
+Aplicar la migración antes del backend y después publicar la aplicación.
+Actualizar las compilaciones Android/iOS para distribuir el editor táctil.
+
+
+`DELETE /api/v1/mesas/por-pk/{pk}` elimina físicamente la mesa y sus asignaciones a
 reservas en una transacción, incluso si estaba desactivada o tenía reservas.
 Las reservas permanecen como registros sin esa mesa asignada. El administrador
 usa la misma política al quitar una mesa y guardar. Se admite inventario vacío.

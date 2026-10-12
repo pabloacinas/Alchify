@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import JSON, MetaData, create_engine, select, update
 from sqlalchemy.orm import Session
 
 from alchify.database.models import AppUser, Mesa, Restaurant, Ubicacion
@@ -22,7 +22,15 @@ def test_scope_orm_aisla_identificadores_y_usuarios_repetidos():
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Restaurant.__table__.create(engine)
     Ubicacion.__table__.create(engine)
-    Mesa.__table__.create(engine)
+    # This isolated tenant-filter unit test uses SQLite; production JSONB and
+    # its PostgreSQL constraint are verified by the floor-plan integration tests.
+    metadata = MetaData()
+    Restaurant.__table__.to_metadata(metadata)
+    Ubicacion.__table__.to_metadata(metadata)
+    mesa_table = Mesa.__table__.to_metadata(metadata)
+    mesa_table.c.plano_sillas.type = JSON(none_as_null=True)
+    mesa_table.constraints = {constraint for constraint in mesa_table.constraints if constraint.name != "mesas_plano_sillas"}
+    mesa_table.create(engine)
     AppUser.__table__.create(engine)
     with Session(engine) as session:
         session.info["restaurant_id"] = "alchi-burger"

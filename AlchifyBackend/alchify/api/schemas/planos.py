@@ -1,5 +1,12 @@
 """Floor-plan geometry is independent of availability and reservation schemas."""
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class PlanoSilla(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: int = Field(ge=1)
+    x: float = Field(allow_inf_nan=False)
+    y: float = Field(allow_inf_nan=False)
 
 
 class PlanoPosicion(BaseModel):
@@ -7,6 +14,13 @@ class PlanoPosicion(BaseModel):
     pk: int = Field(ge=1)
     x: float = Field(ge=0, allow_inf_nan=False)
     y: float = Field(ge=0, allow_inf_nan=False)
+    rotacion: float | None = Field(default=None, allow_inf_nan=False)
+    sillas: list[PlanoSilla] | None = None
+
+    @field_validator("rotacion")
+    @classmethod
+    def normalizar_rotacion(cls, value):
+        return value % 360 if value is not None else None
 
 
 class PlanoGuardar(BaseModel):

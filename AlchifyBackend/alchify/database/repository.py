@@ -980,6 +980,23 @@ class PostgresRepository:
                 # misma mesa. Mostramos siempre el primero para que el equipo
                 # entienda qué reserva impide utilizarla.
                 conflictos.setdefault(reserva_mesa.mesa_pk, (reserva_mesa, reserva))
+            # Fetch all assigned tables once, including any outside this response's
+            # zone, so the same party is never counted again on every table.
+            from alchify.restaurant.floor_geometry import occupied_seats
+            party_tables = {}
+            reservation_ids = {reservation.id for _, reservation in conflictos.values()}
+            if reservation_ids:
+                assignments = session.execute(
+                    select(ReservaMesa.reserva_id, Mesa)
+                    .join(Mesa, and_(Mesa.restaurant_id == ReservaMesa.restaurant_id, Mesa.pk == ReservaMesa.mesa_pk))
+                    .where(ReservaMesa.restaurant_id == self.restaurant_id, ReservaMesa.reserva_id.in_(reservation_ids))
+                ).all()
+                for reservation_id, table in assignments:
+                    party_tables.setdefault(reservation_id, []).append(table)
+            seats = {
+                reservation.id: occupied_seats(reservation.personas, party_tables.get(reservation.id, []))
+                for _, reservation in conflictos.values()
+            }
             resultado = []
             for mesa in mesas:
                 conflicto = conflictos.get(mesa.pk)
@@ -994,6 +1011,10 @@ class PostgresRepository:
                         "ocupada_en_hora_consultada": bool(
                             reserva_mesa is not None
                             and reserva_mesa.inicio <= inicio < reserva_mesa.fin
+                        ),
+                        "sillas_ocupadas": (
+                            (mesa.capacidad if reserva.tipo == "ocupacion_manual" else seats[reserva.id].get(mesa.pk, 0))
+                            if reserva_mesa is not None and reserva_mesa.inicio <= inicio < reserva_mesa.fin else 0
                         ),
                         "conflicto": (
                             {

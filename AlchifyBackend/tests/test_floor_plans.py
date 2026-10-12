@@ -122,11 +122,13 @@ def test_inventory_changes_invalidate_drafts_and_preserve_renumbered_position(pl
     renamed = plan_client.patch("/api/v1/mesas/por-pk/1", json={"id": 30, "capacidad": 4, "ubicacion_id": "1"})
     assert renamed.status_code == 200, renamed.text
     next_plan = plan_client.get("/api/v1/ubicaciones/1/plano").json()
-    assert {"pk": 1, "x": 800, "y": 700} in next_plan["posiciones"]
+    position = next(p for p in next_plan["posiciones"] if p["pk"] == 1)
+    assert (position["x"], position["y"]) == (800, 700)
     assert put(plan_client, input_for(saved)).status_code == 409
     assert plan_client.patch("/api/v1/mesas/por-pk/1", json={"id": 30, "capacidad": 4, "ubicacion_id": "2"}).status_code == 200
     other = plan_client.get("/api/v1/ubicaciones/2/plano").json()
-    assert next(p for p in other["posiciones"] if p["pk"] == 1) != {"pk": 1, "x": 800, "y": 700}
+    relocated = next(p for p in other["posiciones"] if p["pk"] == 1)
+    assert (relocated["x"], relocated["y"]) != (800, 700)
     before_add = plan_client.get("/api/v1/ubicaciones/1/plano").json()
     created = plan_client.post("/api/v1/mesas", json={"id": 31, "capacidad": 2, "ubicacion_id": "1"})
     assert created.status_code == 201
@@ -181,3 +183,113 @@ def test_other_tenant_location_is_inaccessible(plan_client, db_session):
     assert plan_client.get("/api/v1/ubicaciones/private-floor/plano").status_code == 404
     assert plan_client.get("/api/v1/ubicaciones/private-floor/plano/fondo").status_code == 404
     assert put(plan_client, input_for(plan_client.get("/api/v1/ubicaciones/1/plano").json()), location="private-floor").status_code == 404
+
+
+def test_rotation_custom_chairs_legacy_save_and_reset(plan_client, db_session):
+    from alchify.restaurant.floor_geometry import default_chairs
+    db_session.execute(text("UPDATE mesas SET capacidad=5 WHERE pk=1"))
+    db_session.commit()
+    plan = plan_client.get("/api/v1/ubicaciones/1/plano").json()
+    first = next(p for p in plan["posiciones"] if p["pk"] == 1)
+    assert first["rotacion"] == 0
+    assert first["sillas"] == default_chairs(5)
+    custom = [{**chair, "x": -30, "y": 46} if chair["id"] == 1 else chair for chair in first["sillas"]]
+    positions = [{**p, "x": 400, "y": 400, "rotacion": 405, "sillas": custom} if p["pk"] == 1 else p for p in plan["posiciones"]]
+    response = put(plan_client, input_for(plan, posiciones=positions))
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    rotated = next(p for p in saved["posiciones"] if p["pk"] == 1)
+    assert rotated["rotacion"] == 45
+    assert rotated["sillas"] == custom
+    assert plan_client.get("/api/v1/ubicaciones/1/plano").json() == saved
+    legacy = [{key: p[key] for key in ("pk", "x", "y")} for p in saved["posiciones"]]
+    saved_legacy = put(plan_client, input_for(saved, posiciones=legacy)).json()
+    assert next(p for p in saved_legacy["posiciones"] if p["pk"] == 1) == rotated
+    reset_response = put(plan_client, input_for(saved_legacy, posiciones=[
+        {**p, "sillas": None} if p["pk"] == 1 else p for p in saved_legacy["posiciones"]
+    ]))
+    assert reset_response.status_code == 200, reset_response.text
+    reset = reset_response.json()
+    assert next(p for p in reset["posiciones"] if p["pk"] == 1)["sillas"] == default_chairs(5)
+    assert db_session.execute(text("SELECT plano_sillas FROM mesas WHERE pk=1")).scalar() is None
+
+
+def test_custom_chair_validation_is_atomic(plan_client):
+    plan = plan_client.get("/api/v1/ubicaciones/1/plano").json()
+    first = plan["posiciones"][0]
+    chairs = first["sillas"]
+    invalid = [
+        {"rotacion": float("inf")}, {"sillas": chairs[:-1]},
+        {"sillas": [chairs[0], chairs[0], *chairs[2:]]},
+        {"sillas": [{**chairs[0], "x": 30, "y": 30}, *chairs[1:]]},
+        {"sillas": [{**chairs[0], "x": -10000}, *chairs[1:]]},
+        {"sillas": [{**chairs[0], "y": float("nan")}, *chairs[1:]]},
+        {"x": 0, "y": 0, "rotacion": 45},
+    ]
+    for changes in invalid:
+        result = put(plan_client, input_for(plan, posiciones=[{**first, **changes}, *plan["posiciones"][1:]]))
+        assert result.status_code == 400, result.text
+        assert plan_client.get("/api/v1/ubicaciones/1/plano").json() == plan
+
+
+def test_inventory_sql_resets_chairs_but_keeps_renumbered_geometry(plan_client, db_session):
+    plan = plan_client.get("/api/v1/ubicaciones/1/plano").json()
+    first = plan["posiciones"][0]
+    chairs = [{**p, "x": -25, "y": 40} if p["id"] == 1 else p for p in first["sillas"]]
+    saved = put(plan_client, input_for(plan, posiciones=[
+        {**first, "x": 400, "y": 400, "rotacion": 90, "sillas": chairs}, *plan["posiciones"][1:]
+    ])).json()
+    db_session.execute(text("UPDATE mesas SET id=30 WHERE pk=1"))
+    db_session.commit()
+    renamed = next(p for p in plan_client.get("/api/v1/ubicaciones/1/plano").json()["posiciones"] if p["pk"] == 1)
+    assert (renamed["x"], renamed["y"], renamed["rotacion"], renamed["sillas"]) == (400, 400, 90, chairs)
+    assert put(plan_client, input_for(saved)).status_code == 409
+    db_session.execute(text("UPDATE mesas SET capacidad=5 WHERE pk=1"))
+    db_session.commit()
+    grown = next(p for p in plan_client.get("/api/v1/ubicaciones/1/plano").json()["posiciones"] if p["pk"] == 1)
+    assert grown["rotacion"] == 90 and len(grown["sillas"]) == 5
+    assert db_session.execute(text("SELECT plano_sillas FROM mesas WHERE pk=1")).scalar() is None
+    db_session.execute(text("UPDATE mesas SET ubicacion_id='2' WHERE pk=1"))
+    db_session.commit()
+    relocated = next(p for p in plan_client.get("/api/v1/ubicaciones/2/plano").json()["posiciones"] if p["pk"] == 1)
+    assert relocated["rotacion"] == 0
+    assert (relocated["x"], relocated["y"]) != (400, 400)
+
+
+def test_occupied_seats_fill_in_display_order_and_manual_occupancy_is_full(plan_client, db_session):
+    from datetime import datetime, timedelta, timezone
+    from alchify.database.repository import PostgresRepository
+    repository = PostgresRepository()
+    start = datetime.now(timezone.utc) - timedelta(minutes=1)
+    group = repository.crear_reserva_confirmada(
+        start, 6, "Grupo", "600123456", "1", modo_asignacion="manual", mesa_pks=[2, 1], origen="aplicacion",
+    )
+    assert group["ok"]
+    db_session.execute(text("UPDATE mesas SET capacidad=5 WHERE pk=3"))
+    db_session.commit()
+    assert repository.crear_reserva_confirmada(
+        start, 3, "Tres", "600123457", "1", modo_asignacion="manual", mesa_pks=[3], origen="aplicacion",
+    )["ok"]
+    manual = plan_client.post("/api/v1/reservas/ocupacion", json={"ubicacion_id": "1", "mesa_pks": [4]})
+    assert manual.status_code == 201, manual.text
+    by_pk = {table["pk"]: table for table in plan_client.get("/api/v1/disponibilidad/mesas/ahora", params={"ubicacion_id": "1"}).json()["mesas"]}
+    assert [by_pk[pk]["sillas_ocupadas"] for pk in (1, 2, 3, 4, 5)] == [4, 2, 3, 4, 0]
+    assert not by_pk[3]["disponible"]  # Empty seats do not make a table bookable.
+    assert plan_client.post(f"/api/v1/reservas/{manual.json()['id']}/finalizacion").status_code == 200
+    tables = plan_client.get("/api/v1/disponibilidad/mesas/ahora", params={"ubicacion_id": "1"}).json()["mesas"]
+    assert next(table for table in tables if table["pk"] == 4)["sillas_ocupadas"] == 0
+
+
+def test_later_conflicts_do_not_color_current_seats(plan_client):
+    from datetime import datetime, timedelta, timezone
+    from alchify.database.repository import PostgresRepository
+    repository = PostgresRepository()
+    now = datetime.now(timezone.utc)
+    assert repository.crear_reserva_confirmada(
+        now + timedelta(minutes=30), 3, "Después", "600123458", "1",
+        modo_asignacion="manual", mesa_pks=[1], origen="aplicacion",
+    )["ok"]
+    tables = repository.consultar_disponibilidad_mesas(now, now + timedelta(hours=1), ubicacion_id="1")
+    first = next(table for table in tables if table["pk"] == 1)
+    assert not first["disponible"] and first["conflicto"]
+    assert not first["ocupada_en_hora_consultada"] and first["sillas_ocupadas"] == 0
