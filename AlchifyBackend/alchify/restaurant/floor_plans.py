@@ -178,8 +178,6 @@ def save_plan(location_id: str, payload: PlanoGuardar, image: bytes | None = Non
             if background_width is not None:
                 if image is None and not location.plano_fondo:
                     _invalid("Importa una imagen antes de configurar su tamaño.")
-                if background_width > payload.ancho or background_height > payload.alto:
-                    _invalid("La imagen de fondo debe quedar dentro del lienzo.")
             tables = _tables(session, location_id)
             by_id = {table.pk: table for table in tables}
             ids = [position.pk for position in payload.posiciones]

@@ -41,7 +41,7 @@ Una renumeración conserva la fila y su PK, la geometría y las asignaciones.
 La migración `b3d6e7f8a9c0` añade `ubicaciones.plano_fondo_ancho` y
 `plano_fondo_alto`. Ambos NULL mantienen el ajuste automático de los fondos
 existentes; valores explícitos representan ancho y alto independientes, >= 1
-y dentro del lienzo, con fondo presente. Las medidas se versionan y guardan
+y hasta 10000, con fondo presente. Las medidas se versionan y guardan
 junto con el plano; quitando el fondo se limpian. Los clientes antiguos,
 bootstrap y las actualizaciones administrativas de ubicación conservan los
 valores existentes. Publicación: migración global, backend y aplicación.
@@ -98,3 +98,8 @@ No se guardan audios ni payloads completos de Twilio/Gemini en esta tabla. La
 retención automática queda deliberadamente pendiente: cualquier borrado
 futuro deberá definirse mediante una política explícita y una tarea operativa
 separada del proceso web.
+
+La migración `c4e7f8a9b0d1` permite ampliar el fondo más allá del lienzo,
+con un máximo de 10000 unidades por lado. Permanece centrado y se recorta
+visualmente lo que excede el plano; mesas, sillas y lienzo conservan su geometría.
+Publicar primero migración y backend, después la aplicación.

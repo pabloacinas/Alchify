@@ -351,7 +351,7 @@ class Ubicacion(Base):
         CheckConstraint("plano_ancho BETWEEN 400 AND 10000 AND plano_alto BETWEEN 400 AND 10000", name="ubicaciones_plano_dimensiones"),
         CheckConstraint("(plano_fondo_ancho IS NULL AND plano_fondo_alto IS NULL) OR "
                         "(plano_fondo IS NOT NULL AND plano_fondo_ancho IS NOT NULL AND plano_fondo_alto IS NOT NULL "
-                        "AND plano_fondo_ancho BETWEEN 1 AND plano_ancho AND plano_fondo_alto BETWEEN 1 AND plano_alto)",
+                        "AND plano_fondo_ancho BETWEEN 1 AND 10000 AND plano_fondo_alto BETWEEN 1 AND 10000)",
                         name="ubicaciones_plano_fondo_dimensiones"),
     )
 

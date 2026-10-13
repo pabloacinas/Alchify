@@ -125,12 +125,16 @@ def test_background_size_is_shared_atomic_and_preserved_by_legacy_clients(plan_c
     files = list(tmp_path.rglob("*.png"))
     resized = put(plan_client, input_for(saved, fondo_ancho=900, fondo_alto=500)).json()
     assert list(tmp_path.rglob("*.png")) == files
+    enlarged = put(plan_client, input_for(resized, fondo_ancho=2000, fondo_alto=1200))
+    assert enlarged.status_code == 200, enlarged.text
+    resized = enlarged.json()
+    assert plan_client.get(path).json()["fondo_ancho"] == 2000
     assert resized["posiciones"] == saved["posiciones"]
     assert put(plan_client, input_for(saved, fondo_ancho=600, fondo_alto=300)).status_code == 409
-    assert put(plan_client, input_for(resized, fondo_ancho=resized["ancho"] + 1, fondo_alto=300)).status_code == 400
+    assert put(plan_client, input_for(resized, fondo_ancho=10001, fondo_alto=300)).status_code == 400
     assert plan_client.get(path).json() == resized
     legacy = put(plan_client, input_for(resized)).json()
-    assert (legacy["fondo_ancho"], legacy["fondo_alto"]) == (900, 500)
+    assert (legacy["fondo_ancho"], legacy["fondo_alto"]) == (2000, 1200)
     reset = put(plan_client, input_for(legacy, fondo_ancho=None, fondo_alto=None)).json()
     assert reset["fondo_ancho"] is reset["fondo_alto"] is None
     sized = put(plan_client, input_for(reset, fondo_ancho=800, fondo_alto=300)).json()
