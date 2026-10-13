@@ -9,9 +9,9 @@ export function ReservationAutomationControl({ form, onChange, disabled }: { for
   const [pending, setPending] = useState<boolean | null>(null);
   return <View style={{ gap: spacing.md }}>
     <Field label="Máximo de personas por reserva del asistente" keyboardType="number-pad" value={maximum} editable={!disabled} onChangeText={(maximum) => onChange({ ...form, maximum })} />
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <View style={{ flex: 1 }}><FieldLabel label="Antelación mínima de reserva automática" /></View>
-      <Switch accessibilityLabel="Antelación mínima de reserva automática" value={enabled} disabled={disabled} trackColor={{ true: colors.primary }} thumbColor={colors.white} onValueChange={setPending} />
+    <View style={{ alignItems: 'flex-start', gap: spacing.xs }}>
+      <FieldLabel label="Antelación mínima de reserva automática" />
+      <Switch accessibilityLabel="Antelación mínima de reserva automática" value={enabled} disabled={disabled} trackColor={{ false: colors.lineStrong, true: colors.primary }} thumbColor={colors.white} onValueChange={setPending} />
     </View>
     <Field label="Antelación (minutos)" keyboardType="number-pad" value={minutes} editable={!disabled} onChangeText={(minutes) => onChange({ ...form, minutes })} />
     <Modal visible={pending !== null} transparent animationType="fade" onRequestClose={() => setPending(null)}>

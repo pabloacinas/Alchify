@@ -29,8 +29,8 @@ export function ReservationConfirmationControl() {
   }
   return <View>
     <View style={styles.row}>
-      <View style={{ flex: 1 }}><FieldLabel label="Solicitudes de reservas" /></View>
-      {Platform.OS === 'web' ? <Switch accessibilityLabel="Solicitudes de reservas" value={required ?? false} disabled={required === null || busy} trackColor={{ true: colors.primary }} thumbColor={colors.white} onValueChange={() => { setMessage(''); setModal(true); }} /> : <PrimaryButton size="sm" tone="quiet" style={{ alignSelf: 'flex-start' }} label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />}
+      <FieldLabel label="Solicitudes de reservas" />
+      {Platform.OS === 'web' ? <Switch accessibilityLabel="Solicitudes de reservas" value={required ?? false} disabled={required === null || busy} trackColor={{ false: colors.lineStrong, true: colors.primary }} thumbColor={colors.white} onValueChange={() => { setMessage(''); setModal(true); }} /> : <PrimaryButton size="sm" tone="quiet" style={{ alignSelf: 'flex-start' }} label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />}
     </View>
     {message ? <CalloutBanner title={message} tone="info" /> : null}
     <Modal visible={modal} transparent animationType="fade" onRequestClose={() => { if (!busy) setModal(false); }}>
@@ -47,7 +47,7 @@ export function ReservationConfirmationControl() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  row: { alignItems: 'flex-start', gap: spacing.xs },
   text: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, lineHeight: 23, marginBottom: spacing.md },
   title: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 20, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
