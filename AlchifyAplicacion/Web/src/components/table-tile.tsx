@@ -8,7 +8,6 @@ type TableTileStatus = 'free' | 'occupied' | 'unavailable' | 'selected';
 type ReservationDetail = {
   time: string;
   name: string;
-  code: string;
 };
 
 function compactTimeInterval(value: string) {
@@ -58,8 +57,12 @@ export function TableTile({
         ? 'Fuera de servicio'
         : 'Disponible';
   const reservationLabel = reservation
-    ? `${reservation.name}${reservation.code ? `, código ${reservation.code}` : ''}, ${reservation.time}`
+    ? `${reservation.name}, ${reservation.time}`
     : '';
+  const angle = (floorRotation ?? 0) * Math.PI / 180;
+  const labelWidth = Math.max(64, Math.min(tableWidth(capacity),
+    Math.abs(Math.cos(angle)) * tableWidth(capacity) + Math.abs(Math.sin(angle)) * 92) - 20);
+  const labelHeight = Math.max(64, Math.abs(Math.sin(angle)) * tableWidth(capacity) + Math.abs(Math.cos(angle)) * 92 - 24);
 
   return (
     <Pressable
@@ -89,10 +92,11 @@ export function TableTile({
           borderColor: selected ? colors.charcoal : occupied ? colors.dangerBorder : colors.line,
           transform: [{ rotate: `${floorRotation}deg` }] }]} /> : null}
       <View style={{ flex: 1, justifyContent: 'space-between', gap: spacing.xs, alignSelf: 'center',
-        width: floorRotation === undefined ? '100%' : Math.max(64, Math.min(tableWidth(capacity),
-          Math.abs(Math.cos(floorRotation * Math.PI / 180)) * tableWidth(capacity) + Math.abs(Math.sin(floorRotation * Math.PI / 180)) * 92) - 20) }}>
+        ...(floorRotation === undefined ? { width: '100%' } : { position: 'absolute',
+          left: (tableWidth(capacity) - labelWidth) / 2, top: (92 - labelHeight) / 2,
+          width: labelWidth, minHeight: labelHeight, flex: 0 }) }}>
       <View style={styles.titleRow}>
-        <Text style={[styles.name, selected && styles.textSelected]} numberOfLines={1}>{namePrefix}{id}</Text>
+        <Text style={[styles.name, selected && styles.textSelected]}>{namePrefix}{id}</Text>
         <Text style={[styles.capacity, selected && styles.textSelected]}>{capacity} plazas</Text>
       </View>
 
@@ -100,12 +104,12 @@ export function TableTile({
         <>
           <View style={styles.statusRow}>
             <View style={[styles.statusDot, styles.statusDotOccupied]} />
-            <Text style={[styles.reservationName, selected && styles.textSelected]} numberOfLines={1}>
+            <Text style={[styles.reservationName, selected && styles.textSelected]}>
               {reservation.name}
             </Text>
           </View>
-          <Text style={[styles.reservationMeta, selected && styles.textSelected]} numberOfLines={1}>
-            {reservation.code ? `${reservation.code} · ` : ''}{compactTimeInterval(reservation.time)}
+          <Text style={[styles.reservationMeta, selected && styles.textSelected]}>
+            {compactTimeInterval(reservation.time)}
           </Text>
         </>
       ) : (
@@ -133,7 +137,6 @@ export function TableTile({
                     ? styles.statusUnavailableText
                     : styles.statusFreeText,
             ]}
-            numberOfLines={1}
           >
             {detail || statusLabel}
           </Text>
@@ -173,9 +176,10 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
     backgroundColor: colors.surfaceHighlight,
   },
-  titleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs },
+  titleRow: { minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs },
   name: {
-    flex: 1,
+    flexShrink: 0,
+    maxWidth: '100%',
     fontFamily: typography.fontFamily,
     fontSize: 14,
     fontWeight: '800',

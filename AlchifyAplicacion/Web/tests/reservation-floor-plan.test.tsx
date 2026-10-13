@@ -56,8 +56,9 @@ vi.mock('@/components/ui', () => ({
     <div>{options.map((option) => <button key={option.value} onClick={() => onSelect(option.value)}>{option.label}</button>)}</div>,
 }));
 vi.mock('@/components/table-tile', () => ({
-  TableTile: ({ id, status, disabled, onPress }: { id: number; status: string; disabled: boolean; onPress: () => void }) =>
-    <button disabled={disabled} onClick={onPress} aria-label={`Mesa ${id}`} aria-pressed={status === 'selected'}>{status}</button>,
+  TableTile: ({ id, status, disabled, onPress, reservation }: { id: number; status: string; disabled: boolean; onPress: () => void; reservation?: { name: string; time: string } }) =>
+    <button disabled={disabled} onClick={onPress} aria-label={`Mesa ${id}`} aria-pressed={status === 'selected'}>{status}
+      {reservation ? <><span>{reservation.name}</span><span>{reservation.time}</span></> : null}</button>,
 }));
 vi.mock('@/components/floor-plan-table', () => ({
   default: ({ position, scale, editing, children }: { position: { pk: number; x: number; y: number }; scale: number; editing: boolean; children: React.ReactNode }) =>
@@ -96,6 +97,16 @@ describe('shared reservation floor plan', () => {
     mocks.create.mockResolvedValue(detail);
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('shows the guest and complete interval for occupied tables in the edit reservation plan', async () => {
+    mocks.availability.mockResolvedValue({ mesas: [tables[0], { ...tables[1], conflicto: {
+      nombre: 'Pablo Acinas García López', inicio: '2099-10-18T12:00:00Z', fin: '2099-10-18T14:00:00Z', codigo_confirmacion: 'SECRET_CODE',
+    } }] });
+    render(<ReservationScreen />);
+    expect(await screen.findByText('Pablo Acinas García López')).toBeTruthy();
+    expect(screen.getByText(/14:00.*16:00/)).toBeTruthy();
+    expect(screen.queryByText('SECRET_CODE')).toBeNull();
+  });
 
   it('puts assignment after all other panels and renders the saved background and coordinates', async () => {
     render(<ReservationScreen />);

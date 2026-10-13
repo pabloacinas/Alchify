@@ -67,6 +67,10 @@ Las flechas del teclado desplazan el elemento seleccionado; Mayús mueve 10
 unidades. Los botones de desplazamiento también están disponibles en móvil.
 Arrastrar el fondo permite recorrer el lienzo; el desplazamiento se bloquea
 mientras arrastras un elemento. Los textos de las mesas permanecen horizontales.
+En ambos planos, las etiquetas conservan el número, plazas, nombre y horario
+completo de la reserva. El código no se muestra en la mesa. Los textos pasan
+a varias líneas solo cuando necesitan más espacio, sin puntos suspensivos;
+el ancho y alto disponibles para las etiquetas tienen en cuenta el giro.
 
 Cada plaza tiene una silla blanca con borde. Por defecto se reparten entre los
 dos lados largos y, si la capacidad es impar, se añade una en el extremo derecho.

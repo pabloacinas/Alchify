@@ -869,8 +869,8 @@ export default function ReservationScreen() {
                             capacity={table.capacidad}
                             floorRotation={rotation}
                             status={isSelected ? 'selected' : isUnavailable ? 'occupied' : 'free'}
-                            detail={table.conflicto
-                              ? formatStartEnd(table.conflicto.inicio, table.conflicto.fin, schedule?.timezone)
+                            reservation={table.conflicto
+                              ? { name: table.conflicto.nombre, time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, schedule?.timezone) }
                               : undefined}
                             disabled={saving || isUnavailable}
                             onPress={() => setInput((current) => ({

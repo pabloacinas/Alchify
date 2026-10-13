@@ -453,7 +453,6 @@ export default function TablesScreen() {
                     ? {
                         time: formatStartEnd(table.conflicto.inicio, table.conflicto.fin, schedule?.timezone),
                         name: table.conflicto.nombre,
-                        code: table.conflicto.tipo === 'ocupacion_manual' ? '' : table.conflicto.codigo_confirmacion,
                       }
                     : undefined}
                   onPress={editingPlan ? undefined : () => toggleTable(table)}
