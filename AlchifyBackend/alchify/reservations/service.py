@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
+from alchify.restaurant.automation import assistant_group_threshold, booking_notice_minutes
 from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.database.repository import PostgresRepository
 from alchify.reservations.providers import (
@@ -30,7 +31,7 @@ class ServicioReservasReal:
 
     def _notice_enabled(self, origen):
         return (
-            Config.MIN_BOOKING_NOTICE_MINUTES > 0
+            booking_notice_minutes() > 0
             and origen in {"voz", "whatsapp", "asistente_textual"}
         )
 
@@ -122,7 +123,7 @@ class ServicioReservasReal:
         now = self._clock()
         if now.tzinfo is None:
             raise ValueError("El reloj de reservas debe devolver un instante con zona horaria.")
-        return now.astimezone(timezone.utc) + timedelta(minutes=Config.MIN_BOOKING_NOTICE_MINUTES)
+        return now.astimezone(timezone.utc) + timedelta(minutes=booking_notice_minutes())
 
     def validar_antelacion_nueva_reserva(self, fecha, hora, *, origen="voz"):
         """Comprueba solo el margen temporal, sin consultar inventario ni alternativas."""

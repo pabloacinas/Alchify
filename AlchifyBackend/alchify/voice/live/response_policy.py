@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from alchify.config import Config
+from alchify.restaurant.automation import assistant_group_threshold, booking_notice_minutes
 
 from .tooling import CONFIRMATION_TOOLS, LiveToolName, tool_name
 
@@ -82,9 +83,9 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
         alternatives = payload.get("alternativas_para_voz") or payload.get("alternativas") or []
         hour = payload.get("hora_para_voz") or "la hora solicitada"
         notice = (
-            f"Por teléfono no puedo reservar con menos de {Config.MIN_BOOKING_NOTICE_MINUTES} "
+            f"Por teléfono no puedo reservar con menos de {booking_notice_minutes()} "
             "minutos de antelación"
-            if Config.MIN_BOOKING_NOTICE_MINUTES > 0
+            if booking_notice_minutes() > 0
             else "Por teléfono no puedo reservar con tan poca antelación"
         )
         message = (

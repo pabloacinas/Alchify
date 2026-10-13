@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
+from alchify.restaurant.automation import assistant_group_threshold, booking_notice_minutes
 from alchify.reservations.policy import requires_restaurant_confirmation
 from alchify.llm.chat import generar_respuesta
 from alchify.messaging.service import canal_para_cliente, enviar_comprobante_reserva_async, enviar_cancelacion_async
@@ -434,7 +435,7 @@ class GestorReservas:
             
             f_iso = self.servicio.normalizar_fecha(f_actual)
 
-            if Config.MIN_BOOKING_NOTICE_MINUTES:
+            if booking_notice_minutes():
                 check = self.servicio.consultar_disponibilidad_reservas(
                     f_iso, h_actual, p_actual, ubicacion_id=self.reserva_mc.get("ubicacion_id"),
                     exclude_reserva_id=self.reserva_mc["id"], origen="asistente_textual",
@@ -1348,7 +1349,7 @@ Mensaje del cliente:
             self.alternativas = []
             return
 
-        if Config.MIN_BOOKING_NOTICE_MINUTES:
+        if booking_notice_minutes():
             check = self.servicio.consultar_disponibilidad_reservas(
                 self.servicio.normalizar_fecha(self.datos["fecha"]), self.datos["hora"],
                 self.datos["personas"], ubicacion_id=self.datos["ubicacion"], origen="asistente_textual",

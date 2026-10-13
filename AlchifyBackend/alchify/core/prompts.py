@@ -8,6 +8,7 @@ import datetime
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
+from alchify.restaurant.automation import assistant_group_threshold, booking_notice_minutes
 from alchify.restaurant.runtime import get_restaurant_config
 from alchify.restaurant.schedule import opening_status_context, schedule_context
 from alchify.reservations.policy import requires_restaurant_confirmation
@@ -268,7 +269,7 @@ def _observations_rule() -> "str":
 
 
 def _booking_notice_rule() -> "str":
-    minutes = Config.MIN_BOOKING_NOTICE_MINUTES
+    minutes = booking_notice_minutes()
     if minutes <= 0:
         return ""
     return (
@@ -322,7 +323,7 @@ def build_live_system_instruction(
         else "La bienvenida ya fue reproducida. No vuelvas a saludar; si necesitas preguntar, haz una sola pregunta cada vez."
     )
     locations = " o ".join(location["nombre"] for location in restaurant.locations)
-    group_limit = Config.ASSISTANT_MAX_PARTY_SIZE
+    group_limit = assistant_group_threshold()
     group_rule = (
         f"GRUPOS GRANDES: el máximo para gestionar reservas por este medio es {group_limit - 1} personas; "
         f"para grupos de {group_limit} personas o más deben consultar con el restaurante. "

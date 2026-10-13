@@ -301,3 +301,7 @@ Para trasladar la duración histórica antes de retirar sus variables, scripts/t
 Los instantes se persisten y transportan en UTC y se muestran en la zona del
 dispositivo. Los horarios y entradas de reserva siguen el calendario del
 restaurante. Véase [la política de fechas](../docs/politica-fechas.md).
+
+## Límites de reservas del asistente
+
+La migración `a2c5d6e7f8b9` permite editar desde Configuración general (app) y Restaurantes → Configuración (administrador) el máximo inclusivo de personas por reserva del asistente (llamadas y WhatsApp; 0 desactiva el límite) y la antelación mínima de reserva automática en minutos. Desactivarla aplica 0 conservando los minutos. Se heredan las variables de entorno hasta la primera edición: el umbral histórico ASSISTANT_MAX_PARTY_SIZE=20 equivale a máximo 19. No cambia el máximo general del restaurante. Los ajustes se consultan en cada operación, se auditan y rechazan ediciones concurrentes. El personal y las solicitudes pendientes de aprobación mantienen sus reglas. Publicar migración/backend antes de las interfaces.

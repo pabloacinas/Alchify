@@ -23,6 +23,9 @@ class Restaurant(Base):
     id = Column(String(64), primary_key=True)
     name = Column(String(160), nullable=False)
     assistant_name = Column(String(80), nullable=False)
+    assistant_max_people = Column(Integer, nullable=True)
+    booking_notice_enabled = Column(Boolean, nullable=True)
+    booking_notice_minutes = Column(Integer, nullable=True)
     reservations_require_confirmation = Column(Boolean, nullable=True)
     timezone = Column(String(64), nullable=False, server_default=text("'Europe/Madrid'"))
     language = Column(String(16), nullable=False, server_default=text("'es-ES'"))
@@ -47,6 +50,9 @@ class Restaurant(Base):
 
     __table_args__ = (
         CheckConstraint("reservation_duration_minutes > 0", name="restaurants_duration_check"),
+        CheckConstraint("assistant_max_people >= 0", name="restaurants_assistant_people_check"),
+        CheckConstraint("booking_notice_enabled IS NOT TRUE OR booking_notice_minutes IS NOT NULL AND booking_notice_minutes > 0", name="restaurants_booking_notice_enabled_check"),
+        CheckConstraint("booking_notice_minutes >= 0", name="restaurants_booking_notice_check"),
         CheckConstraint("max_party_size > 0", name="restaurants_party_size_check"),
     )
 

@@ -1,7 +1,7 @@
 """Ajustes consultables y documentos del restaurante autenticado."""
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from alchify.api.dependencies import UserContext, get_user_context, require_complete_mode
 from alchify.api.errors import ERROR_RESPONSES
@@ -35,6 +35,37 @@ def get_confirmation(_mode=Depends(require_complete_mode), _context=Depends(get_
 def edit_confirmation(payload: ConfirmationUpdate, _mode=Depends(require_complete_mode), context=Depends(get_user_context)):
     from alchify.restaurant.confirmation import update_confirmation
     return update_confirmation(payload.required, payload.expected, context.username or "restaurant")
+
+
+class AutomationPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    max_people: int = Field(ge=0, le=1000)
+    notice_enabled: bool
+    notice_minutes: int = Field(ge=0, le=525600)
+
+    @model_validator(mode="after")
+    def positive_enabled_notice(self):
+        if self.notice_enabled and self.notice_minutes < 1:
+            raise ValueError("Indica una antelación mayor que cero.")
+        return self
+
+
+class AutomationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    values: AutomationPolicy
+    expected: AutomationPolicy
+
+
+@router.get("/ajustes/automatizacion", responses=ERROR_RESPONSES)
+def get_automation(_context=Depends(get_user_context)):
+    from alchify.restaurant.automation import automation_policy
+    return automation_policy()
+
+
+@router.patch("/ajustes/automatizacion", responses=ERROR_RESPONSES)
+def edit_automation(payload: AutomationUpdate, context=Depends(get_user_context)):
+    from alchify.restaurant.automation import update_automation
+    return update_automation(payload.values.model_dump(), payload.expected.model_dump(), context.username or "restaurant")
 
 
 class TableSettings(BaseModel):
