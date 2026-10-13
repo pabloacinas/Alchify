@@ -123,7 +123,8 @@ def test_background_size_is_shared_atomic_and_preserved_by_legacy_clients(plan_c
     assert (saved["fondo_ancho"], saved["fondo_alto"]) == (700.5, 450)
     assert plan_client.get(path).json() == saved
     files = list(tmp_path.rglob("*.png"))
-    resized = put(plan_client, input_for(saved, fondo_ancho=900, fondo_alto=500)).json()
+    resized = put(plan_client, input_for(saved, fondo_ancho=900, fondo_alto=500, fondo_x=-200, fondo_y=350)).json()
+    assert (resized["fondo_x"], resized["fondo_y"]) == (-200, 350)
     assert list(tmp_path.rglob("*.png")) == files
     enlarged = put(plan_client, input_for(resized, fondo_ancho=2000, fondo_alto=1200))
     assert enlarged.status_code == 200, enlarged.text
@@ -134,12 +135,14 @@ def test_background_size_is_shared_atomic_and_preserved_by_legacy_clients(plan_c
     assert put(plan_client, input_for(resized, fondo_ancho=10001, fondo_alto=300)).status_code == 400
     assert plan_client.get(path).json() == resized
     legacy = put(plan_client, input_for(resized)).json()
+    assert (legacy["fondo_x"], legacy["fondo_y"]) == (-200, 350)
     assert (legacy["fondo_ancho"], legacy["fondo_alto"]) == (2000, 1200)
     reset = put(plan_client, input_for(legacy, fondo_ancho=None, fondo_alto=None)).json()
     assert reset["fondo_ancho"] is reset["fondo_alto"] is None
     sized = put(plan_client, input_for(reset, fondo_ancho=800, fondo_alto=300)).json()
     removed = put(plan_client, input_for(sized, quitar_fondo=True)).json()
     assert not removed["tiene_fondo"]
+    assert (removed["fondo_x"], removed["fondo_y"]) == (0, 0)
     assert removed["fondo_ancho"] is removed["fondo_alto"] is None
 
 

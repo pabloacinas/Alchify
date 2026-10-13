@@ -32,6 +32,8 @@ class PlanoGuardar(BaseModel):
     quitar_fondo: bool = False
     fondo_ancho: float | None = Field(default=None, ge=1, le=10000, allow_inf_nan=False)
     fondo_alto: float | None = Field(default=None, ge=1, le=10000, allow_inf_nan=False)
+    fondo_x: float | None = Field(default=None, ge=-10000, le=10000, allow_inf_nan=False)
+    fondo_y: float | None = Field(default=None, ge=-10000, le=10000, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def dimensiones_fondo(self):
@@ -50,3 +52,5 @@ class PlanoResponse(BaseModel):
     tiene_fondo: bool
     fondo_ancho: float | None = None
     fondo_alto: float | None = None
+    fondo_x: float = 0
+    fondo_y: float = 0

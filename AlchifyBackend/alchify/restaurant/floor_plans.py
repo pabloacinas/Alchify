@@ -113,6 +113,7 @@ def _summary(location, tables):
         "ancho": width, "alto": min(10000, ceil(height)),
         "posiciones": [positions[table.pk] for table in tables], "tiene_fondo": bool(location.plano_fondo),
         "fondo_ancho": location.plano_fondo_ancho, "fondo_alto": location.plano_fondo_alto,
+        "fondo_x": location.plano_fondo_x, "fondo_y": location.plano_fondo_y,
     }
 
 
@@ -178,6 +179,12 @@ def save_plan(location_id: str, payload: PlanoGuardar, image: bytes | None = Non
             if background_width is not None:
                 if image is None and not location.plano_fondo:
                     _invalid("Importa una imagen antes de configurar su tamaño.")
+            for axis in ("x", "y"):
+                value = getattr(payload, "fondo_" + axis)
+                if payload.quitar_fondo:
+                    value = 0
+                if value is not None:
+                    setattr(location, "plano_fondo_" + axis, value)
             tables = _tables(session, location_id)
             by_id = {table.pk: table for table in tables}
             ids = [position.pk for position in payload.posiciones]
