@@ -20,7 +20,6 @@ export function FloorBackgroundControls({ width, height, disabled, onWidth, onHe
       <PrimaryButton label="Aumentar fondo" icon="plus" tone="secondary" size="md" disabled={disabled} onPress={() => onScale(1.1)} />
       <PrimaryButton label="Ajustar fondo al plano" tone="quiet" size="md" disabled={disabled} onPress={onReset} />
     </View>
-    <Text style={styles.hint}>Medidas del plano, independientes del zoom. Los botones conservan la proporción; ancho y alto pueden modificarse por separado. La imagen permanece centrada.</Text>
   </View>;
 }
 
@@ -29,5 +28,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   input: { width: 100, minHeight: 44, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, color: colors.ink },
   label: { fontFamily: typography.fontFamily, fontSize: 13, color: colors.ink },
-  hint: { fontFamily: typography.fontFamily, fontSize: 12, color: colors.inkSecondary, lineHeight: 18 },
 });

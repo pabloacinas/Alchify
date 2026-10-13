@@ -87,8 +87,7 @@ mesa ocupada parcialmente.
 **Cancelar** descarta el borrador después de confirmar si hay cambios.
 Con una imagen cargada, **Tamaño de la imagen de fondo** permite introducir
 ancho y alto por separado y ver el resultado en el borrador. **Reducir fondo**
-y **Aumentar fondo** cambian ambos un 10 % conservando su proporción y respetan
-los límites del lienzo. **Ajustar fondo al plano** recupera el ajuste automático
+y **Aumentar fondo** cambian ambos un 10 % conservando su proporción. **Ajustar fondo al plano** recupera el ajuste automático
 sin deformar la imagen. El fondo permanece centrado; estas medidas no cambian
 el zoom ni las posiciones de mesas y sillas. Funcionan también en móvil.
 Guardar aplica las medidas junto con el resto del plano; Cancelar las descarta.
@@ -217,3 +216,8 @@ restaurante. Véase [la política de fechas](../../docs/politica-fechas.md).
 ## Límites de reservas del asistente
 
 La migración `a2c5d6e7f8b9` permite editar desde Configuración general (app) y Restaurantes → Configuración (administrador) el máximo inclusivo de personas por reserva del asistente (llamadas y WhatsApp; 0 desactiva el límite) y la antelación mínima de reserva automática en minutos. Desactivarla aplica 0 conservando los minutos. Se heredan las variables de entorno hasta la primera edición: el umbral histórico ASSISTANT_MAX_PARTY_SIZE=20 equivale a máximo 19. No cambia el máximo general del restaurante. Los ajustes se consultan en cada operación, se auditan y rechazan ediciones concurrentes. El personal y las solicitudes pendientes de aprobación mantienen sus reglas. Publicar migración/backend antes de las interfaces.
+
+La migración `c4e7f8a9b0d1` permite ampliar el fondo más allá del lienzo,
+con un máximo de 10000 unidades por lado. Permanece centrado y se recorta
+visualmente lo que excede el plano; mesas, sillas y lienzo conservan su geometría.
+Publicar primero migración y backend, después la aplicación.

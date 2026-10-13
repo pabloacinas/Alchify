@@ -74,6 +74,9 @@ describe('floor plan editor on mobile and desktop', () => {
     mocks.plan.mockResolvedValue({ ...plan, tiene_fondo: true });
     render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
     expect((screen.getByLabelText('Alto de la imagen de fondo') as HTMLInputElement).value).toBe('600');
+    fireEvent.click(screen.getByRole('button', { name: 'Aumentar fondo' }));
+    expect((screen.getByLabelText('Ancho de la imagen de fondo') as HTMLInputElement).value).toBe('1320');
+    expect((screen.getByLabelText('Alto de la imagen de fondo') as HTMLInputElement).value).toBe('660');
     fireEvent.change(screen.getByLabelText('Ancho de la imagen de fondo'), { target: { value: '700,5' } });
     fireEvent.change(screen.getByLabelText('Alto de la imagen de fondo'), { target: { value: '450' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reducir' }));
@@ -105,7 +108,7 @@ describe('floor plan editor on mobile and desktop', () => {
   it('keeps invalid text and the resized draft after errors, and locks controls during save', async () => {
     mocks.plan.mockResolvedValue({ ...plan, tiene_fondo: true, fondo_ancho: 600, fondo_alto: 300 });
     render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
-    fireEvent.change(screen.getByLabelText('Ancho de la imagen de fondo'), { target: { value: '1201' } });
+    fireEvent.change(screen.getByLabelText('Ancho de la imagen de fondo'), { target: { value: '10001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(mocks.save).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toBeTruthy();

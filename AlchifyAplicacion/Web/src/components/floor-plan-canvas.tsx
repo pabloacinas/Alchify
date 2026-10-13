@@ -410,11 +410,11 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
         {plan ? <ScrollView scrollEnabled={!dragging} style={{ maxHeight: width < 720 ? 440 : 620 }} nestedScrollEnabled>
           <ScrollView horizontal scrollEnabled={!dragging} nestedScrollEnabled contentContainerStyle={{ minWidth: viewportWidth }}>
             <View style={{ width: plan.ancho * scale, height: plan.alto * scale, backgroundColor: colors.white }}>
-              {displayedBackground && backgroundSize ? <Image source={{ uri: displayedBackground }} resizeMode={plan.fondo_ancho == null ? 'contain' : 'stretch'}
+              {displayedBackground && backgroundSize ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}><Image source={{ uri: displayedBackground }} resizeMode={plan.fondo_ancho == null ? 'contain' : 'stretch'}
                 accessibilityIgnoresInvertColors accessible={false}
                 onError={() => setError('No se pudo mostrar la imagen. Recarga el plano para volver a intentarlo.')}
                 style={{ position: 'absolute', left: (plan.ancho - backgroundSize.width) * scale / 2,
-                  top: (plan.alto - backgroundSize.height) * scale / 2, width: backgroundSize.width * scale, height: backgroundSize.height * scale }} /> : null}
+                  top: (plan.alto - backgroundSize.height) * scale / 2, width: backgroundSize.width * scale, height: backgroundSize.height * scale }} /></View> : null}
               {plan.posiciones.map((position) => {
                 const table = tableById.get(position.pk);
                 if (!table) return null;

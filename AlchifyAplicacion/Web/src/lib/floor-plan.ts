@@ -17,16 +17,16 @@ export function floorBackgroundSize(plan: FloorPlan, natural?: { width: number; 
 }
 
 export function resizeFloorBackground(plan: FloorPlan, width: number, height: number): FloorPlan {
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1 || width > plan.ancho || height > plan.alto) {
-    throw new Error(`Introduce un ancho entre 1 y ${plan.ancho} y un alto entre 1 y ${plan.alto}.`);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1 || width > 10000 || height > 10000) {
+    throw new Error('Introduce un ancho y un alto entre 1 y 10000.');
   }
   return { ...plan, fondo_ancho: width, fondo_alto: height };
 }
 
 export function scaleFloorBackground(plan: FloorPlan, size: { width: number; height: number }, factor: number): FloorPlan {
-  const bounded = Math.max(1 / Math.min(size.width, size.height), Math.min(factor, plan.ancho / size.width, plan.alto / size.height));
-  return resizeFloorBackground(plan, Math.min(plan.ancho, Math.round(size.width * bounded * 100) / 100),
-    Math.min(plan.alto, Math.round(size.height * bounded * 100) / 100));
+  const bounded = Math.max(1 / Math.min(size.width, size.height), Math.min(factor, 10000 / size.width, 10000 / size.height));
+  return resizeFloorBackground(plan, Math.min(10000, Math.round(size.width * bounded * 100) / 100),
+    Math.min(10000, Math.round(size.height * bounded * 100) / 100));
 }
 
 export function defaultChairs(capacity: number): FloorChair[] {

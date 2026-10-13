@@ -13,10 +13,10 @@ describe('floor plan geometry', () => {
     const resized = resizeFloorBackground(plan, 900.5, 600);
     expect(floorBackgroundSize(resized)).toEqual({ width: 900.5, height: 600 });
     expect(resized.posiciones).toBe(plan.posiciones);
-    expect(scaleFloorBackground(plan, { width: 1500, height: 750 }, 1.1)).toMatchObject({ fondo_ancho: 1600, fondo_alto: 800 });
+    expect(scaleFloorBackground(plan, { width: 1500, height: 750 }, 1.1)).toMatchObject({ fondo_ancho: 1650, fondo_alto: 825 });
     expect(floorPlanChanged(plan, { ...plan, fondo_ancho: null, fondo_alto: null }, false)).toBe(false);
     expect(floorPlanChanged(plan, resized, false)).toBe(true);
-    for (const size of [[0, 50], [50, Infinity], [NaN, 50], [1601, 500], [500, 1001]]) {
+    for (const size of [[0, 50], [50, Infinity], [NaN, 50], [10001, 500], [500, 10001]]) {
       expect(() => resizeFloorBackground(plan, size[0], size[1])).toThrow();
     }
   });
