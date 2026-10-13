@@ -47,7 +47,6 @@ export default function SettingsInformationScreen() {
   }
 
   return <AppShell title="Restaurante" backAction={() => router.navigate('/ajustes' as any)}>
-    <ReservationConfirmationControl />
     {error ? <CalloutBanner tone="danger" title={error} /> : null}
     {success ? <CalloutBanner tone="success" title={success} /> : null}
     {!data && !error ? <ScreenState loading title="Cargando ajustes" message="Consultando la configuración actual." /> : null}
@@ -57,6 +56,7 @@ export default function SettingsInformationScreen() {
       <Field label="Correo de contacto" value={form.contact_email} onChangeText={(contact_email) => setForm((value) => ({ ...value, contact_email }))} keyboardType="email-address" autoCapitalize="none" />
       <Field label="Duración de reserva (minutos)" value={form.reservation_duration_minutes} onChangeText={(reservation_duration_minutes) => setForm((value) => ({ ...value, reservation_duration_minutes }))} keyboardType="number-pad" editable={!data.reservation_duration_locked} helperText={data.reservation_duration_locked ? 'Este valor está fijado por la configuración del servicio.' : undefined} />
       <Field label="Máximo de personas" value={form.max_party_size} onChangeText={(max_party_size) => setForm((value) => ({ ...value, max_party_size }))} keyboardType="number-pad" />
+      <ReservationConfirmationControl />
       <PrimaryButton label="Guardar cambios" icon="content-save-outline" onPress={save} loading={saving} disabled={saving} />
     </View></SectionCard> : null}
   </AppShell>;

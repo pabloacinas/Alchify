@@ -25,7 +25,7 @@ it('explains the impact and cancellation leaves the policy unchanged', async () 
   render(<ReservationConfirmationControl />);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Activar solicitudes' }).hasAttribute('disabled')).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Activar solicitudes' }));
-  expect(screen.getByRole('dialog').textContent).toContain('Las solicitudes existentes seguirán pendientes');
+  expect(screen.getByRole('dialog').textContent).toContain('Las solicitudes pendientes seguirán en Avisos');
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(mocks.save).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Activar solicitudes' }));

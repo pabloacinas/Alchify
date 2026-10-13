@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
-import { CalloutBanner, PrimaryButton, SectionCard } from '@/components/ui';
+import { CalloutBanner, PrimaryButton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { colors, spacing, typography } from '@/theme/tokens';
 
@@ -23,28 +23,37 @@ export function ReservationConfirmationControl() {
     setBusy(true); setMessage('');
     try {
       const result = await api.updateConfirmationPolicy(!required, required);
-      setRequired(result.required); setModal(false); setMessage('Cambio aplicado a las nuevas reservas de IA.');
+      setRequired(result.required); setModal(false); setMessage(result.required ? 'Solicitudes activadas.' : 'Solicitudes desactivadas.');
     } catch (reason) { setMessage(reason instanceof Error ? reason.message : 'No se pudo guardar. Recarga para comprobar el estado.'); }
     finally { setBusy(false); }
   }
-  return <SectionCard title="Solicitudes de reservas de la IA">
-    <Text style={styles.text}>{required === null ? 'Consultando configuración…' : required ? 'Activadas: debes aceptar o rechazar cada solicitud en Avisos.' : 'Desactivadas: confirmación automática si hay disponibilidad.'}</Text>
-    <PrimaryButton label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />
+  return <View>
+    <View style={styles.row}>
+      <View style={styles.copy}>
+        <Text style={styles.label}>Solicitudes de reservas</Text>
+        <Text style={styles.status}>{required === null ? 'Consultando…' : required ? 'Activadas · revisión en Avisos' : 'Desactivadas · confirmación automática'}</Text>
+      </View>
+      <PrimaryButton size="sm" tone="quiet" style={{ alignSelf: 'flex-start' }} label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />
+    </View>
     {message ? <CalloutBanner title={message} tone="info" /> : null}
     <Modal visible={modal} transparent animationType="fade" onRequestClose={() => { if (!busy) setModal(false); }}>
       <View style={styles.backdrop}><ScrollView style={{ maxHeight: '90%', width: '100%', maxWidth: 520 }} contentContainerStyle={styles.dialog} accessibilityViewIsModal>
         <Text accessibilityRole="header" style={styles.title}>{required ? 'Desactivar solicitudes' : 'Activar solicitudes'}</Text>
-        <Text style={styles.text}>{required ? 'Las nuevas reservas de voz, WhatsApp y asistente textual se confirmarán automáticamente y asignarán mesas si hay disponibilidad.' : 'Las nuevas reservas de voz, WhatsApp y asistente textual quedarán pendientes en Avisos, sin asignar ni bloquear mesas y sin enviar un comprobante. Deberás aceptarlas o rechazarlas; al aceptar se comprobará la disponibilidad y se asignarán mesas.'}</Text>
-        <Text style={styles.text}>Las solicitudes existentes seguirán pendientes. Las reservas ya confirmadas y las creadas por el personal conservarán su funcionamiento. El cambio se aplica al confirmar este aviso.</Text>
+        <Text style={styles.text}>{required ? 'El asistente confirmará las nuevas reservas y asignará las mesas automáticamente, si hay disponibilidad.' : 'Las nuevas reservas del asistente llegarán a Avisos para que las aceptéis o rechacéis. Las mesas se asignarán al aceptar.'}</Text>
+        <Text style={styles.text}>Las solicitudes pendientes seguirán en Avisos. Las reservas que añadáis a mano no cambian.</Text>
         {message ? <CalloutBanner title={message} tone="danger" /> : null}
         <PrimaryButton label="Cancelar" tone="quiet" disabled={busy} onPress={() => setModal(false)} />
         <PrimaryButton label="Confirmar cambio" loading={busy} disabled={busy} onPress={save} />
       </ScrollView></View>
     </Modal>
-  </SectionCard>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
+  copy: { flexGrow: 1, flexBasis: 180, gap: spacing.xs },
+  label: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, fontWeight: '700' },
+  status: { color: colors.muted, fontFamily: typography.fontFamily, fontSize: 13, lineHeight: 19 },
   text: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, lineHeight: 23, marginBottom: spacing.md },
   title: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 20, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },

@@ -16,7 +16,7 @@ it('does not save when cancelled and saves only after showing the impact', async
   render(<ReservationConfirmationControl restaurantId="test" />);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Activar solicitudes' }).hasAttribute('disabled')).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Activar solicitudes' }));
-  expect(screen.getByRole('dialog').textContent).toContain('sin asignar ni bloquear mesas');
+  expect(screen.getByRole('dialog').textContent).toContain('Las mesas se asignarán al aceptar');
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(actions.saveReservationConfirmation).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Activar solicitudes' }));
