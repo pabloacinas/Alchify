@@ -20,7 +20,7 @@ export default function ConsumptionFields({ prefix, showVoice }: { prefix: strin
               <option key={item.amount} value={item.amount}>{item.amount.toLocaleString("es-ES")} min · {formatMoney(item.price)}/mes</option>
             ))}
           </select>
-          <p>Exceso: 0,15 €/minuto</p>
+          <p>Paquete de 500 minutos extra: 9,99 €. Exceso: 0,15 €/minuto</p>
         </div>
       )}
       <div className="consumption-field">

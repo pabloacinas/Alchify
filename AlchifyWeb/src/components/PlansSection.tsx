@@ -112,7 +112,7 @@ export default function PlansSection() {
                     <strong>{formatMoney(price)}</strong><span>/mes</span>
                   </div>
                   <p className="plan-description">{plan.description}</p>
-                  {isAI && <p className="plan-consumption-note">Exceso: 0,15 €/minuto</p>}
+                  {isAI && <p className="plan-consumption-note">Paquete de 500 minutos extra: 9,99 €. Exceso: 0,15 €/minuto</p>}
                   <div className="plan-divider" />
                   <strong>Incluye</strong>
                   <ul>

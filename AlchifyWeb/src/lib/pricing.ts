@@ -9,7 +9,7 @@ export const minutePackages = [
 
 export const whatsappPackages = Array.from({ length: 11 }, (_, index) => ({
   amount: 500 + index * 250,
-  price: (1999 + index * 500) / 100,
+  price: (2999 + index * 500) / 100,
 }));
 
 export const smsPackages = Array.from({ length: 10 }, (_, index) => ({
