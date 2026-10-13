@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, ScrollView, Switch, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
 import { CalloutBanner, PrimaryButton } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -33,7 +33,7 @@ export function ReservationConfirmationControl() {
         <Text style={styles.label}>Solicitudes de reservas</Text>
         <Text style={styles.status}>{required === null ? 'Consultando…' : required ? 'Activadas · revisión en Avisos' : 'Desactivadas · confirmación automática'}</Text>
       </View>
-      <PrimaryButton size="sm" tone="quiet" style={{ alignSelf: 'flex-start' }} label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />
+      {Platform.OS === 'web' ? <Switch accessibilityLabel="Solicitudes de reservas" value={required ?? false} disabled={required === null || busy} trackColor={{ true: colors.primary }} onValueChange={() => { setMessage(''); setModal(true); }} /> : <PrimaryButton size="sm" tone="quiet" style={{ alignSelf: 'flex-start' }} label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />}
     </View>
     {message ? <CalloutBanner title={message} tone="info" /> : null}
     <Modal visible={modal} transparent animationType="fade" onRequestClose={() => { if (!busy) setModal(false); }}>
