@@ -15,6 +15,7 @@ vi.mock('react-native', () => ({
   Modal: ({ visible, children }: { visible: boolean; children: React.ReactNode }) => visible ? <div role="dialog">{children}</div> : null,
 }));
 vi.mock('../src/components/ui', () => ({
+  FieldLabel: ({ label }: { label: string }) => <p>{label}</p>,
   SectionCard: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
   CalloutBanner: ({ title }: { title: string }) => <p>{title}</p>,
   PrimaryButton: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) => <button disabled={disabled} onClick={onPress}>{label}</button>,

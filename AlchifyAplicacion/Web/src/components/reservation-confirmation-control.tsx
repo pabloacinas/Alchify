@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Platform, ScrollView, Switch, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
-import { CalloutBanner, PrimaryButton } from '@/components/ui';
+import { CalloutBanner, FieldLabel, PrimaryButton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { colors, spacing, typography } from '@/theme/tokens';
 
@@ -23,17 +23,14 @@ export function ReservationConfirmationControl() {
     setBusy(true); setMessage('');
     try {
       const result = await api.updateConfirmationPolicy(!required, required);
-      setRequired(result.required); setModal(false); setMessage(result.required ? 'Solicitudes activadas.' : 'Solicitudes desactivadas.');
+      setRequired(result.required); setModal(false); setMessage('');
     } catch (reason) { setMessage(reason instanceof Error ? reason.message : 'No se pudo guardar. Recarga para comprobar el estado.'); }
     finally { setBusy(false); }
   }
   return <View>
     <View style={styles.row}>
-      <View style={styles.copy}>
-        <Text style={styles.label}>Solicitudes de reservas</Text>
-        <Text style={styles.status}>{required === null ? 'Consultando…' : required ? 'Activadas · revisión en Avisos' : 'Desactivadas · confirmación automática'}</Text>
-      </View>
-      {Platform.OS === 'web' ? <Switch accessibilityLabel="Solicitudes de reservas" value={required ?? false} disabled={required === null || busy} trackColor={{ true: colors.primary }} onValueChange={() => { setMessage(''); setModal(true); }} /> : <PrimaryButton size="sm" tone="quiet" style={{ alignSelf: 'flex-start' }} label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />}
+      <View style={{ flex: 1 }}><FieldLabel label="Solicitudes de reservas" /></View>
+      {Platform.OS === 'web' ? <Switch accessibilityLabel="Solicitudes de reservas" value={required ?? false} disabled={required === null || busy} trackColor={{ true: colors.primary }} thumbColor={colors.white} onValueChange={() => { setMessage(''); setModal(true); }} /> : <PrimaryButton size="sm" tone="quiet" style={{ alignSelf: 'flex-start' }} label={required ? 'Desactivar solicitudes' : 'Activar solicitudes'} disabled={required === null || busy} onPress={() => { setMessage(''); setModal(true); }} />}
     </View>
     {message ? <CalloutBanner title={message} tone="info" /> : null}
     <Modal visible={modal} transparent animationType="fade" onRequestClose={() => { if (!busy) setModal(false); }}>
@@ -50,10 +47,7 @@ export function ReservationConfirmationControl() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
-  copy: { flexGrow: 1, flexBasis: 180, gap: spacing.xs },
-  label: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, fontWeight: '700' },
-  status: { color: colors.muted, fontFamily: typography.fontFamily, fontSize: 13, lineHeight: 19 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   text: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 15, lineHeight: 23, marginBottom: spacing.md },
   title: { color: colors.ink, fontFamily: typography.fontFamily, fontSize: 20, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },

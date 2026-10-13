@@ -921,3 +921,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
 });
+
+export function FieldLabel({ label }: { label: string }) {
+  return <Text style={styles.fieldLabel}>{label}</Text>;
+}

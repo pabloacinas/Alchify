@@ -68,7 +68,6 @@ export default function SettingsInformationScreen() {
       <Field editable={!saving} label="Zona horaria" value={form.timezone} onChangeText={(timezone) => setForm((value) => ({ ...value, timezone }))} placeholder="Europe/Madrid" autoCapitalize="none" />
       <Field editable={!saving} label="Correo de contacto" value={form.contact_email} onChangeText={(contact_email) => setForm((value) => ({ ...value, contact_email }))} keyboardType="email-address" autoCapitalize="none" />
       <Field label="Duración de reserva (minutos)" value={form.reservation_duration_minutes} onChangeText={(reservation_duration_minutes) => setForm((value) => ({ ...value, reservation_duration_minutes }))} keyboardType="number-pad" editable={!saving && !data.reservation_duration_locked} helperText={data.reservation_duration_locked ? 'Este valor está fijado por la configuración del servicio.' : undefined} />
-      <Field editable={!saving} label="Máximo de personas" value={form.max_party_size} onChangeText={(max_party_size) => setForm((value) => ({ ...value, max_party_size }))} keyboardType="number-pad" />
       <ReservationConfirmationControl />
       <ReservationAutomationControl form={automation} onChange={setAutomation} disabled={saving} />
       <PrimaryButton label="Guardar cambios" icon="content-save-outline" onPress={save} loading={saving} disabled={saving} />
