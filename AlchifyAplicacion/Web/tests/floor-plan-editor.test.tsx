@@ -41,6 +41,7 @@ vi.mock('@/lib/api', () => ({
 }));
 // Resolve the real web handlers while retaining the universal furniture/canvas.
 vi.mock('@/components/floor-plan-handle', async () => import('../src/components/floor-plan-handle.web'));
+vi.mock('@/components/floor-image-import', async () => import('../src/components/floor-image-import.web'));
 import { FloorPlanCanvas } from '../src/components/floor-plan-canvas';
 const { default: NativeHandle } = await vi.importActual<typeof import('../src/components/floor-plan-handle')>('../src/components/floor-plan-handle');
 import { defaultChairs } from '../src/lib/floor-plan';
@@ -59,8 +60,47 @@ describe('floor plan editor on mobile and desktop', () => {
     vi.stubGlobal('confirm', vi.fn(() => true));
     vi.stubGlobal('PointerEvent', MouseEvent);
     HTMLElement.prototype.setPointerCapture = vi.fn();
+    URL.createObjectURL = vi.fn(() => 'blob:floor-image');
+    URL.revokeObjectURL = vi.fn();
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('opens the browser chooser synchronously without locking cancellation or using Expo', async () => {
+    render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
+    const input = screen.getByLabelText('Imagen de fondo del plano') as HTMLInputElement;
+    const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Importar imagen' }));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(input, { target: { files: [] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('button', { name: 'Editar plano' })).toBeTruthy();
+  });
+
+  it('uses the selected file directly and saves it with the existing geometry', async () => {
+    render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
+    const file = new File(['png'], 'plano.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Imagen de fondo del plano'), { target: { files: [file] } });
+    expect(URL.createObjectURL).toHaveBeenCalledWith(file);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('interior', expect.objectContaining({
+      posiciones: plan.posiciones, quitar_fondo: false,
+    }), file));
+  });
+
+  it('reports invalid images and keeps the editor usable for a second selection', async () => {
+    render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
+    const input = screen.getByLabelText('Imagen de fondo del plano');
+    fireEvent.change(input, { target: { files: [new File(['gif'], 'plano.gif', { type: 'image/gif' })] } });
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { files: [new File(['x'.repeat(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' })] } });
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    const file = new File(['png'], 'plano.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Guardar' }) as HTMLButtonElement).disabled).toBe(false);
+  });
 
   it('shows five chairs, three occupied, and allows editing at mobile width', async () => {
     render(canvas());

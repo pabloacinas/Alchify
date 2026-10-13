@@ -6,6 +6,7 @@ import { Alert, AppState, BackHandler, Image, Platform, ScrollView, StyleSheet, 
 
 import { CalloutBanner, PrimaryButton, ScreenState } from '@/components/ui';
 import FloorPlanTable from '@/components/floor-plan-table';
+import FloorImageImport from '@/components/floor-image-import';
 import { api, ApiError } from '@/lib/api';
 import { chairsFor, floorPlanChanged, hasFloorOverlap, MAX_FLOOR_IMAGE_BYTES, moveFloorChair, moveFloorTable, normalizeRotation, resetFloorChairs, rotateDelta, rotateFloorTable } from '@/lib/floor-plan';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
@@ -203,6 +204,21 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
     }
   }
 
+  function importFile(file: File) {
+    if (busyRef.current) return;
+    setError('');
+    try {
+      if (!file.size || file.size > MAX_FLOOR_IMAGE_BYTES) throw new Error('La imagen debe ocupar como máximo 5 MB.');
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Importa una imagen PNG, JPEG o WebP.');
+      // The selected File is already a Blob: no metadata decoder or fetch is needed.
+      const uri = URL.createObjectURL(file);
+      setPending({ blob: file, uri });
+      setRemoveBackground(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo importar la imagen.');
+    }
+  }
+
   async function save() {
     if (!draft || busyRef.current) return;
     let planToSave = draft;
@@ -272,7 +288,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       <View style={styles.toolbar}>
         <View style={styles.actions}>
           {editing ? <>
-            <PrimaryButton label="Importar imagen" icon="image-plus" tone="secondary" size="sm" onPress={importImage} loading={importing} disabled={saving} />
+            <FloorImageImport onNativeImport={importImage} onFile={importFile} loading={importing} disabled={saving} />
             {displayedBackground ? <PrimaryButton label="Quitar imagen" icon="image-remove" tone="quiet" size="sm" disabled={saving || importing} onPress={() => {
               setPending(null); setRemoveBackground(Boolean(saved?.tiene_fondo));
             }} /> : null}
