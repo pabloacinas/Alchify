@@ -7,6 +7,28 @@ export const CHAIR_OFFSET = 20;
 export const MAX_FLOOR_IMAGE_BYTES = 5 * 1024 * 1024;
 export const normalizeRotation = (angle: number) => ((angle % 360) + 360) % 360;
 
+export function floorBackgroundSize(plan: FloorPlan, natural?: { width: number; height: number } | null) {
+  if (plan.fondo_ancho != null && plan.fondo_alto != null) return { width: plan.fondo_ancho, height: plan.fondo_alto };
+  if (natural && natural.width > 0 && natural.height > 0) {
+    const fit = Math.min(plan.ancho / natural.width, plan.alto / natural.height);
+    return { width: natural.width * fit, height: natural.height * fit };
+  }
+  return { width: plan.ancho, height: plan.alto };
+}
+
+export function resizeFloorBackground(plan: FloorPlan, width: number, height: number): FloorPlan {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1 || width > plan.ancho || height > plan.alto) {
+    throw new Error(`Introduce un ancho entre 1 y ${plan.ancho} y un alto entre 1 y ${plan.alto}.`);
+  }
+  return { ...plan, fondo_ancho: width, fondo_alto: height };
+}
+
+export function scaleFloorBackground(plan: FloorPlan, size: { width: number; height: number }, factor: number): FloorPlan {
+  const bounded = Math.max(1 / Math.min(size.width, size.height), Math.min(factor, plan.ancho / size.width, plan.alto / size.height));
+  return resizeFloorBackground(plan, Math.min(plan.ancho, Math.round(size.width * bounded * 100) / 100),
+    Math.min(plan.alto, Math.round(size.height * bounded * 100) / 100));
+}
+
 export function defaultChairs(capacity: number): FloorChair[] {
   const pairs = Math.floor(capacity / 2);
   const chairs: FloorChair[] = [];
@@ -129,5 +151,6 @@ export function hasFloorOverlap(positions: FloorPosition[], tables: Table[]) {
 }
 
 export function floorPlanChanged(saved: FloorPlan | null, draft: FloorPlan | null, imageChanged: boolean) {
-  return imageChanged || JSON.stringify(saved) !== JSON.stringify(draft);
+  const comparable = (plan: FloorPlan | null) => plan && { ...plan, fondo_ancho: plan.fondo_ancho ?? null, fondo_alto: plan.fondo_alto ?? null };
+  return imageChanged || JSON.stringify(comparable(saved)) !== JSON.stringify(comparable(draft));
 }

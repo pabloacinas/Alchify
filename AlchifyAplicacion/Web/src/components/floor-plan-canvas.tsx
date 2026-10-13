@@ -7,8 +7,9 @@ import { Alert, AppState, BackHandler, Image, Platform, ScrollView, StyleSheet, 
 import { CalloutBanner, PrimaryButton, ScreenState } from '@/components/ui';
 import FloorPlanTable from '@/components/floor-plan-table';
 import FloorImageImport from '@/components/floor-image-import';
+import { FloorBackgroundControls } from '@/components/floor-background-controls';
 import { api, ApiError } from '@/lib/api';
-import { chairsFor, floorPlanChanged, hasFloorOverlap, MAX_FLOOR_IMAGE_BYTES, moveFloorChair, moveFloorTable, normalizeRotation, resetFloorChairs, rotateDelta, rotateFloorTable } from '@/lib/floor-plan';
+import { chairsFor, floorBackgroundSize, floorPlanChanged, hasFloorOverlap, MAX_FLOOR_IMAGE_BYTES, moveFloorChair, moveFloorTable, normalizeRotation, resetFloorChairs, resizeFloorBackground, rotateDelta, rotateFloorTable, scaleFloorBackground } from '@/lib/floor-plan';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import type { FloorPlan, TableAvailability } from '@/types/api';
 
@@ -48,6 +49,8 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   const [background, setBackground] = useState<string | null>(null);
   const [pending, setPending] = useState<{ blob: Blob; uri: string } | null>(null);
   const [removeBackground, setRemoveBackground] = useState(false);
+  const [backgroundInput, setBackgroundInput] = useState<{ width: string; height: string } | null>(null);
+  const [naturalBackground, setNaturalBackground] = useState<{ uri: string; width: number; height: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -65,13 +68,18 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   const pendingAngle = Number(angleInput?.replace(',', '.'));
   const angleChanged = angleInput !== null && draftSelection && (!angleInput.trim() || !Number.isFinite(pendingAngle)
     || normalizeRotation(pendingAngle) !== (draftSelection.rotacion ?? 0));
-  const dirty = editing && (floorPlanChanged(saved, draft, Boolean(pending) || removeBackground) || Boolean(angleChanged));
-  const dirtyRef = useRef(false);
-  useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
   const plan = editing ? draft : saved;
   const fit = plan ? Math.min(1, (viewportWidth || width) / plan.ancho) : 1;
   const scale = zoom ?? fit;
   const displayedBackground = pending?.uri ?? (removeBackground ? null : background);
+  const backgroundSize = plan ? floorBackgroundSize(plan, naturalBackground?.uri === displayedBackground ? naturalBackground : null) : null;
+  const sizeInputChanged = backgroundInput && backgroundSize &&
+    (!backgroundInput.width.trim() || !backgroundInput.height.trim()
+      || Number(backgroundInput.width.replace(',', '.')) !== backgroundSize.width
+      || Number(backgroundInput.height.replace(',', '.')) !== backgroundSize.height);
+  const dirty = editing && (floorPlanChanged(saved, draft, Boolean(pending) || removeBackground) || Boolean(angleChanged) || Boolean(sizeInputChanged));
+  const dirtyRef = useRef(false);
+  useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
   const tableById = useMemo(() => new Map(tables.filter((table) => table.activa).map((table) => [table.pk, table])), [tables]);
   const overlap = plan ? hasFloorOverlap(plan.posiciones, tables) : false;
   const selectedPosition = plan?.posiciones.find((position) => position.pk === selected);
@@ -83,6 +91,16 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   }, []);
   useEffect(() => () => revoke(background), [background]);
   useEffect(() => () => revoke(pending?.uri ?? null), [pending]);
+  useEffect(() => {
+    if (!displayedBackground) return;
+    let active = true;
+    Image.getSize(displayedBackground, (imageWidth, imageHeight) => {
+      if (active && imageWidth > 0 && imageHeight > 0) {
+        setNaturalBackground({ uri: displayedBackground, width: imageWidth, height: imageHeight });
+      }
+    }, () => { /* The rendered image reports loading failures. */ });
+    return () => { active = false; };
+  }, [displayedBackground]);
 
   const load = useCallback(async () => {
     if (editingRef.current) return;
@@ -123,6 +141,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
     setDraft(saved);
     setPending(null);
     setRemoveBackground(false);
+    setBackgroundInput(null);
     setSelected(null);
     setSelectedChair(null);
     setDragging(false);
@@ -196,6 +215,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       if (!mounted.current) { revoke(uri); return; }
       setPending({ blob, uri });
       setRemoveBackground(false);
+      resetBackgroundSize();
     } catch (reason) {
       if (mounted.current) setError(reason instanceof Error ? reason.message : 'No se pudo importar la imagen.');
     } finally {
@@ -214,6 +234,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       const uri = URL.createObjectURL(file);
       setPending({ blob: file, uri });
       setRemoveBackground(false);
+      resetBackgroundSize();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo importar la imagen.');
     }
@@ -222,12 +243,22 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   async function save() {
     if (!draft || busyRef.current) return;
     let planToSave = draft;
+    if (backgroundInput && displayedBackground) {
+      try {
+        const w = backgroundInput.width.trim() ? Number(backgroundInput.width.replace(',', '.')) : NaN;
+        const h = backgroundInput.height.trim() ? Number(backgroundInput.height.replace(',', '.')) : NaN;
+        planToSave = resizeFloorBackground(planToSave, w, h);
+      } catch (reason) {
+        setError((reason as Error).message);
+        return;
+      }
+    }
     if (angleInput !== null && selectedTable) {
       if (!angleInput.trim() || !Number.isFinite(pendingAngle)) {
         setError('Introduce un ángulo válido en grados.');
         return;
       }
-      planToSave = rotateFloorTable(draft, selectedTable.pk, selectedTable.capacidad, pendingAngle);
+      planToSave = rotateFloorTable(planToSave, selectedTable.pk, selectedTable.capacidad, pendingAngle);
       setDraft(planToSave);
       setAngleInput(null);
     }
@@ -238,6 +269,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       const next = await api.saveFloorPlan(locationId, {
         version: planToSave.version, ancho: planToSave.ancho, alto: planToSave.alto,
         posiciones: planToSave.posiciones, quitar_fondo: removeBackground,
+        fondo_ancho: planToSave.fondo_ancho ?? null, fondo_alto: planToSave.fondo_alto ?? null,
       }, pending?.blob);
       if (!mounted.current) return;
       // The commit has succeeded even if reloading the background later fails.
@@ -248,6 +280,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       setEditing(false);
       setPending(null);
       setRemoveBackground(false);
+      setBackgroundInput(null);
       setSelected(null);
       setSelectedChair(null);
       setNotice('Plano guardado.');
@@ -263,6 +296,30 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   function reload() {
     if (!leave(() => { void load(); })) return;
     void load();
+  }
+
+  function resetBackgroundSize() {
+    setBackgroundInput(null);
+    setDraft((current) => current ? { ...current, fondo_ancho: null, fondo_alto: null } : current);
+  }
+
+  function changeBackgroundSize(axis: 'width' | 'height', value: string) {
+    if (!draft || !backgroundSize || busyRef.current) return;
+    const input = { width: String(backgroundSize.width), height: String(backgroundSize.height), ...backgroundInput, [axis]: value };
+    setBackgroundInput(input);
+    const w = input.width.trim() ? Number(input.width.replace(',', '.')) : NaN;
+    const h = input.height.trim() ? Number(input.height.replace(',', '.')) : NaN;
+    try {
+      setDraft(resizeFloorBackground(draft, w, h));
+      setError('');
+    } catch { /* Keep incomplete text for correction; validate again on Save. */ }
+  }
+
+  function scaleBackground(factor: number) {
+    if (!draft || !backgroundSize || busyRef.current) return;
+    setDraft(scaleFloorBackground(draft, backgroundSize, factor));
+    setBackgroundInput(null);
+    setError('');
   }
 
   function rotateSelected(angle: number) {
@@ -290,7 +347,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
           {editing ? <>
             <FloorImageImport onNativeImport={importImage} onFile={importFile} loading={importing} disabled={saving} />
             {displayedBackground ? <PrimaryButton label="Quitar imagen" icon="image-remove" tone="quiet" size="sm" disabled={saving || importing} onPress={() => {
-              setPending(null); setRemoveBackground(Boolean(saved?.tiene_fondo));
+              setPending(null); setRemoveBackground(Boolean(saved?.tiene_fondo)); resetBackgroundSize();
             }} /> : null}
             <PrimaryButton label="Guardar" icon="content-save-outline" size="sm" onPress={save} loading={saving} disabled={importing || !dirty} />
             <PrimaryButton label="Cancelar" tone="quiet" size="sm" onPress={() => { leave(); }} disabled={saving || importing} />
@@ -308,6 +365,12 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       {editing ? <Text style={styles.instructions}>
         Arrastra una mesa o una silla para colocarla y el control ↻ para girar. Arrastra el fondo para recorrer el plano. En ordenador, las flechas mueven la selección y Mayús mueve 10 pasos. Guarda para aplicar los cambios.
       </Text> : null}
+      {editing && displayedBackground && backgroundSize ? <FloorBackgroundControls
+        width={backgroundInput?.width ?? String(Math.round(backgroundSize.width * 100) / 100)}
+        height={backgroundInput?.height ?? String(Math.round(backgroundSize.height * 100) / 100)}
+        disabled={saving || importing}
+        onWidth={(value) => changeBackgroundSize('width', value)} onHeight={(value) => changeBackgroundSize('height', value)}
+        onScale={scaleBackground} onReset={resetBackgroundSize} /> : null}
       {editing && selectedTable && selectedPosition ? <View style={styles.editorControls}>
         <Text style={styles.instructions}>Mesa {selectedTable.id}{selectedChair == null ? '' : ` · Silla ${selectedChair}`}</Text>
         <View style={styles.actions}>
@@ -347,10 +410,11 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
         {plan ? <ScrollView scrollEnabled={!dragging} style={{ maxHeight: width < 720 ? 440 : 620 }} nestedScrollEnabled>
           <ScrollView horizontal scrollEnabled={!dragging} nestedScrollEnabled contentContainerStyle={{ minWidth: viewportWidth }}>
             <View style={{ width: plan.ancho * scale, height: plan.alto * scale, backgroundColor: colors.white }}>
-              {displayedBackground ? <Image source={{ uri: displayedBackground }} resizeMode="contain"
+              {displayedBackground && backgroundSize ? <Image source={{ uri: displayedBackground }} resizeMode={plan.fondo_ancho == null ? 'contain' : 'stretch'}
                 accessibilityIgnoresInvertColors accessible={false}
                 onError={() => setError('No se pudo mostrar la imagen. Recarga el plano para volver a intentarlo.')}
-                style={StyleSheet.absoluteFill} /> : null}
+                style={{ position: 'absolute', left: (plan.ancho - backgroundSize.width) * scale / 2,
+                  top: (plan.alto - backgroundSize.height) * scale / 2, width: backgroundSize.width * scale, height: backgroundSize.height * scale }} /> : null}
               {plan.posiciones.map((position) => {
                 const table = tableById.get(position.pk);
                 if (!table) return null;

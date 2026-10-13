@@ -85,6 +85,14 @@ mesa ocupada parcialmente.
 
 **Guardar** aplica posiciones, giros, sillas e imagen conjuntamente;
 **Cancelar** descarta el borrador después de confirmar si hay cambios.
+Con una imagen cargada, **Tamaño de la imagen de fondo** permite introducir
+ancho y alto por separado y ver el resultado en el borrador. **Reducir fondo**
+y **Aumentar fondo** cambian ambos un 10 % conservando su proporción y respetan
+los límites del lienzo. **Ajustar fondo al plano** recupera el ajuste automático
+sin deformar la imagen. El fondo permanece centrado; estas medidas no cambian
+el zoom ni las posiciones de mesas y sillas. Funcionan también en móvil.
+Guardar aplica las medidas junto con el resto del plano; Cancelar las descarta.
+Requiere la migración `b3d6e7f8a9c0` y el backend antes de publicar la aplicación.
 Cambiar de pantalla o zona con cambios pendientes también pide confirmación.
 La asignación de mesas desde una reserva utiliza el mismo plano sin editor.
 

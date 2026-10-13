@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chairsFor, defaultChairs, floorBounds, floorPoint, floorPlanChanged, hasFloorOverlap, moveFloorChair, moveFloorTable, resetFloorChairs, rotateFloorTable } from '../src/lib/floor-plan';
+import { chairsFor, defaultChairs, floorBackgroundSize, floorBounds, floorPoint, floorPlanChanged, hasFloorOverlap, moveFloorChair, moveFloorTable, resetFloorChairs, resizeFloorBackground, rotateFloorTable, scaleFloorBackground } from '../src/lib/floor-plan';
 import type { FloorPlan, Table } from '../src/types/api';
 
 const plan: FloorPlan = { ubicacion_id: '1', version: 3, ancho: 1600, alto: 1000, tiene_fondo: false,
@@ -7,6 +7,19 @@ const plan: FloorPlan = { ubicacion_id: '1', version: 3, ancho: 1600, alto: 1000
 const tables = [{ pk: 1, id: 1, capacidad: 4 }, { pk: 2, id: 2, capacidad: 8 }] as Table[];
 
 describe('floor plan geometry', () => {
+  it('fits legacy images proportionally and changes background dimensions without moving furniture', () => {
+    expect(floorBackgroundSize(plan, { width: 200, height: 100 })).toEqual({ width: 1600, height: 800 });
+    expect(floorBackgroundSize(plan, { width: 100, height: 200 })).toEqual({ width: 500, height: 1000 });
+    const resized = resizeFloorBackground(plan, 900.5, 600);
+    expect(floorBackgroundSize(resized)).toEqual({ width: 900.5, height: 600 });
+    expect(resized.posiciones).toBe(plan.posiciones);
+    expect(scaleFloorBackground(plan, { width: 1500, height: 750 }, 1.1)).toMatchObject({ fondo_ancho: 1600, fondo_alto: 800 });
+    expect(floorPlanChanged(plan, { ...plan, fondo_ancho: null, fondo_alto: null }, false)).toBe(false);
+    expect(floorPlanChanged(plan, resized, false)).toBe(true);
+    for (const size of [[0, 50], [50, Infinity], [NaN, 50], [1601, 500], [500, 1001]]) {
+      expect(() => resizeFloorBackground(plan, size[0], size[1])).toThrow();
+    }
+  });
   it('keeps the complete table within the logical canvas and preserves other tables', () => {
     const moved = moveFloorTable(plan, 2, 8, 1800, -10);
     expect(moved.posiciones[1]).toEqual({ pk: 2, x: 1414, y: 26 });

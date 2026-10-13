@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  platform: { OS: 'web' }, plan: vi.fn(), save: vi.fn(), alert: vi.fn(), dispatch: vi.fn(),
+  platform: { OS: 'web' }, plan: vi.fn(), save: vi.fn(), background: vi.fn(), alert: vi.fn(), dispatch: vi.fn(),
   preventRemove: vi.fn(), panResponder: vi.fn(), width: 390,
 }));
 vi.mock('expo-router', async () => {
@@ -24,7 +24,10 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   ScrollView: ({ children, scrollEnabled }: { children: React.ReactNode; scrollEnabled: boolean }) =>
     <div data-scroll-enabled={String(scrollEnabled)}>{children}</div>,
-  Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>, Image: () => null,
+  Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+  Image: Object.assign(({ source, style, resizeMode }: { source: { uri: string }; style: React.CSSProperties; resizeMode: string }) =>
+    <img data-testid="floor-background" src={source.uri} style={style} data-resize-mode={resizeMode} alt="" />,
+  { getSize: (_uri: string, success: (width: number, height: number) => void) => success(200, 100) }),
   TextInput: ({ value, onChangeText, onBlur, accessibilityLabel, editable }: {
     value: string; onChangeText: (value: string) => void; onBlur: () => void; accessibilityLabel: string; editable: boolean;
   }) => <input aria-label={accessibilityLabel} value={value} onChange={(event) => onChangeText(event.target.value)} onBlur={onBlur} disabled={!editable} />,
@@ -37,7 +40,7 @@ vi.mock('@/components/ui', () => ({
 }));
 vi.mock('@/lib/api', () => ({
   ApiError: class extends Error {},
-  api: { floorPlan: mocks.plan, saveFloorPlan: mocks.save },
+  api: { floorPlan: mocks.plan, saveFloorPlan: mocks.save, floorBackground: mocks.background },
 }));
 // Resolve the real web handlers while retaining the universal furniture/canvas.
 vi.mock('@/components/floor-plan-handle', async () => import('../src/components/floor-plan-handle.web'));
@@ -56,6 +59,7 @@ describe('floor plan editor on mobile and desktop', () => {
   beforeEach(() => {
     vi.resetAllMocks(); mocks.platform.OS = 'web'; mocks.width = 390;
     mocks.plan.mockResolvedValue(structuredClone(plan));
+    mocks.background.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
     mocks.save.mockImplementation(async (_id, input) => ({ ...plan, ...input, version: 8 }));
     vi.stubGlobal('confirm', vi.fn(() => true));
     vi.stubGlobal('PointerEvent', MouseEvent);
@@ -64,6 +68,58 @@ describe('floor plan editor on mobile and desktop', () => {
     URL.revokeObjectURL = vi.fn();
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('resizes a saved background independently of zoom and saves without blur or another upload', async () => {
+    mocks.width = 1280;
+    mocks.plan.mockResolvedValue({ ...plan, tiene_fondo: true });
+    render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
+    expect((screen.getByLabelText('Alto de la imagen de fondo') as HTMLInputElement).value).toBe('600');
+    fireEvent.change(screen.getByLabelText('Ancho de la imagen de fondo'), { target: { value: '700,5' } });
+    fireEvent.change(screen.getByLabelText('Alto de la imagen de fondo'), { target: { value: '450' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reducir' }));
+    const image = screen.getByTestId('floor-background');
+    expect(image.style.width).toBe('560.4px');
+    expect(image.style.height).toBe('360px');
+    expect(image.dataset.resizeMode).toBe('stretch');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('interior', expect.objectContaining({
+      fondo_ancho: 700.5, fondo_alto: 450, posiciones: plan.posiciones,
+    }), undefined));
+  });
+
+  it('scales proportionally within the canvas, restores automatic fit and cancels the draft', async () => {
+    mocks.plan.mockResolvedValue({ ...plan, tiene_fondo: true, fondo_ancho: 600, fondo_alto: 300 });
+    render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aumentar fondo' }));
+    expect((screen.getByLabelText('Ancho de la imagen de fondo') as HTMLInputElement).value).toBe('660');
+    expect((screen.getByLabelText('Alto de la imagen de fondo') as HTMLInputElement).value).toBe('330');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(window.confirm).toHaveBeenCalled();
+    expect(screen.getByTestId('floor-background').style.width).toBe('600px');
+    fireEvent.click(screen.getByRole('button', { name: 'Editar plano' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustar fondo al plano' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('interior', expect.objectContaining({ fondo_ancho: null, fondo_alto: null }), undefined));
+  });
+
+  it('keeps invalid text and the resized draft after errors, and locks controls during save', async () => {
+    mocks.plan.mockResolvedValue({ ...plan, tiene_fondo: true, fondo_ancho: 600, fondo_alto: 300 });
+    render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
+    fireEvent.change(screen.getByLabelText('Ancho de la imagen de fondo'), { target: { value: '1201' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Ancho de la imagen de fondo'), { target: { value: '650' } });
+    let rejectSave!: (error: Error) => void;
+    mocks.save.mockImplementation(() => new Promise((_resolve, reject) => { rejectSave = reject; }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect((screen.getByLabelText('Ancho de la imagen de fondo') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Reducir fondo' }) as HTMLButtonElement).disabled).toBe(true);
+    rejectSave(new Error('conflict'));
+    await screen.findByRole('alert');
+    expect((screen.getByLabelText('Ancho de la imagen de fondo') as HTMLInputElement).value).toBe('650');
+    expect((screen.getByLabelText('Ancho de la imagen de fondo') as HTMLInputElement).disabled).toBe(false);
+  });
 
   it('opens the browser chooser synchronously without locking cancellation or using Expo', async () => {
     render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));

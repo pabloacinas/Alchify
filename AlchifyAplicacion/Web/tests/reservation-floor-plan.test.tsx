@@ -29,7 +29,9 @@ vi.mock('react-native', () => ({
   TextInput: () => null,
   Switch: () => <input type="checkbox" />,
   Modal: ({ visible, children }: { visible: boolean; children: React.ReactNode }) => visible ? <div>{children}</div> : null,
-  Image: ({ source }: { source: { uri: string } }) => <img src={source.uri} alt="Fondo del plano" />,
+  Image: Object.assign(({ source, style }: { source: { uri: string }; style: React.CSSProperties }) =>
+    <img src={source.uri} style={style} alt="Fondo del plano" />,
+  { getSize: (_uri: string, success: (width: number, height: number) => void) => success(1600, 1000) }),
   Pressable: ({ children, onPress, disabled, accessibilityRole }: { children: React.ReactNode; onPress: () => void; disabled?: boolean; accessibilityRole?: string }) =>
     <button role={accessibilityRole} onClick={onPress} disabled={disabled}>{children}</button>,
 }));
