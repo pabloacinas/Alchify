@@ -238,3 +238,9 @@ fuera del rectángulo original del plano. Las posiciones guardadas de mesas y
 fondo conservan sus coordenadas; Ajustar toma el ancho de toda el área visible.
 La vista ampliada distribuye la altura entre controles y lienzo sin reservar
 un margen inferior fijo.
+
+Los selectores de horario de Mesas y reservas ocultan las horas pasadas según
+la zona horaria del restaurante. Se actualizan cada 30 segundos y al volver a
+la aplicación. Mesas conserva Ahora; las flechas laterales permiten recorrer
+los horarios sin cambiar la selección. Al cambiar de día, la lista empieza
+por el primer horario disponible.

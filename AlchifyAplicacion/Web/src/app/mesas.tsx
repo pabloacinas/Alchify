@@ -1,10 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { AppShell } from '@/components/app-shell';
 import { TableTile } from '@/components/table-tile';
+import { TimeSlotStrip, useFutureTimeSlots } from '@/components/time-slot-strip';
 import { FloorPlanCanvas, type FloorNavigationGuard } from '@/components/floor-plan-canvas';
 import { CalloutBanner, PrimaryButton, ScreenState, SegmentedControl } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -37,6 +38,7 @@ export default function TablesScreen() {
   const [{ date, time }, setMoment] = useState({ date: localIsoDate(new Date(), schedule?.timezone), time: 'ahora' });
   const isNow = time === 'ahora';
   const timeSlots = useMemo(() => scheduleSlots(schedule, date), [date, schedule]);
+  const visibleTimeSlots = useFutureTimeSlots(timeSlots, date, schedule?.timezone);
   const [locations, setLocations] = useState<Location[]>([]);
   // Esperamos la lista real de ubicaciones. Usar un id provisional provocaba
   // una consulta inválida al abrir la pantalla en restaurantes sin la zona "1".
@@ -329,10 +331,7 @@ export default function TablesScreen() {
           <Text style={styles.timeLabel}>Hora de consulta</Text>
           <Text style={styles.timeCurrent}>{isNow ? 'Ocupación actual' : time ? `Estado a las ${time}` : 'Sin horarios disponibles'}</Text>
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.timeScroll}
+        <TimeSlotStrip resetKey={`${date}:${visibleTimeSlots[0] ?? ''}`}
           contentContainerStyle={styles.timeRow}
         >
         <Pressable
@@ -344,7 +343,7 @@ export default function TablesScreen() {
         >
           <Text style={[styles.timeText, isNow && styles.timeTextSelected]}>Ahora</Text>
         </Pressable>
-        {timeSlots.map((slot) => {
+        {visibleTimeSlots.map((slot) => {
           const selected = slot === time;
           const disabled = isReservationTimeInPast(date, slot, new Date(), schedule?.timezone);
           return (
@@ -365,7 +364,7 @@ export default function TablesScreen() {
             </Pressable>
           );
         })}
-        </ScrollView>
+        </TimeSlotStrip>
       </View>
 
       {error ? (

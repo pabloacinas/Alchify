@@ -7,7 +7,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -18,6 +17,7 @@ import {
 
 import { AppShell } from '@/components/app-shell';
 import { TableTile } from '@/components/table-tile';
+import { TimeSlotStrip, useFutureTimeSlots } from '@/components/time-slot-strip';
 import { FloorPlanCanvas } from '@/components/floor-plan-canvas';
 import {
   CalloutBanner,
@@ -91,6 +91,7 @@ export default function ReservationScreen() {
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [isEditing, setIsEditing] = useState(Boolean(params.mode === 'edit' || !id));
   const [input, setInput] = useState<ReservationInput>(() => initialInput(params, schedule?.timezone));
+  const visibleTimeSlots = useFutureTimeSlots(scheduleSlots(schedule, input.fecha), input.fecha, schedule?.timezone);
   useEffect(() => {
     if (!schedule || id || params.date) return;
     const timer = setTimeout(() => setInput((current) => current.hora ? current : { ...current, fecha: localIsoDate(new Date(), schedule.timezone) }), 0);
@@ -728,13 +729,13 @@ export default function ReservationScreen() {
             </View>
             {timeError ? <Text style={styles.timeErrorText}>{timeError}</Text> : null}
 
-            {[{ label: 'Horario disponible', range: '', slots: scheduleSlots(schedule, input.fecha) }].map((section) => (
+            {[{ label: 'Horario disponible', range: '', slots: visibleTimeSlots }].map((section) => (
               <View key={section.label} style={styles.timeSection}>
                 <View style={styles.timeSectionHeader}>
                   <Text style={styles.timeSectionLabel}>{section.label}</Text>
                   <Text style={styles.timeSectionRange}>{section.range}</Text>
                 </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeSlotRow}>
+                <TimeSlotStrip resetKey={`${input.fecha}:${section.slots[0] ?? ''}`} contentContainerStyle={styles.timeSlotRow}>
                   {section.slots.map((slot) => {
                     const isSelected = input.hora === slot;
                     const isPast = isReservationTimeInPast(input.fecha, slot, new Date(), schedule?.timezone);
@@ -763,7 +764,7 @@ export default function ReservationScreen() {
                       </Pressable>
                     );
                   })}
-                </ScrollView>
+                </TimeSlotStrip>
               </View>
             ))}
           </SectionCard>
