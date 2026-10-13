@@ -69,6 +69,18 @@ describe('floor plan editor on mobile and desktop', () => {
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+  it('moves the enlarged background, preserves its draft when expanding the view and saves the offset', async () => {
+    mocks.plan.mockResolvedValue({ ...plan, tiene_fondo: true, fondo_ancho: 1500, fondo_alto: 1200 });
+    render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fondo ↓' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fondo ←' }));
+    expect(screen.getByTestId('floor-background').style.top).toBe('-130px');
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar vista del plano' }));
+    expect(screen.getByRole('button', { name: 'Reducir vista del plano' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('interior', expect.objectContaining({ fondo_x: -20, fondo_y: 20 }), undefined));
+  });
+
   it('resizes a saved background independently of zoom and saves without blur or another upload', async () => {
     mocks.width = 1280;
     mocks.plan.mockResolvedValue({ ...plan, tiene_fondo: true });
@@ -182,7 +194,7 @@ describe('floor plan editor on mobile and desktop', () => {
     const chair = screen.getByRole('button', { name: /Silla 1 / });
     vi.spyOn(chair, 'getBoundingClientRect').mockReturnValue({ left: 78, top: 78, right: 122, bottom: 122, width: 44, height: 44, x: 78, y: 78, toJSON: () => ({}) });
     fireEvent.pointerDown(chair, { button: 0, clientX: 100, clientY: 100 });
-    expect(document.querySelectorAll('[data-scroll-enabled="false"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-scroll-enabled="false"]')).toHaveLength(3);
     fireEvent.pointerMove(chair, { clientX: 120, clientY: 100 });
     fireEvent.pointerUp(chair);
     expect(document.querySelectorAll('[data-scroll-enabled="false"]')).toHaveLength(0);

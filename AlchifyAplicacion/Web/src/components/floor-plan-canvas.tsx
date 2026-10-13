@@ -38,7 +38,8 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   onGuardChange?: (guard: FloorNavigationGuard | null) => void;
 }) {
   const navigation = useNavigation();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const [expanded, setExpanded] = useState(false);
   const [saved, setSaved] = useState<FloorPlan | null>(null);
   const [draft, setDraft] = useState<FloorPlan | null>(null);
   const [editing, setEditing] = useState(false);
@@ -270,6 +271,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
         version: planToSave.version, ancho: planToSave.ancho, alto: planToSave.alto,
         posiciones: planToSave.posiciones, quitar_fondo: removeBackground,
         fondo_ancho: planToSave.fondo_ancho ?? null, fondo_alto: planToSave.fondo_alto ?? null,
+        fondo_x: planToSave.fondo_x ?? 0, fondo_y: planToSave.fondo_y ?? 0,
       }, pending?.blob);
       if (!mounted.current) return;
       // The commit has succeeded even if reloading the background later fails.
@@ -300,7 +302,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
 
   function resetBackgroundSize() {
     setBackgroundInput(null);
-    setDraft((current) => current ? { ...current, fondo_ancho: null, fondo_alto: null } : current);
+    setDraft((current) => current ? { ...current, fondo_ancho: null, fondo_alto: null, fondo_x: 0, fondo_y: 0 } : current);
   }
 
   function changeBackgroundSize(axis: 'width' | 'height', value: string) {
@@ -341,9 +343,13 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView scrollEnabled={!dragging} contentContainerStyle={styles.container} style={expanded ? {
+      position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute', left: 8, right: 8, top: 8, bottom: 8,
+      zIndex: 100, backgroundColor: colors.white, padding: 16, borderWidth: 1, borderColor: colors.line,
+    } : undefined}>
       <View style={styles.toolbar}>
         <View style={styles.actions}>
+          <PrimaryButton label={expanded ? 'Reducir vista del plano' : 'Ampliar vista del plano'} icon="arrow-expand" tone="secondary" size="sm" onPress={() => setExpanded(!expanded)} />
           {editing ? <>
             <FloorImageImport onNativeImport={importImage} onFile={importFile} loading={importing} disabled={saving} />
             {displayedBackground ? <PrimaryButton label="Quitar imagen" icon="image-remove" tone="quiet" size="sm" disabled={saving || importing} onPress={() => {
@@ -370,7 +376,11 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
         height={backgroundInput?.height ?? String(Math.round(backgroundSize.height * 100) / 100)}
         disabled={saving || importing}
         onWidth={(value) => changeBackgroundSize('width', value)} onHeight={(value) => changeBackgroundSize('height', value)}
-        onScale={scaleBackground} onReset={resetBackgroundSize} /> : null}
+        onScale={scaleBackground} onReset={resetBackgroundSize}
+        onMove={(x, y) => setDraft((current) => current ? { ...current,
+          fondo_x: Math.max(-10000, Math.min(10000, (current.fondo_x ?? 0) + x)),
+          fondo_y: Math.max(-10000, Math.min(10000, (current.fondo_y ?? 0) + y)) } : current)}
+        onCenter={() => setDraft((current) => current ? { ...current, fondo_x: 0, fondo_y: 0 } : current)} /> : null}
       {editing && selectedTable && selectedPosition ? <View style={styles.editorControls}>
         <Text style={styles.instructions}>Mesa {selectedTable.id}{selectedChair == null ? '' : ` · Silla ${selectedChair}`}</Text>
         <View style={styles.actions}>
@@ -407,14 +417,14 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
       {!plan ? <ScreenState loading={loading} title={loading ? 'Cargando plano' : 'Plano no disponible'} message="Las posiciones y el fondo se comparten entre los dispositivos del restaurante." /> : null}
       <View style={styles.viewport} onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}>
-        {plan ? <ScrollView scrollEnabled={!dragging} style={{ maxHeight: width < 720 ? 440 : 620 }} nestedScrollEnabled>
+        {plan ? <ScrollView scrollEnabled={!dragging} style={{ maxHeight: expanded ? Math.max(300, height - 270) : width < 720 ? 440 : 620 }} nestedScrollEnabled>
           <ScrollView horizontal scrollEnabled={!dragging} nestedScrollEnabled contentContainerStyle={{ minWidth: viewportWidth }}>
             <View style={{ width: plan.ancho * scale, height: plan.alto * scale, backgroundColor: colors.white }}>
               {displayedBackground && backgroundSize ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}><Image source={{ uri: displayedBackground }} resizeMode={plan.fondo_ancho == null ? 'contain' : 'stretch'}
                 accessibilityIgnoresInvertColors accessible={false}
                 onError={() => setError('No se pudo mostrar la imagen. Recarga el plano para volver a intentarlo.')}
-                style={{ position: 'absolute', left: (plan.ancho - backgroundSize.width) * scale / 2,
-                  top: (plan.alto - backgroundSize.height) * scale / 2, width: backgroundSize.width * scale, height: backgroundSize.height * scale }} /></View> : null}
+                style={{ position: 'absolute', left: ((plan.ancho - backgroundSize.width) / 2 + (plan.fondo_x ?? 0)) * scale,
+                  top: ((plan.alto - backgroundSize.height) / 2 + (plan.fondo_y ?? 0)) * scale, width: backgroundSize.width * scale, height: backgroundSize.height * scale }} /></View> : null}
               {plan.posiciones.map((position) => {
                 const table = tableById.get(position.pk);
                 if (!table) return null;
@@ -435,7 +445,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
           </ScrollView>
         </ScrollView> : null}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 

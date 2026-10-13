@@ -221,3 +221,10 @@ La migración `c4e7f8a9b0d1` permite ampliar el fondo más allá del lienzo,
 con un máximo de 10000 unidades por lado. Permanece centrado y se recorta
 visualmente lo que excede el plano; mesas, sillas y lienzo conservan su geometría.
 Publicar primero migración y backend, después la aplicación.
+
+La migración `d5f8a9b0c1e2` añade desplazamientos `plano_fondo_x/y`
+(default 0). GET/PUT del plano exponen `fondo_x/y`, relativos al centro,
+entre -10000 y 10000. Omitirlos conserva su valor; quitar el fondo los
+restablece. El editor ofrece flechas para mover la imagen, Centrar fondo
+y Ampliar vista del plano para ocupar el panel central conservando el
+borrador y los controles. Guardar/Cancelar incluye el desplazamiento.

@@ -151,6 +151,6 @@ export function hasFloorOverlap(positions: FloorPosition[], tables: Table[]) {
 }
 
 export function floorPlanChanged(saved: FloorPlan | null, draft: FloorPlan | null, imageChanged: boolean) {
-  const comparable = (plan: FloorPlan | null) => plan && { ...plan, fondo_ancho: plan.fondo_ancho ?? null, fondo_alto: plan.fondo_alto ?? null };
+  const comparable = (plan: FloorPlan | null) => plan && { ...plan, fondo_ancho: plan.fondo_ancho ?? null, fondo_alto: plan.fondo_alto ?? null, fondo_x: plan.fondo_x ?? 0, fondo_y: plan.fondo_y ?? 0 };
   return imageChanged || JSON.stringify(comparable(saved)) !== JSON.stringify(comparable(draft));
 }

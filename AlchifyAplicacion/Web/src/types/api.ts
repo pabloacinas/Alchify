@@ -50,8 +50,10 @@ export type FloorPlan = {
   tiene_fondo: boolean;
   fondo_ancho?: number | null;
   fondo_alto?: number | null;
+  fondo_x?: number;
+  fondo_y?: number;
 };
-export type FloorPlanInput = Pick<FloorPlan, 'version' | 'ancho' | 'alto' | 'posiciones' | 'fondo_ancho' | 'fondo_alto'> & { quitar_fondo: boolean };
+export type FloorPlanInput = Pick<FloorPlan, 'version' | 'ancho' | 'alto' | 'posiciones' | 'fondo_ancho' | 'fondo_alto' | 'fondo_x' | 'fondo_y'> & { quitar_fondo: boolean };
 export type TableInput = { id: number; capacidad: number; ubicacion_id: string };
 
 export type Reservation = {

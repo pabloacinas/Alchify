@@ -2,10 +2,11 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { PrimaryButton } from '@/components/ui';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
-export function FloorBackgroundControls({ width, height, disabled, onWidth, onHeight, onScale, onReset }: {
+export function FloorBackgroundControls({ width, height, disabled, onWidth, onHeight, onScale, onReset, onMove, onCenter }: {
   width: string; height: string; disabled: boolean;
   onWidth: (value: string) => void; onHeight: (value: string) => void;
   onScale: (factor: number) => void; onReset: () => void;
+  onMove: (x: number, y: number) => void; onCenter: () => void;
 }) {
   return <View style={styles.container}>
     <Text style={styles.label}>Tamaño de la imagen de fondo</Text>
@@ -19,6 +20,14 @@ export function FloorBackgroundControls({ width, height, disabled, onWidth, onHe
       <PrimaryButton label="Reducir fondo" icon="minus" tone="secondary" size="md" disabled={disabled} onPress={() => onScale(0.9)} />
       <PrimaryButton label="Aumentar fondo" icon="plus" tone="secondary" size="md" disabled={disabled} onPress={() => onScale(1.1)} />
       <PrimaryButton label="Ajustar fondo al plano" tone="quiet" size="md" disabled={disabled} onPress={onReset} />
+    </View>
+    <View style={styles.row}>
+      <Text style={styles.label}>Mover imagen</Text>
+      <PrimaryButton label="Fondo ←" size="md" tone="secondary" disabled={disabled} onPress={() => onMove(-20, 0)} />
+      <PrimaryButton label="Fondo ↑" size="md" tone="secondary" disabled={disabled} onPress={() => onMove(0, -20)} />
+      <PrimaryButton label="Fondo ↓" size="md" tone="secondary" disabled={disabled} onPress={() => onMove(0, 20)} />
+      <PrimaryButton label="Fondo →" size="md" tone="secondary" disabled={disabled} onPress={() => onMove(20, 0)} />
+      <PrimaryButton label="Centrar fondo" size="md" tone="quiet" disabled={disabled} onPress={onCenter} />
     </View>
   </View>;
 }
