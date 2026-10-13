@@ -112,6 +112,7 @@ def _summary(location, tables):
         "ubicacion_id": location.id, "version": location.plano_version,
         "ancho": width, "alto": min(10000, ceil(height)),
         "posiciones": [positions[table.pk] for table in tables], "tiene_fondo": bool(location.plano_fondo),
+        "fondo_ancho": location.plano_fondo_ancho, "fondo_alto": location.plano_fondo_alto,
     }
 
 
@@ -169,6 +170,16 @@ def save_plan(location_id: str, payload: PlanoGuardar, image: bytes | None = Non
             location = _location(session, location_id, lock=True)
             if location.plano_version != payload.version:
                 raise ReservationDomainError("conflicto_concurrencia", "El plano o el inventario ha cambiado. Recarga antes de guardar.")
+            background_width, background_height = location.plano_fondo_ancho, location.plano_fondo_alto
+            if "fondo_ancho" in payload.model_fields_set:
+                background_width, background_height = payload.fondo_ancho, payload.fondo_alto
+            if payload.quitar_fondo:
+                background_width = background_height = None
+            if background_width is not None:
+                if image is None and not location.plano_fondo:
+                    _invalid("Importa una imagen antes de configurar su tamaño.")
+                if background_width > payload.ancho or background_height > payload.alto:
+                    _invalid("La imagen de fondo debe quedar dentro del lienzo.")
             tables = _tables(session, location_id)
             by_id = {table.pk: table for table in tables}
             ids = [position.pk for position in payload.posiciones]
@@ -201,6 +212,7 @@ def save_plan(location_id: str, payload: PlanoGuardar, image: bytes | None = Non
             elif payload.quitar_fondo:
                 location.plano_fondo = location.plano_fondo_tipo = None
             location.plano_ancho, location.plano_alto = payload.ancho, payload.alto
+            location.plano_fondo_ancho, location.plano_fondo_alto = background_width, background_height
             location.plano_version += 1
             session.flush()
             result = _summary(location, tables)

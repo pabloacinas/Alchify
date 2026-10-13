@@ -35,10 +35,17 @@ imagen backend y después la aplicación.
 Los endpoints autenticados de modo completo son:
 
 - `GET /api/v1/ubicaciones/{id}/plano`: dimensiones, versión, posiciones
-  efectivas y `tiene_fondo`.
+  efectivas, `tiene_fondo`, `fondo_ancho` y `fondo_alto`.
 - `PUT /api/v1/ubicaciones/{id}/plano`: multipart con `datos` (JSON:
   `version`, `ancho`, `alto`, `posiciones: [{pk,x,y,rotacion,sillas}]`, `quitar_fondo`) e
   `imagen` opcional. Requiere exactamente las mesas activas de la zona.
+  Admite `fondo_ancho` y `fondo_alto` opcionales: omitir ambos conserva las
+  medidas, ambos `null` restablecen el ajuste automático proporcional y dos
+  valores finitos positivos configuran un tamaño independiente de la imagen
+  original. Deben enviarse juntos, ser >= 1 y no superar el lienzo. Requieren
+  un fondo existente o una imagen enviada en ese mismo guardado. Quitar el
+  fondo limpia sus medidas. La imagen se representa centrada; las medidas no
+  cambian mesas, sillas ni dimensiones del lienzo.
 - `GET /api/v1/ubicaciones/{id}/plano/fondo`: bytes privados de la imagen.
   La aplicación añade `?version=` para evitar combinar geometría antigua con
   una imagen de una edición posterior; un cambio concurrente devuelve 409.
@@ -73,6 +80,13 @@ la disponibilidad por mesa ni admite reservas de sillas individuales.
 
 Aplicar la migración antes del backend y después publicar la aplicación.
 Actualizar las compilaciones Android/iOS para distribuir el editor táctil.
+
+La migración `b3d6e7f8a9c0` añade `ubicaciones.plano_fondo_ancho/alto`
+(nullable, unidades del lienzo) e invalida los borradores anteriores al upgrade.
+Los fondos existentes mantienen su ajuste automático. Se guardan las medidas
+en la misma transacción/versionado del plano; no se reescriben los bytes de la
+imagen al redimensionarla. Los clientes antiguos que omiten estos campos los
+conservan. Aplicar primero la migración, después el backend y la aplicación.
 
 
 `DELETE /api/v1/mesas/por-pk/{pk}` elimina físicamente la mesa y sus asignaciones a

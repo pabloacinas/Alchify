@@ -40,6 +40,16 @@ def test_geometry_rejects_non_finite_coordinates():
         PlanoGuardar(version=0, ancho=1600, alto=1000, posiciones=[{"pk": 1, "x": float("inf"), "y": 0}])
 
 
+@pytest.mark.parametrize("size", [
+    {"fondo_ancho": 500}, {"fondo_alto": 400}, {"fondo_ancho": None},
+    {"fondo_ancho": 500, "fondo_alto": None}, {"fondo_ancho": 0, "fondo_alto": 100},
+    {"fondo_ancho": float("inf"), "fondo_alto": 100}, {"fondo_ancho": 100, "fondo_alto": float("nan")},
+])
+def test_background_size_rejects_invalid_pairs(size):
+    with pytest.raises(ValidationError):
+        PlanoGuardar(version=0, ancho=1600, alto=1000, posiciones=[], **size)
+
+
 @pytest.fixture
 def plan_client(db_session, tmp_path, monkeypatch):
     monkeypatch.setattr(Config, "RESTAURANT_ASSETS_DIR", str(tmp_path))
@@ -100,6 +110,33 @@ def test_background_lifecycle_is_private_and_validated(plan_client, tmp_path):
     assert not removed["tiene_fondo"]
     assert not list(tmp_path.rglob("*.jpg"))
     assert plan_client.get(path + "/fondo").status_code == 404
+
+
+def test_background_size_is_shared_atomic_and_preserved_by_legacy_clients(plan_client, tmp_path):
+    path = "/api/v1/ubicaciones/1/plano"
+    original = plan_client.get(path).json()
+    assert original["fondo_ancho"] is original["fondo_alto"] is None
+    assert put(plan_client, input_for(original, fondo_ancho=600, fondo_alto=400)).status_code == 400
+    response = put(plan_client, input_for(original, fondo_ancho=700.5, fondo_alto=450), picture())
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    assert (saved["fondo_ancho"], saved["fondo_alto"]) == (700.5, 450)
+    assert plan_client.get(path).json() == saved
+    files = list(tmp_path.rglob("*.png"))
+    resized = put(plan_client, input_for(saved, fondo_ancho=900, fondo_alto=500)).json()
+    assert list(tmp_path.rglob("*.png")) == files
+    assert resized["posiciones"] == saved["posiciones"]
+    assert put(plan_client, input_for(saved, fondo_ancho=600, fondo_alto=300)).status_code == 409
+    assert put(plan_client, input_for(resized, fondo_ancho=resized["ancho"] + 1, fondo_alto=300)).status_code == 400
+    assert plan_client.get(path).json() == resized
+    legacy = put(plan_client, input_for(resized)).json()
+    assert (legacy["fondo_ancho"], legacy["fondo_alto"]) == (900, 500)
+    reset = put(plan_client, input_for(legacy, fondo_ancho=None, fondo_alto=None)).json()
+    assert reset["fondo_ancho"] is reset["fondo_alto"] is None
+    sized = put(plan_client, input_for(reset, fondo_ancho=800, fondo_alto=300)).json()
+    removed = put(plan_client, input_for(sized, quitar_fondo=True)).json()
+    assert not removed["tiene_fondo"]
+    assert removed["fondo_ancho"] is removed["fondo_alto"] is None
 
 
 def test_invalid_geometry_and_cross_zone_ids_cannot_write(plan_client):
@@ -167,7 +204,7 @@ def test_failed_commit_cleans_new_image_and_preserves_old_plan(plan_client, monk
     with monkeypatch.context() as patch:
         patch.setattr(floor_plans, "get_db_session", fail_commit)
         with pytest.raises(RuntimeError):
-            floor_plans.save_plan("1", PlanoGuardar(**input_for(saved)), picture("JPEG"))
+            floor_plans.save_plan("1", PlanoGuardar(**input_for(saved, fondo_ancho=700, fondo_alto=400)), picture("JPEG"))
     assert not list(tmp_path.rglob("*.jpg"))
     assert old_files[0].exists()
     assert plan_client.get("/api/v1/ubicaciones/1/plano").json() == saved

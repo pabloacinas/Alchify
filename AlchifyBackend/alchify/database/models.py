@@ -342,11 +342,17 @@ class Ubicacion(Base):
     plano_version = Column(BigInteger, nullable=False, server_default=text("0"))
     plano_fondo = Column(String(255), nullable=True)
     plano_fondo_tipo = Column(String(32), nullable=True)
+    plano_fondo_ancho = Column(Float, nullable=True)
+    plano_fondo_alto = Column(Float, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("restaurant_id", "id", name="uq_ubicaciones_restaurant_id"),
         UniqueConstraint("restaurant_id", "nombre", name="uq_ubicaciones_restaurant_nombre"),
         CheckConstraint("plano_ancho BETWEEN 400 AND 10000 AND plano_alto BETWEEN 400 AND 10000", name="ubicaciones_plano_dimensiones"),
+        CheckConstraint("(plano_fondo_ancho IS NULL AND plano_fondo_alto IS NULL) OR "
+                        "(plano_fondo IS NOT NULL AND plano_fondo_ancho IS NOT NULL AND plano_fondo_alto IS NOT NULL "
+                        "AND plano_fondo_ancho BETWEEN 1 AND plano_ancho AND plano_fondo_alto BETWEEN 1 AND plano_alto)",
+                        name="ubicaciones_plano_fondo_dimensiones"),
     )
 
 

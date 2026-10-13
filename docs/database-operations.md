@@ -38,6 +38,14 @@ bootstrap no deben sobrescribir esos campos. El traslado limpia coordenadas,
 giro y sillas; cambiar capacidad regenera las sillas conservando el giro.
 Una renumeración conserva la fila y su PK, la geometría y las asignaciones.
 
+La migración `b3d6e7f8a9c0` añade `ubicaciones.plano_fondo_ancho` y
+`plano_fondo_alto`. Ambos NULL mantienen el ajuste automático de los fondos
+existentes; valores explícitos representan ancho y alto independientes, >= 1
+y dentro del lienzo, con fondo presente. Las medidas se versionan y guardan
+junto con el plano; quitando el fondo se limpian. Los clientes antiguos,
+bootstrap y las actualizaciones administrativas de ubicación conservan los
+valores existentes. Publicación: migración global, backend y aplicación.
+
 La revisión `ab13c4d5e6f7` convierte `reservas_mesas.mesa_id` en `mesa_pk`,
 con una FK compuesta de restaurante y PK. `mesas.id` es exclusivamente el
 número visible. `restaurantes.numeracion_por_zona` permite repetirlo entre
