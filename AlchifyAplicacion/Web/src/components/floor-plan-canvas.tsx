@@ -38,7 +38,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   onGuardChange?: (guard: FloorNavigationGuard | null) => void;
 }) {
   const navigation = useNavigation();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const [saved, setSaved] = useState<FloorPlan | null>(null);
   const [draft, setDraft] = useState<FloorPlan | null>(null);
@@ -70,10 +70,16 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   const angleChanged = angleInput !== null && draftSelection && (!angleInput.trim() || !Number.isFinite(pendingAngle)
     || normalizeRotation(pendingAngle) !== (draftSelection.rotacion ?? 0));
   const plan = editing ? draft : saved;
-  const fit = plan ? Math.min(1, (viewportWidth || width) / plan.ancho) : 1;
-  const scale = zoom ?? fit;
   const displayedBackground = pending?.uri ?? (removeBackground ? null : background);
   const backgroundSize = plan ? floorBackgroundSize(plan, naturalBackground?.uri === displayedBackground ? naturalBackground : null) : null;
+  const imageLeft = plan && backgroundSize ? (plan.ancho - backgroundSize.width) / 2 + (plan.fondo_x ?? 0) : 0;
+  const imageTop = plan && backgroundSize ? (plan.alto - backgroundSize.height) / 2 + (plan.fondo_y ?? 0) : 0;
+  const extentLeft = displayedBackground ? Math.min(0, imageLeft) : 0;
+  const extentTop = displayedBackground ? Math.min(0, imageTop) : 0;
+  const extentWidth = plan ? Math.max(plan.ancho, displayedBackground && backgroundSize ? imageLeft + backgroundSize.width : 0) - extentLeft : 0;
+  const extentHeight = plan ? Math.max(plan.alto, displayedBackground && backgroundSize ? imageTop + backgroundSize.height : 0) - extentTop : 0;
+  const fit = plan ? Math.min(1, (viewportWidth || width) / extentWidth) : 1;
+  const scale = zoom ?? fit;
   const sizeInputChanged = backgroundInput && backgroundSize &&
     (!backgroundInput.width.trim() || !backgroundInput.height.trim()
       || Number(backgroundInput.width.replace(',', '.')) !== backgroundSize.width
@@ -343,7 +349,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
   }
 
   return (
-    <ScrollView scrollEnabled={!dragging} contentContainerStyle={styles.container} style={expanded ? {
+    <ScrollView scrollEnabled={!dragging} contentContainerStyle={[styles.container, expanded && { flex: 1 }]} style={expanded ? {
       position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute', left: 8, right: 8, top: 8, bottom: 8,
       zIndex: 100, backgroundColor: colors.white, padding: 16, borderWidth: 1, borderColor: colors.line,
     } : undefined}>
@@ -416,15 +422,16 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
       </View> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
       {!plan ? <ScreenState loading={loading} title={loading ? 'Cargando plano' : 'Plano no disponible'} message="Las posiciones y el fondo se comparten entre los dispositivos del restaurante." /> : null}
-      <View style={styles.viewport} onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}>
-        {plan ? <ScrollView scrollEnabled={!dragging} style={{ maxHeight: expanded ? Math.max(300, height - 270) : width < 720 ? 440 : 620 }} nestedScrollEnabled>
+      <View testID="floor-plan-viewport" style={[styles.viewport, expanded && { flex: 1, minHeight: 160 }]} onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}>
+        {plan ? <ScrollView scrollEnabled={!dragging} style={expanded ? { flex: 1 } : { maxHeight: width < 720 ? 440 : 620 }} nestedScrollEnabled>
           <ScrollView horizontal scrollEnabled={!dragging} nestedScrollEnabled contentContainerStyle={{ minWidth: viewportWidth }}>
-            <View style={{ width: plan.ancho * scale, height: plan.alto * scale, backgroundColor: colors.white }}>
+            <View testID="floor-plan-extent" style={{ width: extentWidth * scale, height: extentHeight * scale, backgroundColor: colors.white }}>
               {displayedBackground && backgroundSize ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}><Image source={{ uri: displayedBackground }} resizeMode={plan.fondo_ancho == null ? 'contain' : 'stretch'}
                 accessibilityIgnoresInvertColors accessible={false}
                 onError={() => setError('No se pudo mostrar la imagen. Recarga el plano para volver a intentarlo.')}
-                style={{ position: 'absolute', left: ((plan.ancho - backgroundSize.width) / 2 + (plan.fondo_x ?? 0)) * scale,
-                  top: ((plan.alto - backgroundSize.height) / 2 + (plan.fondo_y ?? 0)) * scale, width: backgroundSize.width * scale, height: backgroundSize.height * scale }} /></View> : null}
+                style={{ position: 'absolute', left: (imageLeft - extentLeft) * scale,
+                  top: (imageTop - extentTop) * scale, width: backgroundSize.width * scale, height: backgroundSize.height * scale }} /></View> : null}
+              <View style={{ position: 'absolute', left: -extentLeft * scale, top: -extentTop * scale, width: plan.ancho * scale, height: plan.alto * scale }}>
               {plan.posiciones.map((position) => {
                 const table = tableById.get(position.pk);
                 if (!table) return null;
@@ -441,6 +448,7 @@ export function FloorPlanCanvas({ locationId, tables, renderTable, editable = tr
                   {renderTable(table, position.rotacion ?? 0)}
                 </FloorPlanTable>;
               })}
+              </View>
             </View>
           </ScrollView>
         </ScrollView> : null}

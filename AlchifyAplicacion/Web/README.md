@@ -228,3 +228,9 @@ entre -10000 y 10000. Omitirlos conserva su valor; quitar el fondo los
 restablece. El editor ofrece flechas para mover la imagen, Centrar fondo
 y Ampliar vista del plano para ocupar el panel central conservando el
 borrador y los controles. Guardar/Cancelar incluye el desplazamiento.
+
+El área desplazable incluye la imagen completa, incluso aumentada o trasladada
+fuera del rectángulo original del plano. Las posiciones guardadas de mesas y
+fondo conservan sus coordenadas; Ajustar toma el ancho de toda el área visible.
+La vista ampliada distribuye la altura entre controles y lienzo sin reservar
+un margen inferior fijo.

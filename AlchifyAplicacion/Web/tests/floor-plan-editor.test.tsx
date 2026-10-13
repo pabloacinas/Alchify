@@ -74,7 +74,7 @@ describe('floor plan editor on mobile and desktop', () => {
     render(canvas()); fireEvent.click(await screen.findByRole('button', { name: 'Editar plano' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fondo ↓' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fondo ←' }));
-    expect(screen.getByTestId('floor-background').style.top).toBe('-130px');
+    expect(screen.getByTestId('floor-background').style.top).toBe('0px');
     fireEvent.click(screen.getByRole('button', { name: 'Ampliar vista del plano' }));
     expect(screen.getByRole('button', { name: 'Reducir vista del plano' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
