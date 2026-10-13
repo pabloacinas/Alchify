@@ -199,6 +199,10 @@ export const api = {
     return request<Blob>(`/api/v1/ubicaciones/${encodeURIComponent(locationId)}/plano/fondo${suffix}`, {}, true, true);
   },
   settings() { return request<SettingsInfo>('/api/v1/ajustes'); },
+  automationPolicy() { return request<{ max_people: number; notice_enabled: boolean; notice_minutes: number }>('/api/v1/ajustes/automatizacion'); },
+  updateAutomationPolicy(values: { max_people: number; notice_enabled: boolean; notice_minutes: number }, expected: { max_people: number; notice_enabled: boolean; notice_minutes: number }) {
+    return request<typeof values>('/api/v1/ajustes/automatizacion', { method: 'PATCH', body: JSON.stringify({ values, expected }) });
+  },
   confirmationPolicy() { return request<{ required: boolean }>('/api/v1/ajustes/confirmacion'); },
   updateConfirmationPolicy(required: boolean, expected: boolean) {
     return request<{ required: boolean }>('/api/v1/ajustes/confirmacion', { method: 'PATCH', body: JSON.stringify({ required, expected }) });

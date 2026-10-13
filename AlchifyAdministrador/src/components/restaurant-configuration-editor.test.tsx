@@ -6,6 +6,7 @@ import { RestaurantConfigurationEditor } from './restaurant-configuration-editor
 
 vi.mock('next/link', () => ({ default: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} /> }));
 vi.mock('@/server/reservation-confirmation', () => ({ getReservationConfirmation: vi.fn().mockResolvedValue({ required: false, enabled: true }), saveReservationConfirmation: vi.fn() }));
+vi.mock('@/server/reservation-automation', () => ({ getReservationAutomation: vi.fn().mockResolvedValue({ max_people: 19, notice_enabled: false, notice_minutes: 0 }), saveReservationAutomation: vi.fn() }));
 const fetchMock = vi.fn();
 function initialData(): ConfigurationEditorData {
   return { version: 'a'.repeat(64), environment: { serviceName: 'alchify-test', etag: 'etag-1', mode: 'complete', voice: 'Umbriel', dynamicGreeting: true, durationOverride: null, transferEnabled: false },
