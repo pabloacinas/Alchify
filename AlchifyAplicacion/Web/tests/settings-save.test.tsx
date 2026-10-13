@@ -12,7 +12,7 @@ vi.mock('../src/components/ui', () => ({
   FieldLabel: ({ label }: { label: string }) => <p>{label}</p>,
   SectionCard: ({ children }: { children: React.ReactNode }) => <section>{children}</section>, ScreenState: () => null,
   CalloutBanner: ({ title }: { title: string }) => <p>{title}</p>,
-  Field: ({ label, value, onChangeText }: { label: string; value: string; onChangeText: (v: string) => void }) => <label>{label}<input value={value} onChange={(e) => onChangeText(e.target.value)} /></label>,
+  Field: ({ label, value, onChangeText, editable }: { label: string; value: string; onChangeText: (v: string) => void; editable?: boolean }) => <label>{label}<input disabled={editable === false} value={value} onChange={(e) => onChangeText(e.target.value)} /></label>,
   PrimaryButton: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) => <button disabled={disabled} onClick={onPress}>{label}</button>,
 }));
 import SettingsInformationScreen from '../src/app/ajustes-informacion';
@@ -42,9 +42,13 @@ it('explains a partial save and retains the draft for retry', async () => {
 it('requires modal confirmation before changing the notice draft', async () => {
   render(<SettingsInformationScreen />); await screen.findByLabelText('Nombre');
   const toggle = screen.getByRole('checkbox') as HTMLInputElement;
+  expect((screen.getByLabelText('Antelación (minutos)') as HTMLInputElement).disabled).toBe(false);
   fireEvent.click(toggle); expect(toggle.checked).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); expect(toggle.checked).toBe(true);
   fireEvent.click(toggle); fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambio' })); expect(toggle.checked).toBe(false);
   expect(mocks.automation).not.toHaveBeenCalled();
   expect((screen.getByLabelText('Antelación (minutos)') as HTMLInputElement).value).toBe('90');
+  expect((screen.getByLabelText('Antelación (minutos)') as HTMLInputElement).disabled).toBe(true);
+  fireEvent.click(toggle); fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambio' }));
+  expect((screen.getByLabelText('Antelación (minutos)') as HTMLInputElement).disabled).toBe(false);
 });

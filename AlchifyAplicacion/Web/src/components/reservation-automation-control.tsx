@@ -13,7 +13,7 @@ export function ReservationAutomationControl({ form, onChange, disabled }: { for
       <FieldLabel label="Antelación mínima de reserva automática" />
       <Switch accessibilityLabel="Antelación mínima de reserva automática" value={enabled} disabled={disabled} trackColor={{ false: colors.lineStrong, true: colors.primary }} thumbColor={colors.white} onValueChange={setPending} />
     </View>
-    <Field label="Antelación (minutos)" keyboardType="number-pad" value={minutes} editable={!disabled} onChangeText={(minutes) => onChange({ ...form, minutes })} />
+    <Field label="Antelación (minutos)" keyboardType="number-pad" value={minutes} editable={enabled && !disabled} onChangeText={(minutes) => onChange({ ...form, minutes })} />
     <Modal visible={pending !== null} transparent animationType="fade" onRequestClose={() => setPending(null)}>
       <View style={styles.backdrop}><ScrollView style={{ maxHeight: '90%', width: '100%', maxWidth: 520 }} contentContainerStyle={styles.dialog} accessibilityViewIsModal>
         <Text accessibilityRole="header" style={styles.title}>{pending ? 'Activar antelación mínima' : 'Desactivar antelación mínima'}</Text>
