@@ -259,6 +259,10 @@ def _obtener_herramientas_live(location_names):
             name=LiveToolName.PREPARE_RESERVATION,
             description=(
                 "Valida todos los datos y prepara un resumen estructurado para una reserva nueva. "
+                "Solo puedes invocarla cuando el cliente haya dicho explícitamente el nombre "
+                "del titular en esta conversación. «A nombre de», «me llamo» o una respuesta "
+                "incompleta no aportan un nombre: vuelve a preguntarlo y espera otra respuesta. "
+                "Nunca completes ni inventes un nombre, ni propongas uno para que lo confirme. "
                 "No crea la reserva. No la uses para continuar una modificación de una reserva ya "
                 "identificada; en ese caso usa preparar_modificacion."
             ),
