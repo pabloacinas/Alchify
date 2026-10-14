@@ -307,6 +307,12 @@ class ReservationFlowsMixin:
             "proposal_expires_at": (datetime.now(timezone.utc) + PROPOSAL_TTL).isoformat(),
         })
         location_suffix = f" en {location['nombre']}" if location else ""
+        if requires_restaurant_confirmation("whatsapp"):
+            return (
+                f"Voy a enviar una solicitud a nombre de {name} para el {fecha} a las {validated_time}, "
+                f"{people} personas{location_suffix}. El restaurante debe comprobar disponibilidad "
+                "y aceptarla; todavía no está confirmada. ¿Confirmas los datos para enviarla?"
+            )
         return (
             f"Voy a crear una reserva a nombre de {name} para el {fecha} a las {validated_time}, "
             f"{people} personas{location_suffix}. ¿Confirmas?"
@@ -323,6 +329,13 @@ class ReservationFlowsMixin:
         proposal = dict(state.get("proposal") or {})
         operation = proposal.get("operation")
         if operation == "create":
+            if requires_restaurant_confirmation("whatsapp"):
+                return (
+                    f"La solicitud es para el {proposal.get('fecha')} a las {proposal.get('hora')}, "
+                    f"{proposal.get('personas')} personas en {proposal.get('ubicacion')}. "
+                    "El restaurante debe comprobar disponibilidad y aceptarla; todavía no está "
+                    "confirmada. ¿Confirmas los datos para enviarla?"
+                )
             return (
                 f"La propuesta es crearla para el {proposal.get('fecha')} a las {proposal.get('hora')}, "
                 f"{proposal.get('personas')} personas en {proposal.get('ubicacion')}. ¿Confirmas?"

@@ -18,7 +18,7 @@ from google.genai import types
 from google.genai.types import GenerateContentConfig, HttpOptions
 
 from alchify.config import Config
-from alchify.core.prompts import crear_system_prompt
+from alchify.core.prompts import crear_system_prompt, reservation_request_rule
 from alchify.restaurant.runtime import get_restaurant_config
 from .contracts import MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS, _greeting
 
@@ -226,6 +226,10 @@ class WhatsAppConversationAgent:
         context = crear_system_prompt()
         if len(context) > MAX_CONTEXT_CHARS:
             context = context[:MAX_CONTEXT_CHARS]
+        # La política operativa no puede perderse al truncar documentos largos.
+        request_rule = reservation_request_rule("whatsapp")
+        if request_rule and request_rule not in context:
+            context += f"\n\n{request_rule}"
         # Sólo se expone estado conversacional, nunca ids, teléfono ni versión.
         public_state = self.service._public_conversation_state(state)
         return f"""{context}
@@ -250,7 +254,8 @@ comprobar_disponibilidad con exclusivamente los datos que el cliente haya
 indicado, aunque falten algunos. La herramienta te dirá qué falta y debes
 preguntarlo. Nunca deduzcas el número de personas a partir de la hora, del tipo
 de comida ni de ningún valor habitual. El nombre no es necesario para consultar
-disponibilidad: no lo preguntes hasta después de responder si hay sitio y sólo
+disponibilidad: no lo preguntes hasta después de comunicar el resultado de la
+herramienta (disponibilidad comprobada o solicitud pendiente de revisión) y sólo
 si el cliente pide reservar. Consultar disponibilidad nunca significa que el
 cliente quiera reservar y no debes preparar una reserva hasta que lo pida
 expresamente.

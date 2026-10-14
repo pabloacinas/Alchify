@@ -5,7 +5,7 @@ import pytest
 from alchify.config import Config
 from alchify.telephony import live as live_module
 from alchify.telephony.live import ControladorTelefoniaLive
-from alchify.core.prompts import crear_system_prompt
+from alchify.core.prompts import crear_system_prompt, reservation_request_rule
 
 
 def _crear_controlador(monkeypatch):
@@ -28,6 +28,34 @@ def _crear_controlador(monkeypatch):
         logger=lambda *_: None,
     )
     return captured["instruction"]
+
+
+@pytest.mark.parametrize("required", [False, True])
+@pytest.mark.parametrize("mode", ["complete", "integrated"])
+def test_politica_de_solicitudes_se_comparte_sin_alterar_otros_modos(monkeypatch, required, mode):
+    from alchify.core.prompts import build_live_system_instruction
+    from alchify.restaurant.runtime import get_restaurant_config
+    monkeypatch.setattr(Config, "DATABASE_URL", "")
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", mode)
+    monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", required)
+
+    general = crear_system_prompt()
+    live = build_live_system_instruction(
+        carta_md="", horario_md="", restaurant=get_restaurant_config(),
+        caller_phone="600123456", dynamic_greeting=False,
+    )
+    enabled = required and mode == "complete"
+
+    assert ("[MODO SOLICITUD" in general) is enabled
+    assert ("[MODO SOLICITUD" in live) is enabled
+    if enabled:
+        rule = reservation_request_rule("whatsapp")
+        assert general.count(rule) == live.count(rule) == 1
+        assert "Desde el primer turno no asegures disponibilidad" in live
+        assert "ese consentimiento no confirma una mesa" in general
+    # El resultado de las herramientas manda incluso si la política cambia
+    # después de iniciar la llamada.
+    assert "requiere_confirmacion_restaurante=true" in live
 
 
 def test_despedida_anuncia_gestion_por_whatsapp_solo_con_chatbot(monkeypatch):

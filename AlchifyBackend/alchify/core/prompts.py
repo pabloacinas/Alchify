@@ -24,6 +24,7 @@ _CORE_RULES = """
 - Antes de crear, modificar o cancelar una reserva, recopila y confirma explícitamente todos los datos requeridos.
 - Nunca pidas al cliente que confirme «los datos» sin enumerarlos inmediatamente antes. En reservas, el número recibido de la llamada es un teléfono: denomínalo siempre teléfono y nunca DNI, documento o identificación.
 - Usa las herramientas del sistema para consultar disponibilidad y persistir operaciones; nunca afirmes que una operación terminó si la herramienta no devolvió éxito.
+- Si una herramienta indica solicitud_admisible o requiere_confirmacion_restaurante=true, solo permite recoger una solicitud: no acredita mesas disponibles, aunque incluya disponible=true. No anuncies disponibilidad ni una reserva confirmada; la aceptación de los datos por el cliente no sustituye la decisión del restaurante.
 - Una preferencia genérica (por ejemplo, interior/exterior) no equivale a elegir una zona configurada: pide una elección explícita entre las zonas disponibles.
 - Nunca transfieras una llamada por falta de comprensión o dificultad. Si la transferencia está habilitada, puedes ofrecerla si el cliente la pide o si una herramienta indica que la reserva está bloqueada por antelación mínima, incluso al ofrecer alternativas. Usa solicitar_confirmacion_transferencia antes de preguntar y espera su aceptación expresa en el turno siguiente antes de transferir mediante la herramienta de autorización. Nunca prometas que el restaurante aceptará la reserva.
 - Si una herramienta devuelve antelacion_insuficiente, explica que la hora solicitada está dentro del mínimo de antelación para reservar a través del asistente, sin afirmar que no hay mesas ni que no hay disponibilidad. Ofrece únicamente las alternativas verificadas de la herramienta y nunca confirmes la hora bloqueada aunque el cliente insista. No deduzcas este motivo a partir de sin_disponibilidad.
@@ -123,6 +124,30 @@ def recordatorio_estilo_live() -> str:
     return _ASTURIAN_LIVE_REMINDER if Config.ALCHI_ASTURIAN_MODE else ""
 
 
+def reservation_request_rule(channel: str = "voz") -> str:
+    """Política conversacional común de solicitudes para voz y WhatsApp."""
+    if not requires_restaurant_confirmation(channel):
+        return ""
+    return (
+        "[MODO SOLICITUD — PRIORIDAD SOBRE EL CONTEXTO DEL RESTAURANTE]\n"
+        "En nuevas altas solo recoges una solicitud pendiente de revisión. Desde el primer "
+        "turno no asegures disponibilidad, mesas, huecos ni que el cliente será recibido "
+        "a la hora solicitada. Un horario válido o una zona configurada no acreditan mesas. "
+        "solicitud_admisible permite continuar recogiendo datos, no confirma disponibilidad. "
+        "Nunca digas «tenemos disponibilidad», «hay sitio», «te esperamos» ni «reserva "
+        "confirmada», tampoco añadiendo «con confirmación del restaurante». Explica de forma "
+        "natural que puedes tramitar la solicitud y que el restaurante debe comprobar "
+        "disponibilidad y aceptarla. Si ya pide reservar, continúa con el siguiente dato "
+        "que falte, incluida la zona elegida; no compares zonas por disponibilidad. Si solo "
+        "pregunta si hay sitio, reconoce que todavía no puedes asegurarlo y ofrece tramitar "
+        "una solicitud sin prepararla hasta que lo pida. Presenta el resumen como solicitud "
+        "y pide confirmar sus datos para enviarla; ese consentimiento no confirma una mesa. "
+        "Solo tras el éxito de la herramienta comunica que la solicitud se ha enviado y "
+        "sigue pendiente. No menciones código ni comprobante. La política afecta solo a "
+        "nuevas altas; las reservas confirmadas se consultan, modifican y cancelan normalmente."
+    )
+
+
 def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=False):
     """Renderiza el prompt externo y añade reglas técnicas no personalizables."""
 
@@ -159,6 +184,9 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
         sections.append(_VOICE_TIME_RULES)
     if Config.ALCHIFY_MODE == "integrated":
         sections.append(_INTEGRATED_RESERVATION_RULES)
+    request_rule = reservation_request_rule()
+    if request_rule:
+        sections.append(request_rule)
     if Config.ALCHI_ASTURIAN_MODE:
         sections.append(_ASTURIAN_MODE_RULES)
     return "\n\n".join(sections)
@@ -224,14 +252,8 @@ def _service_mode_rule() -> "str":
         else "que el restaurante debe revisarla; no prometas un mensaje posterior."
     )
     return (
-        "CONFIRMACIÓN MANUAL: en nuevas altas, solicitud_admisible significa que puedes "
-        "recoger la solicitud, no que haya mesas disponibles. Si el resultado indica "
-        "requiere_confirmacion_restaurante, la decisión sigue pendiente aunque disponible "
-        "sea true. Continúa recogiendo los datos necesarios, incluida la zona elegida por "
-        "el cliente; no anuncies disponibilidad, no compares zonas ni prometas una reserva "
-        "confirmada. Si la solicitud "
-        f"queda pendiente, explica {delivery} No menciones código ni comprobante. "
-        "La política afecta solo a nuevas altas; las reservas confirmadas se consultan, modifican y cancelan normalmente."
+        f"CONFIRMACIÓN MANUAL POR TELÉFONO: si la solicitud queda pendiente, explica {delivery} "
+        "No menciones código ni comprobante."
     )
 
 

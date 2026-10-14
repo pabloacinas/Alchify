@@ -93,8 +93,15 @@ basada en información documentada. No se sustituye la respuesta del modelo
 por palabras clave de accesibilidad. Los resultados de las herramientas
 conservan `requiere_confirmacion_restaurante`: `solicitud_admisible` permite
 recoger una solicitud pendiente y no acredita disponibilidad de mesas.
-La señal interna `disponible` no se expone al modelo en ese estado, para evitar
-que la interprete como mesas confirmadas. El teléfono capturado por Twilio se
+La regla de modo solicitud se compone en `core/prompts.py` para llamadas y
+WhatsApp: desde el primer turno no se aseguran mesas, huecos ni disponibilidad,
+ni siquiera añadiendo «con confirmación del restaurante». La confirmación del
+cliente autoriza enviar los datos; la aceptación del restaurante confirma la
+reserva. WhatsApp conserva esta regla aunque trunque un contexto documental
+largo y presenta sus propuestas como solicitudes pendientes.
+La señal interna `disponible` no se expone al modelo en ese estado en ninguno
+de los dos canales, para evitar que la interprete como mesas confirmadas.
+El teléfono capturado por Twilio se
 usa automáticamente aunque el modelo describa ese origen con palabras en el
 campo opcional; solo un número alternativo dictado aporta nuevos dígitos.
 Las consultas por teléfono aplican la misma regla: el backend inyecta el caller

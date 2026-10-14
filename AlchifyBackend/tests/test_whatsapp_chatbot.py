@@ -1715,6 +1715,78 @@ def test_disponibilidad_whatsapp_con_todos_los_datos_usa_motor_live(monkeypatch)
     assert reservations.availability_calls[0][1]["ubicacion_id"] == "2"
 
 
+def _enable_requests(monkeypatch):
+    from alchify.config import Config
+    monkeypatch.setattr(Config, "DATABASE_URL", "")
+    monkeypatch.setattr(Config, "ALCHIFY_MODE", "complete")
+    monkeypatch.setattr(Config, "RESERVATIONS_REQUIRE_CONFIRMATION", True)
+
+
+def test_whatsapp_solicitud_no_expone_disponibilidad_ni_consulta_mesas(monkeypatch):
+    _allow_live_availability(monkeypatch)
+    _enable_requests(monkeypatch)
+    reservations = FakeReservations([], available=False)
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: _interpretation("unknown"))
+    state = {"_turn_index": 1}
+
+    result = WhatsAppConversationAgent(service)._execute(
+        "comprobar_disponibilidad",
+        {"fecha": "2099-01-01", "hora": "14:30", "personas": 6, "ubicacion": "Terraza"},
+        "¿Hay sitio para seis a las 14:30 en terraza?", "600111222", state,
+        {"changed_proposal": False},
+    )
+
+    assert result == {"estado": "solicitud_admisible", "requiere_confirmacion_restaurante": True}
+    assert reservations.availability_calls == reservations.create_calls == []
+    assert state["availability_query"]["estado"] == "solicitud_admisible"
+    assert "proposal" not in state
+
+
+def test_completar_consulta_manual_no_expone_disponible_en_resultado_anidado(monkeypatch):
+    _allow_live_availability(monkeypatch)
+    _enable_requests(monkeypatch)
+    reservations = FakeReservations([])
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: _interpretation("unknown"))
+    state = {"_turn_index": 2}
+    service._tool_check_availability({"fecha": "2099-01-01", "hora": "14:30"}, state)
+
+    result = service._tool_prepare_create(state, {"personas": 6, "ubicacion": "Terraza"}, "6 en terraza")
+
+    assert result["resultado"] == {"estado": "solicitud_admisible", "requiere_confirmacion_restaurante": True}
+    assert reservations.availability_calls == reservations.create_calls == []
+
+
+def test_prompt_whatsapp_conserva_regla_de_solicitudes_con_contexto_largo(monkeypatch):
+    from alchify.core.prompts import reservation_request_rule
+    from alchify.whatsapp_chatbot import agent as agent_module
+    _enable_requests(monkeypatch)
+    rule = reservation_request_rule("whatsapp")
+    monkeypatch.setattr(agent_module, "crear_system_prompt", lambda: "x" * chatbot_contracts.MAX_CONTEXT_CHARS + rule)
+    service = WhatsAppChatbotService(FakeReservations([]), interpreter=lambda *_: _interpretation("unknown"))
+
+    instruction = WhatsAppConversationAgent(service)._instruction("Quiero reservar", {}, [])
+
+    assert instruction.count(rule) == 1
+    assert "disponibilidad comprobada o solicitud pendiente de revisión" in instruction
+
+
+def test_propuesta_whatsapp_manual_pide_confirmar_solicitud_sin_prometer_mesa(monkeypatch):
+    _enable_requests(monkeypatch)
+    reservations = FakeReservations([], available=False)
+    service = WhatsAppChatbotService(reservations, interpreter=lambda *_: _interpretation("unknown"))
+    state = {}
+
+    result = _prepare_agent_create(service, state, monkeypatch)
+    repeated = service._pending_proposal_summary(state)
+
+    for response in (result["respuesta"], repeated):
+        assert "solicitud" in response
+        assert "todavía no está confirmada" in response
+        assert "¿Confirmas los datos para enviarla?" in response
+    assert state["proposal"]["operation"] == "create"
+    assert reservations.availability_calls == reservations.create_calls == []
+
+
 def test_disponibilidad_whatsapp_con_datos_faltantes_no_consulta_mesas(monkeypatch):
     _allow_live_availability(monkeypatch)
     reservations = FakeReservations([])

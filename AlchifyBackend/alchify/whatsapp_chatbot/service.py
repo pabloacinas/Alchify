@@ -13,6 +13,7 @@ from alchify.reservations.service import ServicioReservasReal
 from alchify.reservations.providers.contract import ProviderError
 from alchify.reservations.normalization import nombre_coincide
 from alchify.voice.live.tools import ejecutar_herramienta_live
+from alchify.voice.live.response_policy import public_tool_payload
 from .contracts import MAX_BODY_LENGTH, MAX_HISTORY_ITEMS, MAX_PROCESSED_SIDS, MAX_RESPONSE_LENGTH, SESSION_TTL, _normalizar_telefono
 from .conversation import ConversationMixin
 from .interpreter import InterpreterMixin
@@ -294,7 +295,7 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 "estado": result.get("estado"),
                 "datos_faltantes": list(result.get("datos_faltantes") or []),
             }
-        return result
+        return public_tool_payload("comprobar_disponibilidad", result)
 
     def _tool_select_owned(self, phone, state, code):
         reservation = self._select_owned(self._owned_reservations(phone), str(code or ""))
