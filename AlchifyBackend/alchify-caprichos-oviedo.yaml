@@ -73,8 +73,6 @@ spec:
           value: '+18083538234'
         - name: TWILIO_WHATSAPP_FROM_NUMBER
           value: '+14155238886'
-        - name: TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE
-          value: HX70e386109f17dbdc0c78b9b104746ad2
         - name: TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT
           value: ''
         - name: TWILIO_VALIDATE_SIGNATURES

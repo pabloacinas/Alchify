@@ -54,12 +54,7 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
 
 
 def _content_sid_comprobante():
-    if getattr(Config, "WHATSAPP_CHATBOT_ENABLED", False):
-        return (
-            getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "")
-            or getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
-        )
-    return getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE", "")
+    return getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "")
 
 
 def _construir_mensaje_cancelada(nombre=None):

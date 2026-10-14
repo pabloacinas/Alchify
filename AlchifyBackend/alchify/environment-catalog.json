@@ -656,19 +656,11 @@
     "scope": "production"
   },
   {
-    "name": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE",
-    "defaultValue": "",
-    "group": "SMS y WhatsApp",
-    "label": "Plantilla Twilio de comprobante",
-    "description": "Identificador de la plantilla aprobada de comprobantes de reserva por WhatsApp.",
-    "scope": "production"
-  },
-  {
     "name": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT",
     "defaultValue": "",
     "group": "SMS y WhatsApp",
     "label": "Plantilla del chatbot de WhatsApp",
-    "description": "Plantilla específica del chatbot; vacía utiliza la plantilla general de comprobantes.",
+    "description": "Única plantilla aprobada de Twilio para enviar comprobantes de reserva por WhatsApp.",
     "scope": "production"
   },
   {

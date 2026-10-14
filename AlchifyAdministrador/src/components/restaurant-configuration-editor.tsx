@@ -199,7 +199,6 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
           <Link href={environmentLink(restaurantId, 'CALL_TRANSFER_ENABLED')}>Transferencia: {environment?.transferEnabled ? 'activada' : 'desactivada'}</Link>
           <Link href={environmentLink(restaurantId, 'RESTAURANT_ASSETS_BUCKET')}>Bucket de recursos</Link>
           <Link href={environmentLink(restaurantId, 'ASSISTANT_MAX_PARTY_SIZE')}>Límite de comensales del asistente</Link>
-          <Link href={environmentLink(restaurantId, 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE')}>Plantillas de Twilio WhatsApp</Link>
           <Link href={environmentLink(restaurantId, 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT')}>Plantilla de comprobante del chatbot</Link>
         </div>
         {environment?.mode === 'integrated' ? <p className="notice info">En modo integrado, el proveedor externo gestiona disponibilidad y reservas. Estos horarios y mesas locales no sustituyen su configuración.</p> : null}

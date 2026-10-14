@@ -75,7 +75,7 @@ def test_produccion_permite_desactivar_firmas_twilio_expresamente(monkeypatch):
     Config.validate_runtime()
 
 
-def test_produccion_permite_sid_alternativo_vacio_si_chatbot_esta_activo(monkeypatch):
+def test_produccion_permite_sid_vacio_para_envio_de_texto_directo(monkeypatch):
     _configurar_produccion_whatsapp(monkeypatch, chatbot_enabled=True)
     monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
     monkeypatch.setattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "")

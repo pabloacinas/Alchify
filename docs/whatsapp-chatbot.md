@@ -19,7 +19,7 @@ https://<servicio-del-restaurante>/whatsapp/reply
 Antes de activarlo:
 
 1. Ejecutar el Job de migración con `alembic upgrade head`.
-2. Opcionalmente, crear y aprobar en Twilio el template alternativo de utilidad descrito abajo.
+2. Crear y aprobar en Twilio el template de utilidad descrito abajo.
 3. Configurar estas variables en el servicio del restaurante:
 
 ```dotenv
@@ -27,17 +27,16 @@ WHATSAPP_ENABLED=true
 WHATSAPP_CHATBOT_ENABLED=true
 GEMINI_WHATSAPP_MODEL=gemini-2.5-flash-lite
 GEMINI_WHATSAPP_LOCATION=europe-southwest1
-# Opcional mientras se prepara el template alternativo:
 TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT=HX...
 ```
 
 Al arrancar en producción, el backend rechaza una configuración con el chatbot
-activo si falta el sender o WhatsApp está deshabilitado. Si el SID alternativo
-está vacío, se utiliza temporalmente el template normal. Para desactivarlo basta
+activo si falta el sender o WhatsApp está deshabilitado. El único SID de
+comprobantes es `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`. Para desactivarlo basta
 con `WHATSAPP_CHATBOT_ENABLED=false`; el webhook original vuelve a usarse sin
 otros cambios.
 
-## Template alternativo
+## Template de comprobante
 
 Debe registrarse como template de utilidad y mantener exactamente siete
 variables:
@@ -56,11 +55,17 @@ Ubicación: {{7}}
 Gracias por tu reserva.
 ```
 
-El backend selecciona el SID de forma automática:
+El backend utiliza exclusivamente `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`,
+también si se desactiva temporalmente la conversación del chatbot. Sin SID se
+conserva el envío de texto directo, sujeto a las restricciones de WhatsApp.
+La variable anterior se elimina del entorno al guardar desde Infraestructura
+o en el siguiente despliegue habitual; no se copia su valor al SID vigente.
 
-- chatbot desactivado: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE`;
-- chatbot activado con SID alternativo: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`;
-- chatbot activado sin SID alternativo: `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE`.
+Si una plantilla agrupa observaciones y ayuda en una sola variable, el salto
+de línea entre ambas debe incorporarse al cuerpo fijo de la plantilla,
+separando las observaciones de la ayuda. Twilio no admite saltos de línea
+dentro de las variables de las plantillas aprobadas; no basta con enviar `\n`
+desde Python. Cambiar el cuerpo requiere una plantilla aprobada compatible.
 
 ## Alcance y seguridad
 

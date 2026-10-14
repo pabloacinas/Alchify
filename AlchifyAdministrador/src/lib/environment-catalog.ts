@@ -2,7 +2,7 @@ import catalog from './environment-catalog.json';
 
 type Variable = { name: string; value: string };
 export const GROUPS = ['Restaurante y reservas', 'Aplicación y acceso', 'Modelos de inteligencia artificial', 'Voz y conversación', 'Transferencias', 'Twilio: cuenta y región', 'SMS y WhatsApp', 'Notificaciones', 'Integraciones de reservas', 'Base de datos', 'Google Cloud y recursos', 'Diagnóstico', 'Variables adicionales'];
-export const RETIRED = ['MESSAGE_MODEL', 'MAX_MENSAJES_HISTORIAL', 'MAX_PARTY_SIZE', 'RESERVATION_DURATION_MINUTES', 'RESERVATION_DURATION_HOURS', 'RESERVAS_REQUIEREN_CONFIRMACION'];
+export const RETIRED = ['MESSAGE_MODEL', 'MAX_MENSAJES_HISTORIAL', 'MAX_PARTY_SIZE', 'RESERVATION_DURATION_MINUTES', 'RESERVATION_DURATION_HOURS', 'RESERVAS_REQUIEREN_CONFIRMACION', 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE'];
 export const variableMetadata = (name: string) => catalog.find((item) => item.name === name);
 
 export function completeBackendEnvironment(env: Variable[]): Variable[] {

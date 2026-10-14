@@ -26,7 +26,7 @@ def test_comprobante_usa_variables_del_template_multirestaurante(config, enviar)
     config.WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
     config.TWILIO_WHATSAPP_FROM_NUMBER = "+34600111222"
     config.WHATSAPP_CHATBOT_ENABLED = False
-    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = "HXcomprobanteaprobado"
+    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT = "HXcomprobanteaprobado"
 
     enviar_comprobante_reserva_async(
         "Jose Ramón", "22/08/2026", "22:00", 2, "600111222", "010591", "Comedor"
@@ -42,12 +42,11 @@ def test_comprobante_usa_variables_del_template_multirestaurante(config, enviar)
 
 @patch("alchify.messaging.whatsapp._enviar")
 @patch("alchify.messaging.whatsapp.Config")
-def test_comprobante_usa_sid_alternativo_con_chatbot(config, enviar):
+def test_comprobante_usa_sid_del_chatbot(config, enviar):
     config.WHATSAPP_ENABLED = True
     config.WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
     config.TWILIO_WHATSAPP_FROM_NUMBER = "+34600111222"
     config.WHATSAPP_CHATBOT_ENABLED = True
-    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = "HXnormal"
     config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT = "HXchatbot"
 
     enviar_comprobante_reserva_async(
@@ -59,19 +58,19 @@ def test_comprobante_usa_sid_alternativo_con_chatbot(config, enviar):
 
 @patch("alchify.messaging.whatsapp._enviar")
 @patch("alchify.messaging.whatsapp.Config")
-def test_comprobante_chatbot_sin_sid_alternativo_usa_template_normal(config, enviar):
+def test_comprobante_sin_sid_usa_texto_directo(config, enviar):
     config.WHATSAPP_ENABLED = True
     config.WHATSAPP_DEFAULT_COUNTRY_CODE = "+34"
     config.TWILIO_WHATSAPP_FROM_NUMBER = "+34600111222"
     config.WHATSAPP_CHATBOT_ENABLED = True
-    config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE = "HXnormal"
     config.TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT = ""
 
     enviar_comprobante_reserva_async(
         "Cliente", "22/08/2026", "22:00", 2, "600111222", "010591", "Comedor"
     )
 
-    assert enviar.call_args.args[2] == "HXnormal"
+    assert len(enviar.call_args.args) == 2
+    assert "010591" in enviar.call_args.args[1]
 
 
 @patch("alchify.messaging.whatsapp._enviar")

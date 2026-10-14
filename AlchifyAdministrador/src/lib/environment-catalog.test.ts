@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { completeBackendEnvironment, variableMetadata } from './environment-catalog';
 import { validateCloudRunEnvironment } from './cloud-env-validation';
 
+it('removes the retired receipt SID and preserves the chatbot template', () => {
+  const old = 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE';
+  const current = 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT';
+  const env = [{ name: 'RESTAURANT_ID', value: 'test' }, { name: old, value: 'HXold' }, { name: current, value: 'HXcurrent' }];
+  const completed = completeBackendEnvironment(env);
+  expect(completed.some((item) => item.name === old)).toBe(false);
+  expect(completed).toContainEqual({ name: current, value: 'HXcurrent' });
+  expect(variableMetadata(old)).toBeUndefined();
+  expect(completeBackendEnvironment(completed)).toEqual(completed);
+  expect(completeBackendEnvironment(env.slice(0, 2))).toContainEqual({ name: current, value: '' });
+});
+
 describe('backend environment catalog', () => {
   it('offers disabled minimum booking notice and validates configured minutes', () => {
     expect(variableMetadata('MIN_BOOKING_NOTICE_MINUTES')).toMatchObject({

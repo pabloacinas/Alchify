@@ -95,3 +95,15 @@ def test_confirmation_setting_uses_english_name_and_reservation_group():
     explicit = complete_environment({'RESERVAS_REQUIEREN_CONFIRMACION': 'true', 'RESERVATIONS_REQUIRE_CONFIRMATION': 'false'})
     assert explicit['RESERVATIONS_REQUIRE_CONFIRMATION'] == 'false'
     assert config_values({'RESERVATIONS_REQUIRE_CONFIRMATION': 'true'})['RESERVATIONS_REQUIRE_CONFIRMATION'] is True
+
+
+def test_retired_receipt_sid_is_removed_without_overwriting_chatbot_sid():
+    old = 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE'
+    current = 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT'
+    completed = complete_environment({old: 'HXold', current: 'HXcurrent'})
+    assert old not in completed
+    assert completed[current] == 'HXcurrent'
+    assert old not in config_values({old: 'HXold'})
+    assert old not in {item['name'] for item in CATALOG}
+    assert complete_environment({old: 'HXold'})[current] == ''
+    assert complete_environment(completed) == completed
