@@ -20,7 +20,7 @@ export default function ConsumptionFields({ prefix, showVoice }: { prefix: strin
               <option key={item.amount} value={item.amount}>{item.amount.toLocaleString("es-ES")} min · {formatMoney(item.price)}/mes</option>
             ))}
           </select>
-          <p>Paquete de 500 minutos extra: 9,99 €. Exceso: 0,15 €/minuto</p>
+          <p>Cada 500 minutos adicionales: +20 €/mes. Exceso: 0,15 €/minuto</p>
         </div>
       )}
       <div className="consumption-field">
@@ -36,7 +36,7 @@ export default function ConsumptionFields({ prefix, showVoice }: { prefix: strin
             <option key={item.amount} value={item.amount}>{item.amount.toLocaleString("es-ES")} mensajes · {formatMoney(item.price)}/mes</option>
           ))}
         </select>
-        <p>Exceso: 0,04 €/mensaje</p>
+        <p>Cada 500 mensajes adicionales: +10 €/mes. Exceso: 0,04 €/mensaje</p>
       </div>
       <div className="consumption-field">
         <label htmlFor={`${prefix}-sms`}>SMS</label>

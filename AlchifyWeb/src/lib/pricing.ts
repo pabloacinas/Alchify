@@ -1,10 +1,10 @@
 export const minutePackages = [
-  { amount: 500, price: 99 },
-  { amount: 750, price: 119 },
-  { amount: 1000, price: 139 },
-  { amount: 1500, price: 179 },
-  { amount: 2000, price: 219 },
-  { amount: 3000, price: 299 },
+  { amount: 500, price: 99.99 },
+  { amount: 1000, price: 119.99 },
+  { amount: 1500, price: 139.99 },
+  { amount: 2000, price: 159.99 },
+  { amount: 2500, price: 179.99 },
+  { amount: 3000, price: 199.99 },
 ] as const;
 
 export const whatsappPackages = Array.from({ length: 11 }, (_, index) => ({

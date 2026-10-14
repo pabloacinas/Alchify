@@ -37,7 +37,7 @@ const plans = [
     kicker: "Automatización completa",
     description:
       "Alchify atiende tus llamadas y gestiona las reservas automáticamente, mientras tu equipo se ocupa del restaurante.",
-    basePrice: 99,
+    basePrice: 99.99,
     features: [
       "Todas las funciones de Alchify App",
       "Configuración telefónica adaptada a tu restaurante",
@@ -112,7 +112,7 @@ export default function PlansSection() {
                     <strong>{formatMoney(price)}</strong><span>/mes</span>
                   </div>
                   <p className="plan-description">{plan.description}</p>
-                  {isAI && <p className="plan-consumption-note">Paquete de 500 minutos extra: 9,99 €. Exceso: 0,15 €/minuto</p>}
+                  {isAI && <p className="plan-consumption-note">Cada 500 minutos adicionales: +20 €/mes. Exceso: 0,15 €/minuto</p>}
                   <div className="plan-divider" />
                   <strong>Incluye</strong>
                   <ul>
@@ -186,7 +186,7 @@ export default function PlansSection() {
                   <h4>WhatsApp AI</h4>
                   <p>Asistente de WhatsApp y confirmaciones automáticas.</p>
                   <p>{whatsappPackage.amount.toLocaleString("es-ES")} mensajes incluidos</p>
-                  <p>Exceso: 0,04 €/mensaje</p>
+                  <p>Cada 500 mensajes adicionales: +10 €/mes. Exceso: 0,04 €/mensaje</p>
                 </div>
                 <strong aria-live="polite">{formatMoney(whatsappPackage.price)}/mes</strong>
               </article>
