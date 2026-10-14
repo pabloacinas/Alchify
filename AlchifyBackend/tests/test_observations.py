@@ -145,7 +145,9 @@ def test_whatsapp_request_keeps_notes_and_remains_visible_when_flag_is_disabled(
     future = _future_request_time()
     state = {}
     proposal, _ = chatbot._process('Necesito reservar', 'whatsapp:+34600111222', state, [], _interpretation('create', name='Ana García', date=future.strftime('%Y-%m-%d'), time=future.strftime('%H:%M'), people=2, location='Comedor', notes='Trona'))
-    assert '¿Confirmas?' in proposal, proposal
+    assert '¿Confirmas los datos para enviarla?' in proposal, proposal
+    assert 'solicitud' in proposal
+    assert 'todavía no está confirmada' in proposal
     response, _ = chatbot._process('Sí', 'whatsapp:+34600111222', state, [], _interpretation('confirm'))
     assert 'Todavía no está confirmada' in response, response
     record = db_session.scalar(select(Reserva))
