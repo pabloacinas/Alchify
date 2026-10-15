@@ -4,8 +4,8 @@ import Hero from "@/components/Hero";
 import RoiCalculator from "@/components/RoiCalculator";
 import DemoHub from "@/components/DemoHub";
 import VoiceAudition from "@/components/VoiceAudition";
-import PlansSection from "@/components/PlansSection";
-import PlanSelectionProvider from "@/components/PlanSelectionProvider";
+import { SHOW_PUBLIC_COMMERCIAL_INFO } from "@/lib/public-commercial";
+import PublicPlans from "@/components/PublicPlans";
 import ContactForm from "@/components/ContactForm";
 import FinalCta from "@/components/FinalCta";
 import FaqAccordion from "@/components/FaqAccordion";
@@ -41,12 +41,10 @@ export default function Home() {
       <ProcessSection />
       <RealSituationsSection />
       <OnboardingSection />
-      <PlanSelectionProvider>
-        <PlansSection />
-        <GuaranteeSection />
-        <FaqAccordion />
-        <ContactForm />
-      </PlanSelectionProvider>
+      {SHOW_PUBLIC_COMMERCIAL_INFO && <PublicPlans />}
+      {SHOW_PUBLIC_COMMERCIAL_INFO && <GuaranteeSection />}
+      <FaqAccordion />
+      <ContactForm />
       <FinalCta />
     </main>
   );

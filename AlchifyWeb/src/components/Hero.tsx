@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SHOW_PUBLIC_COMMERCIAL_INFO } from "@/lib/public-commercial";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -45,7 +46,7 @@ export default function Hero() {
                 Hablar con nosotros <ArrowRight size={16} />
               </Link>
             </div>
-            <p className="hero-risk">30 días sin riesgo · Sin permanencia</p>
+            {SHOW_PUBLIC_COMMERCIAL_INFO && <p className="hero-risk">30 días sin riesgo · Sin permanencia</p>}
           </div>
 
           <div className="hero-flow" aria-label="Alchify gestiona una reserva completa">

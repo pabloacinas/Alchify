@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { SHOW_PUBLIC_COMMERCIAL_INFO } from "@/lib/public-commercial";
 import { Send, CheckCircle2, User, Mail, Phone, MapPin, MessageCircle } from "lucide-react";
 
 // Keep the privacy notice available without blocking the form while hidden.
@@ -97,7 +98,7 @@ export default function ContactForm() {
                 <MessageCircle aria-hidden="true" />
                 Contactar por WhatsApp
               </a>
-              <p>30 días sin riesgo · Sin permanencia</p>
+              {SHOW_PUBLIC_COMMERCIAL_INFO && <p>30 días sin riesgo · Sin permanencia</p>}
             </div>
           </div>
 

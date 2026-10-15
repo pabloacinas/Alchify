@@ -1,5 +1,26 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Información comercial privada
+
+`src/lib/public-commercial.ts` contiene el único indicador
+`SHOW_PUBLIC_COMMERCIAL_INFO`, desactivado (`false`) por defecto. Controla la
+sección de planes, precios, paquetes y extras, sus enlaces de navegación y los
+textos comerciales de garantía y permanencia. Los componentes y los datos se
+conservan para poder reactivarlos; con el indicador desactivado, la portada no
+importa ni renderiza los componentes de planes y selección, evitando cargar sus
+tarifas en el navegador. No se ocultan mediante CSS.
+
+La web mantiene las demos, la calculadora de oportunidades, los precios del
+restaurante ficticio y el formulario de información, que no solicita planes ni
+envía presupuestos. No cambia la facturación ni las suscripciones del servicio.
+
+Para volver a publicar la información comercial, cambiar el indicador a `true`,
+ejecutar `npm run lint` y `npm run build`, y verificar planes, enlaces y FAQ antes
+de publicar mediante el proceso de `../docs/build.md`. Es un ajuste de
+compilación: requiere reconstruir y publicar la web; no es un interruptor en
+tiempo de ejecución ni depende de parámetros de URL o del navegador. El formulario
+seguirá solicitando información, sin incorporar una selección de plan.
+
 ## Getting Started
 
 First, run the development server:

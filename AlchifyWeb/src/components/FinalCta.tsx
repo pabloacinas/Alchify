@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { SHOW_PUBLIC_COMMERCIAL_INFO } from "@/lib/public-commercial";
 
 export default function FinalCta() {
   return (
@@ -19,7 +20,7 @@ export default function FinalCta() {
           <Link href="/#demo-whatsapp">WhatsApp</Link>
           <Link href="/#demo-app">Alchify App</Link>
           <Link href="/#demostracion">Demostración</Link>
-          <Link href="/#planes">Planes</Link>
+          {SHOW_PUBLIC_COMMERCIAL_INFO && <Link href="/#planes">Planes</Link>}
           <Link href="/#faq">Preguntas frecuentes</Link>
           <Link href="/#contacto">Contacto</Link>
         </nav>

@@ -42,6 +42,14 @@ public website. Neither WhatsApp nor SMS is included in the base plans.
 
 ## Plans
 
+**Current public visibility:** `SHOW_PUBLIC_COMMERCIAL_INFO` in
+`src/lib/public-commercial.ts` is `false`. Plans, tariffs, packages, extras,
+commercial navigation and guarantee/permanence copy are disabled. Their code and
+the reference prices below are retained for reactivation after a rebuild. The
+public contact form requests information without a plan, package or quote; the
+older proposal-form description below is historical. Demos and the opportunity
+calculator remain public. See README.md for reactivation instructions.
+
 The public website displays prices in `src/components/PlansSection.tsx`. Cards
 contain no consumption sliders. A collapsed block beneath the cards provides
 call-minute, WhatsApp-message and optional SMS package selectors. Shared

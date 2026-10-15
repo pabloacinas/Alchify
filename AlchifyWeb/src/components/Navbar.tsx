@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRef, useState } from "react";
+import { SHOW_PUBLIC_COMMERCIAL_INFO } from "@/lib/public-commercial";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -143,7 +144,7 @@ export default function Navbar() {
         <nav aria-label="Navegación principal" className={mobile ? "main-nav is-open" : "main-nav"}>
           <Dropdown name="Demo" close={() => setMobile(false)} />
           <Dropdown name="Producto" close={() => setMobile(false)} />
-          <Dropdown name="Planes" close={() => setMobile(false)} />
+          {SHOW_PUBLIC_COMMERCIAL_INFO && <Dropdown name="Planes" close={() => setMobile(false)} />}
           <Link href="/#faq" onClick={() => setMobile(false)}>
             Preguntas Frecuentes
           </Link>
