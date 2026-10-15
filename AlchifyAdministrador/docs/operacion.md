@@ -2,7 +2,7 @@
 
 ## Primera puesta en marcha
 
-1. Aplicar la migración de backend y comprobar que `alembic_version` coincide con `alembic heads` y con `Config.EXPECTED_SCHEMA_REVISION` en `AlchifyBackend/alchify/config.py`. No copies una revisión histórica de esta guía.
+1. Aplicar la migración de backend y comprobar que `alembic_version` coincide con `alembic heads` y con `Config.EXPECTED_SCHEMA_REVISION` en `Restaurantes/RestaurantesBackend/alchify/config.py`. No copies una revisión histórica de esta guía.
 2. Crear/usar la cuenta `alchify-admin-vercel@alchify.iam.gserviceaccount.com` y el proveedor WIF `vercel/alchify-administrador`.
 3. En Vercel, añadir a producción las variables de `.env.example`. `GCP_AUDIENCE` debe ser `https://oidc.vercel.com/alchify`; `INSTANCE_CONNECTION_NAME` es `alchify:europe-southwest1:alchify-database`.
 4. Generar `ADMIN_SESSION_SECRET` con un generador criptográfico y guardarlo como variable sensible. Nunca lo subas a Git.
@@ -20,7 +20,7 @@
 7. Conceder a la misma identidad `roles/storage.objectUser` solo en los buckets de recursos de los restaurantes que administrará. El panel obtiene cada nombre de bucket de `RESTAURANT_ASSETS_BUCKET` en el servicio Cloud Run correspondiente.
 8. El usuario PostgreSQL `IAM_DB_USER` necesita `SELECT, DELETE` sobre
    `public.reservas_mesas` para eliminar mesas y sus asignaciones. Aplicar
-   `AlchifyBackend/scripts/grant_admin_table_deletion.sql` con `psql`, como
+   `Restaurantes/RestaurantesBackend/scripts/grant_admin_table_deletion.sql` con `psql`, como
    propietario de la tabla, pasando `-v admin_role='alchify-admin-vercel@alchify.iam'`.
    El script verifica ambos permisos; no concede escritura sobre reservas ni
    cambia datos. Un permiso SQL se aplica de inmediato, sin redesplegar Vercel.

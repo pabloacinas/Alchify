@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 
-WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/deploy-backend.yml"
+WORKFLOW = Path(__file__).resolve().parents[3] / ".github/workflows/deploy-backend.yml"
 
 
 @pytest.mark.parametrize("target,onboarding,expected", [

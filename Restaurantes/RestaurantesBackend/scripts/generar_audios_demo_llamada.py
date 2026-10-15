@@ -161,7 +161,7 @@ async def main() -> None:
     parser.add_argument(
         "--demo-dir",
         type=Path,
-        default=Path(__file__).resolve().parents[2] / "AlchifyWeb" / "public" / "demo",
+        default=Path(__file__).resolve().parents[3] / "AlchifyWeb" / "public" / "demo",
     )
     parser.add_argument("--skip-clients", action="store_true")
     parser.add_argument("--overwrite", action="store_true")

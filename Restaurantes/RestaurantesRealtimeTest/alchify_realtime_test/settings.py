@@ -12,7 +12,7 @@ from .models import RestaurantProfile
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_DIR.parent
-BACKEND_DIR = REPO_ROOT / "AlchifyBackend"
+BACKEND_DIR = REPO_ROOT / "RestaurantesBackend"
 
 
 @dataclass(frozen=True)

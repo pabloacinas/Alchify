@@ -50,7 +50,7 @@ The app is not a generic booking dashboard: it operates directly on Alchify's li
 
 ## Evidence on Hand
 
-- The production-oriented FastAPI backend and PostgreSQL schema live in `../AlchifyBackend`.
+- The production-oriented FastAPI backend and PostgreSQL schema live in `../Restaurantes/RestaurantesBackend`.
 - The established Alchify product and design records, logos, and visual implementation live in `../AlchifyWeb`.
 - Current restaurant configuration exposes Comedor, Terraza, active tables, reservation duration, and party limits.
 

@@ -8,7 +8,7 @@ y el mismo proyecto Expo queda preparado para Android e iOS.
 Primero levanta el backend y PostgreSQL:
 
 ```powershell
-cd ..\AlchifyBackend
+cd ..\Restaurantes\RestaurantesBackend
 docker compose up -d --build
 Invoke-RestMethod http://localhost:8080/health/ready
 ```

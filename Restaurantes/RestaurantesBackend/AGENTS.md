@@ -1,6 +1,6 @@
 # Backend instructions
 
-Read `README.md` and the applicable root documents under `../docs/` before changing backend behavior.
+Read `README.md` and the applicable root documents under `../../docs/` before changing backend behavior.
 
 ## Architecture invariants
 
@@ -14,8 +14,8 @@ Read `README.md` and the applicable root documents under `../docs/` before chang
 ## Change rules
 
 - For schema changes, add a new Alembic revision, update models and consumers, update `EXPECTED_SCHEMA_REVISION`, and test a clean upgrade. Do not edit an applied migration unless the task explicitly concerns unreleased history.
-- Check direct SQL in `../AlchifyAdministrador/src/server/` whenever billing, restaurant or admin tables change.
-- Check `../AlchifyAplicacion/Web` whenever auth, reservation, schedule, location, table, notification or response schemas change.
+- Check direct SQL in `../../AlchifyAdministrador/src/server/` whenever billing, restaurant or admin tables change.
+- Check `../../AlchifyAplicacion/Web` whenever auth, reservation, schedule, location, table, notification or response schemas change.
 - Keep external effects mockable. Unit tests must not send Twilio messages, place calls, use production Cloud Storage or create paid Gemini sessions.
 - Preserve the rule that plans and usage are informational; they do not block voice or messaging unless product requirements explicitly change.
 
@@ -29,4 +29,4 @@ python -m pytest -q
 
 Tests requiring PostgreSQL use `TEST_DATABASE_URL`; its database name must contain `test` or `pytest`. For migration work, verify `alembic heads` and the relevant PostgreSQL migration tests. Do not use a production database for tests.
 
-Production deployment is controlled by `../.github/workflows/deploy-backend.yml`. Do not invoke `gcloud run deploy` or Alembic against production unless the user explicitly requests the documented manual recovery path.
+Production deployment is controlled by `../../.github/workflows/deploy-backend.yml`. Do not invoke `gcloud run deploy` or Alembic against production unless the user explicitly requests the documented manual recovery path.

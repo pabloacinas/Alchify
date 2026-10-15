@@ -111,7 +111,7 @@ e `details` sin filtrar excepciones SQL ni secretos.
 ## Estructura de archivos propuesta
 
 ```text
-AlchifyBackend/alchify/
+Restaurantes/RestaurantesBackend/alchify/
 |- api/
 |  |- __init__.py
 |  |- router.py                 # agrega routers bajo /api/v1

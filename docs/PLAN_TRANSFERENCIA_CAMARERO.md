@@ -8,31 +8,31 @@ camarero), sin cortar la llamada del cliente.
 
 ## 1. Cómo está montado hoy (hallazgos del repo)
 
-- **Un solo servicio FastAPI**: [AlchifyBackend/alchify/telephony/server.py](AlchifyBackend/alchify/telephony/server.py)
+- **Un solo servicio FastAPI**: [Restaurantes/RestaurantesBackend/alchify/telephony/server.py](../Restaurantes/RestaurantesBackend/alchify/telephony/server.py)
   arranca con `uvicorn alchify.telephony.server:app --workers 1` desde el
-  [Dockerfile](AlchifyBackend/Dockerfile), puerto 8080, expuesto por ngrok en local
+  [Dockerfile](../Restaurantes/RestaurantesBackend/Dockerfile), puerto 8080, expuesto por ngrok en local
   (`ngrok http 8080`) y por Cloud Run en producción.
 - **Flujo de voz**: Twilio → `POST /voice` devuelve TwiML
   `<Connect><Stream url="wss://host/media"><Parameter name="telefono" .../></Stream></Connect>`
-  ([`_twiml_stream`](AlchifyBackend/alchify/telephony/server.py#L165)) → WebSocket `/media` →
-  [`gestionar_media_live`](AlchifyBackend/alchify/telephony/live.py#L513) →
+  ([`_twiml_stream`](../Restaurantes/RestaurantesBackend/alchify/telephony/server.py#L165)) → WebSocket `/media` →
+  [`gestionar_media_live`](../Restaurantes/RestaurantesBackend/alchify/telephony/live.py#L513) →
   `ControladorTelefoniaLive` puentea audio μ-law 8 kHz ↔ Gemini Live.
 - **Fin de llamada actual**: cuando una herramienta tiene éxito se marca `_cuelgue_pendiente`,
   se envía la despedida, se emite un `mark` a Twilio, y al confirmarlo Twilio se ejecuta
-  [`_colgar()`](AlchifyBackend/alchify/telephony/live.py#L373): `activo = False` → el bucle
+  [`_colgar()`](../Restaurantes/RestaurantesBackend/alchify/telephony/live.py#L373): `activo = False` → el bucle
   del WebSocket termina → `ws.close()` → al cerrarse el `<Stream>`, como no hay más verbos
   TwiML tras `</Connect>`, Twilio cuelga. **Este mecanismo de "mark + cierre controlado" es
   exactamente el que hay que reutilizar para transferir.**
 - **Herramientas del modelo**: declaradas en
-  [AlchifyBackend/alchify/voice/live/tools.py](AlchifyBackend/alchify/voice/live/tools.py)
+  [Restaurantes/RestaurantesBackend/alchify/voice/live/tools.py](../Restaurantes/RestaurantesBackend/alchify/voice/live/tools.py)
   (`obtener_herramientas_live`) y ejecutadas en `ejecutar_herramienta_live`; el resultado pasa
-  por [`_on_tool_response`](AlchifyBackend/alchify/telephony/live.py#L378).
+  por [`_on_tool_response`](../Restaurantes/RestaurantesBackend/alchify/telephony/live.py#L378).
 - **Twilio ya está integrado** vía `twilio.rest.Client` para WhatsApp/SMS
-  ([messaging/whatsapp.py](AlchifyBackend/alchify/messaging/whatsapp.py)); las credenciales
+  ([messaging/whatsapp.py](../Restaurantes/RestaurantesBackend/alchify/messaging/whatsapp.py)); las credenciales
   (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`) llegan por `private_secrets.py` a
-  [Config](AlchifyBackend/alchify/config.py). La misma cuenta sirve para la API de Voice.
+  [Config](../Restaurantes/RestaurantesBackend/alchify/config.py). La misma cuenta sirve para la API de Voice.
 - **Historial**: tabla `llamadas` con `CHECK estado IN ('en_curso','completada','error','abandonada')`
-  ([models.py](AlchifyBackend/alchify/database/models.py#L237)) y
+  ([models.py](../Restaurantes/RestaurantesBackend/alchify/database/models.py#L237)) y
   `Config.EXPECTED_SCHEMA_REVISION = "90ef90e754b8"` validado en `/health/ready`.
 
 ---
@@ -64,7 +64,7 @@ Twilio corta el `<Stream>` y ejecuta el nuevo TwiML sobre la misma llamada.
 ## 3. Cambios propuestos
 
 ### 3.1 Configuración
-En [alchify/config.py](AlchifyBackend/alchify/config.py), bloque nuevo "TRANSFERENCIA A HUMANO":
+En [alchify/config.py](../Restaurantes/RestaurantesBackend/alchify/config.py), bloque nuevo "TRANSFERENCIA A HUMANO":
 
 | Variable | Default | Uso |
 |---|---|---|
@@ -74,9 +74,9 @@ En [alchify/config.py](AlchifyBackend/alchify/config.py), bloque nuevo "TRANSFER
 | `TRANSFER_TIMEOUT_SECONDS` | `25` | `timeout` del `<Dial>` |
 | `TRANSFER_ANNOUNCEMENT` | frase por defecto | Lo que se dice antes de marcar |
 
-- Añadir esas mismas claves al servicio `backend` de [compose.yaml](AlchifyBackend/compose.yaml)
+- Añadir esas mismas claves al servicio `backend` de [compose.yaml](../Restaurantes/RestaurantesBackend/compose.yaml)
   (con `${VAR:-default}`) y a la definición de Cloud Run
-  ([docs/cloud-run.md](AlchifyBackend/docs/cloud-run.md)). No son secretos: env normal.
+  ([docs/cloud-run.md](cloud-run.md)). No son secretos: env normal.
 - `TWILIO_VOICE_FROM_NUMBER` se añade a `private_secrets.py` junto al resto de Twilio.
 
 ### 3.2 Propagar el `CallSid`
@@ -153,7 +153,7 @@ Twilio lo invoca con `DialCallStatus` (`completed`, `no-answer`, `busy`, `failed
   sin validar — merece la pena añadirlo en el mismo lote (deuda de seguridad existente).
 
 ### 3.7 Prompt
-En [core/prompts.py](AlchifyBackend/alchify/core/prompts.py) / bloque de instrucciones de
+En [core/prompts.py](../Restaurantes/RestaurantesBackend/alchify/core/prompts.py) / bloque de instrucciones de
 `live.py`, añadir regla: cuándo usar `transferir_a_camarero`, que **no** debe ofrecerla
 proactivamente para gestiones que sí sabe hacer (reservar, modificar, cancelar, carta, horarios),
 que no prometa la transferencia antes de invocarla y que, si la herramienta devuelve error,
@@ -184,13 +184,13 @@ explique la alternativa sin insistir.
 ### 3.10 Pruebas
 - Unit: `construir_twiml_transferencia` (XML esperado, escapado, timeout, callerId).
 - Unit: `ejecutar_herramienta_live("transferir_a_camarero", …)` con flag on/off y sin número.
-- Async: extender [tests/test_telefonia_live.py](AlchifyBackend/tests/test_telefonia_live.py)
+- Async: extender [tests/test_telefonia_live.py](../Restaurantes/RestaurantesBackend/tests/test_telefonia_live.py)
   (ya tiene dobles del controlador) con: `mark` recibido + `_accion_final == "transferir"` →
   se invoca el redirector y el historial queda `transferida`; barge-in durante la despedida →
   transfiere en vez de colgar; fallo del redirector → cuelga y estado `error`.
 - E2E manual con ngrok: llamar y decir "quiero hablar con un camarero"; comprobar que suena el
   móvil configurado, que el cliente oye el tono, y el caso de no contestar.
-- Añadir el escenario a [tests/guion_pruebas_e2e.md](AlchifyBackend/tests/guion_pruebas_e2e.md).
+- Añadir el escenario a [tests/guion_pruebas_e2e.md](../Restaurantes/RestaurantesBackend/tests/guion_pruebas_e2e.md).
 
 ---
 

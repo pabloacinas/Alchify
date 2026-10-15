@@ -59,7 +59,7 @@ una versión no verificada.
    un solo commit convencional y conciso. No crees commits vacios.
 6. Ejecuta `git push origin main`, incluso si solo habia commits locales.
 
-Un push a `main` que cambie `AlchifyBackend/**` activa automaticamente el
+Un push a `main` que cambie `Restaurantes/RestaurantesBackend/**` activa automaticamente el
 workflow remoto para todos los servicios. Si cambia Alembic o sus archivos de
 imagen/dependencias, el workflow ejecuta primero la migracion global. El push
 activa tambien las integraciones Git de Vercel para los frontends afectados.
@@ -80,7 +80,7 @@ Los destinos validos son `all`, `alchi-burger`, `caprichos-oviedo`,
 mientras conserve la anotacion `alchify.co/onboarding=pending`; el administrador
 la retira al completar y desplegar su configuracion activa. El destino individual
 exige esa configuracion completa. Una publicacion que incluya cambios bajo
-`AlchifyBackend/**` siempre despliega todos los backends; el modo de restaurante
+`Restaurantes/RestaurantesBackend/**` siempre despliega todos los backends; el modo de restaurante
 individual sirve para redesplegar la version ya publicada en `main`.
 
 Si `gh` no esta disponible, usa la integracion de GitHub para lanzar el mismo

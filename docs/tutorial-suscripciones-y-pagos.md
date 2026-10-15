@@ -6,7 +6,7 @@ La gestión comercial se hace desde **Alchify Administrador**. Tú acuerdas las 
 
 Antes de generar enlaces reales, aplica la migración de facturación `a6c9d0e1f2a3` y cualquier revisión posterior mediante el Job de migraciones del backend. Comprueba que Alembic head y `Config.EXPECTED_SCHEMA_REVISION` coinciden. Después publica backend, administrador y aplicación del cliente, en ese orden. Consulta [build.md](build.md) para el flujo de publicación habitual. Este tutorial no ejecuta despliegues.
 
-El usuario SQL del administrador necesita lectura, inserción y actualización en las cuatro tablas nuevas de facturación, además de sus permisos existentes en contratos y auditoría. El propietario puede aplicar `AlchifyBackend/scripts/grant_billing_role.sql` con `psql -v billing_role=NOMBRE_DEL_ROL -f AlchifyBackend/scripts/grant_billing_role.sql`. Repite para el rol del backend si sus permisos por defecto no incluyen las tablas nuevas. No se cambia el esquema desde las aplicaciones.
+El usuario SQL del administrador necesita lectura, inserción y actualización en las cuatro tablas nuevas de facturación, además de sus permisos existentes en contratos y auditoría. El propietario puede aplicar `Restaurantes/RestaurantesBackend/scripts/grant_billing_role.sql` con `psql -v billing_role=NOMBRE_DEL_ROL -f Restaurantes/RestaurantesBackend/scripts/grant_billing_role.sql`. Repite para el rol del backend si sus permisos por defecto no incluyen las tablas nuevas. No se cambia el esquema desde las aplicaciones.
 
 ### Variables del administrador
 

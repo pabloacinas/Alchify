@@ -16,9 +16,9 @@ y [build.md](build.md).
 | Cloud Run | `alchify-ronda14`, región `europe-southwest1` |
 | Bucket | `gs://alchify-ronda14-assets` |
 | App de personal | usuario `ronda14`, enrutado al backend de Ronda 14; la contraseña no se documenta aquí |
-| Configuración física y recursos | `AlchifyBackend/scripts/ronda14.manifest.json` |
-| Documentos versionados | `AlchifyBackend/scripts/ronda14-assets/` |
-| Pruebas de alta | `AlchifyBackend/tests/test_ronda14_onboarding.py` |
+| Configuración física y recursos | `Restaurantes/RestaurantesBackend/scripts/ronda14.manifest.json` |
+| Documentos versionados | `Restaurantes/RestaurantesBackend/scripts/ronda14-assets/` |
+| Pruebas de alta | `Restaurantes/RestaurantesBackend/tests/test_ronda14_onboarding.py` |
 | Publicación | `.github/workflows/deploy-backend.yml` y proyecto Vercel de la app |
 
 La URL usada en la demo fue

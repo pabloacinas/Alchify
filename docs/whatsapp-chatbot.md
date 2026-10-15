@@ -2,7 +2,7 @@
 
 ## Ubicación del código
 
-El subsistema conversacional está concentrado en `AlchifyBackend/alchify/whatsapp_chatbot/`:
+El subsistema conversacional está concentrado en `Restaurantes/RestaurantesBackend/alchify/whatsapp_chatbot/`:
 la fachada del servicio, la interpretación Gemini, los flujos de reserva, la
 selección, las sesiones PostgreSQL y el webhook de Twilio están separados por
 responsabilidad. `alchify/messaging/whatsapp.py` queda reservado al transporte.
@@ -100,7 +100,7 @@ número de reservas activas sin confirmar ni perder la propuesta.
 
 ## Regresiones y diagnóstico
 
-El simulador `AlchifyRealtimeTest` registra por turno el `MessageSid`, la
+El simulador `Restaurantes/RestaurantesRealtimeTest` registra por turno el `MessageSid`, la
 intención, el identificador de reserva y la fuente de selección. Declara fallo
 crítico si el objetivo cambia en un flujo, si continúa una selección ambigua,
 si escribe sin confirmación o si toca una reserva de otro teléfono.

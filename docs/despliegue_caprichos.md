@@ -1,18 +1,18 @@
 He dejado preparado Caprichos sin modificar el código runtime del backend:
 
-- [Assets de Oviedo](</C:/Users/Usuario/Desktop/AsistenteIA/Restaurantes/AlchiBurger/AlchifyBackend/alchify-caprichos-oviedo-assets>)
-- [Assets de Salinas](</C:/Users/Usuario/Desktop/AsistenteIA/Restaurantes/AlchiBurger/AlchifyBackend/alchify-caprichos-salinas-assets>)
-- [SQL de onboarding](</C:/Users/Usuario/Desktop/AsistenteIA/Restaurantes/AlchiBurger/AlchifyBackend/scripts/caprichos_onboarding.sql>)
-- [Generador de saludos](</C:/Users/Usuario/Desktop/AsistenteIA/Restaurantes/AlchiBurger/AlchifyBackend/scripts/generar_saludos_caprichos.py>)
+- [Assets de Oviedo](</C:/Users/Usuario/Desktop/Alchify/Restaurantes/RestaurantesBackend/alchify-caprichos-oviedo-assets>)
+- [Assets de Salinas](</C:/Users/Usuario/Desktop/Alchify/Restaurantes/RestaurantesBackend/alchify-caprichos-salinas-assets>)
+- [SQL de onboarding](</C:/Users/Usuario/Desktop/Alchify/Restaurantes/RestaurantesBackend/scripts/caprichos_onboarding.sql>)
+- [Generador de saludos](</C:/Users/Usuario/Desktop/Alchify/Restaurantes/RestaurantesBackend/scripts/generar_saludos_caprichos.py>)
 
 La carpeta original mezclada ha sido eliminada. Cada sede tiene 27 voces en `audio/voices/`; `audio/greeting.wav` utiliza Kore. El SQL fue probado sobre una base temporal migrada hasta `b3c4d5e6f7a8`: crea correctamente 2/3 zonas, 10/20 mesas, 14 periodos, 6 recursos y un usuario por sede.
 
 ## 1. Variables iniciales
 
-Ejecuta desde `AlchifyBackend`:
+Ejecuta desde `Restaurantes/RestaurantesBackend`:
 
 ```powershell
-cd C:\Users\Usuario\Desktop\AsistenteIA\Restaurantes\AlchiBurger\AlchifyBackend
+cd C:\Users\Usuario\Desktop\Alchify\Restaurantes\RestaurantesBackend
 
 $ProjectId = "alchify"
 $Region = "europe-southwest1"

@@ -11,8 +11,8 @@ from unittest.mock import patch
 from alchify.environment_catalog import CATALOG, complete_environment
 
 
-ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / 'AlchifyBackend/alchify/config.py'
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = ROOT / 'Restaurantes/RestaurantesBackend/alchify/config.py'
 
 
 def config_values(values):

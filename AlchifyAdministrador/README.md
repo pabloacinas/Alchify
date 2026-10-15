@@ -20,7 +20,7 @@ Utiliza Node.js 24, también declarado en `package.json` para el runtime de Verc
 2. Para desarrollo rápido, define `DATABASE_URL` con una base de datos de pruebas y `ADMIN_SESSION_SECRET` con un secreto aleatorio de al menos 32 caracteres.
 3. Ejecuta `npm install` y `npm run dev`.
 
-En local la migración de `AlchifyBackend` debe estar aplicada antes de iniciar sesión. El usuario inicial es `alchify` / `alchify`; cámbialo desde **Cuenta**.
+En local la migración de `Restaurantes/RestaurantesBackend` debe estar aplicada antes de iniciar sesión. El usuario inicial es `alchify` / `alchify`; cámbialo desde **Cuenta**.
 
 ## Modelo y reglas
 

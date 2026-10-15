@@ -1,13 +1,13 @@
 # Migraciones de producción
 
 Lee primero la sección de migraciones de
-`AlchifyBackend/docs/actualizar-backend` y usa literalmente sus valores vigentes.
+`docs/actualizar-backend` y usa literalmente sus valores vigentes.
 La migración es global para la base compartida: se ejecuta una sola vez, nunca
 por restaurante ni por servicio web.
 
 ## Ejecución
 
-Desde `AlchifyBackend`:
+Desde `Restaurantes/RestaurantesBackend`:
 
 1. Genera un tag inmutable `vyyyyMMdd-HHmmss` (puede compartir el tag de la
    release, pero la imagen se llama `alchify-migrate`).

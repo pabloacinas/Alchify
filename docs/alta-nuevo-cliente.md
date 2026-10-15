@@ -131,7 +131,7 @@ Revisa antes de continuar:
 
 ## 3. Crear el bucket y subir los archivos
 
-Desde `AlchifyBackend`:
+Desde `Restaurantes/RestaurantesBackend`:
 
 ```powershell
 $ProjectId = "alchify"
@@ -388,7 +388,7 @@ Programa el Job diariamente en `Europe/Madrid`, por ejemplo a las 03:15
 si ese turno sigue libre, con POST a
 `https://run.googleapis.com/v2/projects/alchify/locations/europe-southwest1/jobs/JOB:run`
 y OAuth de una cuenta con `roles/run.invoker` sobre el Job. Véase
-[call-economics.md](../AlchifyBackend/docs/call-economics.md).
+[call-economics.md](../Restaurantes/RestaurantesBackend/docs/call-economics.md).
 
 El workflow sincroniza imagen y entorno del Job y falla si falta un Job
 registrado para un servicio seleccionado. El administrador necesita también

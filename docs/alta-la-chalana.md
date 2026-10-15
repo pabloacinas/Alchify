@@ -64,7 +64,7 @@ Abre [La Chalana → Configuración](https://admin.alchify.co/restaurantes/la-ch
    pueden preparar posteriormente desde la aplicación de personal.
 4. **Recursos:** añade exactamente un **Prompt del sistema** activo, por ejemplo
    `prompts/system.md`. Puedes partir de
-   [`system_prompt.example.md`](../AlchifyBackend/scripts/system_prompt.example.md),
+   [`system_prompt.example.md`](../Restaurantes/RestaurantesBackend/scripts/system_prompt.example.md),
    que usa placeholders admitidos y no contiene contexto de Alchi Burger.
    Añade instrucciones propias y documentos de carta/horarios cuando los tengas.
    El panel calcula checksum y tipo al guardar; no los introduzcas manualmente.

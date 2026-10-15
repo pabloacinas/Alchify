@@ -20,9 +20,9 @@ La unidad de producción es el shot. El camino principal es brief → guion → 
 
 | Evidencia | Resultado | Reutilización propuesta |
 |---|---|---|
-| `AlchifyBackend/requirements.txt` | Python: FastAPI, SQLAlchemy 2, psycopg 3, Alembic, google-genai >=1.72,<2, google-cloud-storage | Patrones ADC, GCS, migraciones y pruebas; dependencias independientes y bloqueadas para Studio |
-| `AlchifyBackend/Dockerfile` | Python 3.11, usuario no root, Uvicorn | Patrón de contenedor; no incluir render en el backend telefónico |
-| `AlchifyBackend/alchify/llm/client.py` y `restaurant/runtime.py` | Cliente Vertex y lectura de assets GCS existentes | Referencia de integración, sin importar el runtime del restaurante |
+| `Restaurantes/RestaurantesBackend/requirements.txt` | Python: FastAPI, SQLAlchemy 2, psycopg 3, Alembic, google-genai >=1.72,<2, google-cloud-storage | Patrones ADC, GCS, migraciones y pruebas; dependencias independientes y bloqueadas para Studio |
+| `Restaurantes/RestaurantesBackend/Dockerfile` | Python 3.11, usuario no root, Uvicorn | Patrón de contenedor; no incluir render en el backend telefónico |
+| `Restaurantes/RestaurantesBackend/alchify/llm/client.py` y `restaurant/runtime.py` | Cliente Vertex y lectura de assets GCS existentes | Referencia de integración, sin importar el runtime del restaurante |
 | `AlchifyAdministrador/package.json` | Next 16.3.4, React 19.2.8, TS 5.9, Zod 4.5.4, Vitest | Convenciones de UI interna, autenticación y pruebas |
 | `AlchifyAdministrador/README.md` | Sesiones internas, Cloud SQL y WIF documentados | Reutilizar patrones tras aislar permisos; no heredar credenciales iniciales |
 | `.github/workflows/deploy-backend.yml` | GitHub Actions, WIF, Artifact Registry, Cloud Run, migraciones | Workflow propio filtrado por rutas de Studio |

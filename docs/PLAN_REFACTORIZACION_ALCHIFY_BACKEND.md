@@ -1,4 +1,4 @@
-# Plan de reestructuración y refactor de AlchifyBackend
+# Plan de reestructuración y refactor de Restaurantes/RestaurantesBackend
 
 ## Estado de ejecución
 
@@ -9,7 +9,7 @@ y 12 pruebas externas quedaron correctamente marcadas como opt-in.
 
 ## Objetivo general
 
-Reorganizar `AlchifyBackend` para que el código sea más entendible, mantenible y fácil de adaptar a futuros restaurantes, sin convertir el proyecto en una plataforma multi-restaurante ni introducir una arquitectura excesivamente compleja.
+Reorganizar `Restaurantes/RestaurantesBackend` para que el código sea más entendible, mantenible y fácil de adaptar a futuros restaurantes, sin convertir el proyecto en una plataforma multi-restaurante ni introducir una arquitectura excesivamente compleja.
 
 Cada restaurante tendrá su propio proyecto y repositorio independiente.
 
@@ -43,7 +43,7 @@ La prioridad es:
 # Estructura objetivo aproximada
 
 ```text
-AlchifyBackend/
+Restaurantes/RestaurantesBackend/
 │
 ├── alchify/
 │   ├── __init__.py
@@ -148,7 +148,7 @@ Conocer exactamente el estado actual del backend antes de comenzar a mover o mod
 
 ### Inventario de hardcodes
 
-Buscar globalmente en `AlchifyBackend`:
+Buscar globalmente en `Restaurantes/RestaurantesBackend`:
 
 - [ ] `Alchi Burger`.
 - [ ] `Alchi`.
@@ -822,7 +822,7 @@ Dejar claro cómo está organizado el backend y cómo adaptar el repositorio a o
 
 ## README
 
-Actualizar `AlchifyBackend/README.md` con:
+Actualizar `Restaurantes/RestaurantesBackend/README.md` con:
 
 - [ ] Descripción breve de la arquitectura.
 - [ ] Explicación de `alchify/`.
@@ -935,7 +935,7 @@ El refactor se puede considerar terminado cuando se cumplan todos estos puntos:
 >
 > El objetivo NO es convertir el proyecto en una plataforma multi-restaurante. Cada restaurante tendrá su propio repositorio independiente.
 >
-> El objetivo es hacer que `AlchifyBackend` sea más entendible, mantenible y fácil de adaptar, separando claramente el software de Alchify de los datos y reglas concretas de Alchi Burger.
+> El objetivo es hacer que `Restaurantes/RestaurantesBackend` sea más entendible, mantenible y fácil de adaptar, separando claramente el software de Alchify de los datos y reglas concretas de Alchi Burger.
 >
 > Mantén la arquitectura sencilla. No introduzcas factories, sistemas de plugins, dependency injection compleja, interfaces innecesarias ni abstracciones sin una necesidad real.
 >

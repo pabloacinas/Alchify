@@ -240,7 +240,7 @@ resto de la sesión.
 ## Despliegue y verificación
 
 ```powershell
-cd AlchifyBackend
+cd Restaurantes/RestaurantesBackend
 alembic upgrade head
 python -m alchify.billing.sample_data
 

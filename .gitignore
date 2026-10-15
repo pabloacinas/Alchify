@@ -4,9 +4,9 @@ __pycache__/
 .vscode/settings.json
 
 vector_db/
-/AlchifyBackend/database/*.db
-/AlchifyBackend/database/*.db-wal
-/AlchifyBackend/database/*.db-shm
+/Restaurantes/RestaurantesBackend/database/*.db
+/Restaurantes/RestaurantesBackend/database/*.db-wal
+/Restaurantes/RestaurantesBackend/database/*.db-shm
 
 Recursos/Vídeo_Demo_ConversacionBot.mp4
 prueba_gemini.py
@@ -52,7 +52,8 @@ htmlcov/
 *.log
 .vercel
 .env*
-!/AlchifyRealtimeTest/.env.example
+!/Restaurantes/RestaurantesRealtimeTest/.env.example
+!/Restaurantes/RestaurantesBackend/.env.example
 !/AlchifyAdministrador/.env.example
 AlchifyMCP/token
 .gitignore

@@ -10,7 +10,7 @@ Inicia Docker Desktop y espera a que indique que el motor está en ejecución.
 Después abre PowerShell y sitúate en el directorio del backend:
 
 ```powershell
-cd C:\Users\Usuario\Desktop\AsistenteIA\Restaurantes\AlchiBurger\AlchifyBackend
+cd C:\Users\Usuario\Desktop\Alchify\Restaurantes\RestaurantesBackend
 docker info
 ```
 

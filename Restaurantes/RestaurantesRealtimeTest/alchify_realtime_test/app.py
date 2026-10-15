@@ -21,7 +21,7 @@ def _create_profile() -> RestaurantProfile:
     name = input("Nombre visible del restaurante: ").strip()
     restaurant_id = input("Identificador, por ejemplo caprichos-salinas: ").strip().lower()
     api_url = input("URL base de la API: ").strip()
-    default_assets = f"../AlchifyBackend/alchify-{restaurant_id}-assets"
+    default_assets = f"../RestaurantesBackend/alchify-{restaurant_id}-assets"
     assets_dir = input(f"Carpeta local de assets [{default_assets}]: ").strip() or default_assets
     return RestaurantProfile(name=name, restaurant_id=restaurant_id, api_url=api_url, assets_dir=assets_dir)
 

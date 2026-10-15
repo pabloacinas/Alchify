@@ -11,7 +11,7 @@ publicacion normal.
 
 ## Despliegue automatico
 
-Un push a `main` que cambie `AlchifyBackend/**` inicia el workflow backend. La
+Un push a `main` que cambie `Restaurantes/RestaurantesBackend/**` inicia el workflow backend. La
 ejecucion:
 
 1. instala Python 3.11 y ejecuta `python -m pytest -q`;

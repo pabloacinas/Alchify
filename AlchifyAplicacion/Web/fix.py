@@ -1,7 +1,8 @@
 ﻿# coding=utf-8
 import sys
+from pathlib import Path
 
-filepath = r'c:\Users\Usuario\Desktop\AsistenteIA\Restaurantes\AlchiBurger\AlchifyAplicacion\Web\src\app\agenda.tsx'
+filepath = Path(__file__).resolve().parent / "src" / "app" / "agenda.tsx"
 with open(filepath, 'r', encoding='utf-8') as f:
     content = f.read()
 

@@ -1,8 +1,8 @@
-# Plan de migración de SQLite a PostgreSQL y dockerización de AlchifyBackend
+# Plan de migración de SQLite a PostgreSQL y dockerización de Restaurantes/RestaurantesBackend
 
 ## 1. Objetivo
 
-Migrar `AlchifyBackend` desde SQLite a PostgreSQL, ejecutar PostgreSQL localmente con Docker Compose y producir una imagen Docker del backend apta para desplegarse posteriormente en Google Cloud Run.
+Migrar `Restaurantes/RestaurantesBackend` desde SQLite a PostgreSQL, ejecutar PostgreSQL localmente con Docker Compose y producir una imagen Docker del backend apta para desplegarse posteriormente en Google Cloud Run.
 
 Al terminar este plan deben cumplirse simultáneamente estas condiciones:
 
@@ -64,7 +64,7 @@ PostgreSQL
 Estructura orientativa:
 
 ```text
-AlchifyBackend/
+Restaurantes/RestaurantesBackend/
 |- alembic.ini
 |- compose.yaml
 |- Dockerfile
@@ -152,10 +152,10 @@ git status --short
 python --version
 docker version
 docker compose version
-rg -n "sqlite3|DB_SQLITE_PATH|SCHEMA_SQL_PATH|schema.sql|_get_connection" AlchifyBackend
+rg -n "sqlite3|DB_SQLITE_PATH|SCHEMA_SQL_PATH|schema.sql|_get_connection" Restaurantes/RestaurantesBackend
 ```
 
-- [x] El resultado del baseline queda registrado al final de este documento o en `AlchifyBackend/tests/postgresql_migration_validation.md`.
+- [x] El resultado del baseline queda registrado al final de este documento o en `Restaurantes/RestaurantesBackend/tests/postgresql_migration_validation.md`.
 - [x] Ningún fallo preexistente se etiqueta posteriormente como éxito.
 
 ---
@@ -168,7 +168,7 @@ Disponer de un PostgreSQL local aislado antes de tocar la lógica de reservas.
 
 ## Tareas
 
-- [x] Crear `AlchifyBackend/compose.yaml`.
+- [x] Crear `Restaurantes/RestaurantesBackend/compose.yaml`.
 - [x] Añadir servicio `postgres` basado en una versión fija soportada de PostgreSQL, sin usar `latest`.
 - [x] Configurar base, usuario y contraseña exclusivamente locales.
 - [x] Publicar `5432` para permitir ejecutar Python desde el host.
@@ -187,7 +187,7 @@ Disponer de un PostgreSQL local aislado antes de tocar la lógica de reservas.
 ## Verificaciones obligatorias
 
 ```powershell
-Set-Location AlchifyBackend
+Set-Location Restaurantes/RestaurantesBackend
 docker compose config
 docker compose up -d postgres
 docker compose ps
@@ -555,8 +555,8 @@ Dejar una sola arquitectura de persistencia.
 ## Verificaciones obligatorias
 
 ```powershell
-rg -n -i "sqlite|DB_SQLITE_PATH|SCHEMA_SQL_PATH|journal_mode|PRAGMA|AUTOINCREMENT|datetime\('now'" AlchifyBackend
-Get-ChildItem AlchifyBackend -Recurse -File -Include *.db,*.db-wal,*.db-shm
+rg -n -i "sqlite|DB_SQLITE_PATH|SCHEMA_SQL_PATH|journal_mode|PRAGMA|AUTOINCREMENT|datetime\('now'" Restaurantes/RestaurantesBackend
+Get-ChildItem Restaurantes/RestaurantesBackend -Recurse -File -Include *.db,*.db-wal,*.db-shm
 ```
 
 - [x] La búsqueda no devuelve referencias activas, salvo documentación histórica explícitamente identificada como tal.
@@ -573,7 +573,7 @@ Construir una imagen reproducible, pequeña y apta para Cloud Run.
 
 ## Tareas
 
-- [x] Crear `AlchifyBackend/Dockerfile` con imagen base Python slim fijada a una versión concreta.
+- [x] Crear `Restaurantes/RestaurantesBackend/Dockerfile` con imagen base Python slim fijada a una versión concreta.
 - [x] Instalar solo librerías del sistema realmente necesarias y limpiar cachés de paquetes en la misma capa.
 - [x] Copiar primero requirements para aprovechar caché.
 - [x] Instalar dependencias con `--no-cache-dir`.
@@ -598,7 +598,7 @@ Construir una imagen reproducible, pequeña y apta para Cloud Run.
 ## Verificaciones obligatorias
 
 ```powershell
-Set-Location AlchifyBackend
+Set-Location Restaurantes/RestaurantesBackend
 docker build --pull -t alchify-backend:local .
 docker image inspect alchify-backend:local
 docker run --rm alchify-backend:local python -c "import alchify.telephony.server"
@@ -633,7 +633,7 @@ Demostrar que un desarrollador puede levantar el sistema sin instalar PostgreSQL
 La prueba debe empezar sin volumen anterior. Validar cuidadosamente que el nombre del proyecto Compose pertenece a Alchify antes de eliminar el volumen local.
 
 ```powershell
-Set-Location AlchifyBackend
+Set-Location Restaurantes/RestaurantesBackend
 docker compose down -v
 docker compose build --no-cache backend
 docker compose up -d postgres
@@ -711,7 +711,7 @@ No dar la migración por terminada hasta demostrar el resultado de extremo a ext
 ```powershell
 git status --short
 git diff --check
-rg -n -i "sqlite|DB_SQLITE_PATH|SCHEMA_SQL_PATH|PRAGMA" AlchifyBackend
+rg -n -i "sqlite|DB_SQLITE_PATH|SCHEMA_SQL_PATH|PRAGMA" Restaurantes/RestaurantesBackend
 python -m pytest -q
 docker compose config
 docker compose build --no-cache backend

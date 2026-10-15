@@ -1,4 +1,4 @@
-cd C:\Users\Usuario\Desktop\AsistenteIA\Restaurantes\AlchiBurger\AlchifyBackend
+cd C:\Users\Usuario\Desktop\Alchify\Restaurantes\RestaurantesBackend
 
 # Publicar los commits locales en Git.
 git push origin main

@@ -210,13 +210,13 @@ Pendientes: implementación de las correcciones, autorización para cambiar conf
 
 ## Referencias de código
 
-- `AlchifyBackend/alchify/restaurant/settings.py`: guarda juntos los cuatro ajustes; valida destino en la aplicación.
-- `AlchifyBackend/alchify/restaurant/runtime.py::_apply_assistant_settings`: precedencia de las columnas no NULL de PostgreSQL sobre Cloud Run.
-- `AlchifyBackend/alchify/telephony/live.py`: controlador nuevo, prewarm, escucha, reintentos, petición de repetición y cierre tras error.
-- `AlchifyBackend/alchify/telephony/live_prewarmer.py`: sesiones pendientes indexadas por CallSid.
-- `AlchifyBackend/alchify/voice/live/orchestrator.py`: rechazo de propuesta inexistente y extracción conservadora de comensales.
-- `AlchifyBackend/alchify/telephony/server.py::voice_post_stream`: decisión de Dial o Hangup tras el stream.
-- `AlchifyBackend/alchify/telephony/transfer.py`: construcción del TwiML y fallback del Caller ID.
+- `Restaurantes/RestaurantesBackend/alchify/restaurant/settings.py`: guarda juntos los cuatro ajustes; valida destino en la aplicación.
+- `Restaurantes/RestaurantesBackend/alchify/restaurant/runtime.py::_apply_assistant_settings`: precedencia de las columnas no NULL de PostgreSQL sobre Cloud Run.
+- `Restaurantes/RestaurantesBackend/alchify/telephony/live.py`: controlador nuevo, prewarm, escucha, reintentos, petición de repetición y cierre tras error.
+- `Restaurantes/RestaurantesBackend/alchify/telephony/live_prewarmer.py`: sesiones pendientes indexadas por CallSid.
+- `Restaurantes/RestaurantesBackend/alchify/voice/live/orchestrator.py`: rechazo de propuesta inexistente y extracción conservadora de comensales.
+- `Restaurantes/RestaurantesBackend/alchify/telephony/server.py::voice_post_stream`: decisión de Dial o Hangup tras el stream.
+- `Restaurantes/RestaurantesBackend/alchify/telephony/transfer.py`: construcción del TwiML y fallback del Caller ID.
 - `AlchifyAdministrador/src/server/actions.ts`: auditoría de guardados del entorno con nombres de variables y revisión, sin valores secretos.
 - `AlchifyAdministrador/src/lib/cloud-env-validation.ts`: validación actual centrada en mensajería.
 - `AlchifyAplicacion/Web/src/app/ajustes-informacion.tsx`: formulario y guardado conjunto de ajustes del asistente.

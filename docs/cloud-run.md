@@ -232,7 +232,7 @@ servicio del runtime. Cloud Run proporciona `PORT` automáticamente.
 
 ## 7. Imágenes
 
-Desde `AlchifyBackend`:
+Desde `Restaurantes/RestaurantesBackend`:
 
 ```powershell
 docker build -f Dockerfile -t "${Registry}/alchify-backend:$Tag" .

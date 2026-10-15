@@ -1,12 +1,12 @@
 # Backend en Cloud Run
 
-Lee primero `AlchifyBackend/docs/actualizar-backend` y adopta sus valores
+Lee primero `docs/actualizar-backend` y adopta sus valores
 vigentes. Actualmente se espera el proyecto `alchify`, la región
 `europe-southwest1` y el repositorio Artifact Registry `alchify`.
 
 ## Preflight y selección
 
-1. Desde `AlchifyBackend`, configura el proyecto y autentica Docker contra el
+1. Desde `Restaurantes/RestaurantesBackend`, configura el proyecto y autentica Docker contra el
    registro indicado por la guía.
 2. Consulta los servicios con `gcloud run services list --format=json` para el
    proyecto y región configurados.

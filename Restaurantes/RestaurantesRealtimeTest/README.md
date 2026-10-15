@@ -1,4 +1,4 @@
-# AlchifyRealtimeTest
+# RestaurantesRealtimeTest
 
 Simulador local que enfrenta un cliente autónomo `gemini-3.7-flash` con Alchi.
 Al iniciar, permite elegir entre el modo de voz real (`gemini-live-2.5-flash-native-audio`)
@@ -44,7 +44,7 @@ En el primer arranque crea un perfil con:
 
 - Nombre e identificador del restaurante.
 - URL de la API o del proxy local.
-- Carpeta local de assets correspondiente dentro de `AlchifyBackend`.
+- Carpeta local de assets correspondiente dentro de `RestaurantesBackend`.
 
 Elige `0` sesiones para ejecutar hasta pulsar `Ctrl+C`. Cada sesión tiene un
 límite predeterminado de 12 turnos y 120 segundos. Los informes quedan en

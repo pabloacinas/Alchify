@@ -1,4 +1,4 @@
-# AlchifyBackend
+# RestaurantesBackend
 
 Las reservas propias usan `ALCHIFY_MODE=complete`.
 `RESERVATIONS_REQUIRE_CONFIRMATION=true` deja las nuevas reservas de IA
@@ -8,7 +8,7 @@ El personal conserva toda la aplicación. Los únicos modos admitidos son
 `f1b4c5d6e7a8`. La política de solicitudes puede editarse desde el administrador
 y la aplicación; se guarda por restaurante y se aplica sin reiniciar.
 `observaciones` reutiliza su columna
-existente. Detalles y orden de publicación en [reservas.md](../docs/reservas.md).
+existente. Detalles y orden de publicación en [reservas.md](../../docs/reservas.md).
 
 En llamadas, el modelo interpreta los datos y las ambigüedades de la conversación;
 el servidor valida los argumentos y las operaciones, sin interpretar frases por
@@ -24,7 +24,7 @@ La ocupación presencial se registra desde el panel Mesas mediante
 `POST /api/v1/reservas/ocupacion`. Comparte los bloqueos de disponibilidad y
 la finalización de reservas, sin datos de cliente ni notificaciones. Requiere
 la migración `b7d0e1f2a3b4` antes del backend y la aplicación. Véase
-`../docs/reservas.md` para el contrato y la distinción en agenda y analítica.
+`../../docs/reservas.md` para el contrato y la distinción en agenda y analítica.
 
 Cada ubicación guarda dimensiones, versión e imagen opcional de su plano;
 cada mesa guarda coordenadas opcionales en el lienzo. La migración
@@ -286,13 +286,13 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://.../alchify_test"
 python -m pytest -q tests/test_postgresql_migration.py tests/test_multirestaurant.py
 ```
 
-Consulta [multi-restaurant.md](../docs/multi-restaurant.md) para migración,
+Consulta [multi-restaurant.md](../../docs/multi-restaurant.md) para migración,
 onboarding, despliegue, seguridad y rollback.
 
-Consulta [build.md](../docs/build.md) para publicar producción mediante la skill
+Consulta [build.md](../../docs/build.md) para publicar producción mediante la skill
 `build` de Codex.
 
-Consulta [planes-y-consumo.md](../docs/planes-y-consumo.md) para configurar planes,
+Consulta [planes-y-consumo.md](../../docs/planes-y-consumo.md) para configurar planes,
 ciclos, add-ons, mediciones y pools compartidos. Los planes son informativos y
 no bloquean voz ni mensajería; la capa no procesa pagos.
 
@@ -304,7 +304,7 @@ automáticas por voz y WhatsApp en `complete` e `integrated`. Ausente, vacío o
 llegada dentro de media hora y busca alternativas desde la primera hora en
 punto o media hora que cumpla el mínimo. Se comprueba de nuevo al confirmar.
 También aplica al cambiar fecha u hora, pero no a cambios que las conserven,
-reservas del personal ni solicitudes de confirmación manual. Véase [reservas.md](../docs/reservas.md).
+reservas del personal ni solicitudes de confirmación manual. Véase [reservas.md](../../docs/reservas.md).
 
 El catálogo de entorno distingue producción, desarrollo y opciones avanzadas. El administrador muestra etiquetas y descripciones en español. MESSAGE_CHANNEL es el único ajuste del canal de comprobantes; MESSAGE_MODEL y MAX_MENSAJES_HISTORIAL se han retirado. La duración y el máximo general de reservas proceden exclusivamente de PostgreSQL; ASSISTANT_MAX_PARTY_SIZE mantiene el límite independiente del bot.
 
@@ -314,7 +314,7 @@ Para trasladar la duración histórica antes de retirar sus variables, scripts/t
 
 Los instantes se persisten y transportan en UTC y se muestran en la zona del
 dispositivo. Los horarios y entradas de reserva siguen el calendario del
-restaurante. Véase [la política de fechas](../docs/politica-fechas.md).
+restaurante. Véase [la política de fechas](../../docs/politica-fechas.md).
 
 ## Límites de reservas del asistente
 

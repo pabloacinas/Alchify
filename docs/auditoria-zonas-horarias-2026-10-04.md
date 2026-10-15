@@ -92,7 +92,7 @@ Prioridad alta por divergencia funcional reproducible, aunque la facturación ac
 - `AlchifyAdministrador/src/server/billing.ts:20`: `currentCycle` toma por defecto la fecha UTC de `new Date().toISOString()`.
 - `src/server/data.ts:140`: utiliza ese ciclo; la consulta de eventos en la línea 144 compara `TIMESTAMPTZ` con `$2::date` y `$3::date`.
 - `data.ts:217`, `240`, `242`, `357`, `358` y `423`: `CURRENT_DATE`, `date_trunc` y conversiones implícitas desde `DATE` dependen de la zona de sesión SQL.
-- `AlchifyBackend/alchify/billing/service.py:90`: el backend determina el día y ciclo en la zona del restaurante y convierte sus límites a UTC explícitamente.
+- `Restaurantes/RestaurantesBackend/alchify/billing/service.py:90`: el backend determina el día y ciclo en la zona del restaurante y convierte sus límites a UTC explícitamente.
 
 Reproducción: a `2026-09-30T22:30:00Z` ya es 1 de octubre a las 00:30 en Madrid. Con inicio de suscripción el 1 de septiembre e intervalo mensual, el cálculo del administrador conserva septiembre; el cálculo basado en la fecha del restaurante cambia a octubre.
 
@@ -116,7 +116,7 @@ No se debe cambiar solamente el formateador: mostrar una hora del dispositivo y 
 
 Prioridad media para uniformar el contrato; los offsets explícitos conservan el instante correctamente.
 
-`AlchifyBackend/alchify/database/repository.py:599` devuelve `inicio`/`fin` en UTC, pero `creado_en`, `actualizado_en`, `decidida_en` y `finalizada_en` se convierten a la zona del restaurante mediante `en_zona_local`. Los schemas Pydantic no añaden un serializador UTC común.
+`Restaurantes/RestaurantesBackend/alchify/database/repository.py:599` devuelve `inicio`/`fin` en UTC, pero `creado_en`, `actualizado_en`, `decidida_en` y `finalizada_en` se convierten a la zona del restaurante mediante `en_zona_local`. Los schemas Pydantic no añaden un serializador UTC común.
 
 `alchify/notifications/service.py:61` devuelve directamente los `datetime` de la sesión. Su offset depende de PostgreSQL. `database/engine.py` configura el tenant, pero no fuerza UTC en la conexión; `AlchifyAdministrador/src/server/db.ts` tampoco fija la zona SQL.
 
@@ -128,7 +128,7 @@ Corrección propuesta: normalizar los instantes en los límites de persistencia 
 
 Prioridad media; reproducido en el flujo textual.
 
-`AlchifyBackend/alchify/reservations/manager.py:589` y `:835` usan `datetime.now()` sin zona al preparar el prompt y extraer «hoy», «mañana» y días de semana. El flujo tiene un consumidor en `alchify/core/chat.py`. Voz Live y el chatbot WhatsApp poseen otros recorridos que sí consultan la zona del restaurante; no se atribuye este fallo a todos los canales.
+`Restaurantes/RestaurantesBackend/alchify/reservations/manager.py:589` y `:835` usan `datetime.now()` sin zona al preparar el prompt y extraer «hoy», «mañana» y días de semana. El flujo tiene un consumidor en `alchify/core/chat.py`. Voz Live y el chatbot WhatsApp poseen otros recorridos que sí consultan la zona del restaurante; no se atribuye este fallo a todos los canales.
 
 Reproducción con el extractor real, reloj del servidor `2026-10-03T22:30:00Z` y restaurante en Madrid:
 
@@ -147,7 +147,7 @@ Corrección propuesta: obtener el instante UTC actual y derivar la fecha en la z
 
 Prioridad media y condicionada a horarios que alcancen la transición nocturna. No se ha acreditado que afecte a reservas históricas ni que los horarios actuales permitan esos casos.
 
-`AlchifyBackend/alchify/database/repository.py:106` construye una fecha local con `tzinfo=ZoneInfo(...)` sin validar si existe o si tiene dos equivalencias. `_a_hora_fin`, línea 122, añade la duración en hora local. `reservations/management_service.py:350` y `:520` hacen la misma suma local.
+`Restaurantes/RestaurantesBackend/alchify/database/repository.py:106` construye una fecha local con `tzinfo=ZoneInfo(...)` sin validar si existe o si tiene dos equivalencias. `_a_hora_fin`, línea 122, añade la duración en hora local. `reservations/management_service.py:350` y `:520` hacen la misma suma local.
 
 Reproducción con los métodos reales del repositorio, duración de 60 minutos y Madrid:
 
@@ -180,7 +180,7 @@ Corrección propuesta: transportar `DATE` como `YYYY-MM-DD` y conservar su semá
 
 Prioridad baja para diagnóstico, pero relevante al investigar incidentes.
 
-`AlchifyBackend/alchify/telephony/logger.py:10` formatea la hora local; el formato aplicado en la línea 70 solo conserva `HH:MM:SS`. `telephony/live.py:703` hace lo mismo en transcripciones. Esos textos se persisten en el historial. Los diagnósticos estructurados, en cambio, incluyen ISO UTC.
+`Restaurantes/RestaurantesBackend/alchify/telephony/logger.py:10` formatea la hora local; el formato aplicado en la línea 70 solo conserva `HH:MM:SS`. `telephony/live.py:703` hace lo mismo en transcripciones. Esos textos se persisten en el historial. Los diagnósticos estructurados, en cambio, incluyen ISO UTC.
 
 Corrección propuesta: registrar nuevos eventos técnicos con ISO UTC y zona explícita; mantener una presentación local separada cuando ayude al operador. Los logs históricos que solo guardan una hora no siempre admiten una conversión segura, especialmente durante horas repetidas.
 

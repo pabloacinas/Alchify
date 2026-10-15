@@ -1,3 +1,0 @@
--r ../AlchifyBackend/requirements.txt
-pytest>=8.0,<9
-

@@ -36,7 +36,7 @@ añaden reservas pendientes por este bloqueo.
 | `git diff --check` | Correcto. |
 
 Los comandos Python se ejecutaron con `venv/Scripts/python.exe` desde
-`AlchifyBackend`, con `TEST_DATABASE_URL` y `DATABASE_URL` apuntando
+`Restaurantes/RestaurantesBackend`, con `TEST_DATABASE_URL` y `DATABASE_URL` apuntando
 exclusivamente a `alchify_notice_test` en el clúster temporal. Los comandos
 del administrador se ejecutaron desde `AlchifyAdministrador`.
 

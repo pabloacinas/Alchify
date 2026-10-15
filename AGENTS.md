@@ -14,12 +14,12 @@ These instructions apply to the complete repository and must be followed regardl
 
 | Path | Responsibility | Runtime / deployment |
 | --- | --- | --- |
-| `AlchifyBackend/` | Multi-restaurant FastAPI backend, reservations, auth, billing, Twilio voice/SMS/WhatsApp and Gemini Live | One Cloud Run service per restaurant; shared PostgreSQL; shared image |
+| `Restaurantes/RestaurantesBackend/` | Multi-restaurant FastAPI backend, reservations, auth, billing, Twilio voice/SMS/WhatsApp and Gemini Live | One Cloud Run service per restaurant; shared PostgreSQL; shared image |
 | `AlchifyAdministrador/` | Internal plans, subscriptions, usage and audit panel | Next.js on Vercel; server-only direct access to Cloud SQL |
 | `AlchifyAplicacion/Web/` | Expo universal client for restaurant staff | Web export/Vercel now; Android and iOS prepared through Expo/EAS |
 | `AlchifyWeb/` | Public marketing and demonstration site | Next.js on Vercel |
 | `AlchifyMCP/` | Local OAuth MCP server with Playwright, repository files and shell tools | Docker locally; optional ngrok or Cloudflare tunnel; not a cloud production service |
-| `AlchifyRealtimeTest/` | Isolated Gemini Live and WhatsApp simulator | Local Python application with a disposable PostgreSQL test database |
+| `Restaurantes/RestaurantesRealtimeTest/` | Isolated Gemini Live and WhatsApp simulator | Local Python application with a disposable PostgreSQL test database |
 | `AlchifyVideoStudio/` | Campaign, TTS, video generation and Remotion rendering pipeline | Local/CI; paid providers disabled by default |
 | `docs/` | Cross-service architecture, operations, onboarding and deployment source material | Documentation |
 
@@ -27,8 +27,8 @@ These instructions apply to the complete repository and must be followed regardl
 
 ## System contracts
 
-- `AlchifyBackend/alembic/` is the only authority for PostgreSQL schema changes. Applications must not create or alter production tables at runtime.
-- `AlchifyBackend/alchify/config.py::Config.EXPECTED_SCHEMA_REVISION` must match the Alembic head after every schema migration.
+- `Restaurantes/RestaurantesBackend/alembic/` is the only authority for PostgreSQL schema changes. Applications must not create or alter production tables at runtime.
+- `Restaurantes/RestaurantesBackend/alchify/config.py::Config.EXPECTED_SCHEMA_REVISION` must match the Alembic head after every schema migration.
 - Backend tenant identity comes from the Cloud Run revision's `RESTAURANT_ID`; never accept or trust a public request parameter as tenant identity.
 - Each restaurant has a Cloud Run service and asset bucket, while services share PostgreSQL and the backend image. Preserve `restaurant_id` filtering and composite integrity constraints.
 - `AlchifyAdministrador` reads and writes the same PostgreSQL schema. Backend migrations must be compatible with its SQL and deployed before the panel when schema changes are involved.
@@ -53,7 +53,7 @@ These instructions apply to the complete repository and must be followed regardl
 
 ## Verification matrix
 
-- Backend: from `AlchifyBackend`, run `python -m pytest -q`. PostgreSQL tests require `TEST_DATABASE_URL` whose database name contains `test` or `pytest`.
+- Backend: from `Restaurantes/RestaurantesBackend`, run `python -m pytest -q`. PostgreSQL tests require `TEST_DATABASE_URL` whose database name contains `test` or `pytest`.
 - Administrator: from `AlchifyAdministrador`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` when relevant.
 - Staff application: from `AlchifyAplicacion/Web`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run export:web` when relevant.
 - Public web: from `AlchifyWeb`, run `npm run lint` and `npm run build` when relevant.
