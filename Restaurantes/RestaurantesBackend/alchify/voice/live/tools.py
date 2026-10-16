@@ -347,12 +347,12 @@ def _obtener_herramientas_live(location_names):
         declaraciones.extend([
             types.FunctionDeclaration(
                 name=LiveToolName.REQUEST_TRANSFER_CONFIRMATION,
-                description="Prepara la pregunta de aceptación de transferencia cuando el cliente la pide, o una reserva está bloqueada por antelación mínima, incluso al ofrecer alternativas. No transfiere todavía.",
+                description="Herramienta opcional para preparar la pregunta de aceptación de transferencia. No transfiere ni es un requisito para transferir tras la aceptación del cliente.",
                 parameters_json_schema={"type": "object", "properties": {}},
             ),
             types.FunctionDeclaration(
                 name=LiveToolName.TRANSFER_TO_STAFF,
-                description="Transfiere solo después de usar solicitar_confirmacion_transferencia y recibir la aceptación en el turno siguiente.",
+                description="Inicia la transferencia al personal cuando el cliente la haya pedido o aceptado claramente en la conversación. Indica confirmado_por_cliente=true solo ante esa aceptación. No requiere una herramienta preparatoria. Anuncia que vas a transferir únicamente si devuelve exito=true.",
                 parameters_json_schema={
                     "type": "object",
                     "properties": {
@@ -764,9 +764,10 @@ def ejecutar_herramienta_live(nombre: str, args: dict, reservation_source) -> di
             return {"error": str(e)}
 
     elif nombre == "transferir_a_camarero":
-        if not args.get("confirmado_por_cliente"):
+        if args.get("confirmado_por_cliente") is not True:
             return {
                 "exito": False,
+                "estado": "transferencia_sin_confirmacion",
                 "razon": "PROHIBIDO TRANSFERIR TODAVÍA. Primero pregunta al cliente si quiere que transfieras la llamada al personal del restaurante y espera una respuesta afirmativa clara antes de invocar esta herramienta con confirmado_por_cliente=true.",
             }
         if not Config.TRANSFER_ENABLED:

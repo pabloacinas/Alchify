@@ -71,6 +71,19 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     missing = list(payload.get("datos_faltantes") or [])
     name = tool_name(name)
 
+    if name == LiveToolName.TRANSFER_TO_STAFF and payload.get("exito") is not True:
+        if status == "transferencia_sin_confirmacion":
+            return (
+                "La transferencia NO se ha iniciado. No anuncies que vas a transferir. "
+                "Pregunta si quiere que le pases con el personal y espera su aceptación "
+                "antes de volver a usar transferir_a_camarero con confirmado_por_cliente=true."
+            )
+        return (
+            "La transferencia NO se ha iniciado. No anuncies que vas a transferir ni "
+            "que estás transfiriendo. Explica que ahora no puedes pasar la llamada "
+            "y ofrece que contacte directamente con el restaurante."
+        )
+
     if name == LiveToolName.VALIDATE_BOOKING_TIME and status in {"hora_invalida", "fecha_invalida", "fecha_ambigua"}:
         return (
             "No se ha consultado disponibilidad. Explica únicamente este motivo: "
@@ -102,7 +115,7 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
             message += (
                 "En esa misma respuesta, incluso si hay alternativas, ofrece pasarle con el "
                 "restaurante si necesita la hora original para que lo consulte con ellos. "
-                "Antes de preguntar si acepta la transferencia, usa solicitar_confirmacion_transferencia. "
+                "Pregunta si acepta la transferencia y, si acepta, usa transferir_a_camarero con confirmado_por_cliente=true. "
                 "Espera su aceptación en el turno "
                 "siguiente antes de transferir. No prometas que el restaurante la aceptará."
             )

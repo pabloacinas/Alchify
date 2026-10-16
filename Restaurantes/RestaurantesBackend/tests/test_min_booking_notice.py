@@ -276,7 +276,7 @@ def test_voice_keeps_distinct_status_and_transfer_policy(booking, monkeypatch, m
         assert f"Por teléfono no puedo reservar con menos de {minutes} minutos de antelación" in instruction
         assert "las dos y cuarto de la tarde" in instruction
         assert ("las tres de la tarde" in instruction) is has_alternatives
-        assert ("solicitar_confirmacion_transferencia" in instruction) is enabled
+        assert ("confirmado_por_cliente=true" in instruction) is enabled
         if enabled:
             assert "En esa misma respuesta, incluso si hay alternativas" in instruction
             assert "Espera su aceptación en el turno siguiente" in instruction
@@ -303,14 +303,11 @@ def test_voice_late_confirmation_invalidates_proposal_and_preserves_reason(booki
     booking.repo.crear_reserva_confirmada.assert_not_called()
 
 
-def test_voice_transfer_requires_next_turn_acceptance(booking):
+def test_voice_transfer_acceptance_without_preparatory_tool(booking):
     orchestrator = LiveTurnOrchestrator(gestor=SimpleNamespace(servicio=booking.service), logger=lambda *_: None)
-    orchestrator.registrar_turno_cliente("No, tiene que ser a las dos y media")
-    assert not asyncio.run(orchestrator.procesar("early", "transferir_a_camarero", {"confirmado_por_cliente": True}))["exito"]
-    asyncio.run(orchestrator.procesar("ask", "solicitar_confirmacion_transferencia", {}))
-    assert not asyncio.run(orchestrator.procesar("same-turn", "transferir_a_camarero", {"confirmado_por_cliente": True}))["exito"]
+    orchestrator.registrar_turno_cliente("Me he dejado el bolso ayer por la noche")
     orchestrator.registrar_turno_asistente("¿Quieres que te pase con el restaurante?")
-    orchestrator.registrar_turno_cliente("Sí, pásame")
+    orchestrator.registrar_turno_cliente("Sí")
     assert asyncio.run(orchestrator.procesar("accepted", "transferir_a_camarero", {"confirmado_por_cliente": True}))["exito"]
 
 

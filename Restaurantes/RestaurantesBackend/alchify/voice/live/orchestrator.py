@@ -169,8 +169,6 @@ class LiveTurnOrchestrator:
         self._numero_turno_cliente = 0
         self._ultimo_texto_cliente = ""
         self._ultimo_texto_asistente = ""
-        self._confirmacion_transferencia_pendiente = False
-        self._turno_solicitud_transferencia = None
         self._flujo_reserva_activo = False
         self._propuestas = {}
         self._propuesta_pendiente_id = None
@@ -725,27 +723,10 @@ class LiveTurnOrchestrator:
         return self._numero_turno_cliente, nombre, normalizados
 
     def _solicitar_confirmacion_transferencia(self):
-        self._confirmacion_transferencia_pendiente = True
-        self._turno_solicitud_transferencia = self._numero_turno_cliente
+        # Compatibilidad con sesiones que todavía usan la herramienta opcional.
+        # El consentimiento lo interpreta el modelo desde la conversación,
+        # igual que el resto de argumentos; no depende de esta llamada previa.
         return {"exito": True, "estado": "confirmacion_transferencia_pendiente"}
-
-    def _validar_transferencia(self):
-        if (
-            not self._confirmacion_transferencia_pendiente
-            or self._turno_solicitud_transferencia is None
-            or self._numero_turno_cliente <= self._turno_solicitud_transferencia
-        ):
-            return {
-                "exito": False,
-                "razon": (
-                    "PROHIBIDO TRANSFERIR TODAVÍA. Debes usar primero "
-                    "solicitar_confirmacion_transferencia y recibir una respuesta afirmativa "
-                    "del cliente en el turno siguiente."
-                ),
-            }
-        self._confirmacion_transferencia_pendiente = False
-        self._turno_solicitud_transferencia = None
-        return None
 
     def _ejecutar_herramienta_sincrona(self, nombre, argumentos):
         if self.logger:
@@ -786,11 +767,6 @@ class LiveTurnOrchestrator:
         argumentos = dict(argumentos or {})
         if nombre == "solicitar_confirmacion_transferencia":
             return self._solicitar_confirmacion_transferencia()
-        if nombre == "transferir_a_camarero":
-            rechazo = self._validar_transferencia()
-            if rechazo is not None:
-                return rechazo
-
         clave_semantica = self._clave_semantica(nombre, argumentos)
         async with self._cache_lock:
             if tool_call_id in self._resultados:

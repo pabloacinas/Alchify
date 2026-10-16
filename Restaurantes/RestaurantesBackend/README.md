@@ -14,6 +14,13 @@ En llamadas, el modelo interpreta los datos y las ambigüedades de la conversaci
 el servidor valida los argumentos y las operaciones, sin interpretar frases por
 patrones. Las necesidades anotadas se incluyen una vez en el resumen habitual.
 
+La transferencia al personal usa `transferir_a_camarero` con
+`confirmado_por_cliente=true` cuando el cliente la pide o acepta expresamente.
+`solicitar_confirmacion_transferencia` es opcional por compatibilidad; omitirla
+no invalida una aceptación conversacional. Una transferencia rechazada no
+activa el cierre del stream ni debe anunciarse como iniciada: la política de
+respuesta descarta la locución posterior al rechazo y pide una recuperación.
+
 Backend conversacional multi-restaurante. Una sola imagen se despliega en un
 servicio de Cloud Run distinto por restaurante; cada servicio fija su tenant
 mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.

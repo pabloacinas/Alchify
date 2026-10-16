@@ -11,6 +11,34 @@ from alchify.voice.live.session import (
 
 
 class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
+    async def test_transferencia_rechazada_descarta_anuncio_y_pide_recuperacion(self):
+        for estado in ("transferencia_sin_confirmacion", "transferencia_no_disponible"):
+            with self.subTest(estado=estado):
+                orchestrator = AsyncMock()
+                orchestrator.procesar_function_call.return_value = types.FunctionResponse(
+                    id="transfer", name="transferir_a_camarero",
+                    response={"exito": False, "estado": estado},
+                )
+                session = AsyncMock()
+                adaptador = GeminiLiveSession(None, "model", None, orchestrator=orchestrator)
+                audios = []
+                await adaptador.procesar_mensaje(session, types.LiveServerMessage(
+                    tool_call=types.LiveServerToolCall(function_calls=[types.FunctionCall(
+                        id="transfer", name="transferir_a_camarero", args={},
+                    )]),
+                ))
+                await adaptador.procesar_mensaje(
+                    session, self.mensaje_audio(b"voy-a-transferirte", completo=True),
+                    on_audio=audios.append,
+                )
+                self.assertEqual(audios, [])
+                correccion = session.send_realtime_input.await_args.kwargs["text"]
+                self.assertIn("transferencia NO se ha iniciado", correccion)
+                if estado == "transferencia_sin_confirmacion":
+                    self.assertIn("espera su aceptación", correccion)
+                else:
+                    self.assertIn("contacte directamente", correccion)
+
     @staticmethod
     def mensaje_audio(data, *, texto=None, completo=False):
         return types.LiveServerMessage(server_content=types.LiveServerContent(

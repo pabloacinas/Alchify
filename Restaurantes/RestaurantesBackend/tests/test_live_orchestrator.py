@@ -8,6 +8,22 @@ from alchify.voice.live.orchestrator import LiveTurnOrchestrator
 
 
 class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
+    async def test_transferencia_aceptada_sin_tool_previa_y_reintento_idempotente(self):
+        from alchify.config import Config
+
+        self.orchestrator.registrar_turno_cliente("Me he dejado el bolso ayer por la noche")
+        self.orchestrator.registrar_turno_asistente("¿Quieres que te pase con el restaurante?")
+        self.orchestrator.registrar_turno_cliente("Sí")
+        with patch.object(Config, "TRANSFER_ENABLED", True):
+            resultado = await self.orchestrator.procesar(
+                "transfer", "transferir_a_camarero", {"confirmado_por_cliente": True},
+            )
+            repetido = await self.orchestrator.procesar(
+                "transfer", "transferir_a_camarero", {"confirmado_por_cliente": True},
+            )
+        self.assertEqual(resultado, {"exito": True, "estado": "transferencia_autorizada"})
+        self.assertEqual(repetido, resultado)
+
     def setUp(self):
         self.gestor = MagicMock()
         self.orchestrator = LiveTurnOrchestrator(gestor=self.gestor)
