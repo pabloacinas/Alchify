@@ -1,0 +1,110 @@
+name: Deploy clinics backend (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Existing clinic Cloud Run service (alchify-clinic-*)
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: alchify-clinics-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: alchify_clinics_test
+          POSTGRES_USER: clinics
+          POSTGRES_PASSWORD: clinics_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clinics -d alchify_clinics_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE: ${{ inputs.service }}
+      TEST_DATABASE_URL: postgresql+psycopg://clinics:clinics_test@localhost:5432/alchify_clinics_test
+    defaults:
+      run:
+        shell: bash
+        working-directory: Clinicas/ClinicasBackend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test independent clinics backend
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
+      - name: Validate requested service name
+        run: |
+          [[ "$SERVICE" =~ ^alchify-clinic-[a-z0-9-]+$ ]] || exit 1
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Validate ownership before any production mutation
+        run: |
+          set -euo pipefail
+          umask 077
+          gcloud run services describe "$SERVICE" --project="$PROJECT_ID" --region="$REGION" --format=json > /tmp/clinic-service.json
+          python scripts/complete_cloud_run_environment.py /tmp/clinic-service.json /tmp/clinic-env.json
+          gcloud run jobs describe alchify-clinics-migrate --project="$PROJECT_ID" --region="$REGION" --format=json > /tmp/clinic-job.json
+          python - <<'PY'
+          import json
+          job=json.load(open('/tmp/clinic-job.json'))
+          entries=job['spec']['template']['spec']['template']['spec']['containers'][0].get('env',[])
+          env={e['name']:e.get('value','') for e in entries}
+          if env.get('DB_NAME')!='alchify_clinics' or env.get('DATABASE_URL') or any(k.startswith('RESTAURANT_') for k in env):raise SystemExit('Migration job must target clinics database')
+          PY
+      - name: Build independent images
+        run: |
+          set -euo pipefail
+          REGISTRY="$REGION-docker.pkg.dev/$PROJECT_ID/alchify"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -f Dockerfile -t "$REGISTRY/alchify-clinics-backend:$GITHUB_SHA" .
+          docker build -f Dockerfile.migrate -t "$REGISTRY/alchify-clinics-migrate:$GITHUB_SHA" .
+          docker push "$REGISTRY/alchify-clinics-backend:$GITHUB_SHA"
+          docker push "$REGISTRY/alchify-clinics-migrate:$GITHUB_SHA"
+          echo "CLINIC_IMAGE=$REGISTRY/alchify-clinics-backend:$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "CLINIC_MIGRATION_IMAGE=$REGISTRY/alchify-clinics-migrate:$GITHUB_SHA" >> "$GITHUB_ENV"
+      - name: Migrate before deploying service
+        run: |
+          set -euo pipefail
+          gcloud run jobs update alchify-clinics-migrate --project="$PROJECT_ID" --region="$REGION" --image="$CLINIC_MIGRATION_IMAGE" --quiet
+          gcloud run jobs execute alchify-clinics-migrate --project="$PROJECT_ID" --region="$REGION" --wait
+      - name: Deploy and verify clinic
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$SERVICE" --project="$PROJECT_ID" --region="$REGION" --image="$CLINIC_IMAGE" --env-vars-file=/tmp/clinic-env.json --quiet
+          gcloud run services describe "$SERVICE" --project="$PROJECT_ID" --region="$REGION" --format=json > /tmp/clinic-deployed.json
+          python - <<'PY'
+          import json,os,urllib.request
+          s=json.load(open('/tmp/clinic-deployed.json'));status=s['status']
+          assert status['latestCreatedRevisionName']==status['latestReadyRevisionName']
+          assert s['spec']['template']['spec']['containers'][0]['image']==os.environ['CLINIC_IMAGE']
+          for path in ['/health/live','/health/ready']:
+              with urllib.request.urlopen(status['url']+path,timeout=30) as r: assert r.status==200
+          PY
+      - name: Synchronize clinic jobs
+        run: |
+          set -euo pipefail
+          for KIND in economics notifications; do
+            JOB="alchify-clinics-$KIND-${SERVICE#alchify-clinic-}"
+            gcloud run jobs update "$JOB" --project="$PROJECT_ID" --region="$REGION" --image="$CLINIC_IMAGE" --env-vars-file=/tmp/clinic-env.json --quiet
+          done
+      - name: Remove private temporary files
+        if: always()
+        run: rm -f /tmp/clinic-service.json /tmp/clinic-env.json /tmp/clinic-job.json /tmp/clinic-deployed.json

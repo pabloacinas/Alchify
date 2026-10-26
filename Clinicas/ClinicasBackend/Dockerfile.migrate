@@ -1,0 +1,12 @@
+FROM python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app
+WORKDIR /app
+COPY requirements-migration.txt .
+RUN pip install --no-cache-dir -r requirements-migration.txt && useradd --system --uid 10001 clinics
+COPY alchify_clinics ./alchify_clinics
+COPY alembic ./alembic
+COPY alembic.ini .
+COPY scripts ./scripts
+COPY examples ./examples
+USER clinics
+CMD ["alembic","upgrade","head"]

@@ -1,0 +1,57 @@
+name: alchify-clinics
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: alchify_clinics
+      POSTGRES_USER: clinics
+      POSTGRES_PASSWORD: clinics_local
+    ports: ["127.0.0.1:55434:5432"]
+    volumes: ["clinics_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinics -d alchify_clinics"]
+      interval: 2s
+      retries: 30
+  postgres-test:
+    image: postgres:16-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_DB: alchify_clinics_test
+      POSTGRES_USER: clinics
+      POSTGRES_PASSWORD: clinics_local
+    ports: ["127.0.0.1:55435:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinics -d alchify_clinics_test"]
+      interval: 2s
+      retries: 30
+  migrate:
+    build: {context: ., dockerfile: Dockerfile.migrate}
+    environment:
+      DATABASE_URL: postgresql+psycopg://clinics:clinics_local@postgres:5432/alchify_clinics
+    depends_on:
+      postgres: {condition: service_healthy}
+  bootstrap:
+    build: {context: ., dockerfile: Dockerfile}
+    command: ["python", "scripts/bootstrap_clinic.py"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://clinics:clinics_local@postgres:5432/alchify_clinics
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  backend:
+    build: {context: ., dockerfile: Dockerfile}
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://clinics:clinics_local@postgres:5432/alchify_clinics
+      CLINIC_ASSETS_DIR: /app/examples/assets
+      PORT: "8080"
+    ports: ["127.0.0.1:8082:8080"]
+    volumes: ["./examples/assets:/app/examples/assets"]
+    depends_on:
+      bootstrap: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health/ready')"]
+      interval: 10s
+      retries: 10
+volumes:
+  clinics_data:

@@ -1,0 +1,47 @@
+{
+  "id": "clinics-demo",
+  "name": "Plan ficticio sin cobros",
+  "starts_on": "2026-01-01",
+  "components": [
+    {
+      "code": "voice",
+      "name": "voice",
+      "meter_code": "voice_minutes",
+      "fixed_fee": "0",
+      "included_units": "100",
+      "unit_label": "minutos",
+      "overage_unit_price": "0",
+      "enabled": true
+    },
+    {
+      "code": "sms",
+      "name": "sms",
+      "meter_code": "sms_messages",
+      "fixed_fee": "0",
+      "included_units": "100",
+      "unit_label": "SMS",
+      "overage_unit_price": "0",
+      "enabled": true
+    },
+    {
+      "code": "whatsapp",
+      "name": "whatsapp",
+      "meter_code": "whatsapp_messages",
+      "fixed_fee": "0",
+      "included_units": "100",
+      "unit_label": "mensajes",
+      "overage_unit_price": "0",
+      "enabled": true
+    },
+    {
+      "code": "whatsapp-ai",
+      "name": "whatsapp-ai",
+      "meter_code": "whatsapp_chatbot_messages",
+      "fixed_fee": "0",
+      "included_units": "100",
+      "unit_label": "mensajes",
+      "overage_unit_price": "0",
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "clinic_id": "clinica-alchify",
+  "clinic": {
+    "name": "Clínica Dental Alchify",
+    "assistant_name": "Alchi",
+    "timezone": "Europe/Madrid",
+    "language": "es-ES",
+    "appointment_duration_minutes": 30,
+    "contact_email": "recepcion@clinica-alchify.example",
+    "appointments_require_confirmation": false,
+    "initial_greeting": "Hola, soy Alchi, el asistente virtual de Clínica Dental Alchify. ¿En qué puedo ayudarte?",
+    "appointment_farewell": "Tu cita está confirmada.",
+    "phone_appointment_farewell": "¿Puedo ayudarte con algo más?",
+    "sms_appointment_template": "Clínica Dental Alchify: {nombre}, cita el {fecha} a las {hora}. Código {codigo}.",
+    "sms_cancellation_message": "Clínica Dental Alchify: cita de {nombre} cancelada.",
+    "whatsapp_appointment_template": "Clínica Dental Alchify: {nombre}, tu cita está confirmada para el {fecha} a las {hora}. Código {codigo}."
+  },
+  "weekly_schedule": {
+    "weekdays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "intervals": [
+      [
+        "10:00",
+        "14:00"
+      ],
+      [
+        "16:00",
+        "21:00"
+      ]
+    ]
+  },
+  "resources": [
+    {
+      "type": "system_prompt",
+      "path": "prompts/system.md"
+    },
+    {
+      "type": "clinic_instructions",
+      "path": "instructions/clinic.md"
+    },
+    {
+      "type": "context_document",
+      "path": "context/clinica_alchify.md"
+    },
+    {
+      "type": "context_document",
+      "path": "context/horario.md"
+    },
+    {
+      "type": "context_document",
+      "path": "context/tratamientos.md"
+    },
+    {
+      "type": "context_document",
+      "path": "context/preguntas_frecuentes.md"
+    }
+  ]
+}

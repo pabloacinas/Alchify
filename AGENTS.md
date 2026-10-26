@@ -15,6 +15,7 @@ These instructions apply to the complete repository and must be followed regardl
 | Path | Responsibility | Runtime / deployment |
 | --- | --- | --- |
 | `Restaurantes/RestaurantesBackend/` | Multi-restaurant FastAPI backend, reservations, auth, billing, Twilio voice/SMS/WhatsApp and Gemini Live | One Cloud Run service per restaurant; shared PostgreSQL; shared image |
+| `Clinicas/ClinicasBackend/` | Independent clinics FastAPI backend, single-agenda appointments and copied shared infrastructure | Local Docker; separate clinics image and logical PostgreSQL database; Cloud Run deployment prepared |
 | `AlchifyAdministrador/` | Internal plans, subscriptions, usage and audit panel | Next.js on Vercel; server-only direct access to Cloud SQL |
 | `AlchifyAplicacion/Web/` | Expo universal client for restaurant staff | Web export/Vercel now; Android and iOS prepared through Expo/EAS |
 | `AlchifyWeb/` | Public marketing and demonstration site | Next.js on Vercel |
@@ -27,7 +28,7 @@ These instructions apply to the complete repository and must be followed regardl
 
 ## System contracts
 
-- `Restaurantes/RestaurantesBackend/alembic/` is the only authority for PostgreSQL schema changes. Applications must not create or alter production tables at runtime.
+- `Restaurantes/RestaurantesBackend/alembic/` is the only authority for the restaurant PostgreSQL schema. `Clinicas/ClinicasBackend/alembic/` independently owns the clinics database schema. Applications must not create or alter production tables at runtime.
 - `Restaurantes/RestaurantesBackend/alchify/config.py::Config.EXPECTED_SCHEMA_REVISION` must match the Alembic head after every schema migration.
 - Backend tenant identity comes from the Cloud Run revision's `RESTAURANT_ID`; never accept or trust a public request parameter as tenant identity.
 - Each restaurant has a Cloud Run service and asset bucket, while services share PostgreSQL and the backend image. Preserve `restaurant_id` filtering and composite integrity constraints.
@@ -51,8 +52,15 @@ These instructions apply to the complete repository and must be followed regardl
 5. Review the final diff for secrets, accidental generated output, tenant leaks, missing migration updates and deployment-order changes.
 6. Report what changed, the checks actually run, checks not run and any remaining operational action.
 
+## Clinics isolation
+
+- Clinics never imports the restaurant package or connects to its logical database. A service fixes `CLINIC_ID`; requests cannot choose it.
+- Clinics has its own Alembic head and `EXPECTED_SCHEMA_REVISION`. Preserve the same no-runtime-DDL rule.
+- The manual clinics workflow must not target restaurant services, migration jobs, buckets or database users. No production or paid-provider action without an explicit request.
+
 ## Verification matrix
 
+- Clinics: from `Clinicas/ClinicasBackend`, run `python -m pytest -q` with a disposable local `TEST_DATABASE_URL` whose database name contains `test` or `pytest`. Build both Docker images when changing runtime or migration dependencies.
 - Backend: from `Restaurantes/RestaurantesBackend`, run `python -m pytest -q`. PostgreSQL tests require `TEST_DATABASE_URL` whose database name contains `test` or `pytest`.
 - Administrator: from `AlchifyAdministrador`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` when relevant.
 - Staff application: from `AlchifyAplicacion/Web`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run export:web` when relevant.

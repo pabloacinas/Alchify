@@ -1,0 +1,1264 @@
+from datetime import datetime
+from sqlalchemy import (
+    Column,
+    String,
+    Integer,
+    Boolean,
+    BigInteger,
+    Date,
+    Time,
+    DateTime,
+    Text,
+    ForeignKey,
+    ForeignKeyConstraint,
+    CheckConstraint,
+    Index,
+    func,
+    text,
+    PrimaryKeyConstraint,
+    Computed,
+    Identity,
+    Numeric,
+    UniqueConstraint,
+    Float,
+    FetchedValue,
+)
+from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint, UUID
+
+Base = declarative_base()
+
+
+def _default_clinic_id():
+    # Import tardío para que Alembic pueda importar metadata sin inicializar el
+    # runtime del clinica.
+    from alchify_clinics.config import Config
+
+    return Config.CLINIC_ID
+
+
+class Clinic(Base):
+    __tablename__ = "clinicas"
+
+    id = Column(String(64), primary_key=True)
+    name = Column(String(160), nullable=False)
+    assistant_name = Column(String(80), nullable=False)
+    booking_notice_enabled = Column(Boolean, nullable=True)
+    booking_notice_minutes = Column(Integer, nullable=True)
+    appointments_require_confirmation = Column(Boolean, nullable=True)
+    timezone = Column(
+        String(64), nullable=False, server_default=text("'Europe/Madrid'")
+    )
+    language = Column(String(16), nullable=False, server_default=text("'es-ES'"))
+    appointment_duration_minutes = Column(
+        Integer, nullable=False, server_default=text("60")
+    )
+    contact_email = Column(String(255), nullable=False)
+    # NULL conserva la configuración de la revisión hasta que el clinica la edite.
+    assistant_voice = Column(String(32), nullable=True)
+    assistant_dynamic_greeting = Column(Boolean, nullable=True)
+    assistant_transfer_phone = Column(String(16), nullable=True)
+    assistant_transfer_enabled = Column(Boolean, nullable=True)
+    initial_greeting = Column(Text, nullable=False)
+    appointment_farewell = Column(Text, nullable=False)
+    phone_appointment_farewell = Column(Text, nullable=False)
+    sms_appointment_template = Column(Text, nullable=False)
+    sms_cancellation_message = Column(Text, nullable=False)
+    whatsapp_appointment_template = Column(Text, nullable=False)
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "appointment_duration_minutes > 0", name="clinics_duration_check"
+        ),
+        CheckConstraint(
+            "booking_notice_enabled IS NOT TRUE OR booking_notice_minutes IS NOT NULL AND booking_notice_minutes > 0",
+            name="clinics_booking_notice_enabled_check",
+        ),
+        CheckConstraint(
+            "booking_notice_minutes >= 0", name="clinics_booking_notice_check"
+        ),
+    )
+
+
+class ClinicSchedulePeriod(Base):
+    __tablename__ = "clinic_schedule_periods"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    weekday = Column(Integer, nullable=False)
+    period_type = Column(String(16), nullable=False)
+    start_time = Column(Time, nullable=False)
+    end_time = Column(Time, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "weekday BETWEEN 0 AND 6", name="schedule_period_weekday_check"
+        ),
+        CheckConstraint(
+            "period_type IN ('opening', 'appointments')",
+            name="schedule_period_type_check",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_schedule_period_clinic_id"),
+        Index("ix_schedule_period_clinic_day", "clinic_id", "weekday", "period_type"),
+    )
+
+
+class ClinicScheduleException(Base):
+    __tablename__ = "clinic_schedule_exceptions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    service_date = Column(Date, nullable=False)
+    period_type = Column(String(16), nullable=False)
+    closed = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    start_time = Column(Time, nullable=True)
+    end_time = Column(Time, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "period_type IN ('opening', 'appointments')",
+            name="schedule_exception_type_check",
+        ),
+        CheckConstraint(
+            "closed OR (start_time IS NOT NULL AND end_time IS NOT NULL)",
+            name="schedule_exception_values_check",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_schedule_exception_clinic_id"),
+        Index(
+            "ix_schedule_exception_clinic_date",
+            "clinic_id",
+            "service_date",
+            "period_type",
+        ),
+    )
+
+
+class ClinicResource(Base):
+    __tablename__ = "clinic_resources"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    resource_type = Column(String(32), nullable=False)
+    object_path = Column(Text, nullable=False)
+    content_type = Column(String(120), nullable=True)
+    sort_order = Column(Integer, nullable=False, server_default=text("0"))
+    required = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    sha256 = Column(String(64), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "resource_type IN ('system_prompt', 'clinic_instructions', 'context_document', 'greeting_audio')",
+            name="clinic_resource_type_check",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_clinic_resource_clinic_id"),
+        UniqueConstraint(
+            "clinic_id", "resource_type", "object_path", name="uq_clinic_resource_path"
+        ),
+        Index("ix_clinic_resource_loading", "clinic_id", "enabled", "sort_order"),
+    )
+
+
+class BillingPlan(Base):
+    """Catálogo comercial editable sin efectos de autorización."""
+
+    __tablename__ = "billing_plans"
+
+    id = Column(String(64), primary_key=True)
+    name = Column(String(160), nullable=False)
+    description = Column(Text, nullable=True)
+    currency = Column(String(3), nullable=False, server_default=text("'EUR'"))
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "char_length(currency) = 3", name="billing_plans_currency_check"
+        ),
+    )
+
+
+class BillingPlanComponent(Base):
+    """Línea fija del plan y, opcionalmente, su contador de consumo."""
+
+    __tablename__ = "billing_plan_components"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    plan_id = Column(
+        String(64), ForeignKey("billing_plans.id", ondelete="CASCADE"), nullable=False
+    )
+    code = Column(String(64), nullable=False)
+    name = Column(String(160), nullable=False)
+    description = Column(Text, nullable=True)
+    fixed_fee = Column(Numeric(12, 2), nullable=False, server_default=text("0"))
+    meter_code = Column(String(64), nullable=True)
+    included_units = Column(Numeric(14, 2), nullable=False, server_default=text("0"))
+    unit_label = Column(String(40), nullable=True)
+    overage_unit_price = Column(
+        Numeric(12, 4), nullable=False, server_default=text("0")
+    )
+    is_addon = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    sort_order = Column(Integer, nullable=False, server_default=text("0"))
+
+    __table_args__ = (
+        CheckConstraint("fixed_fee >= 0", name="billing_components_fixed_fee_check"),
+        CheckConstraint(
+            "included_units >= 0", name="billing_components_included_check"
+        ),
+        CheckConstraint(
+            "overage_unit_price >= 0", name="billing_components_overage_check"
+        ),
+        UniqueConstraint("plan_id", "code", name="uq_billing_components_plan_code"),
+        Index("ix_billing_components_plan_order", "plan_id", "enabled", "sort_order"),
+    )
+
+
+class BillingSubscription(Base):
+    """Contrato visual asociado a uno o varios clinicas."""
+
+    __tablename__ = "billing_subscriptions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    plan_id = Column(
+        String(64), ForeignKey("billing_plans.id", ondelete="RESTRICT"), nullable=False
+    )
+    display_name = Column(String(160), nullable=True)
+    starts_on = Column(Date, nullable=False)
+    billing_interval_months = Column(Integer, nullable=False, server_default=text("1"))
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    payment_provider = Column(
+        String(16), nullable=False, server_default=text("'local'"), default="local"
+    )
+    payer_email = Column(String(254))
+    stripe_tax_enabled = Column(
+        Boolean, nullable=False, server_default=text("false"), default=False
+    )
+    agreement_snapshot = Column(JSONB)
+    pending_clinic_ids = Column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb"), default=list
+    )
+    stripe_customer_id = Column(String(128))
+    stripe_subscription_id = Column(String(128))
+    payment_status = Column(String(32))
+    checkout_session_id = Column(String(128))
+    checkout_url = Column(Text)
+    checkout_expires_at = Column(DateTime(timezone=True))
+    checkout_generation = Column(
+        Integer, nullable=False, server_default=text("0"), default=0
+    )
+    period_start = Column(DateTime(timezone=True))
+    period_end = Column(DateTime(timezone=True))
+    paid_through = Column(DateTime(timezone=True))
+    cancellation_requested_at = Column(DateTime(timezone=True))
+    cancellation_effective_at = Column(DateTime(timezone=True))
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "billing_interval_months BETWEEN 1 AND 120",
+            name="billing_subscriptions_interval_check",
+        ),
+        Index("ix_billing_subscriptions_plan_active", "plan_id", "active"),
+        UniqueConstraint(
+            "stripe_subscription_id", name="uq_billing_stripe_subscription"
+        ),
+        CheckConstraint(
+            "payment_provider IN ('local', 'stripe')",
+            name="billing_payment_provider_check",
+        ),
+    )
+
+
+class BillingSubscriptionClinic(Base):
+    """Membresía que convierte una suscripción en un pool compartido."""
+
+    __tablename__ = "billing_subscription_clinics"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    subscription_id = Column(
+        BigInteger,
+        ForeignKey("billing_subscriptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    joined_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    left_at = Column(DateTime(timezone=True), nullable=True)
+    cancellation_requested_at = Column(DateTime(timezone=True))
+    cancellation_effective_at = Column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint(
+            "left_at IS NULL OR left_at >= joined_at",
+            name="billing_membership_dates_check",
+        ),
+        Index(
+            "uq_billing_current_membership_clinic",
+            "clinic_id",
+            unique=True,
+            postgresql_where=text("left_at IS NULL"),
+        ),
+        Index("ix_billing_membership_clinic", "clinic_id", "subscription_id"),
+    )
+
+
+class BillingUsageEvent(Base):
+    """Medición importada; nunca se consulta para autorizar funcionalidades."""
+
+    __tablename__ = "billing_usage_events"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    subscription_id = Column(
+        BigInteger,
+        ForeignKey("billing_subscriptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    meter_code = Column(String(64), nullable=False)
+    quantity = Column(Numeric(14, 2), nullable=False)
+    occurred_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    source = Column(String(64), nullable=False, server_default=text("'manual'"))
+    reference = Column(String(160), nullable=True)
+    details = Column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        CheckConstraint("quantity >= 0", name="billing_usage_quantity_check"),
+        UniqueConstraint(
+            "subscription_id", "reference", name="uq_billing_usage_reference"
+        ),
+        Index(
+            "ix_billing_usage_cycle",
+            "subscription_id",
+            "occurred_at",
+            "meter_code",
+        ),
+        Index("ix_billing_usage_clinic", "clinic_id", "occurred_at"),
+    )
+
+
+class BillingPaymentOperation(Base):
+    __tablename__ = "billing_payment_operations"
+    id = Column(UUID(as_uuid=False), primary_key=True)
+    subscription_id = Column(
+        BigInteger,
+        ForeignKey("billing_subscriptions.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    kind = Column(String(32), nullable=False)
+    payload = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    status = Column(String(16), nullable=False, server_default=text("'pending'"))
+    error = Column(Text)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    __table_args__ = (
+        Index("ix_billing_operations_pending", "subscription_id", "status"),
+    )
+
+
+class BillingCycle(Base):
+    __tablename__ = "billing_cycles"
+    id = Column(BigInteger, Identity(), primary_key=True)
+    subscription_id = Column(
+        BigInteger,
+        ForeignKey("billing_subscriptions.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    period_start = Column(DateTime(timezone=True), nullable=False)
+    period_end = Column(DateTime(timezone=True), nullable=False)
+    variable_amount_minor = Column(BigInteger, nullable=False)
+    snapshot = Column(JSONB, nullable=False)
+    stripe_invoice_id = Column(String(128))
+    status = Column(String(32), nullable=False, server_default=text("'closed'"))
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    __table_args__ = (
+        UniqueConstraint(
+            "subscription_id",
+            "period_start",
+            "period_end",
+            name="uq_billing_closed_cycle",
+        ),
+        CheckConstraint("period_end > period_start", name="billing_cycle_dates_check"),
+    )
+
+
+class BillingInvoice(Base):
+    __tablename__ = "billing_invoices"
+    stripe_invoice_id = Column(String(128), primary_key=True)
+    subscription_id = Column(
+        BigInteger,
+        ForeignKey("billing_subscriptions.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    status = Column(String(32), nullable=False)
+    currency = Column(String(3), nullable=False)
+    total_minor = Column(BigInteger, nullable=False)
+    paid_minor = Column(BigInteger, nullable=False, server_default=text("0"))
+    hosted_url = Column(Text)
+    pdf_url = Column(Text)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class BillingStripeEvent(Base):
+    __tablename__ = "billing_stripe_events"
+    id = Column(String(128), primary_key=True)
+    event_type = Column(String(80), nullable=False)
+    object_id = Column(String(128), nullable=False)
+    status = Column(String(16), nullable=False, server_default=text("'pending'"))
+    error = Column(Text)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    processed_at = Column(DateTime(timezone=True))
+
+
+class AppUser(Base):
+    """Cuenta operativa del clinica."""
+
+    __tablename__ = "app_users"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    username = Column(String(80), nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    avatar_base64 = Column(Text, nullable=True)
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    failed_login_attempts = Column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "failed_login_attempts >= 0", name="app_users_failed_login_attempts_check"
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_app_users_clinic_id"),
+        UniqueConstraint("clinic_id", "username", name="uq_app_users_clinic_username"),
+    )
+
+
+class RefreshSession(Base):
+    """Refresh token opaco, rotatorio y revocable."""
+
+    __tablename__ = "refresh_sessions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    user_id = Column(BigInteger, nullable=False)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "user_id"],
+            ["app_users.clinic_id", "app_users.id"],
+            name="fk_refresh_sessions_clinic_user",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_refresh_sessions_clinic_id"),
+        Index(
+            "ix_refresh_sessions_user_active",
+            "clinic_id",
+            "user_id",
+            "expires_at",
+            "revoked_at",
+        ),
+    )
+
+
+class NotificationEvent(Base):
+    __tablename__ = "notification_events"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    appointment_id = Column(BigInteger, nullable=True)
+    source_call_id = Column(BigInteger, nullable=True)
+    event_type = Column(String(32), nullable=False)
+    origin = Column(String(32), nullable=False)
+    snapshot = Column(JSONB, nullable=False)
+    dedup_key = Column(String(120), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('alta', 'modificacion', 'cancelacion', 'solicitud', 'aceptacion', 'rechazo')",
+            name="notification_events_type_check",
+        ),
+        CheckConstraint(
+            "origin IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')",
+            name="notification_events_origin_check",
+        ),
+        ForeignKeyConstraint(
+            ["clinic_id", "appointment_id"],
+            ["citas.clinic_id", "citas.id"],
+            name="fk_notification_events_clinic_appointment",
+        ),
+        ForeignKeyConstraint(
+            ["clinic_id", "source_call_id"],
+            ["llamadas.clinic_id", "llamadas.id"],
+            name="fk_notification_events_source_call",
+            ondelete="SET NULL",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_notification_events_clinic_id"),
+        UniqueConstraint(
+            "clinic_id", "dedup_key", name="uq_notification_events_clinic_dedup"
+        ),
+        Index("ix_notification_events_created", "clinic_id", "created_at", "id"),
+        Index("ix_notification_events_appointment", "clinic_id", "appointment_id"),
+    )
+
+
+class NotificationRead(Base):
+    __tablename__ = "notification_reads"
+
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    event_id = Column(BigInteger, nullable=False)
+    user_id = Column(BigInteger, nullable=False)
+    read_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        PrimaryKeyConstraint("clinic_id", "event_id", "user_id"),
+        ForeignKeyConstraint(
+            ["clinic_id", "event_id"],
+            ["notification_events.clinic_id", "notification_events.id"],
+            name="fk_notification_reads_clinic_event",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["clinic_id", "user_id"],
+            ["app_users.clinic_id", "app_users.id"],
+            name="fk_notification_reads_clinic_user",
+            ondelete="CASCADE",
+        ),
+    )
+
+
+class MessageDelivery(Base):
+    """Outbox transaccional de comprobantes SMS/WhatsApp para citas de voz."""
+
+    __tablename__ = "message_deliveries"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    event_id = Column(BigInteger, nullable=False)
+    channel = Column(String(16), nullable=False)
+    payload = Column(JSONB, nullable=False)
+    status = Column(
+        String(16), nullable=False, default="pending", server_default=text("'pending'")
+    )
+    attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    next_attempt_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    locked_at = Column(DateTime(timezone=True), nullable=True)
+    last_error = Column(Text, nullable=True)
+    provider_sid = Column(String(255), nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "event_id"],
+            ["notification_events.clinic_id", "notification_events.id"],
+            name="fk_message_deliveries_clinic_event",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_message_deliveries_clinic_id"),
+        UniqueConstraint(
+            "clinic_id",
+            "event_id",
+            "channel",
+            name="uq_message_deliveries_event_channel",
+        ),
+        CheckConstraint(
+            "channel IN ('sms', 'whatsapp')", name="message_deliveries_channel_check"
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'retry', 'sent', 'dead')",
+            name="message_deliveries_status_check",
+        ),
+        CheckConstraint("attempts >= 0", name="message_deliveries_attempts_check"),
+        Index("ix_message_deliveries_due", "clinic_id", "status", "next_attempt_at"),
+    )
+
+
+class WhatsAppChatSession(Base):
+    """Estado efímero del chatbot, aislado por clinica y teléfono."""
+
+    __tablename__ = "whatsapp_chat_sessions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    phone_normalized = Column(String(32), nullable=False)
+    state = Column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    history = Column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    processed_message_sids = Column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    last_response = Column(Text, nullable=True)
+    rate_window_started_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    rate_message_count = Column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    turn_revision = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "clinic_id", "phone_normalized", name="uq_whatsapp_chat_session_phone"
+        ),
+        CheckConstraint(
+            "rate_message_count >= 0", name="whatsapp_chat_rate_count_check"
+        ),
+        CheckConstraint("turn_revision >= 0", name="whatsapp_chat_turn_revision_check"),
+        Index("ix_whatsapp_chat_sessions_expiry", "clinic_id", "expires_at"),
+    )
+
+
+class PushSettings(Base):
+    __tablename__ = "push_settings"
+
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    user_id = Column(BigInteger, primary_key=True)
+    enabled = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    sound = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "user_id"],
+            ["app_users.clinic_id", "app_users.id"],
+            name="fk_push_settings_clinic_user",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("clinic_id", "user_id", name="uq_push_settings_clinic_user"),
+    )
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    user_id = Column(BigInteger, nullable=False)
+    platform = Column(String(16), nullable=False)
+    endpoint = Column(Text, nullable=False)
+    p256dh = Column(Text, nullable=True)
+    auth = Column(Text, nullable=True)
+    active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    failure_count = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "user_id"],
+            ["app_users.clinic_id", "app_users.id"],
+            name="fk_push_subscriptions_clinic_user",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_push_subscriptions_clinic_id"),
+        UniqueConstraint(
+            "clinic_id",
+            "user_id",
+            "endpoint",
+            name="uq_push_subscriptions_user_endpoint",
+        ),
+        CheckConstraint(
+            "platform IN ('web', 'expo')", name="push_subscriptions_platform_check"
+        ),
+        CheckConstraint(
+            "failure_count >= 0", name="push_subscriptions_failure_count_check"
+        ),
+        Index("ix_push_subscriptions_active", "clinic_id", "active", "platform"),
+    )
+
+
+class PushDelivery(Base):
+    __tablename__ = "push_deliveries"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    event_id = Column(BigInteger, nullable=False)
+    subscription_id = Column(BigInteger, nullable=False)
+    status = Column(
+        String(16), nullable=False, default="pending", server_default=text("'pending'")
+    )
+    attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    next_attempt_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    locked_at = Column(DateTime(timezone=True), nullable=True)
+    last_error = Column(Text, nullable=True)
+    provider_ticket = Column(String(255), nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "event_id"],
+            ["notification_events.clinic_id", "notification_events.id"],
+            name="fk_push_deliveries_clinic_event",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["clinic_id", "subscription_id"],
+            ["push_subscriptions.clinic_id", "push_subscriptions.id"],
+            name="fk_push_deliveries_clinic_subscription",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_push_deliveries_clinic_id"),
+        UniqueConstraint(
+            "clinic_id",
+            "event_id",
+            "subscription_id",
+            name="uq_push_deliveries_event_subscription",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'retry', 'sent', 'dead')",
+            name="push_deliveries_status_check",
+        ),
+        CheckConstraint("attempts >= 0", name="push_deliveries_attempts_check"),
+        Index("ix_push_deliveries_due", "clinic_id", "status", "next_attempt_at"),
+    )
+
+
+class Llamada(Base):
+    """Sesión de una llamada y sus métricas agregadas."""
+
+    __tablename__ = "llamadas"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id", ondelete="CASCADE"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    cita_id = Column(BigInteger, nullable=True)
+    cita_proveedor = Column(String(32), nullable=True)
+    cita_externa_id = Column(String(255), nullable=True)
+    telefono = Column(String, nullable=False)
+    iniciada_en = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    finalizada_en = Column(DateTime(timezone=True), nullable=True)
+    estado = Column(String, nullable=False, server_default=text("'en_curso'"))
+    codigo_cita = Column(String, nullable=True)
+    call_sid = Column(String, nullable=True)
+    transferida_a = Column(String, nullable=True)
+    log_crudo = Column(Text, nullable=True)
+    log_real = Column(Text, nullable=True)
+    latencia_saludo_inicial_s = Column(Numeric(10, 2), nullable=True)
+    latencia_media_turno_s = Column(Numeric(10, 2), nullable=True)
+    latencia_min_turno_s = Column(Numeric(10, 2), nullable=True)
+    latencia_max_turno_s = Column(Numeric(10, 2), nullable=True)
+    numero_turnos = Column(Integer, nullable=False, server_default=text("0"))
+
+    __table_args__ = (
+        CheckConstraint(
+            "estado IN ('en_curso', 'completada', 'error', 'abandonada', 'transferida')",
+            name="llamadas_estado_check",
+        ),
+        CheckConstraint("numero_turnos >= 0", name="llamadas_numero_turnos_check"),
+        ForeignKeyConstraint(
+            ["clinic_id", "cita_id"],
+            ["citas.clinic_id", "citas.id"],
+            name="fk_llamadas_clinic_cita",
+        ),
+        UniqueConstraint("clinic_id", "id", name="uq_llamadas_clinic_id"),
+        Index("ix_llamadas_telefono_inicio", "clinic_id", "telefono", "iniciada_en"),
+        Index("ix_llamadas_cita_id", "clinic_id", "cita_id"),
+        Index(
+            "ix_llamadas_cita_externa", "clinic_id", "cita_proveedor", "cita_externa_id"
+        ),
+    )
+
+
+class CallEconomics(Base):
+    """Resumen contable derivado de una llamada.
+
+    Los importes del resumen están expresados en ``reporting_currency`` y el
+    ledger de componentes conserva siempre los importes nativos del proveedor.
+    """
+
+    __tablename__ = "call_economics"
+
+    call_id = Column(BigInteger, primary_key=True)
+    clinic_id = Column(String(64), nullable=False)
+    local_duration_seconds = Column(Numeric(14, 3), nullable=True)
+    twilio_duration_seconds = Column(Numeric(14, 3), nullable=True)
+    twilio_billed_minutes = Column(Numeric(14, 6), nullable=True)
+    reporting_currency = Column(String(3), nullable=False, server_default=text("'EUR'"))
+    voice_direct_cost = Column(
+        Numeric(24, 12), nullable=False, server_default=text("0")
+    )
+    linked_messaging_cost = Column(
+        Numeric(24, 12), nullable=False, server_default=text("0")
+    )
+    direct_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    allocated_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    total_call_cost = Column(Numeric(24, 12), nullable=False, server_default=text("0"))
+    interaction_total_cost = Column(
+        Numeric(24, 12), nullable=False, server_default=text("0")
+    )
+    # Importe neto/reconciliado opcional (por ejemplo, una exportación de
+    # Cloud Billing). El resumen operativo siempre conserva el bruto arriba.
+    reconciled_total_call_cost = Column(Numeric(24, 12), nullable=True)
+    reconciled_cost_per_minute = Column(Numeric(24, 12), nullable=True)
+    cost_per_minute = Column(Numeric(24, 12), nullable=True)
+    cost_basis = Column(String(32), nullable=False, server_default=text("'gross'"))
+    status = Column(String(20), nullable=False, server_default=text("'pending'"))
+    methodology_version = Column(
+        String(64), nullable=False, server_default=text("'v1'")
+    )
+    calculated_at = Column(DateTime(timezone=True), nullable=True)
+    reconciled_at = Column(DateTime(timezone=True), nullable=True)
+    next_attempt_at = Column(DateTime(timezone=True), nullable=True)
+    reconciliation_attempts = Column(Integer, nullable=False, server_default=text("0"))
+    last_error = Column(Text, nullable=True)
+    runtime_snapshot = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    audit_metadata = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "call_id"],
+            ["llamadas.clinic_id", "llamadas.id"],
+            name="fk_call_economics_call",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("clinic_id", "call_id", name="uq_call_economics_clinic_call"),
+        CheckConstraint(
+            "status IN ('pending', 'partial', 'provisional', 'final', 'error')",
+            name="call_economics_status_check",
+        ),
+        CheckConstraint(
+            "cost_basis IN ('gross', 'net')", name="call_economics_basis_check"
+        ),
+        CheckConstraint(
+            "reconciliation_attempts >= 0", name="call_economics_attempts_check"
+        ),
+        Index("ix_call_economics_due", "status", "next_attempt_at"),
+        Index("ix_call_economics_clinic_created", "clinic_id", "created_at"),
+    )
+
+
+class CallCostComponent(Base):
+    """Línea auditable de coste directo o asignado de una llamada."""
+
+    __tablename__ = "call_cost_components"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    call_id = Column(BigInteger, nullable=False)
+    clinic_id = Column(String(64), nullable=False)
+    component_type = Column(String(32), nullable=False)
+    provider = Column(String(32), nullable=False)
+    service = Column(String(80), nullable=False)
+    source_reference = Column(String(255), nullable=True)
+    accuracy = Column(String(32), nullable=False)
+    quantity = Column(Numeric(24, 12), nullable=True)
+    quantity_unit = Column(String(40), nullable=True)
+    unit_rate = Column(Numeric(30, 15), nullable=True)
+    native_amount = Column(Numeric(24, 12), nullable=True)
+    native_currency = Column(String(3), nullable=True)
+    reporting_amount = Column(Numeric(24, 12), nullable=True)
+    reporting_currency = Column(String(3), nullable=True)
+    # Permite conservar en paralelo líneas brutas (tarifa publicada) y netas
+    # reconciliadas (facturación/credits), sin mezclar ambas en total_call_cost.
+    cost_basis = Column(String(16), nullable=False, server_default=text("'gross'"))
+    pricing_version = Column(String(100), nullable=True)
+    observed_at = Column(DateTime(timezone=True), nullable=True)
+    calculated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    raw_metadata = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    idempotency_key = Column(String(255), nullable=False)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "call_id"],
+            ["llamadas.clinic_id", "llamadas.id"],
+            name="fk_call_cost_components_call",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "clinic_id", "idempotency_key", name="uq_call_cost_components_idempotency"
+        ),
+        CheckConstraint(
+            "accuracy IN ('provider_actual', 'usage_calculated', 'allocated_estimate', 'billing_reconciled', 'unknown')",
+            name="call_cost_components_accuracy_check",
+        ),
+        CheckConstraint(
+            "cost_basis IN ('gross', 'net')", name="call_cost_components_basis_check"
+        ),
+        Index("ix_call_cost_components_call", "clinic_id", "call_id"),
+        Index(
+            "ix_call_cost_components_provider", "clinic_id", "provider", "calculated_at"
+        ),
+    )
+
+
+class CallAIUsageEvent(Base):
+    """Payload bruto y contadores de cada mensaje de uso de Gemini Live."""
+
+    __tablename__ = "call_ai_usage_events"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    call_id = Column(BigInteger, nullable=False)
+    clinic_id = Column(String(64), nullable=False)
+    session_index = Column(Integer, nullable=False)
+    connection_id = Column(String(80), nullable=False)
+    event_index = Column(Integer, nullable=False)
+    model = Column(String(160), nullable=False)
+    region = Column(String(80), nullable=False)
+    observed_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    input_text_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    output_text_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    input_audio_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    output_audio_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    input_video_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    output_video_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    cached_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    tool_use_prompt_tokens = Column(
+        BigInteger, nullable=False, server_default=text("0")
+    )
+    thoughts_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    total_tokens = Column(BigInteger, nullable=False, server_default=text("0"))
+    raw_usage = Column(JSONB, nullable=False)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["clinic_id", "call_id"],
+            ["llamadas.clinic_id", "llamadas.id"],
+            name="fk_call_ai_usage_events_call",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint(
+            "clinic_id",
+            "call_id",
+            "session_index",
+            "event_index",
+            name="uq_call_ai_usage_event_order",
+        ),
+        CheckConstraint("session_index >= 0", name="call_ai_usage_session_check"),
+        CheckConstraint("event_index >= 0", name="call_ai_usage_event_check"),
+        CheckConstraint(
+            "input_text_tokens >= 0 AND output_text_tokens >= 0 AND input_audio_tokens >= 0 AND output_audio_tokens >= 0",
+            name="call_ai_usage_tokens_check",
+        ),
+        Index("ix_call_ai_usage_events_call", "clinic_id", "call_id", "session_index"),
+    )
+
+
+class PricingCatalog(Base):
+    """Catálogo versionado de tarifas publicadas o reconciliadas."""
+
+    __tablename__ = "pricing_catalog"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    provider = Column(String(32), nullable=False)
+    service = Column(String(80), nullable=False)
+    model = Column(String(160), nullable=True)
+    region = Column(String(80), nullable=True)
+    metric = Column(String(80), nullable=False)
+    unit = Column(String(40), nullable=False)
+    unit_rate = Column(Numeric(30, 15), nullable=False)
+    currency = Column(String(3), nullable=False)
+    effective_from = Column(DateTime(timezone=True), nullable=False)
+    effective_to = Column(DateTime(timezone=True), nullable=True)
+    source_url = Column(Text, nullable=False)
+    source_hash = Column(String(128), nullable=True)
+    rate_metadata = Column(
+        "metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index(
+            "ix_pricing_catalog_lookup",
+            "provider",
+            "service",
+            "model",
+            "region",
+            "metric",
+            "effective_from",
+        ),
+    )
+
+
+class FxRate(Base):
+    """Tipo de cambio diario usado para la moneda de reporte."""
+
+    __tablename__ = "fx_rates"
+
+    id = Column(BigInteger, Identity(always=False), primary_key=True)
+    rate_date = Column(Date, nullable=False)
+    base_currency = Column(String(3), nullable=False)
+    quote_currency = Column(String(3), nullable=False)
+    rate = Column(Numeric(24, 12), nullable=False)
+    source = Column(String(80), nullable=False)
+    source_reference = Column(Text, nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "rate_date",
+            "base_currency",
+            "quote_currency",
+            "source",
+            name="uq_fx_rates_day_pair_source",
+        ),
+        CheckConstraint("rate > 0", name="fx_rates_positive_check"),
+    )
+
+
+class Cita(Base):
+    __tablename__ = "citas"
+    id = Column(BigInteger, Identity(), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    nombre = Column(String(160), nullable=False)
+    telefono = Column(String(32), nullable=False)
+    inicio = Column(DateTime(timezone=True), nullable=False)
+    fin = Column(DateTime(timezone=True), nullable=False)
+    estado = Column(String(20), nullable=False, default="confirmada")
+    codigo_confirmacion = Column(String(32), nullable=False)
+    origen = Column(String(24), nullable=False, default="aplicacion")
+    version = Column(Integer, nullable=False, default=1)
+    creado_en = Column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    __table_args__ = (
+        UniqueConstraint("clinic_id", "id"),
+        UniqueConstraint("clinic_id", "codigo_confirmacion"),
+        CheckConstraint("fin > inicio"),
+        CheckConstraint(
+            "estado IN ('pendiente','confirmada','cancelada','finalizada')"
+        ),
+        Index("ix_citas_periodo", "clinic_id", "estado", "inicio", "fin"),
+    )
+
+
+class AppointmentOperation(Base):
+    __tablename__ = "appointment_operations"
+    id = Column(BigInteger, Identity(), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    operation_key = Column(String(160), nullable=False)
+    result = Column(JSONB, nullable=False)
+    __table_args__ = (UniqueConstraint("clinic_id", "operation_key"),)
+
+
+class AuditLog(Base):
+    __tablename__ = "admin_audit_log"
+    id = Column(BigInteger, Identity(), primary_key=True)
+    clinic_id = Column(
+        String(64),
+        ForeignKey("clinicas.id"),
+        nullable=False,
+        default=_default_clinic_id,
+    )
+    username_snapshot = Column(String(160), nullable=False)
+    action = Column(String(160), nullable=False)
+    entity_type = Column(String(160), nullable=False)
+    entity_id = Column(String(160), nullable=False)
+    before_snapshot = Column(JSONB, nullable=True)
+    after_snapshot = Column(JSONB, nullable=True)
+    metadata_json = Column(
+        "metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

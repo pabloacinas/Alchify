@@ -1,0 +1,194 @@
+"""Envío de mensajes de confirmación de cita vía Twilio WhatsApp (asíncrono)."""
+import re
+import unicodedata
+import json
+
+from alchify_clinics.config import Config
+from alchify_clinics.billing.runtime import (
+    BillingUsageService,
+    twilio_status_callback_url,
+)
+from alchify_clinics.clinic.runtime import get_clinic_config
+
+
+def _normalizar_telefono(telefono):
+    """Devuelve el número en formato E.164. Asume España (+34) si no hay prefijo.
+
+    Twilio identifica los mensajes entrantes de WhatsApp como
+    ``whatsapp:+<numero>``; admitir ese prefijo permite comparar el remitente
+    con el teléfono guardado de la cita y reutilizar esta función para los
+    envíos.
+    """
+    if not telefono:
+        return None
+    limpio = re.sub(r"^\s*whatsapp:\s*", "", str(telefono), flags=re.IGNORECASE)
+    limpio = re.sub(r"[\s\-\(\)]", "", limpio)
+    if limpio.startswith("+"):
+        return limpio
+    if limpio.startswith("00"):
+        return "+" + limpio[2:]
+    if len(limpio) == 9 and limpio[0] in "6789":
+        return Config.WHATSAPP_DEFAULT_COUNTRY_CODE + limpio
+    return None
+
+
+def _quitar_acentos(texto):
+    if not texto:
+        return ""
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFD", str(texto))
+        if unicodedata.category(c) != "Mn"
+    )
+
+
+def _construir_comprobante_cita(
+    nombre, fecha, hora, personas, codigo_confirmacion, ubicacion
+):
+    return get_clinic_config().whatsapp_appointment_template.format(
+        nombre=nombre, fecha=fecha, hora=hora, codigo=codigo_confirmacion
+    )
+
+
+def _content_sid_comprobante():
+    return getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "")
+
+
+def _construir_mensaje_cancelada(nombre=None):
+    nombre_limpio = _quitar_acentos(nombre)
+    clinica = get_clinic_config().name
+    return (
+        f"Hola {nombre_limpio}. Te confirmamos que tu cita en {clinica} ha sido "
+        "cancelada. Si deseas realizar una nueva cita, llámanos. Gracias."
+    )
+
+
+def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=None):
+    sid = Config.TWILIO_ACCOUNT_SID
+    token = Config.TWILIO_AUTH_TOKEN
+    remitente = Config.TWILIO_WHATSAPP_FROM_NUMBER
+
+    if not (sid and token and remitente):
+        print(
+            "[WhatsApp] Configura TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN y TWILIO_WHATSAPP_FROM_NUMBER en config.py. Envío omitido."
+        )
+        return {"ok": False, "error": "canal_no_configurado", "permanent": True}
+
+    try:
+        from twilio.rest import Client
+    except ImportError:
+        print("[WhatsApp] Falta la librería 'twilio'. Instala con: pip install twilio")
+        return {"ok": False, "error": "dependencia_twilio_ausente", "permanent": True}
+
+    try:
+        client = Client(sid, token)
+        from_whatsapp = (
+            remitente if remitente.startswith("whatsapp:") else f"whatsapp:{remitente}"
+        )
+        to_whatsapp = (
+            numero_destino
+            if numero_destino.startswith("whatsapp:")
+            else f"whatsapp:{numero_destino}"
+        )
+        if content_sid:
+            kwargs = dict(
+                content_sid=content_sid,
+                content_variables=content_variables,
+                from_=from_whatsapp,
+                to=to_whatsapp,
+            )
+            if callback_url := twilio_status_callback_url():
+                kwargs["status_callback"] = callback_url
+            msg = client.messages.create(**kwargs)
+            print(
+                f"[WhatsApp Template] Enviado correctamente (sid={msg.sid}, content_sid={content_sid})"
+            )
+        else:
+            kwargs = {"body": mensaje, "from_": from_whatsapp, "to": to_whatsapp}
+            if callback_url := twilio_status_callback_url():
+                kwargs["status_callback"] = callback_url
+            msg = client.messages.create(**kwargs)
+            print(f"[WhatsApp] Enviado correctamente (sid={msg.sid})")
+        BillingUsageService().record_capability(
+            "whatsapp",
+            reference=f"twilio:message:{msg.sid}",
+            source="twilio-whatsapp",
+            details={
+                "provider": "twilio",
+                "status": str(getattr(msg, "status", "accepted") or "accepted"),
+            },
+        )
+        return {"ok": True, "provider_sid": msg.sid}
+    except Exception as e:
+        print(f"[WhatsApp] Error de proveedor: {type(e).__name__}")
+        return {"ok": False, "error": type(e).__name__, "permanent": False}
+
+
+def enviar_comprobante_cita_async(
+    nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""
+):
+    """Envía el resguardo antes de devolver el control al runtime."""
+    if not Config.WHATSAPP_ENABLED:
+        print("[TEST/WhatsApp DESACTIVADO] Envío de comprobante omitido.")
+        return {"ok": False, "error": "canal_deshabilitado", "permanent": True}
+
+    destino = _normalizar_telefono(telefono)
+    if not destino:
+        print("[WhatsApp] Teléfono no válido para envío.")
+        return {"ok": False, "error": "telefono_no_valido", "permanent": True}
+
+    content_sid = _content_sid_comprobante()
+    remitente = getattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "")
+    es_sandbox = "4155238886" in str(remitente)
+
+    # En Twilio Sandbox no se soportan Content Templates; en dicho modo enviamos el texto directo
+    if content_sid and not es_sandbox:
+        nombre_limpio = _quitar_acentos(nombre)
+        clinica = get_clinic_config().name
+        variables = json.dumps(
+            {
+                "1": str(nombre_limpio),
+                "2": str(clinica),
+                "3": str(fecha),
+                "4": str(hora),
+                "5": str(codigo_confirmacion),
+            }
+        )
+        envio = (destino, None, content_sid, variables)
+    else:
+        envio = (
+            destino,
+            _construir_comprobante_cita(
+                nombre, fecha, hora, personas, codigo_confirmacion, ubicacion
+            ),
+        )
+    return _enviar(*envio)
+
+
+def enviar_cancelacion_async(telefono, nombre=None):
+    """Envía el resguardo de cancelación antes de devolver el control al runtime."""
+    if not Config.WHATSAPP_ENABLED:
+        print(f"\n[TEST/WhatsApp DESACTIVADO] Cancelación de cita enviada\n")
+        return {"ok": False, "error": "canal_deshabilitado", "permanent": True}
+
+    destino = _normalizar_telefono(telefono)
+    if not destino:
+        print("[WhatsApp] Teléfono no válido para envío.")
+        return {"ok": False, "error": "telefono_no_valido", "permanent": True}
+
+    content_sid = getattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION", "")
+    remitente = getattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "")
+    es_sandbox = "4155238886" in str(remitente)
+
+    # Fuera del Sandbox, la plantilla aprobada permite enviar la cancelación
+    # también cuando no hay una ventana de conversación de 24 horas abierta.
+    if content_sid and not es_sandbox:
+        variables = json.dumps(
+            {
+                "1": str(_quitar_acentos(nombre)),
+                "2": str(get_clinic_config().name),
+            }
+        )
+        return _enviar(destino, None, content_sid, variables)
+
+    return _enviar(destino, _construir_mensaje_cancelada(nombre))

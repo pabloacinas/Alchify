@@ -1,6 +1,6 @@
 # Alchify
 
-Monorepositorio de Alchify organizado por sectores, con web, administrador y aplicación comunes. `Restaurantes/` contiene el backend y el simulador actuales; `Clinicas/` queda preparado para el siguiente sector. El backend es multi-restaurante: reutiliza una imagen y una base PostgreSQL compartida, pero ejecuta un servicio Cloud Run independiente por restaurante.
+Monorepositorio de Alchify organizado por sectores, con web, administrador y aplicación comunes. `Restaurantes/` contiene el backend y el simulador actuales; `Clinicas/ClinicasBackend/` implementa el backend independiente de citas para clínicas. El backend es multi-restaurante: reutiliza una imagen y una base PostgreSQL compartida, pero ejecuta un servicio Cloud Run independiente por restaurante.
 
 ## Componentes
 

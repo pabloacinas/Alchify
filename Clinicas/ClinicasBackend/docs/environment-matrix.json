@@ -1,0 +1,1778 @@
+{
+  "source_commit": "3c75727",
+  "source_revision": "alchify-alchi-burger-00228-b7n",
+  "catalog": [
+    {
+      "source": "BILLING_ADMIN_URL",
+      "target": "BILLING_ADMIN_URL",
+      "treatment": "preserved",
+      "description": "URL HTTPS del administrador. Necesaria para confirmar automáticamente la baja del último miembro de una contratación Stripe.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/billing/cancellation.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/billing/cancellation.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "BILLING_BRIDGE_SECRET",
+      "target": "BILLING_BRIDGE_SECRET",
+      "treatment": "preserved",
+      "description": "Secreto aleatorio compartido con el administrador para firmar operaciones de baja. No es una clave Stripe y nunca debe publicarse en Expo.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/billing/cancellation.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/billing/cancellation.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "ALCHIFY_CLOUD_RUN_CONCURRENCY",
+      "target": "ALCHIFY_CLOUD_RUN_CONCURRENCY",
+      "treatment": "preserved",
+      "description": "Concurrencia declarada para registrar la atribución de costes; no cambia por sí sola la capacidad de Cloud Run.",
+      "scope": "production",
+      "reference": "80",
+      "source_consumers": [
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "ALCHIFY_CLOUD_RUN_CPU",
+      "target": "ALCHIFY_CLOUD_RUN_CPU",
+      "treatment": "preserved",
+      "description": "CPU usada para estimar el coste de infraestructura de las llamadas; debe coincidir con Cloud Run.",
+      "scope": "production",
+      "reference": "1",
+      "source_consumers": [
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "ALCHIFY_CLOUD_RUN_MEMORY_GIB",
+      "target": "ALCHIFY_CLOUD_RUN_MEMORY_GIB",
+      "treatment": "preserved",
+      "description": "Memoria en GiB usada para estimar costes; debe coincidir con la memoria asignada en Cloud Run.",
+      "scope": "production",
+      "reference": "0.5",
+      "source_consumers": [
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "ALCHIFY_MODE",
+      "target": "ALCHIFY_MODE",
+      "treatment": "preserved",
+      "description": "complete gestiona reservas propias; integrated utiliza un proveedor externo. La confirmación manual se configura por separado.",
+      "scope": "production",
+      "reference": "complete",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/environment_catalog.py",
+        "alchify/api/dependencies.py",
+        "alchify/api/routers/analytics.py",
+        "alchify/auth/service.py",
+        "alchify/core/prompts.py",
+        "alchify/reservations/policy.py",
+        "alchify/reservations/validators.py",
+        "alchify/reservations/providers/factory.py",
+        "alchify/restaurant/runtime.py",
+        "alchify/telephony/server.py",
+        "alchify/voice/live/orchestrator.py",
+        "alchify/voice/live/tools.py",
+        "alchify/whatsapp_chatbot/reservation_flows.py",
+        "alchify/whatsapp_chatbot/selection.py",
+        "alchify/whatsapp_chatbot/service.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/api/dependencies.py",
+        "alchify_clinics/auth/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "RESERVATIONS_REQUIRE_CONFIRMATION",
+      "target": "APPOINTMENTS_REQUIRE_CONFIRMATION",
+      "treatment": "renamed",
+      "description": "Valor inicial: true registra solicitudes de IA sin bloquear mesas; false confirma automáticamente. Tras editar Solicitudes en la configuración del restaurante o la aplicación, tiene prioridad la política guardada en PostgreSQL. El personal confirma directamente.",
+      "scope": "production",
+      "reference": "false",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/environment_catalog.py",
+        "alchify/restaurant/confirmation.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/appointments/service.py",
+        "alchify_clinics/clinic/confirmation.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "ALCHI_ASTURIAN_MODE",
+      "target": "ALCHI_ASTURIAN_MODE",
+      "treatment": "preserved",
+      "description": "Activa la personalidad asturiana opcional del asistente de voz.",
+      "scope": "production",
+      "reference": "false",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/core/prompts.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "APP_ENV",
+      "target": "APP_ENV",
+      "treatment": "preserved",
+      "description": "production activa las validaciones de configuración productiva; development permite el entorno local.",
+      "scope": "production",
+      "reference": "production",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/server.py",
+        "scripts/complete_cloud_run_environment.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/server.py",
+        "scripts/complete_cloud_run_environment.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "APP_JWT_SECRET",
+      "target": "APP_JWT_SECRET",
+      "treatment": "preserved",
+      "description": "Firma los tokens de acceso del personal. Debe ser secreto y no utilizar el valor de desarrollo.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/auth/security.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/auth/security.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "ASSISTANT_MAX_PARTY_SIZE",
+      "target": null,
+      "treatment": "retired: restaurant inventory/menu/provider",
+      "description": "Desde este número inclusive, el bot deriva al restaurante. 0 o vacío desactiva el bloqueo.",
+      "scope": "production",
+      "reference": "15",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/restaurant/automation.py"
+      ],
+      "clinic_consumers": [],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "MIN_BOOKING_NOTICE_MINUTES",
+      "target": "MIN_BOOKING_NOTICE_MINUTES",
+      "treatment": "preserved",
+      "description": "Minutos mínimos antes de la llegada para confirmar automáticamente por voz o WhatsApp. Si no se cumplen, ofrece horas alternativas y contacto con el restaurante. 0 o vacío desactiva la restricción; no limita las reservas del personal ni las solicitudes pendientes de confirmación manual.",
+      "scope": "production",
+      "reference": "30",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/restaurant/automation.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/appointments/service.py",
+        "alchify_clinics/clinic/automation.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "AUDIO_OUTPUT_DEVICE",
+      "target": "AUDIO_OUTPUT_DEVICE",
+      "treatment": "preserved",
+      "description": "Selecciona los altavoces para reproducción local. Vacío utiliza el dispositivo predeterminado; no afecta a Twilio.",
+      "scope": "development",
+      "reference": "[not declared: local/optional; see runtime fallback]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/voice/local_audio.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/voice/local_audio.py"
+      ],
+      "declared_in_reference": false,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "AUTH_ACCESS_MINUTES",
+      "target": "AUTH_ACCESS_MINUTES",
+      "treatment": "preserved",
+      "description": "Minutos de validez del token de acceso de la aplicación.",
+      "scope": "production",
+      "reference": "120",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/auth/security.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/auth/security.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "AUTH_COOKIE_SECURE",
+      "target": "AUTH_COOKIE_SECURE",
+      "treatment": "preserved",
+      "description": "Envía las cookies de autenticación únicamente por HTTPS. Obligatorio en producción.",
+      "scope": "production",
+      "reference": "true",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/api/routers/auth.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/api/routers/auth.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "AUTH_REFRESH_HOURS",
+      "target": "AUTH_REFRESH_HOURS",
+      "treatment": "preserved",
+      "description": "Horas de validez de la sesión utilizada para renovar el acceso.",
+      "scope": "production",
+      "reference": "12",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/api/routers/auth.py",
+        "alchify/auth/service.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/api/routers/auth.py",
+        "alchify_clinics/auth/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "CALL_TRANSFER_ENABLED",
+      "target": "CALL_TRANSFER_ENABLED",
+      "treatment": "preserved",
+      "description": "Permite transferir llamadas cuando también existe un teléfono de destino configurado.",
+      "scope": "production",
+      "reference": "true",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "COLGAR_LLAMADA",
+      "target": "COLGAR_LLAMADA",
+      "treatment": "preserved",
+      "description": "true cierra tras una gestión; false permite preguntar si el cliente necesita algo más.",
+      "scope": "production",
+      "reference": "false",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/core/prompts.py",
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "CORS_ALLOWED_ORIGINS",
+      "target": "CORS_ALLOWED_ORIGINS",
+      "treatment": "preserved",
+      "description": "Direcciones web autorizadas para acceder al backend desde el navegador, separadas por comas.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "COVERMANAGER_API_KEY",
+      "target": null,
+      "treatment": "retired: restaurant inventory/menu/provider",
+      "description": "Credencial para el transporte HTTP de CoverManager; necesaria únicamente con esa integración activa.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/reservations/providers/factory.py"
+      ],
+      "clinic_consumers": [],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "COVERMANAGER_RESTAURANT_SLUG",
+      "target": null,
+      "treatment": "retired: restaurant inventory/menu/provider",
+      "description": "Identificador del restaurante dentro de CoverManager.",
+      "scope": "production",
+      "reference": null,
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/reservations/providers/factory.py"
+      ],
+      "clinic_consumers": [],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "COVERMANAGER_TRANSPORT",
+      "target": null,
+      "treatment": "retired: restaurant inventory/menu/provider",
+      "description": "http utiliza la API real; mock utiliza el simulador y está prohibido en producción.",
+      "scope": "production",
+      "reference": null,
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/reservations/providers/factory.py"
+      ],
+      "clinic_consumers": [],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "DATABASE_URL",
+      "target": "DATABASE_URL",
+      "treatment": "preserved",
+      "description": "URL de conexión para desarrollo y pruebas. Vacío construye la conexión con DB_* e INSTANCE_CONNECTION_NAME.",
+      "scope": "development",
+      "reference": "[not declared: local/optional; see runtime fallback]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/api/errors.py",
+        "alchify/database/engine.py",
+        "alchify/reservations/service.py",
+        "alchify/restaurant/automation.py",
+        "alchify/restaurant/confirmation.py",
+        "alchify/restaurant/runtime.py",
+        "alchify/telephony/server.py",
+        "scripts/bootstrap_restaurant.py",
+        "scripts/run_local_tests.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/api/errors.py",
+        "alchify_clinics/clinic/confirmation.py",
+        "alchify_clinics/database/engine.py",
+        "alchify_clinics/telephony/server.py",
+        "scripts/complete_cloud_run_environment.py"
+      ],
+      "declared_in_reference": false,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "DB_MAX_OVERFLOW",
+      "target": "DB_MAX_OVERFLOW",
+      "treatment": "preserved",
+      "description": "Número máximo de conexiones que pueden añadirse temporalmente al pool de PostgreSQL.",
+      "scope": "production",
+      "reference": "1",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/database/engine.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/database/engine.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "DB_NAME",
+      "target": "DB_NAME",
+      "treatment": "preserved",
+      "description": "Base PostgreSQL a la que se conecta este servicio.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "scripts/complete_cloud_run_environment.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "DB_PASSWORD",
+      "target": "DB_PASSWORD",
+      "treatment": "preserved",
+      "description": "Contraseña del usuario PostgreSQL del backend.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "DB_POOL_RECYCLE",
+      "target": "DB_POOL_RECYCLE",
+      "treatment": "preserved",
+      "description": "Segundos después de los cuales se renueva una conexión del pool al reutilizarla.",
+      "scope": "production",
+      "reference": "1800",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/database/engine.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/database/engine.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "DB_POOL_SIZE",
+      "target": "DB_POOL_SIZE",
+      "treatment": "preserved",
+      "description": "Número de conexiones que mantiene el pool de PostgreSQL.",
+      "scope": "production",
+      "reference": "2",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/database/engine.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/database/engine.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "DB_POOL_TIMEOUT",
+      "target": "DB_POOL_TIMEOUT",
+      "treatment": "preserved",
+      "description": "Segundos máximos para obtener una conexión disponible del pool.",
+      "scope": "production",
+      "reference": "10",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/database/engine.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/database/engine.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "DB_USER",
+      "target": "DB_USER",
+      "treatment": "preserved",
+      "description": "Usuario PostgreSQL utilizado por este servicio.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "DEBUG_RESERVAS",
+      "target": "DEBUG_CITAS",
+      "treatment": "renamed",
+      "description": "Activa los registros adicionales de depuración de reservas.",
+      "scope": "production",
+      "reference": "false",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/reservations/manager.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "EXPO_ACCESS_TOKEN",
+      "target": "EXPO_ACCESS_TOKEN",
+      "treatment": "preserved",
+      "description": "Autentica el envío y la consulta de notificaciones Expo. Vacío omite el token; no desactiva el envío.",
+      "scope": "optional",
+      "reference": "[not declared: local/optional; see runtime fallback]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/notifications/push.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/notifications/push.py"
+      ],
+      "declared_in_reference": false,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GCP_LOCATION",
+      "target": "GCP_LOCATION",
+      "treatment": "preserved",
+      "description": "Región de referencia para costes y respaldo de Gemini Live; las regiones específicas tienen prioridad.",
+      "scope": "production",
+      "reference": "europe-southwest1",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/service.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GCP_PROJECT_ID",
+      "target": "GCP_PROJECT_ID",
+      "treatment": "preserved",
+      "description": "Proyecto utilizado por los clientes de Google Cloud y Vertex AI.",
+      "scope": "production",
+      "reference": "alchify",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/llm/client.py",
+        "alchify/restaurant/menu_transcription.py",
+        "alchify/telephony/live.py",
+        "alchify/voice/live/client.py",
+        "alchify/whatsapp_chatbot/agent.py",
+        "alchify/whatsapp_chatbot/interpreter.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/llm/client.py",
+        "alchify_clinics/telephony/live.py",
+        "alchify_clinics/voice/live/client.py",
+        "alchify_clinics/whatsapp_chatbot/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_API_KEY",
+      "target": "GEMINI_API_KEY",
+      "treatment": "preserved",
+      "description": "Necesaria si el proveedor Live es gemini_api; Vertex utiliza la identidad del servicio.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/voice/live/client.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/voice/live/client.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "GEMINI_LIVE_LANGUAGE",
+      "target": "GEMINI_LIVE_LANGUAGE",
+      "treatment": "preserved",
+      "description": "Idioma solicitado a Gemini Live cuando el proveedor admite configurarlo.",
+      "scope": "production",
+      "reference": "es-ES",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_LIVE_LOCATION",
+      "target": "GEMINI_LIVE_LOCATION",
+      "treatment": "preserved",
+      "description": "Región de Vertex AI para Gemini Live. Si no se declara, hereda GCP_LOCATION.",
+      "scope": "production",
+      "reference": "europe-southwest1",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py",
+        "alchify/voice/live/client.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py",
+        "alchify_clinics/voice/live/client.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_LIVE_MODEL",
+      "target": "GEMINI_LIVE_MODEL",
+      "treatment": "preserved",
+      "description": "Modelo Gemini que mantiene la conversación de audio en tiempo real.",
+      "scope": "production",
+      "reference": "gemini-live-2.5-flash-native-audio",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py",
+        "alchify/voice/live/local_loop.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_LIVE_PROVIDER",
+      "target": "GEMINI_LIVE_PROVIDER",
+      "treatment": "preserved",
+      "description": "vertex utiliza Vertex AI; gemini_api utiliza Gemini Developer API con su clave.",
+      "scope": "production",
+      "reference": "vertex",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py",
+        "alchify/voice/live/client.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py",
+        "alchify_clinics/voice/live/client.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_LIVE_VOICE",
+      "target": "GEMINI_LIVE_VOICE",
+      "treatment": "preserved",
+      "description": "Nombre de la voz utilizada por Gemini Live y de las variantes de saludo grabado.",
+      "scope": "production",
+      "reference": "Leda",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_MENU_LOCATION",
+      "target": null,
+      "treatment": "retired: restaurant inventory/menu/provider",
+      "description": "Región de Vertex AI para extraer el menú del día desde una foto.",
+      "scope": "production",
+      "reference": "eu",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/restaurant/menu_transcription.py"
+      ],
+      "clinic_consumers": [],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_MENU_MODEL",
+      "target": null,
+      "treatment": "retired: restaurant inventory/menu/provider",
+      "description": "Modelo Gemini multimodal para transcribir fotos de menús a Markdown.",
+      "scope": "production",
+      "reference": "gemini-3.1-flash-lite",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/restaurant/menu_transcription.py"
+      ],
+      "clinic_consumers": [],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_MAX_TOKENS",
+      "target": "GEMINI_MAX_TOKENS",
+      "treatment": "preserved",
+      "description": "Máximo de tokens de salida del cliente de generación de texto. No limita la duración de llamadas Live.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "GEMINI_TEMPERATURE",
+      "target": "GEMINI_TEMPERATURE",
+      "treatment": "preserved",
+      "description": "Controla la variabilidad en generación de texto y Live; valores menores favorecen respuestas uniformes.",
+      "scope": "production",
+      "reference": "0.7",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_TEXT_LOCATION",
+      "target": "GEMINI_TEXT_LOCATION",
+      "treatment": "preserved",
+      "description": "Región de Vertex AI utilizada por el cliente de texto.",
+      "scope": "production",
+      "reference": "eu",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/llm/client.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/llm/client.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_TEXT_MODEL",
+      "target": "GEMINI_TEXT_MODEL",
+      "treatment": "preserved",
+      "description": "Modelo Gemini utilizado por el cliente general de generación de texto.",
+      "scope": "production",
+      "reference": "gemini-3.5-flash-lite",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_WHATSAPP_LOCATION",
+      "target": "GEMINI_WHATSAPP_LOCATION",
+      "treatment": "preserved",
+      "description": "Región de Vertex AI utilizada por el chatbot de WhatsApp.",
+      "scope": "production",
+      "reference": "eu",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/whatsapp_chatbot/agent.py",
+        "alchify/whatsapp_chatbot/interpreter.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/whatsapp_chatbot/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "GEMINI_WHATSAPP_MODEL",
+      "target": "GEMINI_WHATSAPP_MODEL",
+      "treatment": "preserved",
+      "description": "Modelo Gemini utilizado para interpretar y responder en el chatbot de WhatsApp.",
+      "scope": "production",
+      "reference": "gemini-3.5-flash-lite",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/whatsapp_chatbot/agent.py",
+        "alchify/whatsapp_chatbot/interpreter.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/whatsapp_chatbot/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "INSTANCE_CONNECTION_NAME",
+      "target": "INSTANCE_CONNECTION_NAME",
+      "treatment": "preserved",
+      "description": "Identificador proyecto:región:instancia para construir la conexión PostgreSQL por socket.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "INTEGRATED_PROVIDER",
+      "target": null,
+      "treatment": "retired: restaurant inventory/menu/provider",
+      "description": "Proveedor utilizado con ALCHIFY_MODE=integrated; actualmente se admite covermanager.",
+      "scope": "production",
+      "reference": null,
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/reservations/providers/factory.py"
+      ],
+      "clinic_consumers": [],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "INTERNAL_DISPATCH_SECRET",
+      "target": "INTERNAL_DISPATCH_SECRET",
+      "treatment": "preserved",
+      "description": "Autentica las solicitudes internas de ejecución de tareas del backend.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/api/routers/internal.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/api/routers/internal.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "LIVE_MAX_UTTERANCE_SECONDS",
+      "target": "LIVE_MAX_UTTERANCE_SECONDS",
+      "treatment": "preserved",
+      "description": "Límite en segundos de una intervención del cliente para evitar una escucha indefinida.",
+      "scope": "production",
+      "reference": "30",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "LIVE_PREWARM_TIMEOUT_SECONDS",
+      "target": "LIVE_PREWARM_TIMEOUT_SECONDS",
+      "treatment": "preserved",
+      "description": "Segundos que espera el webhook inicial al preparar Gemini en el flujo de saludo dinámico.",
+      "scope": "production",
+      "reference": "1.25",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "LIVE_PREWARM_TTL_SECONDS",
+      "target": "LIVE_PREWARM_TTL_SECONDS",
+      "treatment": "preserved",
+      "description": "Segundos que se conserva una sesión preparada mientras espera el stream de audio.",
+      "scope": "production",
+      "reference": "30",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "LIVE_RESPONSE_TIMEOUT_SECONDS",
+      "target": "LIVE_RESPONSE_TIMEOUT_SECONDS",
+      "treatment": "preserved",
+      "description": "Segundos para empezar a responder después de abrirse la escucha.",
+      "scope": "production",
+      "reference": "14",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "LIVE_SILENCE_DURATION_MS",
+      "target": "LIVE_SILENCE_DURATION_MS",
+      "treatment": "preserved",
+      "description": "Milisegundos de silencio utilizados para considerar que el cliente ha terminado de hablar.",
+      "scope": "production",
+      "reference": "1400",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS",
+      "target": "LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS",
+      "treatment": "preserved",
+      "description": "Segundos de actividad sin transcripción comprensible antes de pedir que se repita.",
+      "scope": "production",
+      "reference": "18",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "LOG_CALL_CONTENT",
+      "target": "LOG_CALL_CONTENT",
+      "treatment": "preserved",
+      "description": "Permite los registros de contenido de llamadas; no es necesario para los diagnósticos estructurados.",
+      "scope": "production",
+      "reference": "false",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/logger.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/logger.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "MESSAGE_CHANNEL",
+      "target": "MESSAGE_CHANNEL",
+      "treatment": "preserved",
+      "description": "sms, whatsapp o none. Selecciona el canal de los mensajes asociados a las reservas.",
+      "scope": "production",
+      "reference": "whatsapp",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/environment_catalog.py",
+        "alchify/core/prompts.py",
+        "alchify/database/repository.py",
+        "alchify/messaging/service.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/appointments/service.py",
+        "alchify_clinics/messaging/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "RESTAURANT_ASSETS_BUCKET",
+      "target": "CLINIC_ASSETS_BUCKET",
+      "treatment": "renamed",
+      "description": "Bucket de Cloud Storage con instrucciones, documentos y audios del restaurante.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/restaurant/documents.py",
+        "alchify/restaurant/floor_plans.py",
+        "alchify/restaurant/runtime.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/clinic/documents.py",
+        "alchify_clinics/clinic/runtime.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "RESTAURANT_ASSETS_DIR",
+      "target": "CLINIC_ASSETS_DIR",
+      "treatment": "renamed",
+      "description": "Carpeta de recursos para desarrollo y simulación. Vacío utiliza el bucket configurado.",
+      "scope": "development",
+      "reference": "[not declared: local/optional; see runtime fallback]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/restaurant/documents.py",
+        "alchify/restaurant/floor_plans.py",
+        "alchify/restaurant/runtime.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/clinic/documents.py",
+        "alchify_clinics/clinic/runtime.py"
+      ],
+      "declared_in_reference": false,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "RESTAURANT_CONTACT_EMAIL",
+      "target": "CLINIC_CONTACT_EMAIL",
+      "treatment": "renamed",
+      "description": "Correo de respaldo utilizado, entre otros ajustes, para el contacto VAPID predeterminado.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "RESTAURANT_ID",
+      "target": "CLINIC_ID",
+      "treatment": "renamed",
+      "description": "Identidad fija de este servicio; determina el aislamiento de datos del restaurante.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/environment_catalog.py",
+        "alchify/api/dependencies.py",
+        "alchify/auth/security.py",
+        "alchify/auth/service.py",
+        "alchify/billing/runtime.py",
+        "alchify/database/engine.py",
+        "alchify/database/models.py",
+        "alchify/database/repository.py",
+        "alchify/database/seed.py",
+        "alchify/database/tenant.py",
+        "alchify/economics/reconcile.py",
+        "alchify/economics/repair.py",
+        "alchify/notifications/service.py",
+        "alchify/reservations/service.py",
+        "alchify/reservations/providers/operations.py",
+        "alchify/restaurant/automation.py",
+        "alchify/restaurant/confirmation.py",
+        "alchify/restaurant/daily_menu.py",
+        "alchify/restaurant/documents.py",
+        "alchify/restaurant/duration_transition.py",
+        "alchify/restaurant/floor_plans.py",
+        "alchify/restaurant/menu_transcription.py",
+        "alchify/restaurant/runtime.py",
+        "alchify/restaurant/settings.py",
+        "alchify/telephony/diagnostics.py",
+        "alchify/telephony/history.py",
+        "alchify/telephony/live.py",
+        "alchify/telephony/server.py",
+        "alchify/whatsapp_chatbot/service.py",
+        "alchify/whatsapp_chatbot/session_store.py",
+        "scripts/backfill_call_economics.py",
+        "scripts/bootstrap_restaurant.py",
+        "scripts/complete_cloud_run_environment.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/api/dependencies.py",
+        "alchify_clinics/api/routers/clinic.py",
+        "alchify_clinics/appointments/service.py",
+        "alchify_clinics/auth/security.py",
+        "alchify_clinics/auth/service.py",
+        "alchify_clinics/billing/runtime.py",
+        "alchify_clinics/clinic/automation.py",
+        "alchify_clinics/clinic/confirmation.py",
+        "alchify_clinics/clinic/documents.py",
+        "alchify_clinics/clinic/runtime.py",
+        "alchify_clinics/database/engine.py",
+        "alchify_clinics/database/models.py",
+        "alchify_clinics/database/tenant.py",
+        "alchify_clinics/economics/reconcile.py",
+        "alchify_clinics/economics/repair.py",
+        "alchify_clinics/notifications/service.py",
+        "alchify_clinics/telephony/diagnostics.py",
+        "alchify_clinics/telephony/history.py",
+        "alchify_clinics/telephony/live.py",
+        "alchify_clinics/telephony/server.py",
+        "alchify_clinics/whatsapp_chatbot/service.py",
+        "scripts/backfill_call_economics.py",
+        "scripts/bootstrap_clinic.py",
+        "scripts/complete_cloud_run_environment.py",
+        "scripts/configure_plan.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "RESTAURANT_TIMEZONE",
+      "target": "CLINIC_TIMEZONE",
+      "treatment": "renamed",
+      "description": "Zona inicial de compatibilidad; en runtime prevalece la zona guardada en PostgreSQL.",
+      "scope": "production",
+      "reference": "Europe/Madrid",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/reservations/validators.py",
+        "alchify/restaurant/runtime.py",
+        "alchify/telephony/logger.py",
+        "alchify/telephony/server.py",
+        "alchify/voice/live/tools.py",
+        "alchify/whatsapp_chatbot/conversation.py",
+        "alchify/whatsapp_chatbot/selection.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/logger.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "SALUDO_GRABACION",
+      "target": "SALUDO_GRABACION",
+      "treatment": "preserved",
+      "description": "true genera el saludo con Gemini Live; false utiliza los archivos de saludo grabado.",
+      "scope": "production",
+      "reference": "true",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/restaurant/runtime.py",
+        "alchify/restaurant/settings.py",
+        "alchify/telephony/live.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/clinic/runtime.py",
+        "alchify_clinics/telephony/live.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "SMS_DEFAULT_COUNTRY_CODE",
+      "target": "SMS_DEFAULT_COUNTRY_CODE",
+      "treatment": "preserved",
+      "description": "Prefijo internacional predeterminado para normalizar teléfonos de SMS, por ejemplo +34.",
+      "scope": "production",
+      "reference": "+34",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/sms.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/sms.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "SMS_ENABLED",
+      "target": "SMS_ENABLED",
+      "treatment": "preserved",
+      "description": "Habilita el envío de mensajes SMS cuando corresponde al canal configurado.",
+      "scope": "production",
+      "reference": "false",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/service.py",
+        "alchify/messaging/sms.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/service.py",
+        "alchify_clinics/messaging/sms.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TELEFONIA_PORT",
+      "target": "TELEFONIA_PORT",
+      "treatment": "preserved",
+      "description": "Puerto del arranque Python directo. Cloud Run utiliza PORT proporcionado por la plataforma.",
+      "scope": "development",
+      "reference": "[not declared: local/optional; see runtime fallback]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/environment_catalog.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": false,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TELEFONIA_PUBLIC_HOST",
+      "target": "TELEFONIA_PUBLIC_HOST",
+      "treatment": "preserved",
+      "description": "Dirección pública usada para construir callbacks y validar las solicitudes de Twilio.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/billing/runtime.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/billing/runtime.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Dedicated clinic resource; never inherit a restaurant destination"
+    },
+    {
+      "source": "TRANSFER_CALLER_ID",
+      "target": "TRANSFER_CALLER_ID",
+      "treatment": "preserved",
+      "description": "Número autorizado que verá el destino de la transferencia. Vacío usa el remitente del servicio.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/live.py",
+        "alchify/telephony/transfer.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/live.py",
+        "alchify_clinics/telephony/transfer.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Dedicated clinic resource; never inherit a restaurant destination"
+    },
+    {
+      "source": "TRANSFER_TIMEOUT_SECONDS",
+      "target": "TRANSFER_TIMEOUT_SECONDS",
+      "treatment": "preserved",
+      "description": "Segundos que Twilio espera a que el restaurante atienda la transferencia.",
+      "scope": "production",
+      "reference": "25",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/transfer.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/transfer.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TWILIO_ACCOUNT_SID",
+      "target": "TWILIO_ACCOUNT_SID",
+      "treatment": "preserved",
+      "description": "Identificador de la cuenta general utilizada por la integración Twilio.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/reconcile.py",
+        "alchify/messaging/sms.py",
+        "alchify/messaging/whatsapp.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/reconcile.py",
+        "alchify_clinics/messaging/sms.py",
+        "alchify_clinics/messaging/whatsapp.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TWILIO_AUTH_TOKEN",
+      "target": "TWILIO_AUTH_TOKEN",
+      "treatment": "preserved",
+      "description": "Credencial general de Twilio y validación de firmas de webhooks cuando está habilitada.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/reconcile.py",
+        "alchify/messaging/sms.py",
+        "alchify/messaging/whatsapp.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/reconcile.py",
+        "alchify_clinics/messaging/sms.py",
+        "alchify_clinics/messaging/whatsapp.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "TWILIO_SMS_FROM_NUMBER",
+      "target": "TWILIO_SMS_FROM_NUMBER",
+      "treatment": "preserved",
+      "description": "Número Twilio utilizado como remitente para mensajes SMS.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/sms.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/sms.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "TWILIO_TRANSFER_PHONE_NUMBER",
+      "target": "TWILIO_TRANSFER_PHONE_NUMBER",
+      "treatment": "preserved",
+      "description": "Teléfono internacional del restaurante al que se transfieren las llamadas.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "TWILIO_VALIDATE_SIGNATURES",
+      "target": "TWILIO_VALIDATE_SIGNATURES",
+      "treatment": "preserved",
+      "description": "Comprueba la autenticidad de los webhooks con el token y la dirección pública configurados.",
+      "scope": "production",
+      "reference": "false",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/telephony/server.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/server.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TWILIO_VOICE_ACCOUNT_SID",
+      "target": "TWILIO_VOICE_ACCOUNT_SID",
+      "treatment": "preserved",
+      "description": "Permite una cuenta distinta para Voice. Vacío hereda TWILIO_ACCOUNT_SID.",
+      "scope": "optional",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/reconcile.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/reconcile.py"
+      ],
+      "declared_in_reference": false,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TWILIO_VOICE_API_KEY_SECRET",
+      "target": "TWILIO_VOICE_API_KEY_SECRET",
+      "treatment": "preserved",
+      "description": "Secreto asociado a la API key de la región de Twilio Voice configurada.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/reconcile.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/reconcile.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "TWILIO_VOICE_API_KEY_SID",
+      "target": "TWILIO_VOICE_API_KEY_SID",
+      "treatment": "preserved",
+      "description": "API key de la cuenta y región utilizadas para las operaciones de Twilio Voice.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/reconcile.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/reconcile.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "TWILIO_VOICE_EDGE",
+      "target": "TWILIO_VOICE_EDGE",
+      "treatment": "preserved",
+      "description": "Punto de entrada de red de Twilio Voice; por ejemplo dublin para la configuración de Irlanda.",
+      "scope": "production",
+      "reference": "dublin",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/reconcile.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/reconcile.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TWILIO_VOICE_REGION",
+      "target": "TWILIO_VOICE_REGION",
+      "treatment": "preserved",
+      "description": "Región de procesamiento utilizada para Voice: us1 o la región configurada, por ejemplo ie1.",
+      "scope": "production",
+      "reference": "ie1",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/economics/reconcile.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/economics/reconcile.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION",
+      "target": "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION",
+      "treatment": "preserved",
+      "description": "Identificador de la plantilla aprobada para enviar cancelaciones por WhatsApp.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/whatsapp.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/whatsapp.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT",
+      "target": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT",
+      "treatment": "preserved",
+      "description": "Única plantilla aprobada de Twilio para enviar comprobantes de reserva por WhatsApp.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/whatsapp.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/whatsapp.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "TWILIO_WHATSAPP_FROM_NUMBER",
+      "target": "TWILIO_WHATSAPP_FROM_NUMBER",
+      "treatment": "preserved",
+      "description": "Remitente Twilio autorizado para enviar y recibir mensajes de WhatsApp.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/whatsapp.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/whatsapp.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "VAPID_PRIVATE_KEY",
+      "target": "VAPID_PRIVATE_KEY",
+      "treatment": "preserved",
+      "description": "Firma las notificaciones web push. Debe mantenerse secreta.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/notifications/push.py",
+        "scripts/generate_vapid_keys.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/notifications/push.py",
+        "scripts/generate_vapid_keys.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "VAPID_PUBLIC_KEY",
+      "target": "VAPID_PUBLIC_KEY",
+      "treatment": "preserved",
+      "description": "Identifica el servicio al registrar suscripciones de notificaciones web push.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/api/routers/notifications.py",
+        "scripts/generate_vapid_keys.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/api/routers/notifications.py",
+        "scripts/generate_vapid_keys.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Own clinic identity/resources/credentials; see production checklist"
+    },
+    {
+      "source": "VAPID_SUBJECT",
+      "target": "VAPID_SUBJECT",
+      "treatment": "preserved",
+      "description": "Contacto VAPID; vacío utiliza mailto:RESTAURANT_CONTACT_EMAIL.",
+      "scope": "production",
+      "reference": "[redacted: credential, identity or dedicated resource]",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/notifications/push.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/notifications/push.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Dedicated clinic resource; never inherit a restaurant destination"
+    },
+    {
+      "source": "WHATSAPP_CHATBOT_ENABLED",
+      "target": "WHATSAPP_CHATBOT_ENABLED",
+      "treatment": "preserved",
+      "description": "Habilita la conversación automática de WhatsApp; requiere WhatsApp activo y un remitente.",
+      "scope": "production",
+      "reference": "true",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/core/prompts.py",
+        "alchify/messaging/whatsapp.py",
+        "alchify/reservations/management_service.py",
+        "alchify/telephony/server.py",
+        "alchify/whatsapp_chatbot/webhook.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/telephony/server.py",
+        "alchify_clinics/whatsapp_chatbot/webhook.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "WHATSAPP_DEFAULT_COUNTRY_CODE",
+      "target": "WHATSAPP_DEFAULT_COUNTRY_CODE",
+      "treatment": "preserved",
+      "description": "Prefijo internacional predeterminado para normalizar teléfonos de WhatsApp.",
+      "scope": "production",
+      "reference": "+34",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/whatsapp.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/whatsapp.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "WHATSAPP_ENABLED",
+      "target": "WHATSAPP_ENABLED",
+      "treatment": "preserved",
+      "description": "Habilita la integración de mensajería WhatsApp.",
+      "scope": "production",
+      "reference": "true",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/messaging/service.py",
+        "alchify/messaging/whatsapp.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/messaging/service.py",
+        "alchify_clinics/messaging/whatsapp.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "WHATSAPP_RATE_LIMIT",
+      "target": "WHATSAPP_RATE_LIMIT",
+      "treatment": "preserved",
+      "description": "Número de solicitudes permitidas en la ventana del limitador de WhatsApp.",
+      "scope": "production",
+      "reference": "50",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/whatsapp_chatbot/service.py",
+        "alchify/whatsapp_chatbot/session_store.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/whatsapp_chatbot/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    },
+    {
+      "source": "WHATSAPP_RATE_WINDOW_MINUTES",
+      "target": "WHATSAPP_RATE_WINDOW_MINUTES",
+      "treatment": "preserved",
+      "description": "Duración en minutos de la ventana utilizada para limitar solicitudes del chatbot.",
+      "scope": "production",
+      "reference": "60",
+      "source_consumers": [
+        "alchify/config.py",
+        "alchify/whatsapp_chatbot/service.py",
+        "alchify/whatsapp_chatbot/session_store.py"
+      ],
+      "clinic_consumers": [
+        "alchify_clinics/config.py",
+        "alchify_clinics/whatsapp_chatbot/service.py"
+      ],
+      "declared_in_reference": true,
+      "dependency": "Preserve typed runtime semantics; see config.py and consumers"
+    }
+  ],
+  "legacy_unconsumed": [
+    "ASSISTANT_NAME",
+    "RESTAURANT_NAME"
+  ],
+  "bootstrap": [
+    "INITIAL_APP_USERNAME",
+    "INITIAL_APP_PASSWORD"
+  ],
+  "platform": [
+    "PORT",
+    "K_SERVICE",
+    "K_REVISION",
+    "K_CONFIGURATION"
+  ]
+}

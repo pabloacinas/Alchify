@@ -1,0 +1,2 @@
+# Clínica Demo
+Datos ficticios para pruebas. El contexto real de servicios, dirección y teléfono de recepción está pendiente de configurar. Agenda de ejemplo: lunes a viernes de 09:00 a 14:00 y de 16:00 a 19:00.

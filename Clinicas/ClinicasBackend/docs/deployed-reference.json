@@ -1,0 +1,446 @@
+{
+  "service": "alchify-alchi-burger",
+  "variables": [
+    {
+      "protected": false,
+      "name": "ALCHI_ASTURIAN_MODE",
+      "reference": "false"
+    },
+    {
+      "protected": false,
+      "name": "ALCHIFY_CLOUD_RUN_CONCURRENCY",
+      "reference": "80"
+    },
+    {
+      "protected": false,
+      "name": "ALCHIFY_CLOUD_RUN_CPU",
+      "reference": "1"
+    },
+    {
+      "protected": false,
+      "name": "ALCHIFY_CLOUD_RUN_MEMORY_GIB",
+      "reference": "0.5"
+    },
+    {
+      "protected": false,
+      "name": "ALCHIFY_MODE",
+      "reference": "complete"
+    },
+    {
+      "protected": false,
+      "name": "APP_ENV",
+      "reference": "production"
+    },
+    {
+      "protected": true,
+      "name": "APP_JWT_SECRET",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "ASSISTANT_MAX_PARTY_SIZE",
+      "reference": "15"
+    },
+    {
+      "protected": true,
+      "name": "ASSISTANT_NAME",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "AUTH_ACCESS_MINUTES",
+      "reference": "120"
+    },
+    {
+      "protected": false,
+      "name": "AUTH_COOKIE_SECURE",
+      "reference": "true"
+    },
+    {
+      "protected": false,
+      "name": "AUTH_REFRESH_HOURS",
+      "reference": "12"
+    },
+    {
+      "protected": true,
+      "name": "BILLING_ADMIN_URL",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "BILLING_BRIDGE_SECRET",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "CALL_TRANSFER_ENABLED",
+      "reference": "true"
+    },
+    {
+      "protected": false,
+      "name": "COLGAR_LLAMADA",
+      "reference": "false"
+    },
+    {
+      "protected": true,
+      "name": "CORS_ALLOWED_ORIGINS",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "COVERMANAGER_API_KEY",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "COVERMANAGER_RESTAURANT_SLUG",
+      "reference": null
+    },
+    {
+      "protected": false,
+      "name": "COVERMANAGER_TRANSPORT",
+      "reference": null
+    },
+    {
+      "protected": false,
+      "name": "DB_MAX_OVERFLOW",
+      "reference": "1"
+    },
+    {
+      "protected": true,
+      "name": "DB_NAME",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "DB_PASSWORD",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "DB_POOL_RECYCLE",
+      "reference": "1800"
+    },
+    {
+      "protected": false,
+      "name": "DB_POOL_SIZE",
+      "reference": "2"
+    },
+    {
+      "protected": false,
+      "name": "DB_POOL_TIMEOUT",
+      "reference": "10"
+    },
+    {
+      "protected": true,
+      "name": "DB_USER",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "DEBUG_RESERVAS",
+      "reference": "false"
+    },
+    {
+      "protected": false,
+      "name": "GCP_LOCATION",
+      "reference": "europe-southwest1"
+    },
+    {
+      "protected": false,
+      "name": "GCP_PROJECT_ID",
+      "reference": "alchify"
+    },
+    {
+      "protected": true,
+      "name": "GEMINI_API_KEY",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_LIVE_LANGUAGE",
+      "reference": "es-ES"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_LIVE_LOCATION",
+      "reference": "europe-southwest1"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_LIVE_MODEL",
+      "reference": "gemini-live-2.5-flash-native-audio"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_LIVE_PROVIDER",
+      "reference": "vertex"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_LIVE_VOICE",
+      "reference": "Leda"
+    },
+    {
+      "protected": true,
+      "name": "GEMINI_MAX_TOKENS",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_MENU_LOCATION",
+      "reference": "eu"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_MENU_MODEL",
+      "reference": "gemini-3.1-flash-lite"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_TEMPERATURE",
+      "reference": "0.7"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_TEXT_LOCATION",
+      "reference": "eu"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_TEXT_MODEL",
+      "reference": "gemini-3.5-flash-lite"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_WHATSAPP_LOCATION",
+      "reference": "eu"
+    },
+    {
+      "protected": false,
+      "name": "GEMINI_WHATSAPP_MODEL",
+      "reference": "gemini-3.5-flash-lite"
+    },
+    {
+      "protected": true,
+      "name": "INSTANCE_CONNECTION_NAME",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "INTEGRATED_PROVIDER",
+      "reference": null
+    },
+    {
+      "protected": true,
+      "name": "INTERNAL_DISPATCH_SECRET",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "LIVE_MAX_UTTERANCE_SECONDS",
+      "reference": "30"
+    },
+    {
+      "protected": false,
+      "name": "LIVE_PREWARM_TIMEOUT_SECONDS",
+      "reference": "1.25"
+    },
+    {
+      "protected": false,
+      "name": "LIVE_PREWARM_TTL_SECONDS",
+      "reference": "30"
+    },
+    {
+      "protected": false,
+      "name": "LIVE_RESPONSE_TIMEOUT_SECONDS",
+      "reference": "14"
+    },
+    {
+      "protected": false,
+      "name": "LIVE_SILENCE_DURATION_MS",
+      "reference": "1400"
+    },
+    {
+      "protected": false,
+      "name": "LIVE_UNINTELLIGIBLE_TIMEOUT_SECONDS",
+      "reference": "18"
+    },
+    {
+      "protected": false,
+      "name": "LOG_CALL_CONTENT",
+      "reference": "false"
+    },
+    {
+      "protected": false,
+      "name": "MESSAGE_CHANNEL",
+      "reference": "whatsapp"
+    },
+    {
+      "protected": false,
+      "name": "MIN_BOOKING_NOTICE_MINUTES",
+      "reference": "30"
+    },
+    {
+      "protected": false,
+      "name": "RESERVATIONS_REQUIRE_CONFIRMATION",
+      "reference": "false"
+    },
+    {
+      "protected": true,
+      "name": "RESTAURANT_ASSETS_BUCKET",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "RESTAURANT_CONTACT_EMAIL",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "RESTAURANT_ID",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "RESTAURANT_NAME",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "RESTAURANT_TIMEZONE",
+      "reference": "Europe/Madrid"
+    },
+    {
+      "protected": false,
+      "name": "SALUDO_GRABACION",
+      "reference": "true"
+    },
+    {
+      "protected": false,
+      "name": "SMS_DEFAULT_COUNTRY_CODE",
+      "reference": "+34"
+    },
+    {
+      "protected": false,
+      "name": "SMS_ENABLED",
+      "reference": "false"
+    },
+    {
+      "protected": true,
+      "name": "TELEFONIA_PUBLIC_HOST",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "TRANSFER_CALLER_ID",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "TRANSFER_TIMEOUT_SECONDS",
+      "reference": "25"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_ACCOUNT_SID",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_AUTH_TOKEN",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_SMS_FROM_NUMBER",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_TRANSFER_PHONE_NUMBER",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "TWILIO_VALIDATE_SIGNATURES",
+      "reference": "false"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_VOICE_API_KEY_SECRET",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_VOICE_API_KEY_SID",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "TWILIO_VOICE_EDGE",
+      "reference": "dublin"
+    },
+    {
+      "protected": false,
+      "name": "TWILIO_VOICE_REGION",
+      "reference": "ie1"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_WHATSAPP_CONTENT_SID_CANCELACION",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "TWILIO_WHATSAPP_FROM_NUMBER",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "VAPID_PRIVATE_KEY",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "VAPID_PUBLIC_KEY",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": true,
+      "name": "VAPID_SUBJECT",
+      "reference": "[redacted: credential, identity or dedicated resource]"
+    },
+    {
+      "protected": false,
+      "name": "WHATSAPP_CHATBOT_ENABLED",
+      "reference": "true"
+    },
+    {
+      "protected": false,
+      "name": "WHATSAPP_DEFAULT_COUNTRY_CODE",
+      "reference": "+34"
+    },
+    {
+      "protected": false,
+      "name": "WHATSAPP_ENABLED",
+      "reference": "true"
+    },
+    {
+      "protected": false,
+      "name": "WHATSAPP_RATE_LIMIT",
+      "reference": "50"
+    },
+    {
+      "protected": false,
+      "name": "WHATSAPP_RATE_WINDOW_MINUTES",
+      "reference": "60"
+    }
+  ],
+  "revision": "alchify-alchi-burger-00228-b7n"
+}

@@ -1,0 +1,11 @@
+.env
+.env.*
+!*.example
+production.env
+*.private.*
+venv
+.venv
+__pycache__
+.pytest_cache
+tests
+*.log
