@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { completeBackendEnvironment, variableMetadata } from './environment-catalog';
 import { validateCloudRunEnvironment } from './cloud-env-validation';
 
+it('keeps pedidos policies in their environment group and validates money and templates', () => {
+  expect(variableMetadata('ORDERS_PICKUP_ENABLED')).toMatchObject({ group: 'Pedidos', defaultValue: 'false' });
+  expect(variableMetadata('ORDERS_DELIVERY_REQUIRE_CONFIRMATION')).toMatchObject({ group: 'Pedidos', defaultValue: 'true' });
+  for (const value of ['NaN', '-1', '1e2', '1.001', '2,50']) expect(validateCloudRunEnvironment([{ name: 'ORDERS_MIN_TOTAL_EUR', value }])).toContain('importe');
+  expect(validateCloudRunEnvironment([{ name: 'ORDERS_MIN_TOTAL_EUR', value: '12.50' }])).toBeNull();
+  const env = [
+    { name: 'MESSAGE_CHANNEL', value: 'whatsapp' }, { name: 'WHATSAPP_ENABLED', value: 'true' },
+    { name: 'TWILIO_WHATSAPP_FROM_NUMBER', value: '+34900111222' }, { name: 'ORDERS_PICKUP_ENABLED', value: 'true' },
+  ];
+  expect(validateCloudRunEnvironment(env)).toContain('PEDIDO_RECOGIDA_ACEPTADO');
+  const complete = [...env, ...['ACEPTADO', 'RECHAZADO', 'LISTO'].map(event => ({ name: `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_RECOGIDA_${event}`, value: `HX${'a'.repeat(32)}` }))];
+  expect(validateCloudRunEnvironment(complete)).toBeNull();
+});
+
 it('removes the retired receipt SID and preserves the chatbot template', () => {
   const old = 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE';
   const current = 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT';

@@ -338,3 +338,12 @@ entre -10000 y 10000. Omitirlos conserva su valor; quitar el fondo los
 restablece. El editor ofrece flechas para mover la imagen, Centrar fondo
 y Ampliar vista del plano para ocupar el panel central conservando el
 borrador y los controles. Guardar/Cancelar incluye el desplazamiento.
+
+## Pedidos para recoger y a domicilio
+
+El dominio `alchify/pedidos` valida carta estructurada, importes, horario de cocina
+y confirmación del cliente. Voz y el chatbot de WhatsApp comparten ese servicio,
+con propuestas y presentación propias de cada canal. La carta operativa se mantiene
+desde la aplicación; los documentos siguen siendo contexto. Se entrega con ambas
+modalidades desactivadas y políticas exclusivamente de entorno. Véase
+[Pedidos](../../docs/pedidos.md) para estados, mensajes, activación y despliegue.

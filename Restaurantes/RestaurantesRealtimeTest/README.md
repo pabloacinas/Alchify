@@ -90,3 +90,11 @@ python -m pytest
 
 Estas pruebas no consumen Vertex. Una ejecución real corta se realiza desde el
 menú seleccionando una sola sesión.
+
+## Pedidos
+
+El runner de WhatsApp presenta localmente las respuestas de la outbox de pedidos,
+marcando el resumen como presentado sin habilitar transportes externos. Para
+escenarios de pedidos se debe preparar una carta en la base desechable y activar
+las modalidades en ese entorno; los documentos no generan productos. Las pruebas
+unitarias no requieren sesiones Gemini ni envíos Twilio.

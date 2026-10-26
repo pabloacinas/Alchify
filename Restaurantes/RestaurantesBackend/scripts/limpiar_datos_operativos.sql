@@ -11,6 +11,9 @@ BEGIN;
 
 TRUNCATE TABLE
     message_deliveries,
+    whatsapp_chat_sessions,
+    pedido_lineas,
+    pedidos,
     push_deliveries,
     notification_reads,
     notification_events,

@@ -68,3 +68,28 @@ cada minuto por restaurante con `INTERNAL_DISPATCH_SECRET`. El despacho inmediat
 posterior al commit no sustituye esa recuperación periódica. Los resúmenes de
 WhatsApp no se truncan: la outbox conserva cada fragmento, y la propuesta solo
 queda presentada cuando se han aceptado todos los fragmentos para envío.
+
+## Conversación y aceptación
+
+Voz usa herramientas Live de carta, preparación, confirmación y abandono.
+WhatsApp usa el agente productivo con su sesión PostgreSQL. Sus borradores se
+separan de reservas; un cambio de intención invalida la propuesta anterior.
+Correcciones requieren otro resumen y otro turno. Solo se registra tras un
+resultado exitoso; los pedidos registrados no se editan ni cancelan en esta versión.
+El teléfono alternativo es contacto, nunca identidad de la sesión.
+
+La revisión manual es independiente por modalidad. Con revisión nace pendiente;
+sin ella, en preparación. Los finales operativos son enviado o listo para recoger,
+y desde pendiente se puede rechazar. El horario limita nuevas altas, pero no la
+gestión posterior. Desactivar una modalidad no oculta ni bloquea su histórico.
+
+## Publicación y activación
+
+Aplicar Alembic mediante el Job global y publicar todos los backends con
+`EXPECTED_SCHEMA_REVISION=a8c1d2e3f4b5`. Después verificar aplicación y administrador,
+y distribuir la compilación nativa cuando corresponda. La activación exige carta
+revisada, SID aprobados cuando se use WhatsApp proactivo y despacho periódico
+comprobado. Las variables se aplican por revisión: un corte estricto de admisión
+requiere drenar conversaciones atendidas por revisiones anteriores. Para desactivar
+solo las altas, apagar las modalidades conservando la imagen y el esquema.
+No volver a una imagen de head anterior ni borrar datos históricos como rollback.

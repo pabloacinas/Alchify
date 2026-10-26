@@ -89,3 +89,12 @@ restaurante. Véase [la política de fechas](../docs/politica-fechas.md).
 ## Límites de reservas del asistente
 
 La migración `a2c5d6e7f8b9` permite editar desde Configuración general (app) y Restaurantes → Configuración (administrador) el máximo inclusivo de personas por reserva del asistente (llamadas y WhatsApp; 0 desactiva el límite) y la antelación mínima de reserva automática en minutos. Desactivarla aplica 0 conservando los minutos. Se heredan las variables de entorno hasta la primera edición: el umbral histórico ASSISTANT_MAX_PARTY_SIZE=20 equivale a máximo 19. No cambia el máximo general del restaurante. Los ajustes se consultan en cada operación, se auditan y rechazan ediciones concurrentes. El personal y las solicitudes pendientes de aprobación mantienen sus reglas. Publicar migración/backend antes de las interfaces.
+
+## Pedidos de restaurantes
+
+Infraestructura incluye el grupo Pedidos con las nueve variables `ORDERS_*` y
+los seis Content SID. Se aplican por revisión Cloud Run; no hay override en BD.
+El mínimo admite euros no negativos con punto y hasta dos decimales. Al activar
+avisos cuyo canal principal es WhatsApp se exigen los SID correspondientes.
+El detalle de llamadas muestra pedidos asociados sin reutilizar los campos de
+reserva. Durante el despliegue admite la ausencia temporal de las tablas nuevas.

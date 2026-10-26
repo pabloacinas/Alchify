@@ -323,8 +323,6 @@ class NotificationService:
                 for delivery in rows:
                     delivery.locked_at = now
                     delivery.attempts += 1
-                    if (delivery.payload or {}).get("kind", "").startswith("pedido_"):
-                        delivery.status = "sending"
 
 
         sent = retried = dead = 0
@@ -348,6 +346,10 @@ class NotificationService:
             payload = dict(delivery.payload or {})
             if payload.get("kind", "").startswith("pedido_"):
                 from alchify.pedidos.messaging import entregar
+                # Persistir el intento justo antes de ejecutarlo, no al reclamar
+                # todo un lote: el resto puede recuperarse si este worker cae.
+                delivery.status = "sending"
+                session.commit()
                 return entregar(session, delivery)
             try:
                 from alchify.messaging import service as messaging

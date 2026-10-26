@@ -36,3 +36,12 @@ def test_whatsapp_runner_records_a_malformed_service_result():
 
     assert answer == ""
     assert events[0].response == "error"
+
+
+def test_order_response_is_presented_locally_without_transport(monkeypatch):
+    chatbot = type('Bot', (), {'process_message': lambda *_args, **_kwargs: dict(response='Comanda completa. ¿Confirmas?', queued_response=True, intent='pedido_propuesta')})()
+    presented = []
+    monkeypatch.setattr(WhatsAppConversation, '_presentar_respuesta_pedido', staticmethod(presented.append))
+    answer, events = asyncio.run(WhatsAppConversation(session_number=2, service=chatbot).send_turn('Pedido'))
+    assert answer == 'Comanda completa. ¿Confirmas?'
+    assert presented == ['RT-WA-0002-001']

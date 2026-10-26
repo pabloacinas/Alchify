@@ -1,8 +1,9 @@
 """API operativa de pedidos; identidad fijada por la revisión y el JWT."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from alchify.api.dependencies import get_user_context, require_complete_mode
 from alchify.pedidos.carta import listar_carta, guardar_producto
-from alchify.pedidos.domain import ProductoEntrada
+from alchify.pedidos.domain import ProductoEntrada, AccionPedido
+from alchify.pedidos.service import ServicioPedidos, configuracion
 
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"], dependencies=[Depends(require_complete_mode)])
 
@@ -20,11 +21,6 @@ def crear_producto(payload: ProductoEntrada, context=Depends(get_user_context)):
 @router.put("/carta/{producto_id}")
 def editar_producto(producto_id: int, payload: ProductoEntrada, context=Depends(get_user_context)):
     return guardar_producto(payload, context.username, producto_id)
-
-
-from fastapi import Query
-from alchify.pedidos.service import ServicioPedidos, configuracion
-from alchify.pedidos.domain import AccionPedido
 
 
 @router.get("/configuracion")

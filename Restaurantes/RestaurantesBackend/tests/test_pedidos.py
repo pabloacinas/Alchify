@@ -235,3 +235,122 @@ def test_pedidos_apagados_no_cambian_herramientas_ni_prompt(monkeypatch):
     assert reglas_pedidos() == ''
     assert declaraciones_pedidos() == []
     assert 'preparar_pedido' not in [decl.name for tool in obtener_herramientas_live() for decl in tool.function_declarations]
+
+
+@pytest.mark.parametrize('modalidad', ['recogida', 'domicilio'])
+def test_whatsapp_agente_crea_pedido_y_deduplica_confirmacion(pedidos, db_session, monkeypatch, modalidad):
+    from types import SimpleNamespace
+    from alchify.whatsapp_chatbot.service import WhatsAppChatbotService
+    from alchify.database.models import MessageDelivery
+    from alchify.notifications.service import NotificationService
+    from alchify.pedidos import messaging
+    service, data = pedidos
+    data = {**data, 'modalidad':modalidad}
+    if modalidad == 'domicilio':
+        data['direccion'] = dict(via_numero='Calle Mayor 1', localidad='Oviedo', codigo_postal='33001')
+    bot = WhatsAppChatbotService(pedido_service=service)
+    responses = iter([
+        SimpleNamespace(function_calls=[SimpleNamespace(name='preparar_pedido', args={k:v for k,v in data.items() if k != 'telefono'})], candidates=[]),
+        SimpleNamespace(function_calls=[SimpleNamespace(name='confirmar_pedido',args={})], candidates=[]),
+    ])
+    bot._agent._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **_: next(responses)))
+    bot._agent._client_is_injected = True
+    monkeypatch.setattr(messaging, '_enviar', lambda delivery: dict(ok=True, provider_sid=f'SM-{delivery.id}', channel='whatsapp'))
+    before = bot.process_message(phone='whatsapp:+34600123456', body='Quiero un pedido', message_sid='SM-order-prepare')
+    assert before['intent'] == 'pedido_propuesta'
+    assert before['queued_response']
+    assert db_session.scalar(select(func.count()).select_from(Pedido)) == 0
+    NotificationService().dispatch_pending()
+    confirmed = bot.process_message(phone='whatsapp:+34600123456', body='Sí, confirmo', message_sid='SM-order-confirm')
+    assert confirmed['intent'] == 'pedido_confirmado'
+    assert db_session.scalar(select(func.count()).select_from(Pedido)) == 1
+    again = bot.process_message(phone='whatsapp:+34600123456', body='Sí, confirmo', message_sid='SM-order-confirm')
+    assert again['duplicate']
+    assert db_session.scalar(select(func.count()).select_from(Pedido)) == 1
+    assert db_session.scalar(select(func.count()).select_from(MessageDelivery)) >= 2
+
+
+def test_whatsapp_aceptacion_automatica_es_un_unico_mensaje(pedidos, db_session, monkeypatch):
+    from types import SimpleNamespace
+    from alchify.whatsapp_chatbot.service import WhatsAppChatbotService
+    from alchify.database.models import MessageDelivery
+    from alchify.notifications.service import NotificationService
+    from alchify.pedidos import messaging
+    service, data = pedidos
+    monkeypatch.setattr(Config, 'ORDERS_PICKUP_REQUIRE_CONFIRMATION', False)
+    monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'whatsapp')
+    bot = WhatsAppChatbotService(pedido_service=service)
+    responses = iter([SimpleNamespace(function_calls=[SimpleNamespace(name='preparar_pedido',args=data)],candidates=[]), SimpleNamespace(function_calls=[SimpleNamespace(name='confirmar_pedido',args={})],candidates=[])])
+    bot._agent._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **_:next(responses)))
+    bot._agent._client_is_injected = True
+    monkeypatch.setattr(messaging, '_enviar', lambda delivery:dict(ok=True,provider_sid=f'SM-{delivery.id}'))
+    bot.process_message(phone='600123456',body='Pedido',message_sid='prepare')
+    NotificationService().dispatch_pending()
+    result = bot.process_message(phone='600123456',body='Confirmo',message_sid='confirm')
+    assert result['queued_response']
+    # Resumen anterior + aceptación. No hay un segundo acuse con la misma aceptación.
+    deliveries = db_session.scalars(select(MessageDelivery).order_by(MessageDelivery.id)).all()
+    assert len(deliveries) == 2
+    assert deliveries[-1].payload['mensaje'] == 'aceptado'
+    assert deliveries[-1].payload['request_sid'] == 'confirm'
+
+
+def test_whatsapp_resumen_largo_no_se_trunca_y_espera_todos_los_fragmentos(pedidos, db_session, monkeypatch):
+    from types import SimpleNamespace
+    from alchify.whatsapp_chatbot.service import WhatsAppChatbotService
+    from alchify.database.models import MessageDelivery, WhatsAppChatSession
+    from alchify.notifications.service import NotificationService
+    from alchify.pedidos import messaging
+    service, data = pedidos
+    data['lineas'] = [dict(producto_id=data['lineas'][0]['producto_id'],cantidad=1,notas=f'Indicaciones {i}: ' + 'x' * 300) for i in range(8)]
+    bot = WhatsAppChatbotService(pedido_service=service)
+    bot._agent._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **_:SimpleNamespace(function_calls=[SimpleNamespace(name='preparar_pedido',args=data)],candidates=[])))
+    bot._agent._client_is_injected = True
+    result = bot.process_message(phone='600123456',body='Pedido grande',message_sid='long')
+    assert len(result['response']) > 1400 and result['response'].endswith('registrarlo?')
+    parts = db_session.scalars(select(MessageDelivery).order_by(MessageDelivery.id)).all()
+    assert len(parts) > 1
+    chat = db_session.scalar(select(WhatsAppChatSession))
+    assert not chat.state['pedido']['propuesta']['presentada']
+    monkeypatch.setattr(messaging, '_enviar', lambda delivery:dict(ok=True,provider_sid=f'SM-{delivery.id}'))
+    NotificationService().dispatch_pending()
+    db_session.expire_all()
+    assert db_session.scalar(select(WhatsAppChatSession)).state['pedido']['propuesta']['presentada']
+
+
+@pytest.mark.parametrize('timeout', [False, True])
+def test_callback_anterior_a_respuesta_del_post_no_retrocede(pedidos, db_session, monkeypatch, timeout):
+    from alchify.database.engine import get_db_session
+    from alchify.database.models import MessageDelivery
+    from alchify.notifications.service import NotificationService
+    from alchify.pedidos import messaging
+    service, data = pedidos
+    monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'sms')
+    monkeypatch.setattr(Config, 'ORDERS_PICKUP_REQUIRE_CONFIRMATION', False)
+    service.registrar(service.preparar(data), operation_key='callback-race', origen='voz')
+    def send(delivery):
+        with get_db_session() as callback_session:
+            messaging.registrar_callback(callback_session, delivery.id, delivery.attempts, 'SM-race', 'delivered')
+        return dict(ok=False, uncertain=True, error='ReadTimeout') if timeout else dict(ok=True, provider_sid='SM-race', provider_status='queued')
+    monkeypatch.setattr(messaging, '_enviar', send)
+    NotificationService().dispatch_pending()
+    assert db_session.scalar(select(MessageDelivery)).provider_status == 'delivered'
+
+
+def test_api_pedidos_autenticada_y_versionada(pedidos):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from alchify.api.router import api_router
+    from alchify.api.errors import register_exception_handlers
+    from alchify.api.dependencies import get_user_context, UserContext
+    service, data = pedidos
+    row = service.registrar(service.preparar(data), operation_key='api', origen='voz')
+    app = FastAPI(); app.include_router(api_router); register_exception_handlers(app)
+    client = TestClient(app)
+    assert client.get(f"/api/v1/pedidos/{row['id']}").status_code == 401
+    app.dependency_overrides[get_user_context] = lambda: UserContext(subject='1', username='staff')
+    assert client.get(f"/api/v1/pedidos/{row['id']}").json()['referencia'] == row['referencia']
+    accepted = client.post(f"/api/v1/pedidos/{row['id']}/aceptacion", json={'version':1})
+    assert accepted.status_code == 200 and accepted.json()['estado'] == 'en_preparacion'
+    assert client.post(f"/api/v1/pedidos/{row['id']}/rechazo", json={'version':1}).status_code == 409
+    assert client.post('/api/v1/pedidos/carta', json=dict(nombre='Otro tenant',precio_centimos=100,restaurant_id='otro')).status_code == 422

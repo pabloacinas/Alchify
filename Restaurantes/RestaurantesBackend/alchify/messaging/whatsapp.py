@@ -119,7 +119,7 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
         print(f"[WhatsApp] Error de proveedor: {type(e).__name__}")
         status = getattr(e, "status", None)
         if delivery_context:
-            return {"ok": False, "error": type(e).__name__, "permanent": bool(status and 400 <= status < 500 and status != 429), "uncertain": status is None}
+            return {"ok": False, "error": type(e).__name__, "permanent": bool(status and 400 <= status < 500 and status != 429), "uncertain": status is None or status >= 500}
         return {"ok": False, "error": type(e).__name__, "permanent": False}
 
 

@@ -20,6 +20,7 @@ from google.genai.types import GenerateContentConfig, HttpOptions
 from alchify.config import Config
 from alchify.core.prompts import crear_system_prompt, reservation_request_rule
 from alchify.restaurant.runtime import get_restaurant_config
+from alchify.pedidos.conversation import declaraciones_pedidos, reglas_pedidos, PEDIDO_TOOLS
 from .contracts import MAX_CONTEXT_CHARS, MAX_HISTORY_ITEMS, _greeting
 
 logger = logging.getLogger(__name__)
@@ -218,6 +219,7 @@ class WhatsAppConversationAgent:
                 description="Descarta una propuesta sólo cuando el cliente ha rechazado claramente continuar.",
                 parameters_json_schema=empty,
             ),
+            *declaraciones_pedidos(),
         ])]
 
     def _instruction(self, body, state, history):
@@ -230,6 +232,9 @@ class WhatsAppConversationAgent:
         request_rule = reservation_request_rule("whatsapp")
         if request_rule and request_rule not in context:
             context += f"\n\n{request_rule}"
+        orders_rule = reglas_pedidos()
+        if orders_rule and orders_rule not in context:
+            context += "\n\n" + orders_rule
         # Sólo se expone estado conversacional, nunca ids, teléfono ni versión.
         public_state = self.service._public_conversation_state(state)
         return f"""{context}
@@ -294,11 +299,12 @@ Mensaje: {body}
             return "¡Hola! ¿En qué puedo ayudarte?", "greeting"
 
         started = time.monotonic()
-        self.service._pin_explicit_reservation_reference(phone, state, body)
+        if state.get("gestion") != "pedido":
+            self.service._pin_explicit_reservation_reference(phone, state, body)
         state_before_turn = deepcopy(state)
         instruction = self._instruction(body, state, history)
         contents = [types.Content(role="user", parts=[types.Part(text=instruction)])]
-        turn = {"changed_proposal": False}
+        turn = {"changed_proposal": False, "pedido": state.get("gestion") == "pedido", "message_sid":message_sid}
         try:
             for round_index in range(1, self.MAX_TOOL_ROUNDS + 1):
                 round_started = time.monotonic()
@@ -317,7 +323,7 @@ Mensaje: {body}
                         "whatsapp_chatbot_agent_completed sid_suffix=%s rounds=%d latency_ms=%d",
                         message_sid[-6:], round_index, int((time.monotonic() - started) * 1000),
                     )
-                    return (text or "¿En qué puedo ayudarte con tu reserva?"), "conversation"
+                    return (text or "¿En qué puedo ayudarte?"), "pedido_conversacion" if turn["pedido"] else "conversation"
                 candidates = list(getattr(response, "candidates", None) or [])
                 if candidates and getattr(candidates[0], "content", None):
                     contents.append(candidates[0].content)
@@ -335,6 +341,15 @@ Mensaje: {body}
                     # Tras una escritura, el texto autoritativo del backend es
                     # la respuesta final. No arriesgamos otro round de red ni
                     # permitimos que el modelo contradiga el resultado.
+                    if name == 'preparar_pedido':
+                        if result.get('resumen'):
+                            return result['resumen'], 'pedido_propuesta'
+                        if result.get('datos_faltantes'):
+                            names = {'modalidad':'si lo quieres para recoger o a domicilio', 'lineas':'productos y cantidades', 'nombre':'el nombre del cliente', 'telefono':'el teléfono de contacto', 'forma_pago':'efectivo o tarjeta', 'direccion.via_numero':'calle y número', 'direccion.localidad':'localidad', 'direccion.codigo_postal':'código postal'}
+                            return 'Para completar el pedido necesito: ' + ', '.join(names.get(x,x) for x in result['datos_faltantes']) + '.', 'pedido_datos'
+                        return str(result.get('respuesta') or 'No he podido preparar el pedido. Revisa los datos.'), 'pedido_error'
+                    if name == 'confirmar_pedido' and result.get('respuesta'):
+                        return str(result['respuesta']), 'pedido_confirmado' if result.get('exito') else 'pedido_error'
                     if name == "confirmar_propuesta" and result.get("respuesta"):
                         return str(result["respuesta"]), "confirmed"
                     parts.append(types.Part.from_function_response(
@@ -377,6 +392,10 @@ Mensaje: {body}
         tool_state = deepcopy(state)
         turn_state = dict(turn)
         try:
+            pedido_session = getattr(getattr(self.service, 'pedidos', None), 'session', None)
+            if name in PEDIDO_TOOLS and pedido_session is not None:
+                with pedido_session.begin_nested():
+                    return self._execute(name, args, body, phone, state, turn)
             return self._execute(name, args, body, phone, state, turn)
         except Exception as error:
             state.clear()
@@ -390,6 +409,22 @@ Mensaje: {body}
             return {"ok": False, "estado": "tool_error", "herramienta": name}
 
     def _execute(self, name, args, body, phone, state, turn):
+        if name in PEDIDO_TOOLS:
+            turn['pedido'] = True
+            if name == 'consultar_carta_pedidos':
+                return self.service._pedido_flow(state).consultar(args.get('busqueda',''))
+            if name == 'preparar_pedido':
+                turn['changed_proposal'] = True
+                return self.service._tool_preparar_pedido(state, args, phone)
+            if name == 'confirmar_pedido':
+                if turn['changed_proposal']:
+                    return {'exito':False,'estado':'pedido_confirmacion_no_autorizada','respuesta':'La corrección requiere un nuevo resumen y otra confirmación.'}
+                return self.service._tool_confirmar_pedido(state, phone, turn.get('message_sid',''))
+            self.service._clear_flow(state, preserve_selection=False)
+            return {'exito':True,'estado':'pedido_abandonado'}
+        if name in {'preparar_reserva','preparar_modificacion','preparar_cancelacion','listar_reservas_activas','seleccionar_reserva'} and state.get('gestion') == 'pedido':
+            self.service._clear_flow(state, preserve_selection=False)
+            turn['pedido'] = False
         if name == "comprobar_disponibilidad":
             return self.service._tool_check_availability(args, state)
         if name == "listar_reservas_activas":

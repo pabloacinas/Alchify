@@ -42,7 +42,10 @@ def _truncate_response(response: str) -> str:
     return candidate + "…"
 
 class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, SelectionMixin, InterpreterMixin):
-    def __init__(self, reservation_service=None, interpreter=None, session_store=None, conversation_agent=None):
+    def __init__(self, reservation_service=None, interpreter=None, session_store=None, conversation_agent=None, pedido_service=None):
+        from alchify.pedidos.service import ServicioPedidos
+        self._pedidos = pedido_service or ServicioPedidos()
+        self._transactional_pedidos = ContextVar(f"whatsapp_pedidos_{id(self)}", default=None)
         self._reservations = reservation_service or ServicioReservasReal()
         self._transactional_reservations = ContextVar(f"whatsapp_reservations_{id(self)}", default=None)
         self._interpreter = interpreter or self._interpret_with_vertex
@@ -55,6 +58,10 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
     def reservations(self):
         return self._transactional_reservations.get() or self._reservations
 
+    @property
+    def pedidos(self):
+        return self._transactional_pedidos.get() or self._pedidos
+
     def process_message(self, *, phone: str, body: str, message_sid: str = "") -> dict:
         normalized_phone = _normalizar_telefono(phone)
         if len(normalized_phone) != 9:
@@ -65,6 +72,15 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         if len(body) > MAX_BODY_LENGTH:
             return {"response": "El mensaje es demasiado largo. Resúmelo en menos de 1.000 caracteres.", "duplicate": False}
 
+        if message_sid:
+            from alchify.database.models import MessageDelivery
+            with get_db_session() as session:
+                existing = session.scalar(select(MessageDelivery.id).where(
+                    MessageDelivery.payload['request_sid'].astext == message_sid,
+                    MessageDelivery.payload['session_phone'].astext == normalized_phone,
+                ).limit(1))
+                if existing:
+                    return {"response":"", "duplicate":True, "queued_response":True}
         now = datetime.now(timezone.utc)
         if self._sessions is not None:
             self._sessions.ensure(normalized_phone, now)
@@ -188,6 +204,8 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                 elif integrated_turn is None:
                     state["_turn_index"] = int(state.get("_turn_index") or 0) + 1
                     token = None
+                    from alchify.pedidos.service import ServicioPedidos
+                    pedido_token = self._transactional_pedidos.set(ServicioPedidos(session, self._pedidos.clock))
                     if (
                         isinstance(self._reservations, ServicioReservasReal)
                         and Config.ALCHIFY_MODE != "integrated"
@@ -204,16 +222,19 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                         else:
                             response, intent = self._process(body, phone, state, history, interpretation)
                     finally:
+                        self._transactional_pedidos.reset(pedido_token)
                         if token is not None:
                             self._transactional_reservations.reset(token)
 
                 if message_sid:
                     processed.append(message_sid)
                     chat.processed_message_sids = processed[-MAX_PROCESSED_SIDS:]
+                pedido_turn = intent.startswith('pedido_')
+                integrated_reply = state.pop('_pedido_respuesta_integrada', False)
                 chat.state = state
                 history.extend(({"role": "user", "content": body}, {"role": "assistant", "content": response}))
                 chat.history = history[-MAX_HISTORY_ITEMS:]
-                chat.last_response = _truncate_response(response)
+                chat.last_response = response if pedido_turn else _truncate_response(response)
                 chat.expires_at = now + SESSION_TTL
                 chat.turn_revision += 1
                 chat.updated_at = datetime.now(timezone.utc)
@@ -223,6 +244,13 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
                     intent, attempt + 1,
                 )
                 result = {"response": chat.last_response, "duplicate": False, "intent": intent}
+                if pedido_turn:
+                    from alchify.pedidos.messaging import encolar_respuesta
+                    session.flush()
+                    proposal = (state.get('pedido') or {}).get('propuesta') or {}
+                    if not integrated_reply:
+                        encolar_respuesta(session, chat, response, message_sid, proposal.get('id') if intent == 'pedido_propuesta' else None)
+                    result['queued_response'] = True
                 # Diagnóstico estructurado para el simulador y logs internos.
                 # El webhook únicamente usa ``response`` y no expone estos datos.
                 if state.get("reservation_id") is not None:
@@ -242,6 +270,9 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         selected = dict(state.get("selected_reservation") or {})
         availability = dict(state.get("availability_query") or {})
         return {
+            "gestion": state.get('gestion'),
+            "pedido": {key:value for key,value in (state.get('pedido',{}).get('datos') or {}).items() if key != 'telefono'},
+            "pedido_pendiente_confirmacion": bool(state.get('pedido',{}).get('propuesta')),
             "reserva_seleccionada": selected.get("code"),
             "propuesta": {key: proposal.get(key) for key in ("operation", "fecha", "hora", "personas", "ubicacion") if proposal.get(key) is not None},
             "hay_propuesta_pendiente": bool(proposal),
@@ -393,3 +424,33 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         # un booleano optimista: una propuesta puede desaparecer también al
         # invalidarse y Gemini debe atenerse al resultado real.
         return {"respuesta": response}
+
+
+    def _pedido_flow(self, state):
+        from alchify.pedidos.conversation import FlujoPedido
+        return FlujoPedido(state.setdefault('pedido', {}), self.pedidos)
+
+    def _tool_preparar_pedido(self, state, args, phone):
+        if state.get('gestion') != 'pedido':
+            self._clear_flow(state, preserve_selection=False)
+            state['gestion'] = 'pedido'
+        return self._pedido_flow(state).preparar(args, phone=_normalizar_telefono(phone), turn=state.get('_turn_index',0))
+
+    def _tool_confirmar_pedido(self, state, phone, message_sid):
+        result = self._pedido_flow(state).confirmar(turn=state.get('_turn_index',0), origen='whatsapp')
+        if result.get('exito') and self.pedidos.session is not None:
+            from alchify.database.models import MessageDelivery, NotificationEvent
+            session = self.pedidos.session
+            session.flush()
+            delivery = session.scalar(select(MessageDelivery).join(NotificationEvent, NotificationEvent.id == MessageDelivery.event_id).where(
+                NotificationEvent.pedido_id == result['pedido_id'], MessageDelivery.status == 'pending',
+                MessageDelivery.payload['mensaje'].astext == 'aceptado',
+            ))
+            if delivery:
+                same_phone = _normalizar_telefono(phone) == _normalizar_telefono(delivery.payload['telefono'])
+                if delivery.channel == 'whatsapp' and same_phone:
+                    delivery.payload = {**delivery.payload, 'request_sid':message_sid, 'session_phone':_normalizar_telefono(phone)}
+                    state['_pedido_respuesta_integrada'] = True
+                else:
+                    result = {**result, 'respuesta':f"Pedido registrado con referencia {result['referencia']}."}
+        return result

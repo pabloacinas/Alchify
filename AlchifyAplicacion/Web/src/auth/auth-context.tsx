@@ -66,6 +66,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const next = pathname === '/' ? '/agenda' : `${pathname}${suffix ? `?${suffix}` : ''}`;
       router.replace({ pathname: '/login', params: { next } });
     } else if (user) {
+      if (['/pedido', '/ajustes-carta'].includes(pathname) && !user.capabilities.pedidos) {
+        router.replace('/cuenta'); return;
+      }
       const integrated = user.service_mode === 'integrated';
       const completeOnly = ['/agenda', '/reserva', '/mesas', '/mesas-configuracion', '/notificaciones', '/solicitudes', '/solicitud'].includes(pathname);
       if (integrated && (pathname === '/' || pathname === '/login' || completeOnly)) {

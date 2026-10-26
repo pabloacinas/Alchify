@@ -74,7 +74,14 @@ def create_whatsapp_chatbot_router(validate_form: Callable[[Request], Awaitable[
                     source="twilio-whatsapp-chatbot",
                     details={"provider": "twilio", "kind": "inbound_interaction"},
                 )
-            if not result.get("duplicate") and result.get("response"):
+            if result.get('queued_response'):
+                # process_message ha terminado su commit; el worker es el único emisor.
+                from alchify.notifications.service import NotificationService
+                try:
+                    await asyncio.wait_for(asyncio.to_thread(NotificationService().dispatch_pending, limit=50), timeout=2)
+                except Exception:
+                    logger.warning('whatsapp_pedido_outbox_pending sid_suffix=%s', sid[-6:])
+            elif not result.get("duplicate") and result.get("response"):
                 await send(phone, result["response"], message_sid=sid)
         return PlainTextResponse("")
 

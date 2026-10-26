@@ -28,6 +28,7 @@ por repetir una herramienta. No añadas extras con precio: son productos distint
 Recaba el nombre explícito como en reservas. El backend aporta teléfono de origen;
 solo envía telefono si el cliente dicta otro. No recites el número capturado en llamadas.
 Recoge efectivo o tarjeta (siempre pago presencial; a domicilio el repartidor lleva datáfono).
+Nunca solicites ni registres datos bancarios, números de tarjeta ni pagos online.
 Solo domicilio requiere dirección completa: vía/número, localidad, código postal y piso/puerta
 cuando corresponda. Las notas son instrucciones sin sobrecoste, no garantía de prestaciones.
 Expón el resumen completo devuelto y espera aceptación en un turno posterior. Ante cualquier
@@ -72,7 +73,8 @@ def resumen_cotizacion(quote, *, telefono_alternativo=False, voz=False):
         lines.append('Dirección: ' + ', '.join(str(address[x]) for x in ('via_numero','piso_puerta','codigo_postal','localidad','indicaciones') if address.get(x)) + '.')
         if data['forma_pago'] == 'tarjeta':
             lines.append('El repartidor deberá llevar un datáfono.')
-    lines.append('Teléfono: ' + (data['telefono'] if telefono_alternativo or not voz else 'el número desde el que llamas') + '.')
+    phone = ' '.join(data['telefono']) if voz and telefono_alternativo else data['telefono']
+    lines.append('Teléfono: ' + (phone if telefono_alternativo or not voz else 'el número desde el que llamas') + '.')
     lines.append('El restaurante debe aceptar la solicitud antes de prepararla.' if quote['revision_manual'] else 'Al registrarlo comenzará la preparación.')
     lines.append('¿Confirmas este pedido y sus datos para registrarlo?')
     return '\n'.join(lines)
@@ -101,7 +103,8 @@ class FlujoPedido:
         self.state['datos'] = data
         missing = [x for x in ('modalidad','lineas','nombre','telefono','forma_pago') if not data.get(x)]
         if data.get('modalidad') == 'domicilio':
-            missing += ['direccion.'+x for x in ('via_numero','localidad','codigo_postal') if not (data.get('direccion') or {}).get(x)]
+            address = data.get('direccion') if isinstance(data.get('direccion'), dict) else {}
+            missing += ['direccion.'+x for x in ('via_numero','localidad','codigo_postal') if not address.get(x)]
         if missing:
             return {'estado':'pedido_datos_incompletos','datos_faltantes':missing, 'exito':False}
         try:

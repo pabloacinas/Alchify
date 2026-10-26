@@ -26,8 +26,8 @@ export default function NotificationsScreen() {
   const [pushAvailable, setPushAvailable] = useState(true);
   const router = useRouter();
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError('');
     setPushMessage('');
 
@@ -65,7 +65,7 @@ export default function NotificationsScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
-      const timer = setInterval(() => void load(), 30000);
+      const timer = setInterval(() => void load(true), 30000);
       return () => clearInterval(timer);
     }, [load])
   );
@@ -243,8 +243,8 @@ export default function NotificationsScreen() {
                 <MaterialCommunityIcons name="chevron-right" size={20} color={colors.muted} />
               </Pressable> : <NotificationItemRow item={item} isLast={index === items.length - 1} onPress={() => open(item)} />}
               {item.entidad_actual?.acciones.length ? <View style={{ padding: 12 }}>
-                {item.entidad_actual.tipo === 'pedido' ? <PedidoAcciones id={item.entidad_actual.id} version={Number(item.entidad_actual.version)} acciones={item.entidad_actual.acciones} onChange={load} />
-                  : <SolicitudAcciones id={item.entidad_actual.id} version={String(item.entidad_actual.version)} onChange={load} />}
+                {item.entidad_actual.tipo === 'pedido' ? <PedidoAcciones id={item.entidad_actual.id} version={Number(item.entidad_actual.version)} acciones={item.entidad_actual.acciones} onChange={() => load(true)} />
+                  : <SolicitudAcciones id={item.entidad_actual.id} version={String(item.entidad_actual.version)} onChange={() => load(true)} />}
               </View> : null}
             </View>
           ))}

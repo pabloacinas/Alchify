@@ -244,3 +244,15 @@ la zona horaria del restaurante. Se actualizan cada 30 segundos y al volver a
 la aplicación. Mesas conserva Ahora; las flechas laterales permiten recorrer
 los horarios sin cambiar la selección. Al cambiar de día, la lista empieza
 por el primer horario disponible.
+
+## Pedidos
+
+Los restaurantes con soporte de Pedidos disponen de Ajustes → Carta para pedidos.
+Avisos muestra reservas y pedidos con acciones basadas en su estado vigente;
+Por gestionar reúne el trabajo pendiente. La aceptación de reservas desde la
+bandeja usa asignación automática y comprueba disponibilidad; el rechazo conserva
+el motivo obligatorio. Una colisión refresca la entidad sin repetir su decisión.
+La ficha de Pedido destaca la comanda y el pago presencial, con dirección solo
+en domicilio. Los enlaces push web y nativos abren la ficha correspondiente.
+El backend y sus migraciones deben preceder la activación; distribuir también
+una compilación nativa actualizada cuando se use Android/iOS.

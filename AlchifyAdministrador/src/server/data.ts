@@ -361,7 +361,11 @@ export async function getCallRelated(callId: number) {
   const [reservaRows, notificationRows, pedidoRows] = await Promise.all([
     query<Record<string, unknown>>(`SELECT r.* FROM llamadas l JOIN reservas r ON r.id = l.reserva_id AND r.restaurant_id = l.restaurant_id WHERE l.id = $1`, [callId]),
     query<Record<string, unknown>>(`SELECT ne.* FROM notification_events ne WHERE ne.source_call_id = $1 ORDER BY ne.created_at DESC`, [callId]),
-    query<Record<string, unknown>>(`SELECT p.id,p.referencia,p.estado,p.modalidad,p.total_centimos FROM pedidos p JOIN llamadas l ON l.id=p.source_call_id AND l.restaurant_id=p.restaurant_id WHERE l.id=$1 ORDER BY p.id`, [callId]),
+    // Vercel y el workflow backend pueden comenzar a la vez desde Git.
+    // Leer el histórico anterior sigue siendo posible antes de la migración.
+    query<{ disponible: boolean }>(`SELECT to_regclass('public.pedidos') IS NOT NULL AS disponible`).then(rows => rows[0]?.disponible
+      ? query<Record<string, unknown>>(`SELECT p.id,p.referencia,p.estado,p.modalidad,p.total_centimos FROM pedidos p JOIN llamadas l ON l.id=p.source_call_id AND l.restaurant_id=p.restaurant_id WHERE l.id=$1 ORDER BY p.id`, [callId])
+      : []),
   ]);
   return {
     reserva: reservaRows[0] ?? null,

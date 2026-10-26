@@ -1086,6 +1086,7 @@ class Pedido(Base):
         UniqueConstraint("restaurant_id", "id", name="uq_pedidos_tenant_id"),
         UniqueConstraint("restaurant_id", "referencia", name="uq_pedidos_referencia"),
         UniqueConstraint("restaurant_id", "operation_key", name="uq_pedidos_operacion"),
+        Index("ix_pedidos_estado", "restaurant_id", "estado", "id"),
         ForeignKeyConstraint(["restaurant_id", "source_call_id"], ["llamadas.restaurant_id", "llamadas.id"]),
         ForeignKeyConstraint(["restaurant_id", "decidido_por_usuario_id"], ["app_users.restaurant_id", "app_users.id"]),
         CheckConstraint("total_centimos >= 0 AND version > 0", name="pedidos_valores"),

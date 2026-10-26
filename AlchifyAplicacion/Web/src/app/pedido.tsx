@@ -6,6 +6,7 @@ import { AppShell } from '@/components/app-shell';
 import { PedidoAcciones } from '@/components/pedido-acciones';
 import { ScreenState, SectionCard } from '@/components/ui';
 import { api } from '@/lib/api';
+import { formatCurrency } from '@/lib/billing-format';
 import { colors } from '@/theme/tokens';
 import type { Pedido } from '@/types/api';
 
@@ -31,24 +32,28 @@ export default function PedidoScreen() {
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
     <SectionCard>
       <Text style={{ fontWeight: '700', fontSize: 18 }}>{labels[pedido.estado]}</Text>
-      <View accessibilityLabel={`Recorrido del pedido: ${labels[pedido.estado]}`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-        {steps.map(step => <View key={step.state} style={{ alignItems: 'center', gap: 4, padding: 12, opacity: pedido.estado === step.state ? 1 : .5 }}>
-          <MaterialCommunityIcons name={step.icon} size={28} color={colors.primary} /><Text>{labels[step.state]}</Text>
-          {pedido.estado === step.state ? <Text>Estado actual</Text> : null}
-        </View>)}
-        {pedido.revision_manual ? <View style={{ padding: 12 }}><MaterialCommunityIcons name="close-circle-outline" size={28} color={colors.danger} /><Text>Rechazado{pedido.estado === 'rechazado' ? ' · Estado actual' : ' · Desde pendiente'}</Text></View> : null}
-      </View>
       <PedidoAcciones id={pedido.id} version={pedido.version} acciones={pedido.acciones} onChange={load} />
     </SectionCard>
     <SectionCard>
       <Text style={{ fontSize: 22, fontWeight: '800' }}>Comanda</Text>
-      <Text selectable style={{ fontSize: 18, lineHeight: 30 }}>{pedido.lineas.map(line => `${line.cantidad} × ${line.nombre} · ${(line.precio_centimos / 100).toFixed(2)} €/ud · ${(line.importe_centimos / 100).toFixed(2)} €${line.notas ? `\n    ${line.notas}` : ''}`).join('\n\n')}</Text>
-      <Text style={{ fontSize: 22, fontWeight: '800' }}>Total {(pedido.total_centimos / 100).toFixed(2)} €</Text>
+      <Text selectable style={{ fontSize: 18, lineHeight: 30 }}>{pedido.lineas.map(line => `${line.cantidad} × ${line.nombre} · ${formatCurrency(line.precio_centimos / 100)}/ud · ${formatCurrency(line.importe_centimos / 100)}${line.notas ? `\n    ${line.notas}` : ''}`).join('\n\n')}</Text>
+      <Text style={{ fontSize: 22, fontWeight: '800' }}>Total {formatCurrency(pedido.total_centimos / 100)}</Text>
     </SectionCard>
     <SectionCard>
       <Text style={{ fontWeight: '700' }}>{pedido.nombre}</Text><Text selectable>{pedido.telefono}</Text>
       <Text>{pedido.forma_pago === 'tarjeta' ? pedido.modalidad === 'domicilio' ? 'Tarjeta presencial · Llevar datáfono' : 'Tarjeta presencial' : 'Efectivo'}</Text>
       {pedido.direccion ? <Text selectable>{[pedido.direccion.via_numero, pedido.direccion.piso_puerta, `${pedido.direccion.codigo_postal} ${pedido.direccion.localidad}`, pedido.direccion.indicaciones].filter(Boolean).join('\n')}</Text> : null}
+    </SectionCard>
+    <SectionCard>
+      <Text style={{ fontWeight: '700', color: colors.ink }}>Recorrido del pedido</Text>
+      <View accessibilityLabel={`Recorrido del pedido: ${labels[pedido.estado]}`} style={{ flexDirection: 'row', gap: 8 }}>
+        {steps.map(step => <View key={step.state} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, backgroundColor: pedido.estado === step.state ? colors.primarySubtle : colors.surface, borderRadius: 8 }}>
+          <MaterialCommunityIcons name={step.icon} size={22} color={pedido.estado === step.state ? colors.primary : colors.inkSecondary} />
+          <Text style={{ fontSize: 12, textAlign: 'center', color: colors.inkSecondary }}>{labels[step.state]}</Text>
+          {pedido.estado === step.state ? <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>Estado actual</Text> : null}
+        </View>)}
+      </View>
+      {pedido.revision_manual ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><MaterialCommunityIcons name="close-circle-outline" size={18} color={pedido.estado === 'rechazado' ? colors.danger : colors.inkSecondary} /><Text style={{ color: colors.inkSecondary }}>Rechazado{pedido.estado === 'rechazado' ? ' · Estado actual' : ' · Desde pendiente'}</Text></View> : null}
     </SectionCard>
   </AppShell>;
 }

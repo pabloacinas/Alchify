@@ -66,7 +66,7 @@ def encolar_respuesta(session, chat, text, message_sid, proposal_id=None):
         value = session.execute(insert(MessageDelivery).values(restaurant_id=Config.RESTAURANT_ID,
             chat_session_id=chat.id, channel='whatsapp', dedup_key=key,
             payload={'kind':'pedido_chat', 'telefono':chat.phone_normalized, 'body':body,
-                     'proposal_id':proposal_id, 'parte':index, 'partes':len(parts)}
+                     'proposal_id':proposal_id, 'parte':index, 'partes':len(parts), 'request_sid':message_sid, 'session_phone':chat.phone_normalized}
         ).on_conflict_do_nothing(index_elements=['restaurant_id','dedup_key']).returning(MessageDelivery.id)).scalar_one_or_none()
         if value:
             ids.append(value)
@@ -160,12 +160,21 @@ def entregar(session, delivery):
         result = _enviar(delivery)
     except Exception as error:
         result = {'ok':False, 'uncertain':True, 'error':type(error).__name__}
+    # Un callback puede adelantarse a la respuesta del POST. Leer bajo bloqueo
+    # antes de aplicar el resultado evita convertir delivered en queued o fallido en enviado.
+    session.refresh(delivery, with_for_update=True)
+    if delivery.provider_status in {'failed','undelivered'}:
+        delivery.status, delivery.locked_at = 'dead', None
+        return 'dead'
+    if delivery.provider_sid and delivery.provider_status in {'accepted','queued','sending','sent','delivered','read'}:
+        result = {**result, 'ok':True, 'provider_sid':delivery.provider_sid, 'provider_status':delivery.provider_status, 'error':None}
     delivery.locked_at = None
     delivery.last_error = result.get('error')
     if result.get('ok'):
         delivery.status = 'sent'
         delivery.provider_sid = result.get('provider_sid')
-        delivery.provider_status = result.get('provider_status')
+        if delivery.provider_status not in {'sent','delivered','read'}:
+            delivery.provider_status = result.get('provider_status')
         delivery.sent_at = datetime.now(timezone.utc)
         # Conservar channel como identidad lógica; el fallback se registra en payload.
         delivery.payload = {**payload, 'canal_efectivo':result.get('channel', delivery.channel)}
