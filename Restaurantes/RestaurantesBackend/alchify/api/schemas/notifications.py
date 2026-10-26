@@ -12,6 +12,7 @@ class NotificationModel(BaseModel):
 
 class NotificationItem(NotificationModel):
     id: int
+    entidad_actual: dict[str, Any] | None = None
     pedido_id: int | None = None
     tipo_gestion: Literal["reserva", "pedido"] = "reserva"
     reserva_id: int | None

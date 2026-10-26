@@ -13,10 +13,14 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const pedidoId = response.notification.request.content.data?.pedido_id;
+      if (pedidoId) { router.push({ pathname: '/pedido', params: { id: String(pedidoId) } }); return; }
       const reservationId = response.notification.request.content.data?.reserva_id;
       if (reservationId) router.push({ pathname: '/reserva', params: { id: String(reservationId), from: 'notificaciones' } });
     });
     Notifications.getLastNotificationResponseAsync().then((response) => {
+      const pedidoId = response?.notification.request.content.data?.pedido_id;
+      if (pedidoId) { router.push({ pathname: '/pedido', params: { id: String(pedidoId) } }); return; }
       const reservationId = response?.notification.request.content.data?.reserva_id;
       if (reservationId) router.push({ pathname: '/reserva', params: { id: String(reservationId), from: 'notificaciones' } });
     });

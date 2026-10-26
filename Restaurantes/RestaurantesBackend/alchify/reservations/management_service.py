@@ -263,8 +263,13 @@ class ManagementService:
         user_id: int,
         motivo: str | None = None,
         reserva: dict[str, Any] | None = None,
+        version_esperada=None,
     ) -> dict:
         actual = self.obtener_solicitud(reserva_id)
+        if version_esperada is not None:
+            from alchify.database.repository import PostgresRepository
+            if not PostgresRepository._version_coincide(actual["actualizado_en"], version_esperada):
+                self._raise("reserva_cambiada", "La solicitud ha cambiado. Recarga antes de decidir.")
         cambios = None
         if aceptar:
             datos = reserva or actual

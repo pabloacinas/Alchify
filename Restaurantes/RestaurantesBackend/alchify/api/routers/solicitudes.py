@@ -86,6 +86,7 @@ def aceptar_solicitud(
 ) -> dict:
     return service.decidir_solicitud(
         solicitud_id, aceptar=True, user_id=int(context.subject),
+        version_esperada=payload.version_esperada if payload else None,
         reserva=payload.reserva.model_dump() if payload and payload.reserva else None,
     )
 
@@ -99,4 +100,5 @@ def rechazar_solicitud(
 ) -> dict:
     return service.decidir_solicitud(
         solicitud_id, aceptar=False, user_id=int(context.subject), motivo=(payload.motivo if payload else None),
+        version_esperada=payload.version_esperada if payload else None,
     )

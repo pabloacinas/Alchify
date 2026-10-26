@@ -196,25 +196,8 @@ class PostgresRepository:
                         "codigo_confirmacion": reserva.codigo_confirmacion,
                     },
                 ))
-        suscripciones = session.execute(
-            select(PushSubscription)
-            .join(PushSettings, and_(
-                PushSettings.restaurant_id == PushSubscription.restaurant_id,
-                PushSettings.user_id == PushSubscription.user_id,
-            ))
-            .where(
-                PushSubscription.restaurant_id == self.restaurant_id,
-                PushSubscription.active.is_(True),
-                PushSettings.enabled.is_(True),
-            )
-        ).scalars().all()
-        # Todas las suscripciones activas reciben el evento. Una acción hecha
-        # desde web puede necesitar llegar al móvil (y viceversa), por lo que
-        # filtrar por ``origin == aplicacion`` hacía perder cambios entre
-        # dispositivos del mismo restaurante.
-        session.add_all(
-            [PushDelivery(restaurant_id=self.restaurant_id, event_id=evento.id, subscription_id=suscripcion.id) for suscripcion in suscripciones]
-        )
+        from alchify.notifications.events import encolar_push
+        encolar_push(session, evento)
         return evento
 
     def calcular_hora_fin(self, inicio: datetime, horas_duracion: int | None = None) -> datetime:

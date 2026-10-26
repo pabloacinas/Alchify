@@ -317,11 +317,11 @@ export const api = {
   createTable(input: TableInput) {
     return request<Table>('/api/v1/mesas', { method: 'POST', body: JSON.stringify(input) });
   },
-  acceptRequest(id: number, input: ReservationInput) {
-    return request<Reservation>(`/api/v1/solicitudes/${id}/aceptacion`, { method: 'POST', body: JSON.stringify({ reserva: input }) });
+  acceptRequest(id: number, input?: ReservationInput, version?: string) {
+    return request<Reservation>(`/api/v1/solicitudes/${id}/aceptacion`, { method: 'POST', body: JSON.stringify({ reserva: input, version_esperada: version }) });
   },
-  rejectRequest(id: number, motivo?: string) {
-    return request<Reservation>(`/api/v1/solicitudes/${id}/rechazo`, { method: 'POST', body: JSON.stringify({ motivo: motivo || null }) });
+  rejectRequest(id: number, motivo?: string, version?: string) {
+    return request<Reservation>(`/api/v1/solicitudes/${id}/rechazo`, { method: 'POST', body: JSON.stringify({ motivo: motivo || null, version_esperada: version }) });
   },
   tableSettings() { return request<{ numeracion_por_zona: boolean }>('/api/v1/ajustes/mesas'); },
   updateTableSettings(numeracion_por_zona: boolean) {
@@ -349,7 +349,14 @@ export const api = {
   guardarProductoPedido(input: Omit<import('@/types/api').ProductoPedido, 'id'>, id?: number) {
     return request<import('@/types/api').ProductoPedido>(`/api/v1/pedidos/carta${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) });
   },
-  notifications() { return request<{ items: NotificationItem[]; next_cursor: string | null }>('/api/v1/notificaciones'); },
+  pedido(id: number) { return request<import('@/types/api').Pedido>(`/api/v1/pedidos/${id}`); },
+  actuarPedido(id: number, accion: string, version: number) {
+    return request<import('@/types/api').Pedido>(`/api/v1/pedidos/${id}/${accion}`, { method: 'POST', body: JSON.stringify({ version }) });
+  },
+  notifications(cursor?: string | null, accionables = false) {
+    const params = new URLSearchParams(); if (cursor) params.set('cursor', cursor); if (accionables) params.set('solo_accionables', 'true');
+    return request<{ items: NotificationItem[]; next_cursor: string | null }>(`/api/v1/notificaciones?${params}`);
+  },
   unreadCount() { return request<{ no_leidas: number }>('/api/v1/notificaciones/conteo'); },
   markRead(id: number) { return request<void>(`/api/v1/notificaciones/${id}/lectura`, { method: 'POST' }); },
   markAllRead() { return request<{ marcadas: number }>('/api/v1/notificaciones/lectura-todas', { method: 'POST' }); },

@@ -120,7 +120,10 @@ export type TableAvailability = Table & {
 export type NotificationItem = {
   id: number;
   reserva_id: number | null;
-  tipo: 'alta' | 'modificacion' | 'cancelacion' | 'solicitud' | 'aceptacion' | 'rechazo';
+  tipo: 'alta' | 'modificacion' | 'cancelacion' | 'solicitud' | 'aceptacion' | 'rechazo' | 'enviado' | 'listo_para_recoger';
+  pedido_id?: number | null;
+  tipo_gestion?: 'reserva' | 'pedido';
+  entidad_actual?: { tipo: 'reserva' | 'pedido'; id: number; estado: string; modalidad?: 'recogida' | 'domicilio' | null; version: number | string; acciones: string[] } | null;
   origen: 'aplicacion' | 'voz' | 'asistente_textual' | 'whatsapp';
   datos: Record<string, unknown>;
   creada_en: string;
@@ -271,3 +274,11 @@ export type AnalyticsResponse = {
 };
 
 export type ProductoPedido = { id: number; nombre: string; descripcion: string; aliases: string[]; precio_centimos: number; activo: boolean; version: number };
+
+export type Pedido = {
+  id: number; referencia: string; modalidad: 'recogida' | 'domicilio'; nombre: string; telefono: string;
+  direccion: { via_numero: string; localidad: string; codigo_postal: string; piso_puerta: string; indicaciones: string } | null;
+  forma_pago: 'efectivo' | 'tarjeta'; total_centimos: number; estado: string; revision_manual: boolean;
+  version: number; origen: string; creado_en: string; acciones: string[];
+  lineas: { producto_id: number; nombre: string; cantidad: number; precio_centimos: number; importe_centimos: number; notas: string }[];
+};

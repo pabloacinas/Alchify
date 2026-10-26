@@ -8,7 +8,7 @@ self.addEventListener('push', (event) => {
     tag: data.notification_id ? `alchify-${data.notification_id}` : 'alchify',
     renotify: true,
     silent: payload.sound === null,
-    data: { url: data.reserva_id ? `/reserva?id=${data.reserva_id}&from=notificaciones` : '/notificaciones' },
+    data: { url: data.pedido_id ? `/pedido?id=${data.pedido_id}` : data.reserva_id ? `/reserva?id=${data.reserva_id}&from=notificaciones` : '/notificaciones' },
   }));
 });
 

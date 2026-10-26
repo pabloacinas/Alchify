@@ -103,3 +103,22 @@ def test_rollback_del_evento_revierte_todo(pedidos, db_session, monkeypatch):
     with pytest.raises(RuntimeError):
         service.registrar(quote, operation_key='rollback', origen='voz')
     assert db_session.scalar(select(func.count()).select_from(Pedido)) == 0
+
+
+def test_avisos_historicos_usan_estado_actual_y_solo_ultima_fila_acciona(pedidos):
+    from alchify.notifications.service import NotificationService
+    service, data = pedidos
+    row = service.registrar(service.preparar(data), operation_key='inbox', origen='voz')
+    notices = NotificationService()
+    initial = notices.list(1, limit=30, cursor=None)['items'][0]
+    notices.mark_read(1, initial['id'])
+    assert service.obtener(row['id'])['estado'] == 'pendiente'
+    service.actuar(row['id'], 'aceptacion', 1, 1)
+    items = notices.list(1, limit=30, cursor=None)['items']
+    assert items[-1]['datos']['estado'] == 'pendiente'
+    assert items[-1]['entidad_actual']['estado'] == 'en_preparacion'
+    assert items[-1]['entidad_actual']['acciones'] == []
+    assert items[0]['entidad_actual']['acciones'] == ['listo']
+    assert len(notices.list(1, limit=30, cursor=None, solo_accionables=True)['items']) == 1
+    service.actuar(row['id'], 'listo', 2, 1)
+    assert notices.list(1, limit=30, cursor=None, solo_accionables=True)['items'] == []

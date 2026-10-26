@@ -185,6 +185,7 @@ export default async function LlamadaPage({ params }: { params: Promise<{ id: st
       <section id="relacionado" className="section">
         <div className="section-head"><div><h2>Relacionado</h2></div></div>
         <div className="detail-grid">
+          {related.pedidos.map(pedido => <div className="detail-item" key={String(pedido.id)}><label>Pedido asociado</label><span>{String(pedido.referencia)} · {String(pedido.modalidad)} · {String(pedido.estado)} · {formatMoney(Number(pedido.total_centimos) / 100)}</span></div>)}
           {related.reserva && (
             <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
               <label>Reserva asociada</label>

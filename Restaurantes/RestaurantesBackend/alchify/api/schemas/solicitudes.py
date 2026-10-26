@@ -56,12 +56,14 @@ class SolicitudActualizar(APIModel):
 
 
 class SolicitudDecision(APIModel):
+    version_esperada: datetime | None = None
     motivo: str | None = Field(default=None, max_length=500)
 
 
 class SolicitudAceptacion(APIModel):
     # Comparte las validaciones del formulario de una reserva normal.
     reserva: ReservaCrear | None = None
+    version_esperada: datetime | None = None
 
 
 class SolicitudLista(APIModel):

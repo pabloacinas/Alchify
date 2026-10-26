@@ -3,6 +3,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { PedidoAcciones } from '@/components/pedido-acciones';
+import { SolicitudAcciones } from '@/components/solicitud-acciones';
 import { AppShell } from '@/components/app-shell';
 import { CalloutBanner, PrimaryButton, ScreenState, SectionCard } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -12,6 +14,9 @@ import { colors, radius, shadows, spacing, typography } from '@/theme/tokens';
 import type { NotificationItem } from '@/types/api';
 
 export default function NotificationsScreen() {
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [accionables, setAccionables] = useState(false);
+  const [paging, setPaging] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,13 +32,14 @@ export default function NotificationsScreen() {
     setPushMessage('');
 
     const [notificationsResult, pushStateResult] = await Promise.allSettled([
-      api.notifications(),
+      api.notifications(null, accionables),
       getPushDeviceState(),
     ]);
 
     if (notificationsResult.status === 'fulfilled') {
       const notifications = notificationsResult.value;
       setItems(notifications.items);
+      setNextCursor(notifications.next_cursor);
     } else {
       const reason = notificationsResult.reason;
       setError(reason instanceof ApiError ? reason.message : 'No se pudieron cargar los avisos.');
@@ -54,11 +60,13 @@ export default function NotificationsScreen() {
           : 'No se pudo consultar el estado de las notificaciones.'
       );
     }
-  }, []);
+  }, [accionables]);
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
+      const timer = setInterval(() => void load(), 30000);
+      return () => clearInterval(timer);
     }, [load])
   );
 
@@ -69,9 +77,21 @@ export default function NotificationsScreen() {
         current.map((value) => (value.id === item.id ? { ...value, leida: true } : value))
       );
     }
+    if (item.pedido_id) { router.push({ pathname: "/pedido", params: { id: String(item.pedido_id) } }); return; }
     if (item.reserva_id) {
       router.push({ pathname: '/reserva', params: { id: String(item.reserva_id), from: 'notificaciones' } });
     }
+  }
+
+  async function more() {
+    if (!nextCursor || paging) return;
+    setPaging(true);
+    try {
+      const result = await api.notifications(nextCursor, accionables);
+      setItems(current => [...current, ...result.items.filter(item => !current.some(x => x.id === item.id))]);
+      setNextCursor(result.next_cursor);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'No se pudieron cargar más avisos.'); }
+    finally { setPaging(false); }
   }
 
   async function markAll() {
@@ -147,7 +167,7 @@ export default function NotificationsScreen() {
                 ? 'La bandeja de avisos seguirá funcionando con normalidad.'
                 : pushEnabled
                 ? 'Recibiendo avisos en este dispositivo.'
-                : 'Recibe avisos de nuevas reservas, cambios y cancelaciones.'}
+                : 'Recibe avisos de reservas y pedidos.'}
             </Text>
           </View>
           <PrimaryButton
@@ -176,6 +196,10 @@ export default function NotificationsScreen() {
         />
       ) : null}
 
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+        <PrimaryButton label="Todos" tone={accionables ? 'quiet' : 'primary'} onPress={() => setAccionables(false)} />
+        <PrimaryButton label="Por gestionar" tone={accionables ? 'primary' : 'quiet'} onPress={() => setAccionables(true)} />
+      </View>
       <View style={styles.listHeaderRow}>
         <View style={styles.unreadTag}>
           <Text style={styles.unreadTagText}>
@@ -201,21 +225,32 @@ export default function NotificationsScreen() {
       ) : items.length === 0 ? (
         <ScreenState
           title="Todo al día"
-          message="Los cambios en las reservas aparecerán aquí."
+          message="Las gestiones de reservas y pedidos aparecerán aquí."
           icon="check-circle-outline"
         />
       ) : (
         <View style={styles.notificationsList}>
           {items.map((item, index) => (
-            <NotificationItemRow
-              key={item.id}
-              item={item}
-              isLast={index === items.length - 1}
-              onPress={() => open(item)}
-            />
+            <View key={item.id}>
+              {item.pedido_id ? <Pressable accessibilityRole="button" accessibilityLabel={`Ver pedido ${String(item.datos.referencia || '')}`} onPress={() => open(item)} style={styles.notifRow}>
+                <MaterialCommunityIcons name={item.datos.modalidad === 'domicilio' ? 'truck-delivery-outline' : 'shopping-outline'} size={26} color={colors.primary} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.notifTitle}>Pedido {String(item.datos.referencia || '')} · {item.datos.modalidad === 'domicilio' ? 'A domicilio' : 'Para recoger'}</Text>
+                  <Text>{String(item.datos.nombre || '')} · {(Number(item.datos.total_centimos || 0) / 100).toFixed(2)} €</Text>
+                  <Text>Estado actual: {item.entidad_actual?.estado.replaceAll('_', ' ') || 'Consultar detalle'}</Text>
+                  <Text style={styles.notifTime}>Evento: {item.tipo} · {timeAgo(item.creada_en)}{item.leida ? '' : ' · No leído'}</Text>
+                </View>
+                <MaterialCommunityIcons name="chevron-right" size={20} color={colors.muted} />
+              </Pressable> : <NotificationItemRow item={item} isLast={index === items.length - 1} onPress={() => open(item)} />}
+              {item.entidad_actual?.acciones.length ? <View style={{ padding: 12 }}>
+                {item.entidad_actual.tipo === 'pedido' ? <PedidoAcciones id={item.entidad_actual.id} version={Number(item.entidad_actual.version)} acciones={item.entidad_actual.acciones} onChange={load} />
+                  : <SolicitudAcciones id={item.entidad_actual.id} version={String(item.entidad_actual.version)} onChange={load} />}
+              </View> : null}
+            </View>
           ))}
         </View>
       )}
+      {nextCursor ? <PrimaryButton label={paging ? 'Cargando…' : 'Cargar más avisos'} tone="quiet" disabled={paging} onPress={more} /> : null}
     </AppShell>
   );
 }
@@ -243,6 +278,8 @@ function NotificationItemRow({
   const codeLabel = code ? `Código ${code}` : item.tipo === 'solicitud' ? 'Código pendiente' : '';
 
   const config = {
+    enviado: { title: 'Pedido enviado', icon: 'truck-delivery-outline' as const, color: colors.primary, bg: colors.primarySubtle },
+    listo_para_recoger: { title: 'Pedido listo para recoger', icon: 'shopping-outline' as const, color: colors.success, bg: colors.successBg },
     alta: { title: 'Nueva reserva', icon: 'calendar-plus' as const, color: colors.success, bg: colors.successBg },
     modificacion: { title: 'Reserva modificada', icon: 'calendar-edit' as const, color: colors.primary, bg: colors.primarySubtle },
     cancelacion: { title: 'Reserva cancelada', icon: 'calendar-remove' as const, color: colors.danger, bg: colors.dangerBg },

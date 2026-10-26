@@ -66,7 +66,7 @@ class NotificationService:
             "leida_en": as_utc(read_at) if read_at is not None else None,
         }
 
-    def list(self, user_id: int, *, limit: int, cursor: str | None) -> dict:
+    def list(self, user_id: int, *, limit: int, cursor: str | None, solo_accionables: bool = False) -> dict:
         decoded = self._decode_cursor(cursor)
         with get_db_session() as session:
             query = (
@@ -79,6 +79,15 @@ class NotificationService:
                     ),
                 )
             )
+            from alchify.database.models import Pedido, Reserva
+            if solo_accionables:
+                pedidos_ids = select(func.max(NotificationEvent.id)).join(Pedido, and_(
+                    Pedido.id == NotificationEvent.pedido_id, Pedido.restaurant_id == NotificationEvent.restaurant_id,
+                )).where(Pedido.estado.in_(("pendiente", "en_preparacion"))).group_by(Pedido.id)
+                reservas_ids = select(func.max(NotificationEvent.id)).join(Reserva, and_(
+                    Reserva.id == NotificationEvent.reservation_id, Reserva.restaurant_id == NotificationEvent.restaurant_id,
+                )).where(Reserva.estado == "pendiente", Reserva.confirmacion_manual.is_(True)).group_by(Reserva.id)
+                query = query.where(or_(NotificationEvent.id.in_(pedidos_ids), NotificationEvent.id.in_(reservas_ids)))
             if decoded:
                 created_at, event_id = decoded
                 query = query.where(
@@ -92,10 +101,34 @@ class NotificationService:
             ).all()
             more = len(rows) > limit
             rows = rows[:limit]
+            current = self._entidades_actuales(session, [event for event, _ in rows])
             return {
-                "items": [self._public(event, read_at) for event, read_at in rows],
+                "items": [dict(self._public(event, read_at), entidad_actual=current.get(event.id)) for event, read_at in rows],
                 "next_cursor": self._cursor(rows[-1][0]) if more and rows else None,
             }
+
+    @staticmethod
+    def _entidades_actuales(session, events):
+        from alchify.database.models import Pedido, Reserva
+        from alchify.pedidos.service import acciones_pedido
+        result = {}
+        for model, column, kind in ((Pedido, NotificationEvent.pedido_id, "pedido"), (Reserva, NotificationEvent.reservation_id, "reserva")):
+            ids = {getattr(event, "pedido_id" if kind == "pedido" else "reservation_id") for event in events} - {None}
+            if not ids:
+                continue
+            entities = {row.id: row for row in session.scalars(select(model).where(model.restaurant_id == Config.RESTAURANT_ID, model.id.in_(ids)))}
+            latest = dict(session.execute(select(column, func.max(NotificationEvent.id)).where(column.in_(ids)).group_by(column)).all())
+            for event in events:
+                entity_id = getattr(event, "pedido_id" if kind == "pedido" else "reservation_id")
+                row = entities.get(entity_id)
+                if row is None:
+                    continue
+                actions = acciones_pedido(row) if kind == "pedido" else (["aceptacion", "rechazo"] if row.confirmacion_manual and row.estado == "pendiente" else [])
+                result[event.id] = {"tipo": kind, "id": row.id, "estado": row.estado,
+                    "version": row.version if kind == "pedido" else as_utc(row.actualizado_en).isoformat(),
+                    "modalidad": row.modalidad if kind == "pedido" else None,
+                    "acciones": actions if latest.get(row.id) == event.id else []}
+        return result
 
     def unread_count(self, user_id: int) -> int:
         with get_db_session() as session:

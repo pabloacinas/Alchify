@@ -28,10 +28,11 @@ def _user_id(context: UserContext) -> int:
 @router.get("", response_model=NotificationList, responses=ERROR_RESPONSES)
 def list_notifications(
     limit: int = Query(default=30, ge=1, le=100),
+    solo_accionables: bool = False,
     cursor: str | None = Query(default=None, max_length=500),
     context: UserContext = Depends(get_user_context),
 ) -> dict:
-    return NotificationService().list(_user_id(context), limit=limit, cursor=cursor)
+    return NotificationService().list(_user_id(context), limit=limit, cursor=cursor, solo_accionables=solo_accionables)
 
 
 @router.get("/conteo", response_model=NotificationCount, responses=ERROR_RESPONSES)
