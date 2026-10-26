@@ -187,3 +187,51 @@ def test_plantillas_pedidos_contrato_exacto(modalidad, kind, monkeypatch):
     if kind == 'aceptado':
         expected['4'] = '19,00 €'
     assert json.loads(calls[0]['content_variables']) == expected
+
+
+def test_live_pedido_exige_resumen_y_turno_posterior(pedidos, db_session):
+    import asyncio
+    from types import SimpleNamespace
+    from alchify.voice.live.orchestrator import LiveTurnOrchestrator
+    service, data = pedidos
+    orchestrator = LiveTurnOrchestrator(SimpleNamespace(), telefono_llamante='+34600123456')
+    orchestrator._pedido_flujo.service = service
+    async def conversation():
+        orchestrator.registrar_turno_cliente('Quiero dos hamburguesas para recoger, Ana, tarjeta')
+        prepared = await orchestrator.procesar('prepare', 'preparar_pedido', {k:v for k,v in data.items() if k != 'telefono'})
+        assert prepared['estado'] == 'pedido_propuesta_preparada'
+        assert '600123456' not in prepared['resumen']
+        assert '19,00 €' in prepared['resumen']
+        early = await orchestrator.procesar('early', 'confirmar_pedido', {})
+        assert not early['exito']
+        orchestrator.registrar_turno_asistente(prepared['resumen'])
+        orchestrator.registrar_turno_cliente('Sí, confirmo')
+        result = await orchestrator.procesar('confirm', 'confirmar_pedido', {})
+        duplicate = await orchestrator.procesar('confirm-again', 'confirmar_pedido', {})
+        assert result == duplicate
+        assert result['exito'] and result['estado'] == 'pendiente'
+    asyncio.run(conversation())
+    assert db_session.scalar(select(func.count()).select_from(Pedido)) == 1
+
+
+def test_correccion_pedido_invalida_resumen_anterior(pedidos):
+    from alchify.pedidos.conversation import FlujoPedido
+    service, data = pedidos
+    flow = FlujoPedido(service=service)
+    flow.preparar(data, phone=data['telefono'], turn=1)
+    flow.presentada(1)
+    corrected = flow.preparar({'forma_pago':'efectivo'}, phone=data['telefono'], turn=2)
+    assert 'efectivo' in corrected['resumen']
+    assert not flow.confirmar(turn=2, origen='voz')['exito']
+    flow.presentada(2)
+    assert flow.confirmar(turn=3, origen='voz')['exito']
+
+
+def test_pedidos_apagados_no_cambian_herramientas_ni_prompt(monkeypatch):
+    from alchify.pedidos.conversation import reglas_pedidos, declaraciones_pedidos
+    from alchify.voice.live.tools import obtener_herramientas_live
+    monkeypatch.setattr(Config, 'ORDERS_PICKUP_ENABLED', False)
+    monkeypatch.setattr(Config, 'ORDERS_DELIVERY_ENABLED', False)
+    assert reglas_pedidos() == ''
+    assert declaraciones_pedidos() == []
+    assert 'preparar_pedido' not in [decl.name for tool in obtener_herramientas_live() for decl in tool.function_declarations]

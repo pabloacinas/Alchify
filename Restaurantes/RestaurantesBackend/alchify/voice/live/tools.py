@@ -130,7 +130,10 @@ def consultar_hora_actual() -> dict:
 def obtener_herramientas_live():
     """Devuelve los contratos estructurados del flujo Live de reservas."""
     location_names = " o ".join(item["nombre"] for item in _locations())
-    return _obtener_herramientas_live(location_names)
+    tools = _obtener_herramientas_live(location_names)
+    from alchify.pedidos.conversation import declaraciones_pedidos
+    declarations = declaraciones_pedidos()
+    return [*tools, types.Tool(function_declarations=declarations)] if declarations else tools
 
 
 def _obtener_herramientas_live(location_names):

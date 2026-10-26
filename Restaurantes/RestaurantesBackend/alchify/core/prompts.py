@@ -178,6 +178,10 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
             "- Una preferencia genérica (por ejemplo, interior/exterior) no equivale a elegir una zona configurada: pide una elección explícita entre las zonas disponibles.\n", ""
         )
     sections = [rendered.strip(), core_rules]
+    from alchify.pedidos.conversation import reglas_pedidos
+    pedidos_rule = reglas_pedidos()
+    if pedidos_rule:
+        sections.append(pedidos_rule)
     if "{schedule_context}" not in config.system_prompt_template:
         sections.append(horario)
     if modo_voz_live:

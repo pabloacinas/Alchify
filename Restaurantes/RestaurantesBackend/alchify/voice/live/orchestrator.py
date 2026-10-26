@@ -169,6 +169,10 @@ class LiveTurnOrchestrator:
         self._numero_turno_cliente = 0
         self._ultimo_texto_cliente = ""
         self._ultimo_texto_asistente = ""
+        from alchify.pedidos.conversation import FlujoPedido
+        self._pedido_flujo = FlujoPedido()
+        self.pedido_source_call_id = None
+        self._flujo_pedido_activo = False
         self._flujo_reserva_activo = False
         self._propuestas = {}
         self._propuesta_pendiente_id = None
@@ -197,15 +201,15 @@ class LiveTurnOrchestrator:
 
     @property
     def reserva_activa(self):
-        return self._flujo_reserva_activo
+        return self._flujo_reserva_activo or self._flujo_pedido_activo
 
     @property
     def flujo_reserva_activo(self):
-        return self._flujo_reserva_activo
+        return self._flujo_reserva_activo or self._flujo_pedido_activo
 
     def debe_retener_audio_proximo_turno(self):
         """Espera a las herramientas durante una gestión activa, sin analizar frases."""
-        return self._flujo_reserva_activo
+        return self._flujo_reserva_activo or self._flujo_pedido_activo
 
     def registrar_turno_cliente(self, texto):
         """Registra el turno; el modelo interpreta la conversación completa."""
@@ -216,6 +220,8 @@ class LiveTurnOrchestrator:
     def registrar_turno_asistente(self, texto):
         """Marca que el modelo terminó una locución posterior a la propuesta."""
         self._ultimo_texto_asistente = str(texto or "")
+        if self._flujo_pedido_activo:
+            self._pedido_flujo.presentada(self._numero_turno_cliente)
         if not self._propuesta_pendiente_id:
             return
         propuesta = self._propuestas.get(self._propuesta_pendiente_id)
@@ -612,6 +618,32 @@ class LiveTurnOrchestrator:
         return {"exito": bool(result.get("ok")), "estado": "observaciones_guardadas" if result.get("ok") else result.get("reason"), "silencioso": True}
 
     def _procesar_sincrono(self, nombre, argumentos):
+        from alchify.pedidos.conversation import PEDIDO_TOOLS
+        from alchify.pedidos.service import pedidos_habilitados
+        if nombre in PEDIDO_TOOLS:
+            if not pedidos_habilitados() and nombre != "abandonar_gestion_pedido":
+                return {"exito": False, "estado": "pedido_modalidad_desactivada"}
+            if nombre == "consultar_carta_pedidos":
+                return self._pedido_flujo.consultar(argumentos.get("busqueda", ""))
+            if nombre == "abandonar_gestion_pedido":
+                self._pedido_flujo.state.clear(); self._flujo_pedido_activo = False
+                return {"exito": True, "estado": "pedido_abandonado"}
+            if nombre == "preparar_pedido":
+                # La identidad técnica se conserva; los datos de reserva no pasan al pedido.
+                self._propuestas.clear(); self._propuesta_pendiente_id = None
+                self._flujo_reserva_activo = False; self._observaciones_borrador = UNSET
+                self._reserva_observaciones_id = None; self._reserva_observaciones_version = None
+                self._flujo_pedido_activo = True
+                return self._pedido_flujo.preparar(argumentos, phone=self._telefono_llamante,
+                    turn=self._numero_turno_cliente, voz=True)
+            result = self._pedido_flujo.confirmar(turn=self._numero_turno_cliente, origen="voz", source_call_id=self.pedido_source_call_id)
+            if result.get("exito"):
+                self._flujo_pedido_activo = False
+                from alchify.reservations.service import ServicioReservasReal
+                ServicioReservasReal._despachar_notificaciones("voz")
+            return result
+        if nombre in RESERVATION_FLOW_TOOLS and self._flujo_pedido_activo:
+            self._pedido_flujo.state.clear(); self._flujo_pedido_activo = False
         if nombre == LiveToolName.VALIDATE_BOOKING_TIME:
             pendiente = self._obtener_propuesta_pendiente()
             if self._obtener_modificacion_activa() or (pendiente and pendiente.get("operacion") != "reserva"):
@@ -708,7 +740,7 @@ class LiveTurnOrchestrator:
         return self._limpiar_resultado(resultado)
 
     def _clave_semantica(self, nombre, argumentos):
-        if nombre in CONFIRMATION_TOOLS:
+        if nombre in CONFIRMATION_TOOLS or nombre == "confirmar_pedido":
             # Gemini puede repetir la misma function call con otro id o sin
             # proposal_id. Una respuesta del cliente autoriza como máximo una
             # ejecución por operación y turno.

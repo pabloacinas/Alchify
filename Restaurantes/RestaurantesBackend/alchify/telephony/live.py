@@ -353,6 +353,7 @@ class ControladorTelefoniaLive:
             self.log("[ECONOMIA] Configuración Cloud Run inválida; se omite atribución de runtime.")
         try:
             self.gestor.servicio.db.source_call_id = int(llamada_id)
+            self.orchestrator.pedido_source_call_id = int(llamada_id)
         except (AttributeError, TypeError, ValueError):
             pass
 
@@ -1001,7 +1002,7 @@ class ControladorTelefoniaLive:
                 str(reserva_externa_id) if reserva_externa_id else None,
             )
         
-        if function_call.name in TERMINAL_RESERVATION_TOOLS and resultado.get("exito"):
+        if (function_call.name in TERMINAL_RESERVATION_TOOLS or function_call.name == "confirmar_pedido") and resultado.get("exito"):
             # Una gestión ya confirmada convierte la llamada en completada aunque
             # el cliente continúe conversando y sea quien cuelgue más adelante.
             self._historial_estado = "completada"
