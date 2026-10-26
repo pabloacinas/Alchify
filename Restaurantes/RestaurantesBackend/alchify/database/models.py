@@ -599,6 +599,7 @@ class NotificationEvent(Base):
     id = Column(BigInteger, Identity(always=False), primary_key=True)
     restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
     reservation_id = Column(BigInteger, nullable=True)
+    pedido_id = Column(BigInteger, nullable=True)
     source_call_id = Column(BigInteger, nullable=True)
     event_type = Column(String(32), nullable=False)
     origin = Column(String(32), nullable=False)
@@ -608,7 +609,7 @@ class NotificationEvent(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "event_type IN ('alta', 'modificacion', 'cancelacion', 'solicitud', 'aceptacion', 'rechazo')",
+            "event_type IN ('alta', 'modificacion', 'cancelacion', 'solicitud', 'aceptacion', 'rechazo', 'enviado', 'listo_para_recoger')",
             name="notification_events_type_check",
         ),
         CheckConstraint("origin IN ('aplicacion', 'voz', 'asistente_textual', 'whatsapp')", name="notification_events_origin_check"),
@@ -625,6 +626,8 @@ class NotificationEvent(Base):
         ),
         UniqueConstraint("restaurant_id", "id", name="uq_notification_events_restaurant_id"),
         UniqueConstraint("restaurant_id", "dedup_key", name="uq_notification_events_restaurant_dedup"),
+        ForeignKeyConstraint(["restaurant_id", "pedido_id"], ["pedidos.restaurant_id", "pedidos.id"]),
+        CheckConstraint("reservation_id IS NULL OR pedido_id IS NULL", name="notification_events_entidad"),
         Index("ix_notification_events_created", "restaurant_id", "created_at", "id"),
         Index("ix_notification_events_reservation", "restaurant_id", "reservation_id"),
     )
@@ -1046,4 +1049,59 @@ class ProductoPedido(Base):
     __table_args__ = (
         CheckConstraint("precio_centimos >= 0 AND version > 0", name="productos_pedido_valores"),
         UniqueConstraint("restaurant_id", "id", name="uq_productos_pedido_tenant_id"),
+    )
+
+
+class Pedido(Base):
+    __tablename__ = "pedidos"
+    id = Column(BigInteger, Identity(), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    referencia = Column(String(20), nullable=False)
+    operation_key = Column(String(120), nullable=False)
+    command_hash = Column(String(64), nullable=False)
+    modalidad = Column(String(16), nullable=False)
+    nombre = Column(String(200), nullable=False)
+    telefono = Column(String(32), nullable=False)
+    direccion = Column(JSONB(none_as_null=True), nullable=True)
+    forma_pago = Column(String(16), nullable=False)
+    total_centimos = Column(Integer, nullable=False)
+    revision_manual = Column(Boolean, nullable=False)
+    estado = Column(String(32), nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    origen = Column(String(16), nullable=False)
+    source_call_id = Column(BigInteger, nullable=True)
+    creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    actualizado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    decidido_en = Column(DateTime(timezone=True), nullable=True)
+    decidido_por_usuario_id = Column(BigInteger, nullable=True)
+    finalizado_en = Column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (
+        UniqueConstraint("restaurant_id", "id", name="uq_pedidos_tenant_id"),
+        UniqueConstraint("restaurant_id", "referencia", name="uq_pedidos_referencia"),
+        UniqueConstraint("restaurant_id", "operation_key", name="uq_pedidos_operacion"),
+        ForeignKeyConstraint(["restaurant_id", "source_call_id"], ["llamadas.restaurant_id", "llamadas.id"]),
+        ForeignKeyConstraint(["restaurant_id", "decidido_por_usuario_id"], ["app_users.restaurant_id", "app_users.id"]),
+        CheckConstraint("total_centimos >= 0 AND version > 0", name="pedidos_valores"),
+        CheckConstraint("forma_pago IN ('efectivo','tarjeta')", name="pedidos_pago"),
+        CheckConstraint("origen IN ('voz','whatsapp')", name="pedidos_origen"),
+        CheckConstraint("(modalidad='recogida' AND direccion IS NULL AND estado IN ('pendiente','en_preparacion','listo_para_recoger','rechazado')) OR (modalidad='domicilio' AND direccion IS NOT NULL AND estado IN ('pendiente','en_preparacion','enviado','rechazado'))", name="pedidos_modalidad_estado"),
+    )
+
+
+class PedidoLinea(Base):
+    __tablename__ = "pedido_lineas"
+    restaurant_id = Column(String(64), nullable=False, default=_default_restaurant_id)
+    pedido_id = Column(BigInteger, nullable=False)
+    posicion = Column(Integer, nullable=False)
+    producto_id = Column(BigInteger, nullable=False)
+    nombre = Column(String(200), nullable=False)
+    cantidad = Column(Integer, nullable=False)
+    precio_centimos = Column(Integer, nullable=False)
+    importe_centimos = Column(Integer, nullable=False)
+    notas = Column(String(500), nullable=False, default="")
+    __table_args__ = (
+        PrimaryKeyConstraint("restaurant_id", "pedido_id", "posicion"),
+        ForeignKeyConstraint(["restaurant_id", "pedido_id"], ["pedidos.restaurant_id", "pedidos.id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["restaurant_id", "producto_id"], ["productos_pedido.restaurant_id", "productos_pedido.id"]),
+        CheckConstraint("cantidad > 0 AND precio_centimos >= 0 AND importe_centimos = cantidad::bigint * precio_centimos", name="pedido_lineas_importe"),
     )

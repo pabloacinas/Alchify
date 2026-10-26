@@ -12,8 +12,10 @@ class NotificationModel(BaseModel):
 
 class NotificationItem(NotificationModel):
     id: int
+    pedido_id: int | None = None
+    tipo_gestion: Literal["reserva", "pedido"] = "reserva"
     reserva_id: int | None
-    tipo: Literal["alta", "modificacion", "cancelacion", "solicitud", "aceptacion", "rechazo"]
+    tipo: Literal["alta", "modificacion", "cancelacion", "solicitud", "aceptacion", "rechazo", "enviado", "listo_para_recoger"]
     origen: Literal["aplicacion", "voz", "asistente_textual", "whatsapp"]
     datos: dict[str, Any]
     creada_en: datetime

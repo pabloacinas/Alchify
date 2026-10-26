@@ -20,6 +20,11 @@ class PushResult:
 
 def _payload(event, *, sound: bool) -> dict:
     data = event.snapshot
+    if getattr(event, "pedido_id", None):
+        labels = {"pendiente": "Pedido pendiente", "en_preparacion": "Pedido en preparación", "rechazado": "Pedido rechazado", "enviado": "Pedido enviado", "listo_para_recoger": "Pedido listo para recoger"}
+        return {"title": labels[data["estado"]], "body": f"{data['referencia']} · {data['modalidad']} · {data['nombre']}",
+                "sound": "default" if sound else None,
+                "data": {"pedido_id": event.pedido_id, "notification_id": event.id, "event_type": event.event_type}}
     mesas = ", ".join(str(item["id"]) for item in data["mesas"]) if data.get("mesas") else ", ".join(str(value) for value in data.get("mesa_ids", [])) or "sin asignar"
     ubicacion = data.get("ubicacion") or data.get("ubicacion_id") or "sin zona"
     codigo = str(data.get("codigo_confirmacion") or "").strip()

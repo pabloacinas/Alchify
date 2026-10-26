@@ -189,7 +189,7 @@ def db_session(db_engine):
     try:
         session.execute(
             text(
-                "TRUNCATE TABLE billing_usage_events, billing_subscription_restaurants, billing_subscriptions, billing_plan_components, billing_plans, "
+                "TRUNCATE TABLE pedido_lineas, pedidos, productos_pedido, billing_usage_events, billing_subscription_restaurants, billing_subscriptions, billing_plan_components, billing_plans, "
                 "whatsapp_chat_sessions, message_deliveries, push_deliveries, push_subscriptions, push_settings, notification_reads, "
                 "notification_events, call_ai_usage_events, call_cost_components, call_economics, llamadas, refresh_sessions, app_users, reservas_mesas, reservas, mesas, ubicaciones "
                 "RESTART IDENTITY CASCADE"

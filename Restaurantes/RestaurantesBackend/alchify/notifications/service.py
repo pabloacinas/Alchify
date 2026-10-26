@@ -56,6 +56,8 @@ class NotificationService:
         return {
             "id": event.id,
             "reserva_id": event.reservation_id,
+            "pedido_id": event.pedido_id,
+            "tipo_gestion": "pedido" if event.pedido_id else "reserva",
             "tipo": event.event_type,
             "origen": event.origin,
             "datos": event.snapshot,
