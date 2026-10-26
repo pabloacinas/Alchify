@@ -161,7 +161,7 @@ class Config:
     # del restaurante. En runtime la zona autoritativa procede de PostgreSQL.
     RESTAURANT_TIMEZONE = _setting("RESTAURANT_TIMEZONE", "Europe/Madrid")
     # La duración autoritativa procede exclusivamente de PostgreSQL.
-    EXPECTED_SCHEMA_REVISION = "f7b0c1d2e3a4"
+    EXPECTED_SCHEMA_REVISION = "a8c1d2e3f4b5"
     DB_POOL_SIZE = _integer("DB_POOL_SIZE", 5)
     DB_MAX_OVERFLOW = _integer("DB_MAX_OVERFLOW", 2)
     DB_POOL_TIMEOUT = _integer("DB_POOL_TIMEOUT", 10)
@@ -348,6 +348,21 @@ class Config:
             required["TELEFONIA_PUBLIC_HOST"] = cls.TELEFONIA_PUBLIC_HOST
         elif cls.MESSAGE_CHANNEL not in {"none", "off", "disabled", ""}:
             raise RuntimeError("MESSAGE_CHANNEL debe ser 'sms', 'whatsapp' o 'none'.")
+
+        # Solo se exige una plantilla cuando la modalidad y su aviso están activos.
+        if cls.MESSAGE_CHANNEL == "whatsapp" and cls.WHATSAPP_ENABLED:
+            for mode, prefix, final in (("PICKUP", "RECOGIDA", "LISTO"), ("DELIVERY", "DOMICILIO", "ENVIADO")):
+                if not getattr(cls, f"ORDERS_{mode}_ENABLED"):
+                    continue
+                events = []
+                if getattr(cls, f"ORDERS_{mode}_DECISION_MESSAGE_ENABLED"):
+                    events += ["ACEPTADO", "RECHAZADO"]
+                if getattr(cls, f"ORDERS_{mode}_{'READY' if mode == 'PICKUP' else 'DISPATCHED'}_MESSAGE_ENABLED"):
+                    events.append(final)
+                for event in events:
+                    name = f"TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_{prefix}_{event}"
+                    if not re.fullmatch(r"HX[0-9a-fA-F]{32}", getattr(cls, name, "")):
+                        raise RuntimeError(f"{name} requiere una plantilla aprobada para activar estos avisos.")
 
         if cls.WHATSAPP_CHATBOT_ENABLED:
             required["TWILIO_WHATSAPP_FROM_NUMBER"] = cls.TWILIO_WHATSAPP_FROM_NUMBER

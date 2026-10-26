@@ -30,6 +30,18 @@ export function validateCloudRunEnvironment(env: Array<{ name: string; value: st
   if (callerId && !phonePattern.test(callerId)) return 'TRANSFER_CALLER_ID debe estar vacío o contener un teléfono internacional completo.';
   if (destination && destination === values.get('TWILIO_SMS_FROM_NUMBER')) return 'El destino de transferencia no puede ser el número de entrada del asistente.';
 
+  if (channel === 'whatsapp' && whatsapp) {
+    for (const [mode, prefix, final] of [['PICKUP', 'RECOGIDA', 'LISTO'], ['DELIVERY', 'DOMICILIO', 'ENVIADO']]) {
+      if (values.get(`ORDERS_${mode}_ENABLED`) !== 'true') continue;
+      const events: string[] = [];
+      if (values.get(`ORDERS_${mode}_DECISION_MESSAGE_ENABLED`) !== 'false') events.push('ACEPTADO', 'RECHAZADO');
+      if (values.get(`ORDERS_${mode}_${mode === 'PICKUP' ? 'READY' : 'DISPATCHED'}_MESSAGE_ENABLED`) !== 'false') events.push(final);
+      for (const event of events) {
+        const name = `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_${prefix}_${event}`;
+        if (!/^HX[0-9a-fA-F]{32}$/.test(values.get(name) || '')) return `${name} requiere una plantilla aprobada para activar estos avisos.`;
+      }
+    }
+  }
   if (chatbot && !whatsapp) return 'WHATSAPP_CHATBOT_ENABLED=true requiere WHATSAPP_ENABLED=true.';
   if ((channel === 'whatsapp' || chatbot) && !values.get('TWILIO_WHATSAPP_FROM_NUMBER')) {
     return 'Configura TWILIO_WHATSAPP_FROM_NUMBER antes de activar el canal o chatbot de WhatsApp.';

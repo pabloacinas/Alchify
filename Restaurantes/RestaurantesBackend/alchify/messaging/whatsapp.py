@@ -66,7 +66,7 @@ def _construir_mensaje_cancelada(nombre=None):
     )
 
 
-def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=None):
+def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=None, *, delivery_context=None):
     sid = Config.TWILIO_ACCOUNT_SID
     token = Config.TWILIO_AUTH_TOKEN
     remitente = Config.TWILIO_WHATSAPP_FROM_NUMBER
@@ -82,7 +82,11 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
         return {"ok": False, "error": "dependencia_twilio_ausente", "permanent": True}
 
     try:
-        client = Client(sid, token)
+        if delivery_context:
+            from twilio.http.http_client import TwilioHttpClient
+            client = Client(sid, token, http_client=TwilioHttpClient(timeout=2))
+        else:
+            client = Client(sid, token)
         from_whatsapp = remitente if remitente.startswith('whatsapp:') else f"whatsapp:{remitente}"
         to_whatsapp = numero_destino if numero_destino.startswith('whatsapp:') else f"whatsapp:{numero_destino}"
         if content_sid:
@@ -93,22 +97,29 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
                 to=to_whatsapp
             )
             if callback_url := twilio_status_callback_url():
-                kwargs["status_callback"] = callback_url
+                kwargs["status_callback"] = callback_url + (f"?pedido_delivery={delivery_context[0]}&pedido_attempt={delivery_context[1]}" if delivery_context else "")
             msg = client.messages.create(**kwargs)
             print(f"[WhatsApp Template] Enviado correctamente (sid={msg.sid}, content_sid={content_sid})")
         else:
             kwargs = {"body": mensaje, "from_": from_whatsapp, "to": to_whatsapp}
             if callback_url := twilio_status_callback_url():
-                kwargs["status_callback"] = callback_url
+                kwargs["status_callback"] = callback_url + (f"?pedido_delivery={delivery_context[0]}&pedido_attempt={delivery_context[1]}" if delivery_context else "")
             msg = client.messages.create(**kwargs)
             print(f"[WhatsApp] Enviado correctamente (sid={msg.sid})")
-        BillingUsageService().record_capability(
-            "whatsapp", reference=f"twilio:message:{msg.sid}", source="twilio-whatsapp",
-            details={"provider": "twilio", "status": str(getattr(msg, "status", "accepted") or "accepted")},
-        )
-        return {"ok": True, "provider_sid": msg.sid}
+        try:
+            BillingUsageService().record_capability(
+                "whatsapp", reference=f"twilio:message:{msg.sid}", source="twilio-whatsapp",
+                details={"provider": "twilio", "status": str(getattr(msg, "status", "accepted") or "accepted")},
+            )
+        except Exception:
+            pass
+
+        return {"ok": True, "provider_sid": msg.sid, "provider_status": str(getattr(msg, "status", "accepted") or "accepted")}
     except Exception as e:
         print(f"[WhatsApp] Error de proveedor: {type(e).__name__}")
+        status = getattr(e, "status", None)
+        if delivery_context:
+            return {"ok": False, "error": type(e).__name__, "permanent": bool(status and 400 <= status < 500 and status != 429), "uncertain": status is None}
         return {"ok": False, "error": type(e).__name__, "permanent": False}
 
 

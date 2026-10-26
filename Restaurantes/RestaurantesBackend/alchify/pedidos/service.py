@@ -191,8 +191,5 @@ class ServicioPedidos:
         session.add(event); session.flush()
         from alchify.notifications.events import encolar_push
         encolar_push(session, event)
-        # El módulo de mensajería se añade sin cambiar la transacción del dominio.
-        from alchify.pedidos import service as module
-        hook = getattr(module, "encolar_aviso_pedido", None)
-        if hook:
-            hook(session, row, event)
+        from alchify.pedidos.messaging import encolar_aviso_pedido
+        encolar_aviso_pedido(session, row, event)

@@ -59,7 +59,7 @@ def _construir_mensaje_cancelada(nombre=None):
     return _texto_gsm7(get_restaurant_config().sms_cancellation_message.format(nombre=nombre_limpio))[:_SMS_UN_SEGMENTO_GSM7]
 
 
-def _enviar(numero_destino, mensaje):
+def _enviar(numero_destino, mensaje, *, delivery_context=None):
     sid = Config.TWILIO_ACCOUNT_SID
     token = Config.TWILIO_AUTH_TOKEN
     remitente = Config.TWILIO_SMS_FROM_NUMBER
@@ -75,19 +75,30 @@ def _enviar(numero_destino, mensaje):
         return {"ok": False, "error": "dependencia_twilio_ausente", "permanent": True}
 
     try:
-        client = Client(sid, token)
+        if delivery_context:
+            from twilio.http.http_client import TwilioHttpClient
+            client = Client(sid, token, http_client=TwilioHttpClient(timeout=2))
+        else:
+            client = Client(sid, token)
         kwargs = {"body": mensaje, "from_": remitente, "to": numero_destino}
         if callback_url := twilio_status_callback_url():
-            kwargs["status_callback"] = callback_url
+            kwargs["status_callback"] = callback_url + (f"?pedido_delivery={delivery_context[0]}&pedido_attempt={delivery_context[1]}" if delivery_context else "")
         msg = client.messages.create(**kwargs)
-        BillingUsageService().record_capability(
-            "sms", reference=f"twilio:message:{msg.sid}", source="twilio-sms",
-            details={"provider": "twilio", "status": str(getattr(msg, "status", "accepted") or "accepted")},
-        )
+        try:
+            BillingUsageService().record_capability(
+                "sms", reference=f"twilio:message:{msg.sid}", source="twilio-sms",
+                details={"provider": "twilio", "status": str(getattr(msg, "status", "accepted") or "accepted")},
+            )
+        except Exception:
+            pass
+
         print(f"[SMS] Enviado correctamente (sid={msg.sid})")
-        return {"ok": True, "provider_sid": msg.sid}
+        return {"ok": True, "provider_sid": msg.sid, "provider_status": str(getattr(msg, "status", "accepted") or "accepted")}
     except Exception as e:
         print(f"[SMS] Error de proveedor: {type(e).__name__}")
+        status = getattr(e, "status", None)
+        if delivery_context:
+            return {"ok": False, "error": type(e).__name__, "permanent": bool(status and 400 <= status < 500 and status != 429), "uncertain": status is None}
         return {"ok": False, "error": type(e).__name__, "permanent": False}
 
 

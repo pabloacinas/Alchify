@@ -200,6 +200,15 @@ async def twilio_message_status(request: Request):
         destination = str(form.get("To") or "").lower()
         capability = "whatsapp" if destination.startswith("whatsapp:") else "sms"
         status = str(form.get("MessageStatus") or "unknown").lower()
+        delivery_id = request.query_params.get("pedido_delivery", "")
+        attempt = request.query_params.get("pedido_attempt", "")
+        if delivery_id.isdigit() and attempt.isdigit():
+            from alchify.database.engine import get_db_session
+            from alchify.pedidos.messaging import registrar_callback
+            def apply_callback():
+                with get_db_session() as session:
+                    registrar_callback(session, int(delivery_id), int(attempt), sid, status)
+            await asyncio.to_thread(apply_callback)
         await asyncio.to_thread(
             BillingUsageService().record_capability,
             capability,

@@ -122,3 +122,68 @@ def test_avisos_historicos_usan_estado_actual_y_solo_ultima_fila_acciona(pedidos
     assert len(notices.list(1, limit=30, cursor=None, solo_accionables=True)['items']) == 1
     service.actuar(row['id'], 'listo', 2, 1)
     assert notices.list(1, limit=30, cursor=None, solo_accionables=True)['items'] == []
+
+
+def test_mensajes_obsoletos_se_suprimen_y_el_final_se_envia_una_vez(pedidos, db_session, monkeypatch):
+    from alchify.notifications.service import NotificationService
+    from alchify.database.models import MessageDelivery
+    from alchify.pedidos import messaging
+    service, data = pedidos
+    monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'sms')
+    monkeypatch.setattr(Config, 'ORDERS_PICKUP_REQUIRE_CONFIRMATION', False)
+    row = service.registrar(service.preparar(data), operation_key='messages', origen='voz')
+    service.actuar(row['id'], 'listo', 1, 1)
+    sent = []
+    def send(delivery):
+        sent.append(delivery.payload['mensaje'])
+        return dict(ok=True, provider_sid='SM-test', channel='sms')
+    monkeypatch.setattr(messaging, '_enviar', send)
+    NotificationService().dispatch_pending()
+    NotificationService().dispatch_pending()
+    assert sent == ['listo']
+    assert db_session.scalars(select(MessageDelivery.status).order_by(MessageDelivery.id)).all() == ['superseded','sent']
+
+
+def test_resultado_incierto_no_se_reenvia_y_callback_no_retrocede(pedidos, db_session, monkeypatch):
+    from alchify.notifications.service import NotificationService
+    from alchify.database.models import MessageDelivery
+    from alchify.pedidos import messaging
+    service, data = pedidos
+    monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'sms')
+    monkeypatch.setattr(Config, 'ORDERS_PICKUP_REQUIRE_CONFIRMATION', False)
+    service.registrar(service.preparar(data), operation_key='uncertain', origen='voz')
+    attempts = []
+    def send(delivery):
+        attempts.append(delivery.id)
+        return dict(ok=False, uncertain=True, error='ReadTimeout')
+    monkeypatch.setattr(messaging, '_enviar', send)
+    NotificationService().dispatch_pending()
+    NotificationService().dispatch_pending()
+    assert len(attempts) == 1
+    row = db_session.scalar(select(MessageDelivery))
+    assert row.status == 'uncertain'
+    messaging.registrar_callback(db_session, row.id, 1, 'SM-real', 'delivered')
+    messaging.registrar_callback(db_session, row.id, 1, 'SM-real', 'queued')
+    db_session.commit()
+    assert row.status == 'sent'
+    assert row.provider_status == 'delivered'
+
+
+@pytest.mark.parametrize('modalidad,kind', [('recogida','aceptado'),('recogida','rechazado'),('recogida','listo'),('domicilio','aceptado'),('domicilio','rechazado'),('domicilio','enviado')])
+def test_plantillas_pedidos_contrato_exacto(modalidad, kind, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from alchify.pedidos.messaging import _enviar
+    monkeypatch.setattr(Config, 'WHATSAPP_ENABLED', True)
+    monkeypatch.setattr(Config, f'TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_{modalidad.upper()}_{kind.upper()}', 'HX'+'a'*32)
+    calls = []
+    def send(*args, **kwargs):
+        calls.append(kwargs)
+        return dict(ok=True, provider_sid='SM-test')
+    monkeypatch.setattr('alchify.pedidos.messaging.whatsapp._enviar', send)
+    delivery = SimpleNamespace(id=1, attempts=1, channel='whatsapp', payload=dict(kind='pedido_aviso', modalidad=modalidad, mensaje=kind, nombre='Ana', referencia='P-123456', restaurante='Restaurante', total='19,00 €', telefono='600123456'))
+    assert _enviar(delivery)['ok']
+    expected = {'1':'Ana','2':'P-123456','3':'Restaurante'}
+    if kind == 'aceptado':
+        expected['4'] = '19,00 €'
+    assert json.loads(calls[0]['content_variables']) == expected

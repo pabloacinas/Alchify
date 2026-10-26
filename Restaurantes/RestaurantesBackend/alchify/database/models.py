@@ -665,7 +665,10 @@ class MessageDelivery(Base):
 
     id = Column(BigInteger, Identity(always=False), primary_key=True)
     restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
-    event_id = Column(BigInteger, nullable=False)
+    event_id = Column(BigInteger, nullable=True)
+    chat_session_id = Column(BigInteger, nullable=True)
+    dedup_key = Column(String(200), nullable=True)
+    provider_status = Column(String(32), nullable=True)
     channel = Column(String(16), nullable=False)
     payload = Column(JSONB, nullable=False)
     status = Column(String(16), nullable=False, default="pending", server_default=text("'pending'"))
@@ -686,8 +689,11 @@ class MessageDelivery(Base):
         ),
         UniqueConstraint("restaurant_id", "id", name="uq_message_deliveries_restaurant_id"),
         UniqueConstraint("restaurant_id", "event_id", "channel", name="uq_message_deliveries_event_channel"),
+        UniqueConstraint("restaurant_id", "dedup_key", name="uq_message_deliveries_dedup"),
+        ForeignKeyConstraint(["restaurant_id", "chat_session_id"], ["whatsapp_chat_sessions.restaurant_id", "whatsapp_chat_sessions.id"], ondelete="CASCADE"),
+        CheckConstraint("event_id IS NOT NULL OR chat_session_id IS NOT NULL", name="message_deliveries_owner"),
         CheckConstraint("channel IN ('sms', 'whatsapp')", name="message_deliveries_channel_check"),
-        CheckConstraint("status IN ('pending', 'retry', 'sent', 'dead')", name="message_deliveries_status_check"),
+        CheckConstraint("status IN ('pending', 'retry', 'sent', 'dead', 'sending', 'uncertain', 'superseded')", name="message_deliveries_status_check"),
         CheckConstraint("attempts >= 0", name="message_deliveries_attempts_check"),
         Index("ix_message_deliveries_due", "restaurant_id", "status", "next_attempt_at"),
     )
@@ -713,6 +719,7 @@ class WhatsAppChatSession(Base):
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
+        UniqueConstraint("restaurant_id", "id", name="uq_whatsapp_chat_session_tenant_id"),
         UniqueConstraint("restaurant_id", "phone_normalized", name="uq_whatsapp_chat_session_phone"),
         CheckConstraint("rate_message_count >= 0", name="whatsapp_chat_rate_count_check"),
         CheckConstraint("turn_revision >= 0", name="whatsapp_chat_turn_revision_check"),

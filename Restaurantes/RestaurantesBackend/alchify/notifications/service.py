@@ -298,6 +298,13 @@ class NotificationService:
         now = datetime.now(timezone.utc)
         stale = now - timedelta(minutes=5)
         with get_db_session() as session:
+            # Un proceso caído después de reclamar un envío deja un resultado incierto.
+            # No se reintenta a ciegas un POST que Twilio pudo haber aceptado.
+            stale_rows = session.scalars(select(MessageDelivery).where(
+                MessageDelivery.status == "sending", MessageDelivery.locked_at < stale,
+            ).with_for_update(skip_locked=True)).all()
+            for row in stale_rows:
+                row.status, row.locked_at, row.last_error = "uncertain", None, "worker_interrumpido"
             due = session.execute(
                 select(MessageDelivery.id)
                 .where(
@@ -316,6 +323,9 @@ class NotificationService:
                 for delivery in rows:
                     delivery.locked_at = now
                     delivery.attempts += 1
+                    if (delivery.payload or {}).get("kind", "").startswith("pedido_"):
+                        delivery.status = "sending"
+
 
         sent = retried = dead = 0
         for delivery_id in due:
@@ -336,6 +346,9 @@ class NotificationService:
             if delivery is None:
                 return "dead"
             payload = dict(delivery.payload or {})
+            if payload.get("kind", "").startswith("pedido_"):
+                from alchify.pedidos.messaging import entregar
+                return entregar(session, delivery)
             try:
                 from alchify.messaging import service as messaging
 
