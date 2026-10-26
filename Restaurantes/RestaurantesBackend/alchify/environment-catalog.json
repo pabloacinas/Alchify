@@ -1,12 +1,16 @@
 [
   {
-    "name": "BILLING_ADMIN_URL", "defaultValue": "", "group": "Facturación",
+    "name": "BILLING_ADMIN_URL",
+    "defaultValue": "",
+    "group": "Facturación",
     "label": "URL del administrador para bajas Stripe",
     "description": "URL HTTPS del administrador. Necesaria para confirmar automáticamente la baja del último miembro de una contratación Stripe.",
     "scope": "production"
   },
   {
-    "name": "BILLING_BRIDGE_SECRET", "defaultValue": "", "group": "Facturación",
+    "name": "BILLING_BRIDGE_SECRET",
+    "defaultValue": "",
+    "group": "Facturación",
     "label": "Secreto de enlace con facturación",
     "description": "Secreto aleatorio compartido con el administrador para firmar operaciones de baja. No es una clave Stripe y nunca debe publicarse en Expo.",
     "scope": "production"
@@ -733,6 +737,126 @@
     "group": "SMS y WhatsApp",
     "label": "Ventana del limitador de WhatsApp",
     "description": "Duración en minutos de la ventana utilizada para limitar solicitudes del chatbot.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_PICKUP_ENABLED",
+    "defaultValue": "false",
+    "group": "Pedidos",
+    "label": "Pedidos recogida: enabled",
+    "description": "Permite nuevos pedidos inmediatos. Desactivarlo conserva la gestión de los registrados. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_PICKUP_REQUIRE_CONFIRMATION",
+    "defaultValue": "true",
+    "group": "Pedidos",
+    "label": "Pedidos recogida: require_confirmation",
+    "description": "Revisión manual: las nuevas altas quedan pendientes; false inicia la preparación. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_PICKUP_DECISION_MESSAGE_ENABLED",
+    "defaultValue": "true",
+    "group": "Pedidos",
+    "label": "Pedidos recogida: decision_message_enabled",
+    "description": "Envía aceptación manual o automática y rechazo por el canal configurado. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_PICKUP_READY_MESSAGE_ENABLED",
+    "defaultValue": "true",
+    "group": "Pedidos",
+    "label": "Pedidos recogida: ready_message_enabled",
+    "description": "Envía el aviso final al marcar listo para recoger o enviado. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_DELIVERY_ENABLED",
+    "defaultValue": "false",
+    "group": "Pedidos",
+    "label": "Pedidos domicilio: enabled",
+    "description": "Permite nuevos pedidos inmediatos. Desactivarlo conserva la gestión de los registrados. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_DELIVERY_REQUIRE_CONFIRMATION",
+    "defaultValue": "true",
+    "group": "Pedidos",
+    "label": "Pedidos domicilio: require_confirmation",
+    "description": "Revisión manual: las nuevas altas quedan pendientes; false inicia la preparación. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_DELIVERY_DECISION_MESSAGE_ENABLED",
+    "defaultValue": "true",
+    "group": "Pedidos",
+    "label": "Pedidos domicilio: decision_message_enabled",
+    "description": "Envía aceptación manual o automática y rechazo por el canal configurado. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_DELIVERY_DISPATCHED_MESSAGE_ENABLED",
+    "defaultValue": "true",
+    "group": "Pedidos",
+    "label": "Pedidos domicilio: dispatched_message_enabled",
+    "description": "Envía el aviso final al marcar listo para recoger o enviado. Se aplica por entorno en una nueva revisión; no hay override en BD.",
+    "scope": "production"
+  },
+  {
+    "name": "ORDERS_MIN_TOTAL_EUR",
+    "defaultValue": "0",
+    "group": "Pedidos",
+    "label": "Importe mínimo de pedidos (€)",
+    "description": "Mínimo común a recogida y domicilio, sin gastos de reparto. Decimal no negativo con punto y hasta dos decimales; 0 o vacío desactiva el mínimo. Única fuente de verdad.",
+    "scope": "production"
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_RECOGIDA_ACEPTADO",
+    "defaultValue": "",
+    "group": "Pedidos",
+    "label": "Plantilla pedido recogida aceptado",
+    "description": "Content SID HX aprobado en español, Utility. Variables 1 nombre, 2 referencia, 3 restaurante, 4 importe con moneda.",
+    "scope": "production"
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_RECOGIDA_RECHAZADO",
+    "defaultValue": "",
+    "group": "Pedidos",
+    "label": "Plantilla pedido recogida rechazado",
+    "description": "Content SID HX aprobado en español, Utility. Variables 1 nombre, 2 referencia, 3 restaurante.",
+    "scope": "production"
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_RECOGIDA_LISTO",
+    "defaultValue": "",
+    "group": "Pedidos",
+    "label": "Plantilla pedido recogida listo",
+    "description": "Content SID HX aprobado en español, Utility. Variables 1 nombre, 2 referencia, 3 restaurante.",
+    "scope": "production"
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_DOMICILIO_ACEPTADO",
+    "defaultValue": "",
+    "group": "Pedidos",
+    "label": "Plantilla pedido domicilio aceptado",
+    "description": "Content SID HX aprobado en español, Utility. Variables 1 nombre, 2 referencia, 3 restaurante, 4 importe con moneda.",
+    "scope": "production"
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_DOMICILIO_RECHAZADO",
+    "defaultValue": "",
+    "group": "Pedidos",
+    "label": "Plantilla pedido domicilio rechazado",
+    "description": "Content SID HX aprobado en español, Utility. Variables 1 nombre, 2 referencia, 3 restaurante.",
+    "scope": "production"
+  },
+  {
+    "name": "TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_DOMICILIO_ENVIADO",
+    "defaultValue": "",
+    "group": "Pedidos",
+    "label": "Plantilla pedido domicilio enviado",
+    "description": "Content SID HX aprobado en español, Utility. Variables 1 nombre, 2 referencia, 3 restaurante.",
     "scope": "production"
   }
 ]

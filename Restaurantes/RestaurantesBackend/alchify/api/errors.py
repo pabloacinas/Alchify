@@ -12,6 +12,7 @@ from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 
 from alchify.reservations.domain import ReservationDomainError
 from alchify.auth.service import AuthenticationError
+from alchify.pedidos.domain import PedidoError
 
 
 class ErrorResponse(BaseModel):
@@ -146,6 +147,7 @@ def register_exception_handlers(app: Any) -> None:
     """Registra sólo handlers de API sin cambiar los contratos de los webhooks."""
 
     app.add_exception_handler(ReservationDomainError, domain_error_handler)
+    app.add_exception_handler(PedidoError, pedido_error_handler)
     app.add_exception_handler(AuthenticationError, authentication_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(OperationalError, database_error_handler)
@@ -154,3 +156,7 @@ def register_exception_handlers(app: Any) -> None:
     # ``get_db_session`` uses RuntimeError when DATABASE_URL is absent; it is
     # still a readiness/configuration failure from the API's perspective.
     app.add_exception_handler(RuntimeError, database_error_handler)
+
+
+async def pedido_error_handler(request: Request, error: PedidoError) -> JSONResponse:
+    return JSONResponse(status_code=error.status, content=error_body(error.code, error.message))

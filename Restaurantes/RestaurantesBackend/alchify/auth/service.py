@@ -42,6 +42,7 @@ class AuthService:
             "service_mode": Config.ALCHIFY_MODE,
             "reservas_requieren_confirmacion": confirmation_required(session),
             "capabilities": {
+                "pedidos": not integrated,
                 "requests": not integrated,
                 "reservations": not integrated,
                 "tables": not integrated,

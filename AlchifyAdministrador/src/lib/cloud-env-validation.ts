@@ -2,6 +2,12 @@ export function validateCloudRunEnvironment(env: Array<{ name: string; value: st
   const values = new Map(env.map(({ name, value }) => [name.trim(), value.trim()]));
   const mode = values.get('ALCHIFY_MODE')?.toLowerCase();
   if (mode !== undefined && !['complete', 'integrated'].includes(mode)) return 'ALCHIFY_MODE debe ser complete o integrated.';
+  for (const [name, value] of values) {
+    if (name.startsWith('ORDERS_') && name !== 'ORDERS_MIN_TOTAL_EUR' && !['true', 'false'].includes(value.toLowerCase())) return `${name} debe ser true o false.`;
+    if (name.startsWith('TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_') && value && !/^HX[0-9a-fA-F]{32}$/.test(value)) return `${name} debe ser un Content SID HX válido.`;
+  }
+  const minimum = values.get('ORDERS_MIN_TOTAL_EUR');
+  if (minimum && (!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(minimum) || Number(minimum) > 21474836.47)) return 'ORDERS_MIN_TOTAL_EUR debe ser un importe no negativo con hasta dos decimales.';
   const channel = values.get('MESSAGE_CHANNEL')?.toLowerCase();
   const chatbot = values.get('WHATSAPP_CHATBOT_ENABLED')?.toLowerCase() === 'true';
   const whatsapp = values.get('WHATSAPP_ENABLED')?.toLowerCase() === 'true';

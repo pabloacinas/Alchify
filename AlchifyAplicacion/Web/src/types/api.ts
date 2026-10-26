@@ -28,6 +28,7 @@ export type AppUser = {
   service_mode: ServiceMode;
   reservas_requieren_confirmacion?: boolean;
   capabilities: {
+    pedidos?: boolean;
     requests: boolean;
     reservations: boolean;
     tables: boolean;
@@ -268,3 +269,5 @@ export type AnalyticsResponse = {
   };
   insights: string[];
 };
+
+export type ProductoPedido = { id: number; nombre: string; descripcion: string; aliases: string[]; precio_centimos: number; activo: boolean; version: number };

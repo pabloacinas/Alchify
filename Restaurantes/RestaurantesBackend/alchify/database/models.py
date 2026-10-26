@@ -1031,3 +1031,19 @@ class FxRate(Base):
         UniqueConstraint("rate_date", "base_currency", "quote_currency", "source", name="uq_fx_rates_day_pair_source"),
         CheckConstraint("rate > 0", name="fx_rates_positive_check"),
     )
+
+
+class ProductoPedido(Base):
+    __tablename__ = "productos_pedido"
+    id = Column(BigInteger, Identity(), primary_key=True)
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), nullable=False, default=_default_restaurant_id)
+    nombre = Column(String(200), nullable=False)
+    descripcion = Column(String(500), nullable=False, default="", server_default="")
+    aliases = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    precio_centimos = Column(Integer, nullable=False)
+    activo = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    version = Column(Integer, nullable=False, default=1, server_default=text("1"))
+    __table_args__ = (
+        CheckConstraint("precio_centimos >= 0 AND version > 0", name="productos_pedido_valores"),
+        UniqueConstraint("restaurant_id", "id", name="uq_productos_pedido_tenant_id"),
+    )

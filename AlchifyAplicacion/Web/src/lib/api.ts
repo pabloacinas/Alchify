@@ -345,6 +345,10 @@ export const api = {
       mesas: TableAvailability[];
     }>(`/api/v1/disponibilidad/mesas?${params}`);
   },
+  cartaPedidos() { return request<{ items: import('@/types/api').ProductoPedido[] }>('/api/v1/pedidos/carta'); },
+  guardarProductoPedido(input: Omit<import('@/types/api').ProductoPedido, 'id'>, id?: number) {
+    return request<import('@/types/api').ProductoPedido>(`/api/v1/pedidos/carta${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) });
+  },
   notifications() { return request<{ items: NotificationItem[]; next_cursor: string | null }>('/api/v1/notificaciones'); },
   unreadCount() { return request<{ no_leidas: number }>('/api/v1/notificaciones/conteo'); },
   markRead(id: number) { return request<void>(`/api/v1/notificaciones/${id}/lectura`, { method: 'POST' }); },
