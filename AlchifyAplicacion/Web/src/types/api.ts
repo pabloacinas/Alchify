@@ -273,7 +273,7 @@ export type AnalyticsResponse = {
   insights: string[];
 };
 
-export type ProductoPedido = { id: number; nombre: string; descripcion: string; aliases: string[]; precio_centimos: number; activo: boolean; version: number };
+export type ProductoPedido = { id: number; nombre: string; descripcion: string; aliases: string[]; precio_centimos: number; activo: boolean; disponible_para_pedidos: boolean; version: number };
 
 export type Pedido = {
   id: number; referencia: string; modalidad: 'recogida' | 'domicilio'; nombre: string; telefono: string;

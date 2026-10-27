@@ -256,3 +256,16 @@ La ficha de Pedido destaca la comanda y el pago presencial, con dirección solo
 en domicilio. Los enlaces push web y nativos abren la ficha correspondiente.
 El backend y sus migraciones deben preceder la activación; distribuir también
 una compilación nativa actualizada cuando se use Android/iOS.
+
+
+## Carta y disponibilidad para pedidos
+
+La carta puede incluir productos que no se sirven para recogida ni domicilio.
+`activo` indica que el producto sigue vigente; `disponible_para_pedidos` permite
+incluirlo en pedidos únicamente si también está activo. En Ajustes → Carta se
+editan ambos indicadores por separado. Los productos nuevos tienen el segundo
+desmarcado; la migración `b9d2e3f4a5c6` habilita los existentes para conservar su
+comportamiento. Editar desde un cliente anterior que omite el campo conserva
+su valor. El asistente solo consulta productos habilitados y el backend vuelve
+a comprobarlos al registrar. Desmarcar un producto no cambia pedidos históricos.
+Publicar la migración global antes del backend y después la aplicación.
