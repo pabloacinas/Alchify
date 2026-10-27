@@ -26,6 +26,7 @@ ejecucion:
    - `alchify-caprichos-oviedo`;
    - `alchify-caprichos-salinas`;
    - `alchify-la-chalana` (solo se omite si mantiene el marcador de alta pendiente).
+   - `alchify-artesa-ferrol` (se omite mientras conserve el marcador de alta pendiente).
 6. exige revision lista y respuestas correctas de `/health/live` y
    `/health/ready`.
 
@@ -40,11 +41,12 @@ En GitHub abre **Actions**, selecciona **Deploy backend to Cloud Run** y pulsa
 
 | Destino | Resultado |
 |---|---|
-| `all` | Redespliega los servicios activos; omite La Chalana mientras conserve el marcador de alta pendiente. |
+| `all` | Redespliega los servicios configurados; omite La Chalana y Artesa Ferrol mientras cada uno conserve el marcador de alta pendiente. |
 | `alchi-burger` | Redespliega solo Alchi Burger. |
 | `caprichos-oviedo` | Redespliega solo Caprichos Oviedo. |
 | `caprichos-salinas` | Redespliega solo Caprichos Salinas. |
 | `la-chalana` | Redespliega solo La Chalana; exige completar y activar su configuración primero. |
+| `artesa-ferrol` | Redespliega solo Artesa Ferrol; exige completar y activar su configuración primero. |
 | `migrate-only` | Ejecuta solo el Job global; exige `run_migrations=true`. |
 
 La Chalana se creó inicialmente sin ubicaciones, horarios ni recursos, con
@@ -54,6 +56,9 @@ marcador para omitir el alta incompleta; no omite servicios por fallos de salud.
 Al completar los campos, activar el restaurante y usar **Guardar y desplegar**
 desde el administrador, se retira el marcador. Las publicaciones posteriores
 incluyen La Chalana y exigen la misma verificación de salud que al resto.
+
+Artesa Ferrol usa el mismo procedimiento de alta vacía y marcador independiente.
+Consulta [su alta](alta-artesa-ferrol.md) antes de activarlo.
 
 La misma operacion puede iniciarse con GitHub CLI:
 

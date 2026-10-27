@@ -37,6 +37,13 @@ const builtInRestaurants: RestaurantOption[] = [
     name: 'La Chalana',
     apiUrl: 'https://alchify-la-chalana-os6f3lu2qa-no.a.run.app',
   },
+  {
+    id: 'artesa-ferrol',
+    username: 'artesa-ferrol',
+    name: 'Artesa Ferrol',
+    location: 'Ferrol',
+    apiUrl: 'https://alchify-artesa-ferrol-os6f3lu2qa-no.a.run.app',
+  },
 ];
 
 function normalizeRestaurant(value: unknown): RestaurantOption | null {

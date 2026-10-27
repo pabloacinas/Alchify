@@ -13,6 +13,8 @@ efectiva de cada restaurante. Consulta el administrador antes de operar producci
 4. [Reservas](reservas.md) y [WhatsApp](whatsapp-chatbot.md): contratos de cada flujo.
 5. [Catálogo de variables](environment-catalog.md): dónde configurar cada política.
 
+Alta pendiente de configuración: [Artesa Ferrol](alta-artesa-ferrol.md).
+
 ## Arquitectura, datos y publicación
 
 - [Arquitectura y estructura del repositorio](arquitectura.md).

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('google-auth-library', () => ({ GoogleAuth: class { async getClient() { return { getAccessToken: async () => 'test-token' }; } }, ExternalAccountClient: { fromJSON: vi.fn() } }));
-import { resolveRestaurantCloudRun, restaurantRevisionStatus, startRestaurantRevision } from './cloud-run';
+import { resolveRestaurantCloudRun, restaurantRevisionStatus, startRestaurantRevision, syncEconomicsJobForService } from './cloud-run';
 
 const fetchMock = vi.fn();
 const serviceName = 'alchify-test';
@@ -17,6 +17,13 @@ beforeEach(() => {
 });
 
 describe('restaurant Cloud Run deployment', () => {
+  it('registers the Artesa Ferrol economics job for environment synchronization', async () => {
+    fetchMock.mockImplementation(async (url: string) => url.includes('/jobs/')
+      ? new Response('', { status: 404 }) : Response.json(service));
+    await expect(syncEconomicsJobForService('alchify-artesa-ferrol', []))
+      .resolves.toEqual({ jobName: 'alchify-economics-reconcile-artesa-ferrol', status: 'missing' });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/jobs/alchify-economics-reconcile-artesa-ferrol'))).toBe(true);
+  });
   it('resolves by RESTAURANT_ID rather than guessing a service name and rejects duplicates', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ services: [service] }));
     expect((await resolveRestaurantCloudRun('test')).name).toBe(serviceName);

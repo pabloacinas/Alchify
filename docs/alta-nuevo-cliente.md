@@ -7,6 +7,8 @@ clientes y workflows. El identificador técnico `alchi-burger` se utiliza tambi�
 para el restaurante de ejemplo El Alquimista; el nombre visible no cambia el tenant. Para el alta de La Chalana
 con infraestructura copiada y configuración vacía, consulta
 [alta-la-chalana.md](alta-la-chalana.md).
+Para el alta vacía de Artesa Ferrol con el flujo de pedidos preparado, consulta
+[alta-artesa-ferrol.md](alta-artesa-ferrol.md).
 
 Cada restaurante tiene:
 
@@ -33,7 +35,7 @@ Un alta deliberadamente vacía permanece inactiva hasta configurar ubicación,
 horario de cocina y prompt. El backend no queda listo ni admite login mientras
 falten estos datos. Usa los defaults obligatorios del esquema para duración y
 máximo, y deja vacíos textos, colecciones y recursos según el alcance pedido.
-La Chalana usa la anotación `alchify.co/onboarding=pending` para quedar fuera de
+La Chalana y Artesa Ferrol usan la anotación `alchify.co/onboarding=pending` para quedar fuera de
 `all` hasta su activación desde el administrador; las comprobaciones de salud
 siguen siendo obligatorias para los despliegues de servicios configurados.
 
@@ -86,7 +88,7 @@ Para un **alta vacía**, aplica estas diferencias al resto de la guía:
   en ambas fuentes de enrutamiento de la app. Añade la anotación de revisión
   `alchify.co/onboarding=pending` y adapta la selección de `all` para omitir
   **ese servicio** mientras tenga el marcador. La selección actual solo
-  implementa esta excepción para La Chalana: el marcador por sí solo no
+  implementa esta excepción para La Chalana y Artesa Ferrol: el marcador por sí solo no
   añade automáticamente la excepción a futuros restaurantes.
 - Verifica infraestructura, permisos, bucket vacío, usuario, ausencia de datos
   ajenos y coherencia servicio/Job. `/health/live` debe responder 200; el 503
@@ -557,6 +559,13 @@ $Restaurants = @(
     username = "chalana"
     name = "La Chalana"
     apiUrl = "https://alchify-la-chalana-os6f3lu2qa-no.a.run.app"
+  },
+  [PSCustomObject]@{
+    id = "artesa-ferrol"
+    username = "artesa-ferrol"
+    name = "Artesa Ferrol"
+    location = "Ferrol"
+    apiUrl = "https://alchify-artesa-ferrol-os6f3lu2qa-no.a.run.app"
   },
   [PSCustomObject]@{
     id = $RestaurantId
