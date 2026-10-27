@@ -8,7 +8,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from alchify.database.engine import get_db_session
@@ -66,7 +66,29 @@ class NotificationService:
             "leida_en": as_utc(read_at) if read_at is not None else None,
         }
 
-    def list(self, user_id: int, *, limit: int, cursor: str | None, solo_accionables: bool = False) -> dict:
+    @staticmethod
+    def _inbox_filter(tipo_gestion: str | None = None):
+        # Agrupar antes de paginar: un cursor nunca debe rescatar eventos antiguos
+        # de un pedido cuya actualización vigente está en una página anterior.
+        ranked = select(
+            NotificationEvent.id,
+            func.row_number().over(
+                partition_by=(NotificationEvent.restaurant_id, NotificationEvent.pedido_id),
+                order_by=(NotificationEvent.created_at.desc(), NotificationEvent.id.desc()),
+            ).label("position"),
+        ).where(
+            NotificationEvent.restaurant_id == Config.RESTAURANT_ID,
+            NotificationEvent.pedido_id.is_not(None),
+        ).subquery()
+        latest_orders = NotificationEvent.id.in_(select(ranked.c.id).where(ranked.c.position == 1))
+        if tipo_gestion == "pedido":
+            return latest_orders
+        if tipo_gestion == "reserva":
+            return NotificationEvent.pedido_id.is_(None)
+        return or_(NotificationEvent.pedido_id.is_(None), latest_orders)
+
+    def list(self, user_id: int, *, limit: int, cursor: str | None,
+             solo_accionables: bool = False, tipo_gestion: str | None = None) -> dict:
         decoded = self._decode_cursor(cursor)
         with get_db_session() as session:
             query = (
@@ -75,9 +97,10 @@ class NotificationService:
                     NotificationRead,
                     and_(
                         NotificationRead.event_id == NotificationEvent.id,
+                        NotificationRead.restaurant_id == NotificationEvent.restaurant_id,
                         NotificationRead.user_id == user_id,
                     ),
-                )
+                ).where(self._inbox_filter(tipo_gestion))
             )
             from alchify.database.models import Pedido, Reserva
             if solo_accionables:
@@ -130,7 +153,7 @@ class NotificationService:
                     "acciones": actions if latest.get(row.id) == event.id else []}
         return result
 
-    def unread_count(self, user_id: int) -> int:
+    def unread_count(self, user_id: int, *, tipo_gestion: str | None = None) -> int:
         with get_db_session() as session:
             return int(
                 session.scalar(
@@ -139,21 +162,38 @@ class NotificationService:
                         NotificationRead,
                         and_(
                             NotificationRead.event_id == NotificationEvent.id,
+                            NotificationRead.restaurant_id == NotificationEvent.restaurant_id,
                             NotificationRead.user_id == user_id,
                         ),
                     )
-                    .where(NotificationRead.event_id.is_(None))
+                    .where(NotificationRead.event_id.is_(None), self._inbox_filter(tipo_gestion))
                 )
                 or 0
             )
 
     def mark_read(self, user_id: int, event_id: int) -> None:
         with get_db_session() as session:
-            if session.get(NotificationEvent, event_id) is None:
+            event = session.get(NotificationEvent, event_id)
+            if event is None:
                 raise ReservationDomainError("notificacion_no_encontrada", "La notificación no existe.")
+            events = select(literal(Config.RESTAURANT_ID), NotificationEvent.id, literal(user_id)).where(
+                NotificationEvent.restaurant_id == Config.RESTAURANT_ID,
+            )
+            if event.pedido_id is not None:
+                # El límite es el aviso abierto, no el último existente al recibir
+                # la petición: una actualización concurrente sigue sin leer.
+                events = events.where(
+                    NotificationEvent.pedido_id == event.pedido_id,
+                    or_(NotificationEvent.created_at < event.created_at, and_(
+                        NotificationEvent.created_at == event.created_at,
+                        NotificationEvent.id <= event.id,
+                    )),
+                )
+            else:
+                events = events.where(NotificationEvent.id == event.id)
             session.execute(
                 insert(NotificationRead)
-                .values(restaurant_id=Config.RESTAURANT_ID, event_id=event_id, user_id=user_id)
+                .from_select(["restaurant_id", "event_id", "user_id"], events)
                 .on_conflict_do_nothing(index_elements=["restaurant_id", "event_id", "user_id"])
             )
 

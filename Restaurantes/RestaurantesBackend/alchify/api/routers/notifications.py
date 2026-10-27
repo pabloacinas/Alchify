@@ -1,5 +1,7 @@
 """Rutas autenticadas del centro de notificaciones."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from alchify.api.dependencies import UserContext, get_user_context
@@ -29,15 +31,20 @@ def _user_id(context: UserContext) -> int:
 def list_notifications(
     limit: int = Query(default=30, ge=1, le=100),
     solo_accionables: bool = False,
+    tipo_gestion: Literal["reserva", "pedido"] | None = None,
     cursor: str | None = Query(default=None, max_length=500),
     context: UserContext = Depends(get_user_context),
 ) -> dict:
-    return NotificationService().list(_user_id(context), limit=limit, cursor=cursor, solo_accionables=solo_accionables)
+    return NotificationService().list(_user_id(context), limit=limit, cursor=cursor,
+                                      solo_accionables=solo_accionables, tipo_gestion=tipo_gestion)
 
 
 @router.get("/conteo", response_model=NotificationCount, responses=ERROR_RESPONSES)
-def unread_count(context: UserContext = Depends(get_user_context)) -> dict:
-    return {"no_leidas": NotificationService().unread_count(_user_id(context))}
+def unread_count(
+    tipo_gestion: Literal["reserva", "pedido"] | None = None,
+    context: UserContext = Depends(get_user_context),
+) -> dict:
+    return {"no_leidas": NotificationService().unread_count(_user_id(context), tipo_gestion=tipo_gestion)}
 
 
 @router.post("/lectura-todas", response_model=MarkAllResult, responses=ERROR_RESPONSES)

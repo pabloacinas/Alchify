@@ -127,6 +127,7 @@ def test_operaciones_de_aplicacion_dejan_historial_y_envian_push(client, db_sess
     assert modificada.status_code == 200, modificada.text
     assert modificada.json()["codigo_confirmacion"] != codigo_anterior
     historial = client.get("/api/v1/notificaciones").json()["items"]
+    assert len(historial) == 2
     assert historial[0]["tipo"] == "modificacion"
     assert historial[0]["origen"] == "aplicacion"
     assert historial[0]["datos"]["ubicacion"]
@@ -139,6 +140,7 @@ def test_operaciones_de_aplicacion_dejan_historial_y_envian_push(client, db_sess
     cancelada = client.post(f"/api/v1/reservas/{manual.json()['id']}/cancelacion", json={})
     assert cancelada.status_code == 200, cancelada.text
     historial = client.get("/api/v1/notificaciones").json()["items"]
+    assert len(historial) == 3
     assert historial[0]["tipo"] == "cancelacion"
     assert historial[0]["datos"]["ubicacion"]
     assert historial[0]["datos"]["codigo_confirmacion"] == modificada.json()["codigo_confirmacion"]
@@ -269,3 +271,14 @@ def test_mark_all_and_internal_dispatch_auth(client, db_session):
     assert marked.json() == {"marcadas": 2}
     assert client.get("/api/v1/notificaciones/conteo").json() == {"no_leidas": 0}
     assert client.post("/internal/v1/notificaciones/despachar").status_code == 401
+
+
+def test_filtros_publicos_de_bandeja_y_conteo(client, db_session):
+    _fecha, _hora, inicio = _future_open()
+    PostgresRepository().crear_reserva_confirmada(inicio, 2, 'Filtro', '+34 600 200 040', '1', origen='voz')
+    assert len(client.get('/api/v1/notificaciones?tipo_gestion=reserva').json()['items']) == 1
+    assert client.get('/api/v1/notificaciones?tipo_gestion=pedido').json()['items'] == []
+    assert client.get('/api/v1/notificaciones/conteo?tipo_gestion=reserva').json() == {'no_leidas': 1}
+    assert client.get('/api/v1/notificaciones/conteo?tipo_gestion=pedido').json() == {'no_leidas': 0}
+    assert client.get('/api/v1/notificaciones?tipo_gestion=otro').status_code == 422
+    assert client.get('/api/v1/notificaciones/conteo?tipo_gestion=otro').status_code == 422

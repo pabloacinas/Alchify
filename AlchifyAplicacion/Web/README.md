@@ -197,14 +197,30 @@ por el primer horario disponible.
 ## Pedidos
 
 Los restaurantes con soporte de Pedidos disponen de Ajustes → Carta.
-Avisos muestra reservas y pedidos con acciones basadas en su estado vigente;
-Por gestionar reúne el trabajo pendiente. La aceptación de reservas desde la
+Avisos ofrece **Todos**, **Reservas** y **Pedidos**, con Todos seleccionado al
+entrar. Cada pedido ocupa una sola fila que muestra su estado vigente y se
+ordena por su última actualización; las reservas conservan sus avisos separados
+de alta, modificación y cancelación. Nombre, código, origen original, teléfono
+y fecha comparten posición. Los importes usan formato español. El estado de
+lectura se indica visualmente, sin textos de evento ni «No leído».
+
+Los filtros y la agrupación se aplican en el backend antes de paginar. Al
+refrescar se sustituyen versiones anteriores del mismo pedido y se descartan
+respuestas de un filtro anterior. El contador de la lista corresponde al filtro
+completo; el lateral sigue siendo global. **Marcar leídas** actúa sobre todos
+los tipos. Abrir un pedido marca sus eventos hasta la actualización abierta;
+un cambio posterior vuelve a señalar esa misma fila como nueva.
+
+Las acciones se basan en el estado vigente. La aceptación de reservas desde la
 bandeja usa asignación automática y comprueba disponibilidad; el rechazo conserva
 el motivo obligatorio. Una colisión refresca la entidad sin repetir su decisión.
 La ficha de Pedido destaca la comanda y el pago presencial, con dirección solo
 en domicilio. Los enlaces push web y nativos abren la ficha correspondiente.
 El backend y sus migraciones deben preceder la activación; distribuir también
 una compilación nativa actualizada cuando se use Android/iOS.
+
+La unificación de Avisos no añade migraciones. Publicar primero el backend con
+el filtro `tipo_gestion` y los contadores agrupados, y después la aplicación.
 
 
 ## Carta y disponibilidad para pedidos

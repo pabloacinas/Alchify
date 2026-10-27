@@ -117,7 +117,7 @@ def test_rollback_del_evento_revierte_todo(pedidos, db_session, monkeypatch):
     assert db_session.scalar(select(func.count()).select_from(Pedido)) == 0
 
 
-def test_avisos_historicos_usan_estado_actual_y_solo_ultima_fila_acciona(pedidos):
+def test_avisos_agrupan_pedido_y_conservan_historial(pedidos, db_session):
     from alchify.notifications.service import NotificationService
     service, data = pedidos
     row = service.registrar(service.preparar(data), operation_key='inbox', origen='voz')
@@ -127,13 +127,125 @@ def test_avisos_historicos_usan_estado_actual_y_solo_ultima_fila_acciona(pedidos
     assert service.obtener(row['id'])['estado'] == 'pendiente'
     service.actuar(row['id'], 'aceptacion', 1, 1)
     items = notices.list(1, limit=30, cursor=None)['items']
-    assert items[-1]['datos']['estado'] == 'pendiente'
-    assert items[-1]['entidad_actual']['estado'] == 'en_preparacion'
-    assert items[-1]['entidad_actual']['acciones'] == []
+    assert len(items) == 1
+    assert items[0]['datos']['estado'] == 'en_preparacion'
+    assert items[0]['entidad_actual']['estado'] == 'en_preparacion'
+    assert items[0]['datos']['origen'] == 'voz'
+    assert items[0]['origen'] == 'aplicacion'
     assert items[0]['entidad_actual']['acciones'] == ['listo']
     assert len(notices.list(1, limit=30, cursor=None, solo_accionables=True)['items']) == 1
     service.actuar(row['id'], 'listo', 2, 1)
     assert notices.list(1, limit=30, cursor=None, solo_accionables=True)['items'] == []
+    final = notices.list(1, limit=30, cursor=None)['items']
+    assert len(final) == 1
+    assert final[0]['datos']['estado'] == 'listo_para_recoger'
+    assert final[0]['entidad_actual']['acciones'] == []
+    assert db_session.scalar(select(func.count()).select_from(NotificationEvent)) == 3
+
+
+@pytest.mark.parametrize('modalidad,manual,accion,estado', [
+    ('recogida', True, 'listo', 'listo_para_recoger'),
+    ('domicilio', True, 'envio', 'enviado'),
+    ('recogida', False, 'listo', 'listo_para_recoger'),
+    ('domicilio', False, 'envio', 'enviado'),
+    ('recogida', True, 'rechazo', 'rechazado'),
+    ('domicilio', True, 'rechazo', 'rechazado'),
+])
+def test_bandeja_estados_y_lectura_agrupada(pedidos, db_session, monkeypatch, modalidad, manual, accion, estado):
+    from alchify.database.models import NotificationRead
+    from alchify.notifications.service import NotificationService
+    service, data = pedidos
+    monkeypatch.setattr(Config, 'ORDERS_PICKUP_REQUIRE_CONFIRMATION', manual)
+    monkeypatch.setattr(Config, 'ORDERS_DELIVERY_REQUIRE_CONFIRMATION', manual)
+    data = {**data, 'modalidad': modalidad}
+    if modalidad == 'domicilio':
+        data['direccion'] = dict(via_numero='Calle Mayor 1', localidad='Oviedo', codigo_postal='33001')
+    order = service.registrar(service.preparar(data), operation_key='grouped', origen='whatsapp')
+    notices = NotificationService()
+    if manual and accion != 'rechazo':
+        order = service.actuar(order['id'], 'aceptacion', order['version'], 1)
+    opened = notices.list(1, limit=30, cursor=None)['items'][0]
+    assert notices.unread_count(1) == 1
+    # La actualización llega entre abrir la fila y confirmar su lectura.
+    service.actuar(order['id'], accion, order['version'], 1)
+    notices.mark_read(1, opened['id'])
+    assert notices.unread_count(1) == 1
+    current = notices.list(1, limit=30, cursor=None)['items']
+    assert len(current) == 1
+    assert current[0]['datos']['estado'] == estado
+    assert current[0]['datos']['origen'] == 'whatsapp'
+    assert not current[0]['leida']
+    notices.mark_read(1, current[0]['id'])
+    notices.mark_read(1, current[0]['id'])  # lectura idempotente
+    assert NotificationService().unread_count(1) == 0
+    assert notices.list(1, limit=30, cursor=None)['items'][0]['leida']
+    assert db_session.scalar(select(func.count()).select_from(NotificationRead)) == db_session.scalar(
+        select(func.count()).select_from(NotificationEvent))
+
+
+def test_bandeja_filtra_y_agrupa_antes_del_cursor(pedidos, db_session):
+    from alchify.notifications.service import NotificationService
+    from alchify.database.models import NotificationRead
+    service, data = pedidos
+    notices = NotificationService()
+    first = service.registrar(service.preparar(data), operation_key='first', origen='voz')
+    second = service.registrar(service.preparar(data), operation_key='second', origen='whatsapp')
+    # Una instantánea histórica de reserva sin entidad conserva sus datos.
+    for index, kind in enumerate(('alta', 'modificacion', 'cancelacion')):
+        db_session.add(NotificationEvent(restaurant_id=Config.RESTAURANT_ID,
+            event_type=kind, origin='voz', snapshot={'nombre': 'Reserva histórica'},
+            dedup_key=f'reservation-history:{index}'))
+    db_session.commit()
+    service.actuar(first['id'], 'aceptacion', 1, 1)
+    # Fechas iguales obligan a usar el ID como desempate en agrupación y cursor.
+    db_session.execute(text('UPDATE notification_events SET created_at=:at'),
+                       {'at': datetime(2026, 10, 27, 12, 0, tzinfo=timezone.utc)})
+    db_session.commit()
+    page = notices.list(1, limit=1, cursor=None, tipo_gestion='pedido')
+    assert page['items'][0]['pedido_id'] == first['id']
+    assert page['next_cursor']
+    rest = notices.list(1, limit=1, cursor=page['next_cursor'], tipo_gestion='pedido')
+    assert [item['pedido_id'] for item in rest['items']] == [second['id']]
+    assert rest['next_cursor'] is None  # el alta antigua del primero no reaparece
+    assert len(notices.list(1, limit=30, cursor=None, tipo_gestion='reserva')['items']) == 3
+    assert len(notices.list(1, limit=30, cursor=None)['items']) == 5
+    assert notices.unread_count(1, tipo_gestion='reserva') == 3
+    assert notices.unread_count(1, tipo_gestion='pedido') == 2
+    assert notices.unread_count(1) == 5
+    notices.mark_all_read(1)
+    assert notices.unread_count(1) == 0
+    assert db_session.scalar(select(func.count()).select_from(NotificationRead)) == 6
+    service.actuar(first['id'], 'listo', 2, 1)
+    assert notices.unread_count(1) == 1
+    assert notices.unread_count(1, tipo_gestion='reserva') == 0
+
+
+def test_bandeja_aislamiento_de_tenant_en_agrupacion_y_lectura(pedidos, db_session):
+    from alchify.database.models import Restaurant, NotificationRead
+    from alchify.database.engine import SessionLocal
+    from alchify.notifications.service import NotificationService
+    service, data = pedidos
+    service.registrar(service.preparar(data), operation_key='tenant', origen='voz')
+    # Otro tenant no puede afectar a la proyección, al conteo ni a la lectura.
+    with SessionLocal() as other:
+        other.info['restaurant_id'] = 'inbox-other'
+        other.merge(Restaurant(id='inbox-other', name='Otro restaurante', assistant_name='Otro',
+            contact_email='other@example.test', initial_greeting='Hola', reservation_farewell='Adiós',
+            phone_reservation_farewell='Adiós', sms_reservation_template='{codigo}',
+            sms_cancellation_message='{nombre}', whatsapp_reservation_template='{codigo}'))
+        other.flush()
+        event = NotificationEvent(restaurant_id='inbox-other', event_type='alta', origin='voz',
+                                  snapshot={}, dedup_key='other')
+        other.add(event)
+        other.commit()
+        foreign_id = event.id
+    notices = NotificationService()
+    assert notices.unread_count(1) == 1
+    assert len(notices.list(1, limit=30, cursor=None)['items']) == 1
+    from alchify.reservations.domain import ReservationDomainError
+    with pytest.raises(ReservationDomainError):
+        notices.mark_read(1, foreign_id)
+    assert db_session.scalar(select(func.count()).select_from(NotificationRead)) == 0
 
 
 def test_mensajes_obsoletos_se_suprimen_y_el_final_se_envia_una_vez(pedidos, db_session, monkeypatch):

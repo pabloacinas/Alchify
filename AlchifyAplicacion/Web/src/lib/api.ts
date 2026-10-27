@@ -353,11 +353,16 @@ export const api = {
   actuarPedido(id: number, accion: string, version: number) {
     return request<import('@/types/api').Pedido>(`/api/v1/pedidos/${id}/${accion}`, { method: 'POST', body: JSON.stringify({ version }) });
   },
-  notifications(cursor?: string | null, accionables = false) {
-    const params = new URLSearchParams(); if (cursor) params.set('cursor', cursor); if (accionables) params.set('solo_accionables', 'true');
+  notifications(cursor?: string | null, tipoGestion?: import('@/types/api').NotificationKind) {
+    const params = new URLSearchParams();
+    if (cursor) params.set('cursor', cursor);
+    if (tipoGestion) params.set('tipo_gestion', tipoGestion);
     return request<{ items: NotificationItem[]; next_cursor: string | null }>(`/api/v1/notificaciones?${params}`);
   },
-  unreadCount() { return request<{ no_leidas: number }>('/api/v1/notificaciones/conteo'); },
+  unreadCount(tipoGestion?: import('@/types/api').NotificationKind) {
+    const params = tipoGestion ? `?tipo_gestion=${tipoGestion}` : '';
+    return request<{ no_leidas: number }>(`/api/v1/notificaciones/conteo${params}`);
+  },
   markRead(id: number) { return request<void>(`/api/v1/notificaciones/${id}/lectura`, { method: 'POST' }); },
   markAllRead() { return request<{ marcadas: number }>('/api/v1/notificaciones/lectura-todas', { method: 'POST' }); },
   pushConfiguration() { return request<{ enabled: boolean; sound: boolean; vapid_public_key: string }>('/api/v1/notificaciones/configuracion'); },

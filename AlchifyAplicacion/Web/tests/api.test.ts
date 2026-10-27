@@ -14,6 +14,15 @@ function json(body: unknown, status = 200) {
 }
 
 describe('API client', () => {
+  it('filters notifications and their count by management kind while keeping the default global', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ items: [], next_cursor: null }));
+    await api.notifications('page-two', 'pedido');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('cursor=page-two&tipo_gestion=pedido');
+    await api.unreadCount('reserva');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('/notificaciones/conteo?tipo_gestion=reserva');
+    await api.unreadCount();
+    expect(String(fetchMock.mock.calls[2][0])).toMatch(/\/notificaciones\/conteo$/);
+  });
   beforeEach(() => { resetApiForTests(); vi.restoreAllMocks(); });
 
   it('accepts edited requests and manual tables together without a preliminary save', async () => {

@@ -85,9 +85,28 @@ y clave de operación protegen transiciones, doble pulsación y reintentos.
 
 ## Aplicación y API
 
-Avisos contiene reservas y pedidos. La última fila usa el estado vigente para
-Aceptar/Rechazar o Marcar listo/enviado; leer un aviso no realiza esas acciones.
-Los históricos conservan su snapshot, pero no autorizan repetir decisiones.
+Avisos contiene los filtros **Todos**, **Reservas** y **Pedidos**. Cada pedido
+aparece una sola vez con el estado vigente, ordenado por el último aviso. La
+fecha se muestra en la cabecera derecha; debajo figuran nombre, modalidad,
+importe, código, origen original y teléfono. Las reservas conservan sus eventos
+separados y comparten la misma estructura visual. Las acciones se integran en
+la fila: Aceptar/Rechazar o Marcar listo/enviado; leer no realiza esas acciones.
+El historial de eventos y sus snapshots permanece íntegro en la base de datos.
+
+`GET /api/v1/notificaciones` agrupa por pedido antes de aplicar el cursor y el
+límite. Admite `tipo_gestion=reserva|pedido`; omitirlo devuelve Todos. El mismo
+filtro está disponible en `GET /api/v1/notificaciones/conteo`: los pedidos
+cuentan una vez según la lectura de su último evento, las reservas por aviso.
+`solo_accionables` sigue disponible para clientes anteriores. El cursor conserva
+su formato de fecha/ID. La aplicación combina páginas por ID de pedido y
+descarta respuestas obsoletas al cambiar de filtro o refrescar.
+
+`POST /api/v1/notificaciones/{id}/lectura` marca, para un pedido, sus eventos
+hasta el aviso indicado; las actualizaciones posteriores siguen sin leer.
+Para reservas solo marca ese aviso. La lectura es idempotente y compartida
+por la cuenta. `lectura-todas` sigue siendo global. El contador lateral es
+global y el de la lista corresponde al filtro, incluyendo páginas no cargadas.
+Esta presentación no requiere migración: publicar backend antes de la app.
 La aceptación de reservas desde Avisos conserva disponibilidad y el rechazo
 requiere motivo. La ficha de pedido destaca comanda, total, contacto y recorrido.
 

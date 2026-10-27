@@ -117,12 +117,14 @@ export type TableAvailability = Table & {
   };
 };
 
+export type NotificationKind = 'reserva' | 'pedido';
+
 export type NotificationItem = {
   id: number;
   reserva_id: number | null;
   tipo: 'alta' | 'modificacion' | 'cancelacion' | 'solicitud' | 'aceptacion' | 'rechazo' | 'enviado' | 'listo_para_recoger';
   pedido_id?: number | null;
-  tipo_gestion?: 'reserva' | 'pedido';
+  tipo_gestion?: NotificationKind;
   entidad_actual?: { tipo: 'reserva' | 'pedido'; id: number; estado: string; modalidad?: 'recogida' | 'domicilio' | null; version: number | string; acciones: string[] } | null;
   origen: 'aplicacion' | 'voz' | 'asistente_textual' | 'whatsapp';
   datos: Record<string, unknown>;
