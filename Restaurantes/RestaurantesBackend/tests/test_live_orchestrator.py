@@ -1,10 +1,18 @@
 import asyncio
 import unittest
+import pytest
 from unittest.mock import MagicMock, patch
 
 from google.genai import types
 
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
+
+
+@pytest.fixture(autouse=True)
+def politica_local_del_orquestador(monkeypatch):
+    # Esta suite usa repositorios dobles; sus políticas tampoco deben leer PostgreSQL.
+    from alchify.restaurant.automation import effective_policy
+    monkeypatch.setattr('alchify.restaurant.automation.automation_policy', lambda: effective_policy())
 
 
 class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):

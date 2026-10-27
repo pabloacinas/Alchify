@@ -624,7 +624,7 @@ class LiveTurnOrchestrator:
             if not pedidos_habilitados() and nombre != "abandonar_gestion_pedido":
                 return {"exito": False, "estado": "pedido_modalidad_desactivada"}
             if nombre == "consultar_carta_pedidos":
-                return self._pedido_flujo.consultar(argumentos.get("busqueda", ""))
+                return self._pedido_flujo.consultar()
             if nombre == "abandonar_gestion_pedido":
                 self._pedido_flujo.state.clear(); self._flujo_pedido_activo = False
                 return {"exito": True, "estado": "pedido_abandonado"}
@@ -636,7 +636,8 @@ class LiveTurnOrchestrator:
                 self._flujo_pedido_activo = True
                 return self._pedido_flujo.preparar(argumentos, phone=self._telefono_llamante,
                     turn=self._numero_turno_cliente, voz=True)
-            result = self._pedido_flujo.confirmar(turn=self._numero_turno_cliente, origen="voz", source_call_id=self.pedido_source_call_id)
+            result = self._pedido_flujo.confirmar(turn=self._numero_turno_cliente, origen="voz",
+                proposal_id=argumentos.get("proposal_id"), source_call_id=self.pedido_source_call_id)
             if result.get("exito"):
                 self._flujo_pedido_activo = False
                 from alchify.reservations.service import ServicioReservasReal

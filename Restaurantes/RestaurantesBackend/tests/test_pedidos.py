@@ -11,6 +11,18 @@ from alchify.pedidos.domain import PedidoError, ProductoEntrada
 from alchify.pedidos.service import ServicioPedidos
 
 
+def _pedido_model_response(responses, kwargs):
+    """El doble devuelve el identificador que el modelo recibe en el estado público."""
+    import json
+    response = next(responses)
+    for call in response.function_calls:
+        if call.name == 'confirmar_pedido':
+            instruction = kwargs['contents'][0].parts[0].text
+            state, _ = json.JSONDecoder().raw_decode(instruction.split('Estado público: ', 1)[1])
+            call.args = {'proposal_id': state['pedido_actual']['propuesta']['proposal_id']}
+    return response
+
+
 @pytest.fixture
 def pedidos(db_session, monkeypatch):
     monkeypatch.setattr(Config, 'ORDERS_PICKUP_ENABLED', True)
@@ -202,12 +214,12 @@ def test_live_pedido_exige_resumen_y_turno_posterior(pedidos, db_session):
         assert prepared['estado'] == 'pedido_propuesta_preparada'
         assert '600123456' not in prepared['resumen']
         assert '19,00 €' in prepared['resumen']
-        early = await orchestrator.procesar('early', 'confirmar_pedido', {})
+        early = await orchestrator.procesar('early', 'confirmar_pedido', {'proposal_id':prepared['proposal_id']})
         assert not early['exito']
         orchestrator.registrar_turno_asistente(prepared['resumen'])
         orchestrator.registrar_turno_cliente('Sí, confirmo')
-        result = await orchestrator.procesar('confirm', 'confirmar_pedido', {})
-        duplicate = await orchestrator.procesar('confirm-again', 'confirmar_pedido', {})
+        result = await orchestrator.procesar('confirm', 'confirmar_pedido', {'proposal_id':prepared['proposal_id']})
+        duplicate = await orchestrator.procesar('confirm-again', 'confirmar_pedido', {'proposal_id':prepared['proposal_id']})
         assert result == duplicate
         assert result['exito'] and result['estado'] == 'pendiente'
     asyncio.run(conversation())
@@ -222,9 +234,9 @@ def test_correccion_pedido_invalida_resumen_anterior(pedidos):
     flow.presentada(1)
     corrected = flow.preparar({'forma_pago':'efectivo'}, phone=data['telefono'], turn=2)
     assert 'efectivo' in corrected['resumen']
-    assert not flow.confirmar(turn=2, origen='voz')['exito']
+    assert not flow.confirmar(turn=2, origen='voz', proposal_id=corrected['proposal_id'])['exito']
     flow.presentada(2)
-    assert flow.confirmar(turn=3, origen='voz')['exito']
+    assert flow.confirmar(turn=3, origen='voz', proposal_id=corrected['proposal_id'])['exito']
 
 
 def test_pedidos_apagados_no_cambian_herramientas_ni_prompt(monkeypatch):
@@ -253,7 +265,7 @@ def test_whatsapp_agente_crea_pedido_y_deduplica_confirmacion(pedidos, db_sessio
         SimpleNamespace(function_calls=[SimpleNamespace(name='preparar_pedido', args={k:v for k,v in data.items() if k != 'telefono'})], candidates=[]),
         SimpleNamespace(function_calls=[SimpleNamespace(name='confirmar_pedido',args={})], candidates=[]),
     ])
-    bot._agent._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **_: next(responses)))
+    bot._agent._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kwargs: _pedido_model_response(responses, kwargs)))
     bot._agent._client_is_injected = True
     monkeypatch.setattr(messaging, '_enviar', lambda delivery: dict(ok=True, provider_sid=f'SM-{delivery.id}', channel='whatsapp'))
     before = bot.process_message(phone='whatsapp:+34600123456', body='Quiero un pedido', message_sid='SM-order-prepare')
@@ -281,7 +293,7 @@ def test_whatsapp_aceptacion_automatica_es_un_unico_mensaje(pedidos, db_session,
     monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'whatsapp')
     bot = WhatsAppChatbotService(pedido_service=service)
     responses = iter([SimpleNamespace(function_calls=[SimpleNamespace(name='preparar_pedido',args=data)],candidates=[]), SimpleNamespace(function_calls=[SimpleNamespace(name='confirmar_pedido',args={})],candidates=[])])
-    bot._agent._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **_:next(responses)))
+    bot._agent._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kwargs: _pedido_model_response(responses, kwargs)))
     bot._agent._client_is_injected = True
     monkeypatch.setattr(messaging, '_enviar', lambda delivery:dict(ok=True,provider_sid=f'SM-{delivery.id}'))
     bot.process_message(phone='600123456',body='Pedido',message_sid='prepare')
@@ -358,15 +370,14 @@ def test_api_pedidos_autenticada_y_versionada(pedidos):
 
 @pytest.mark.parametrize('activo,habilitado', [(True, False), (False, True), (False, False)])
 def test_producto_fuera_de_pedidos_no_se_ofrece_ni_se_registra(pedidos, db_session, activo, habilitado):
-    from alchify.pedidos.carta import buscar_productos, listar_carta
+    from alchify.pedidos.carta import listar_carta
     service, data = pedidos
     quote = service.preparar(data)
     db_session.execute(text("UPDATE productos_pedido SET activo=:activo, disponible_para_pedidos=:habilitado, version=version+1"),
                        dict(activo=activo, habilitado=habilitado))
     db_session.commit()
     assert len(listar_carta()) == 1
-    for query in ('', 'Hamburguesa clásica', 'Hamburgesa clasica'):
-        assert buscar_productos(query) == []
+    assert listar_carta(para_pedidos=True) == []
     with pytest.raises(PedidoError) as error:
         service.preparar(data)
     assert error.value.code == 'pedido_producto_no_disponible'
@@ -378,16 +389,16 @@ def test_producto_fuera_de_pedidos_no_se_ofrece_ni_se_registra(pedidos, db_sessi
 
 def test_carta_compatibilidad_auditoria_version_y_tenant(db_session, monkeypatch):
     import json
-    from alchify.pedidos.carta import listar_carta, buscar_productos
+    from alchify.pedidos.carta import listar_carta
     item = guardar_producto(ProductoEntrada(nombre='Café', precio_centimos=150), 'staff')
     assert item['activo'] and not item['disponible_para_pedidos']
-    assert buscar_productos('Café') == []
+    assert listar_carta(para_pedidos=True) == []
     enabled = guardar_producto(ProductoEntrada(nombre='Café', precio_centimos=150,
         disponible_para_pedidos=True, version=1), 'staff', item['id'])
     assert enabled['version'] == 2
     legacy = guardar_producto(ProductoEntrada(nombre='Café solo', precio_centimos=160, version=2), 'legacy', item['id'])
     assert legacy['disponible_para_pedidos'] and legacy['version'] == 3
-    assert buscar_productos('cafe solo')[0]['id'] == item['id']
+    assert listar_carta(para_pedidos=True)[0]['id'] == item['id']
     disabled = guardar_producto(ProductoEntrada(nombre='Café solo', precio_centimos=160,
         disponible_para_pedidos=False, version=3), 'staff', item['id'])
     legacy_disabled = guardar_producto(ProductoEntrada(nombre='Café solo', precio_centimos=160, version=4), 'legacy', item['id'])
@@ -401,7 +412,7 @@ def test_carta_compatibilidad_auditoria_version_y_tenant(db_session, monkeypatch
         before, after = json.loads(before), json.loads(after)
     assert before['disponible_para_pedidos'] is False and after['disponible_para_pedidos'] is False
     monkeypatch.setattr(Config, 'RESTAURANT_ID', 'otro-restaurante')
-    assert listar_carta() == [] and buscar_productos('Café solo') == []
+    assert listar_carta() == [] and listar_carta(para_pedidos=True) == []
     with pytest.raises(PedidoError) as error:
         guardar_producto(ProductoEntrada(nombre='Ajeno', precio_centimos=1, version=5), 'staff', item['id'])
     assert error.value.status == 404

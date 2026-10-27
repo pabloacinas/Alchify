@@ -234,6 +234,32 @@ variables de entorno ni modifica la espera inicial o el detector de silencio.
 
 ## Diagnóstico de llamadas
 
+### Espera de respuesta y recuperación
+
+Una intervención válida dispone de un presupuesto técnico de ocho segundos para
+recibir audio autorizado para reproducción. Incluye el envío real de resultados
+de herramientas y la generación de Gemini; se pausa durante la ejecución local
+de herramientas y no se reinicia por texto ni rondas adicionales. No cambia los
+silencios, el umbral RMS ni las variables de espera de entrada del cliente.
+
+Al agotarse, se cancela la sesión bloqueada y se utiliza el único intento de
+reconexión compartido con los errores de transporte. Los timeouts abren una
+sesión nueva, sin reanudar la generación anterior. Se conservan el orquestador,
+la idempotencia y el estado público del pedido; una operación local pendiente
+termina antes de reconstruir el contexto. No se permiten nuevas escrituras
+durante la locución de recuperación, hasta recibir otro turno válido del cliente.
+
+La conexión de recuperación y su primera respuesta comparten otros ocho segundos.
+Si fallan, el aviso `alchify/telephony/assets/error_conexion.wav` se reproduce por
+Twilio y el cierre espera su marcador de reproducción. El WAV español es PCM16
+mono a 8 kHz, generado una sola vez offline; no requiere sintetizador, Storage
+ni Gemini en runtime. Un pedido ya registrado permanece registrado.
+
+Los diagnósticos `tool_execution_started/finished`, `tool_send_started/finished`,
+`provider_first_audio`, `response_audio_ready` y `live_recovery_exhausted` permiten
+separar ejecución local, envío, recepción y retención. Incluyen llamada, turno y
+sesión, sin argumentos de herramientas ni contenido adicional del cliente.
+
 Los eventos estructurados en Cloud Logging incluyen `restaurant_id`,
 `call_sid`, `stream_sid`, `call_id`, revisión, proveedor, modelo, región y
 fase. Los errores conservan tipo, código, motivo de cierre, campos de Google

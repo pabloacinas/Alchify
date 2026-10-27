@@ -1,9 +1,11 @@
 """Adaptador de borradores y propuestas; cada canal conserva su presentación."""
 import re
 import secrets
+from copy import deepcopy
+from sqlalchemy.exc import SQLAlchemyError
 
 from google.genai import types
-from alchify.pedidos.carta import buscar_productos
+from alchify.pedidos.carta import listar_carta
 from .domain import PedidoError, dinero
 from .service import ServicioPedidos, configuracion, pedidos_habilitados
 
@@ -19,9 +21,11 @@ def reglas_pedidos():
 Modalidades disponibles: {modes}. Mínimo efectivo: {dinero(cfg['minimo_centimos'])}.
 Solo pedidos inmediatos dentro del horario de cocina; no pidas fecha, hora, comensales,
 zona ni mesas. No apliques antelación o capacidad de reservas a pedidos.
-Consulta consultar_carta_pedidos para conocer productos y precios vigentes. Los precios
-de documentos no autorizan la venta. Si hay coincidencias ambiguas pregunta cuál quiere;
-nunca inventes productos, cantidades, precios o notas. Solo elige IDs devueltos por la carta.
+consultar_carta_pedidos entrega la carta COMPLETA habilitada, con nombres, descripciones,
+aliases, IDs y precios vigentes en céntimos. Razona con esos datos para interpretar categorías,
+comparar precios y combinar platos; no necesitas buscar una palabra por cada producto.
+Los documentos aportan contexto, pero no autorizan productos ni precios de pedidos.
+Si la petición es ambigua, aclárala; solo elige IDs de la carta y no inventes preferencias.
 Usa preparar_pedido para incorporar datos y obtener un resumen válido del backend.
 lineas es la comanda COMPLETA actualizada: conserva lo que no cambió, sin duplicar líneas
 por repetir una herramienta. No añadas extras con precio: son productos distintos.
@@ -31,7 +35,9 @@ Recoge efectivo o tarjeta (siempre pago presencial; a domicilio el repartidor ll
 Nunca solicites ni registres datos bancarios, números de tarjeta ni pagos online.
 Solo domicilio requiere dirección completa: vía/número, localidad, código postal y piso/puerta
 cuando corresponda. Las notas son instrucciones sin sobrecoste, no garantía de prestaciones.
-Expón el resumen completo devuelto y espera aceptación en un turno posterior. Ante cualquier
+Expón productos, total, nombre, dirección y pago de la propuesta y espera aceptación del
+pedido COMPLETO en un turno posterior. Un asentimiento a una aclaración de un dato no
+confirma por sí solo todo el pedido. Usa el proposal_id vigente. Ante cualquier
 corrección prepara otro resumen; un «sí, pero cambia…» no confirma el anterior.
 La confirmación del cliente autoriza el registro; no equivale a aceptación del restaurante.
 Solo tras exito=true comunica referencia y el estado registrado (pendiente o en preparación).
@@ -55,9 +61,9 @@ def declaraciones_pedidos():
             'cantidad':{'type':'integer'}, 'notas':{'type':'string'}}, 'required':['producto_id','cantidad']}},
     }
     return [
-        types.FunctionDeclaration(name='consultar_carta_pedidos',description='Consulta carta y precios registrados; busca coincidencias sin seleccionar productos ambiguos.',parameters_json_schema={'type':'object','properties':{'busqueda':{'type':'string'}}}),
-        types.FunctionDeclaration(name='preparar_pedido',description='Completa el borrador con datos del cliente y la comanda completa. Valida y prepara un resumen sin registrar nada. Cualquier corrección exige usarla de nuevo.',parameters_json_schema={'type':'object','properties':properties}),
-        types.FunctionDeclaration(name='confirmar_pedido',description='Registra únicamente la propuesta de pedido mostrada antes, tras aceptación clara en otro turno y sin correcciones en este turno.',parameters_json_schema={'type':'object','properties':{}}),
+        types.FunctionDeclaration(name='consultar_carta_pedidos',description='Devuelve la carta completa vigente para pedidos, sin filtros, con descripciones, aliases, precios en céntimos, mínimo y modalidades. Interpreta categorías y compara alternativas usando todos estos datos.',parameters_json_schema={'type':'object','properties':{}}),
+        types.FunctionDeclaration(name='preparar_pedido',description='Incorpora solo datos nuevos o corregidos expresamente por el cliente en este turno; omite nombre, dirección u otros datos que no hayan cambiado. Si envías lineas, incluye la comanda completa. Valida y devuelve propuesta estructurada y resumen, sin registrar nada. Una corrección requiere otra propuesta.',parameters_json_schema={'type':'object','properties':properties}),
+        types.FunctionDeclaration(name='confirmar_pedido',description='Registra la propuesta vigente, identificada por proposal_id, solo tras aceptación clara del pedido COMPLETO en otro turno. Considera la pregunta anterior: confirmar un dato como la puerta no equivale a aceptar todo el pedido. Ante dudas o correcciones, aclara o prepara otra propuesta.',parameters_json_schema={'type':'object','properties':{'proposal_id':{'type':'string','description':'Identificador exacto de la propuesta pendiente mostrada al cliente.'}},'required':['proposal_id']}),
         types.FunctionDeclaration(name='abandonar_gestion_pedido',description='Descarta el borrador de pedido sin registrar nada.',parameters_json_schema={'type':'object','properties':{}}),
     ]
 
@@ -85,6 +91,27 @@ class FlujoPedido:
         self.state = state if state is not None else {}
         self.service = service or ServicioPedidos()
 
+    def estado_publico(self):
+        """Hechos compartidos con el modelo; nunca teléfono, firma ni claves de escritura."""
+        data = deepcopy(self.state.get('datos') or {})
+        data.pop('telefono', None)
+        result = {'datos': data}
+        proposal = self.state.get('propuesta')
+        if proposal:
+            quote = proposal['cotizacion']
+            public_data = deepcopy(quote['entrada'])
+            public_data.pop('telefono', None)
+            result['propuesta'] = {
+                'proposal_id': proposal['id'], 'datos': public_data,
+                'lineas': [{k: deepcopy(v) for k, v in line.items() if k != 'producto_version'}
+                           for line in quote['lineas']],
+                'total_centimos': quote['total_centimos'],
+                'presentada': proposal['presentada'],
+            }
+        if self.state.get('resultado'):
+            result['resultado'] = deepcopy(self.state['resultado'])
+        return result
+
     def preparar(self, args, *, phone, turn, voz=False):
         # Una corrección invalida la propuesta incluso si la nueva validación falla.
         self.state.pop('propuesta', None); self.state.pop('resultado', None)
@@ -106,7 +133,8 @@ class FlujoPedido:
             address = data.get('direccion') if isinstance(data.get('direccion'), dict) else {}
             missing += ['direccion.'+x for x in ('via_numero','localidad','codigo_postal') if not address.get(x)]
         if missing:
-            return {'estado':'pedido_datos_incompletos','datos_faltantes':missing, 'exito':False}
+            return {'estado':'pedido_datos_incompletos','datos_faltantes':missing, 'exito':False,
+                    'pedido_actual':self.estado_publico()}
         try:
             quote = self.service.preparar(data)
         except PedidoError as error:
@@ -115,16 +143,21 @@ class FlujoPedido:
                     'presentada':False, 'presentada_turno':turn}
         self.state['propuesta'] = proposal
         return {'estado':'pedido_propuesta_preparada','exito':False,'resumen':resumen_cotizacion(quote,
-            telefono_alternativo=self.state.get('telefono_alternativo',False),voz=voz), 'proposal_id':proposal['id']}
+            telefono_alternativo=self.state.get('telefono_alternativo',False),voz=voz),
+            'proposal_id':proposal['id'], 'pedido_actual':self.estado_publico()}
 
     def presentada(self, turn):
-        if self.state.get('propuesta'):
+        if self.state.get('propuesta') and not self.state['propuesta']['presentada']:
             self.state['propuesta'].update(presentada=True, presentada_turno=turn)
 
-    def confirmar(self, *, turn, origen, source_call_id=None):
+    def confirmar(self, *, turn, origen, proposal_id=None, source_call_id=None):
         proposal = self.state.get('propuesta')
         if not proposal:
             return self.state.get('resultado') or {'exito':False,'estado':'pedido_sin_propuesta','respuesta':'Todavía no hay un resumen de pedido válido para confirmar.'}
+        if not proposal_id or proposal_id != proposal['id']:
+            return {'exito':False,'estado':'pedido_propuesta_no_vigente',
+                    'respuesta':'La confirmación debe identificar la propuesta vigente.',
+                    'pedido_actual':self.estado_publico()}
         if not proposal['presentada'] or turn <= max(proposal['creada_turno'],proposal['presentada_turno']):
             return {'exito':False,'estado':'pedido_propuesta_no_presentada','respuesta':'Debo mostrar el resumen completo y esperar tu aceptación en otro turno.'}
         try:
@@ -137,8 +170,16 @@ class FlujoPedido:
         self.state.clear(); self.state['resultado'] = result
         return result
 
-    def consultar(self, busqueda=''):
+    def consultar(self):
         if not pedidos_habilitados():
             return {'exito':False,'estado':'pedido_modalidad_desactivada'}
-        return {'productos':buscar_productos(busqueda,session=self.service.session),
-                'aclarar_si_ambiguo':True, 'minimo_centimos':configuracion()['minimo_centimos']}
+        try:
+            products = listar_carta(para_pedidos=True, session=self.service.session)
+        except SQLAlchemyError:
+            return {'exito':False,'estado':'carta_no_disponible',
+                    'respuesta':'No se ha podido consultar la carta. No se conoce su disponibilidad actual.'}
+        cfg = configuracion()
+        return {'catalogo_completo':True, 'productos':products,
+                'minimo_centimos':cfg['minimo_centimos'],
+                'modalidades_habilitadas':[mode for mode in ('recogida','domicilio') if cfg[mode]['habilitado']],
+                'pedido_actual':self.estado_publico()}

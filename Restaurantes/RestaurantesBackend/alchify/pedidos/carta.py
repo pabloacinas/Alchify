@@ -1,13 +1,11 @@
 """Carta operativa; el contexto documental nunca fija precios de pedidos."""
 import json
-from difflib import SequenceMatcher
 
 from sqlalchemy import select, text
 
 from alchify.config import Config
 from alchify.database.engine import get_db_session
 from alchify.database.models import ProductoPedido
-from alchify.reservations.normalization import normalizar_nombre_busqueda
 from .domain import PedidoError, ProductoEntrada
 
 
@@ -59,19 +57,3 @@ def guardar_producto(data: ProductoEntrada, username: str, producto_id=None):
             {"username": username, "id": str(row.id), "tenant": Config.RESTAURANT_ID,
              "before": json.dumps(before), "after": json.dumps(after, ensure_ascii=False)})
         return after
-
-
-def buscar_productos(query, *, session=None):
-    needle = normalizar_nombre_busqueda(query)
-    if not needle:
-        return listar_carta(para_pedidos=True, session=session)
-    matches = []
-    for product in listar_carta(para_pedidos=True, session=session):
-        names = [normalizar_nombre_busqueda(x) for x in [product["nombre"], *product["aliases"]]]
-        exact = needle in names
-        partial = any(needle in x for x in names)
-        score = max(SequenceMatcher(None, needle, x).ratio() for x in names)
-        if exact or partial or score >= .6:
-            matches.append((exact, partial, score, product))
-    matches.sort(key=lambda x: (-x[0], -x[1], -x[2], x[3]["id"]))
-    return [dict(x[3], coincidencia_exacta=x[0]) for x in matches[:5]]

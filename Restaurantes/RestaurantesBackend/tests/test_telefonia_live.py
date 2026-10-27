@@ -19,6 +19,7 @@ from alchify.telephony.live import (
 )
 from alchify.telephony import logger as telefonia_logger
 from alchify.voice.live.session import AUDIO_STREAM_END, AUDIO_STREAM_START, GeminiLiveSession
+from alchify.voice.live.response_wait import ResponseWaitBudget
 
 
 class TestTelefoniaLiveAudio(unittest.TestCase):
@@ -102,6 +103,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         controlador._cierre_confirmado = False
         controlador._finalizada_en = None
         controlador._historial_estado = "en_curso"
+        controlador._response_wait = ResponseWaitBudget()
         controlador._timeout_cuelgue_task = None
         controlador._timeout_respuesta_task = None
         controlador._timeout_audio_incomprensible_task = None
@@ -136,6 +138,9 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
         # el adaptador Gemini Live que el constructor siempre configura.
         controlador.live = MagicMock()
         controlador.live.descartar_respuesta_sin_transcripcion = AsyncMock()
+        controlador.orchestrator = MagicMock()
+        controlador.orchestrator._en_curso = {}
+        controlador.orchestrator._pedido_flujo.estado_publico.return_value = {}
         controlador.activo = True
         controlador.log = MagicMock()
         return controlador
@@ -296,6 +301,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             code = 1011
 
         controlador = self.crear_controlador_parcial()
+        controlador._avisar_fallo_conexion = AsyncMock()
         controlador._enviar_audio_twilio = AsyncMock()
         controlador.live = MagicMock()
         controlador.live.session_handle = "handle-1"

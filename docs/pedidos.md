@@ -14,8 +14,14 @@ son verdaderos. Los nuevos empiezan desmarcados para pedidos; las filas anterior
 a la migración del indicador conservan su disponibilidad previa.
 
 Precio final en céntimos, cantidades enteras y notas por línea. Variantes con
-precio distinto son productos diferentes. Búsquedas con aliases y aproximación
-proponen coincidencias; el asistente debe aclarar ambigüedades. El backend valida
+precio distinto son productos diferentes. `consultar_carta_pedidos` entrega el
+catálogo completo habilitado, sin filtros ni límite de cinco coincidencias, con
+IDs, descripciones, aliases, precios en céntimos, mínimo y modalidades disponibles.
+El modelo interpreta categorías, compara precios y combina platos usando estos
+datos; no se mantiene un clasificador gastronómico ni un buscador aproximado.
+Los argumentos antiguos de búsqueda se ignoran en voz y WhatsApp. Una carta vacía
+se distingue de un error de lectura, que devuelve `carta_no_disponible`.
+El backend valida
 IDs y precios, calcula el importe y vuelve a comprobar la carta al registrar.
 Un cambio relevante invalida la propuesta; no se inventan productos ni importes.
 
@@ -40,6 +46,20 @@ El cliente recibe un resumen con productos, cantidades, precios, total y datos;
 confirma en un turno posterior. Correcciones requieren nueva propuesta y aceptación.
 La propuesta caduca a los cinco minutos. Solo una operación exitosa permite
 anunciar referencia y estado. Los borradores de reserva y pedido no se mezclan.
+
+Voz y WhatsApp comparten `pedido_actual`: datos recogidos, propuesta estructurada
+con `proposal_id`, líneas, total y resultado registrado cuando existe. La
+proyección excluye teléfono técnico, firmas y claves internas. Las actualizaciones
+son parciales: se envían solo datos nuevos o corregidos; `lineas`, si aparece,
+representa la comanda completa. El resumen previo incluye nombre, dirección y pago.
+`confirmar_pedido` exige el identificador de la propuesta vigente. Su presentación
+se marca una sola vez: aclarar la puerta no vuelve a presentar el pedido. El
+modelo interpreta si el cliente acepta el conjunto según la pregunta anterior;
+no hay reconocimiento de frases mediante expresiones regulares.
+
+La llamada puede recuperar una sesión de voz bloqueada conservando borrador,
+propuesta y resultado registrado. Nunca se reenvía automáticamente una operación
+de registro. Véase el apartado de recuperación del README del backend.
 
 | Modalidad | Con revisión manual | Sin revisión manual | Final operativo |
 |---|---|---|---|

@@ -17,6 +17,7 @@ from alchify.voice.live.client import (
     obtener_metadatos_economia_live,
 )
 from alchify.voice.live.orchestrator import LiveTurnOrchestrator
+from alchify.voice.live.response_wait import LiveResponseTimeout, ResponseWaitBudget
 from alchify.core.prompts import build_live_system_instruction
 from alchify.voice.live.reservations import LiveReservationContext
 from alchify.voice.live.session import (
@@ -33,6 +34,7 @@ from .audio import (
     LiveToTwilioAudio,
     TwilioToLiveAudio,
     cargar_saludo_mulaw,
+    cargar_aviso_error_mulaw,
     es_silencio_mulaw,
     trocear_frames,
 )
@@ -190,6 +192,7 @@ class ControladorTelefoniaLive:
         self._esperando_transcripcion_final = False
         self._ignorar_transcripciones_hasta_nueva_voz = False
         self._live_session = None
+        self._response_wait = ResponseWaitBudget()
 
         # Normalizar el teléfono del llamante: quitar prefijo +34 y dejar solo 9 dígitos si es posible
         _tel_raw = str(telefono or "").strip()
@@ -244,7 +247,50 @@ class ControladorTelefoniaLive:
             output_correction=self._correccion_salida_insegura,
             input_context=opening_status_context,
             initial_input_context=opening_context,
+            event_callback=self._on_live_event,
         )
+
+    async def _on_live_event(self, event, **fields):
+        if event == 'tool_execution_started':
+            self._response_wait.pause()
+        elif event == 'tool_execution_finished':
+            self._response_wait.resume()
+        elif event == 'tool_send_finished':
+            self._tool_response_at = time.monotonic()
+        self._diagnosticar(event, **fields)
+
+    def _limpiar_transporte_live(self):
+        self._bloquear_escucha_usuario()
+        self._esperando_transcripcion_final = False
+        self._generacion_audio += 1
+        while not self._salida.empty():
+            self._salida.get_nowait()
+        self._codec_salida.reset()
+        self._transcripcion_salida.clear()
+        self._marca_escucha_pendiente = None
+        self._turno_audio_emitido = False
+
+    async def _avisar_fallo_conexion(self):
+        self._response_wait.cancel()
+        self._limpiar_transporte_live()
+        self._accion_final = 'error'
+        self._estado_audio = AudioTurnState.PLAYING
+        self._cuelgue_pendiente = True
+        self._esperando_despedida = False
+        self._clasificar_historial_pendiente('error')
+        frames = cargar_aviso_error_mulaw()
+        self._diagnosticar('live_recovery_exhausted', severity='ERROR')
+        for frame in frames:
+            self._encolar_frame(frame)
+        self._enviar_mark_cuelgue()
+        # El receptor Twilio sigue atendiendo el mark mientras termina este aviso.
+        try:
+            async with asyncio.timeout(len(frames) * .02 + 2):
+                while self.activo and not self._cierre_confirmado:
+                    await asyncio.sleep(.05)
+        except TimeoutError:
+            if self.activo:
+                await self._colgar()
 
     def _contar_audio(self, name, count=1):
         counts = getattr(self, "_audio_counts", None)
@@ -634,6 +680,7 @@ class ControladorTelefoniaLive:
             return
         self._registrar_audio_cliente_descartado()
         self._cancelar_temporizadores_escucha()
+        self._response_wait.cancel()
         self.activo = False
         self._entrada.put_nowait(_FIN)
 
@@ -658,6 +705,9 @@ class ControladorTelefoniaLive:
             await self.ws.send_text(json.dumps(datos))
 
     def _encolar_frame(self, frame):
+        if isinstance(frame, bytes) and self._response_wait.active:
+            self._diagnosticar('response_audio_ready')
+            self._response_wait.cancel()
         self._salida.put_nowait((self._generacion_audio, frame))
 
     def _encolar_audio_final(self, frame):
@@ -896,6 +946,8 @@ class ControladorTelefoniaLive:
             # cliente y truncar la confirmación que empezaba a reproducirse.
             self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
             self._turno_iniciado_en = time.monotonic()
+            self.live.allow_mutations = True
+            self._response_wait.start()
             self.orchestrator.registrar_turno_cliente(texto_limpio)
             if self.orchestrator.debe_retener_audio_proximo_turno():
                 self.live.retener_siguiente_respuesta_para_herramienta()
@@ -1033,6 +1085,8 @@ class ControladorTelefoniaLive:
             self.log("[LIVE] Cerrando el stream para transferir la llamada a un camarero.")
             self._historial_estado = "transferida"
             self._transferida_a = getattr(self, "_transfer_phone", Config.TRANSFER_PHONE_NUMBER)
+        elif self._accion_final == 'error':
+            self._clasificar_historial_pendiente('error')
         else:
             self._historial_estado = "completada"
 
@@ -1102,6 +1156,107 @@ class ControladorTelefoniaLive:
                 self.log(f"[LIVE] Error en envío a Twilio: {e}")
                 break
 
+    async def _ejecutar_sesion_live(self, frames_saludo, reconexiones, session_handle):
+        self._live_phase = "connect"
+        self._economics_session_index = reconexiones
+        self._diagnosticar("live_connect_attempt", resumable=bool(session_handle))
+        economics_recorder = getattr(self, "_economics_recorder", None)
+        if economics_recorder is not None:
+            economics_recorder.start_session(
+                reconexiones,
+                stable_connection_id(
+                    economics_recorder.call_id or f"prewarm:{self.call_sid or self.stream_sid}",
+                    reconexiones,
+                ),
+            )
+        async with self.live.conectar(session_handle=session_handle) as session:
+            self._live_session = session
+            self._live_phase = "opening_prompt"
+            self._diagnosticar("live_connected", resumable=bool(session_handle))
+            if not self.prewarm_ready_event.is_set():
+                self.prewarm_ready_event.set()
+                self.log(
+                    "[LATENCIA] /voice -> Gemini conectado: "
+                    f"{time.monotonic() - self._prewarm_iniciado_en:.2f}s"
+                )
+            if reconexiones and (getattr(self, "_cliente_ha_hablado", False) or self._voz_detectada_en_turno):
+                self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
+                self.live.iniciar_respuesta_interna()
+                self.log(
+                    "[LIVE] Sesión de Gemini Live recuperada; "
+                    "solicitando repetir la intervención interrumpida."
+                )
+                contexto_recuperacion = (
+                    ("Conserva todo el contexto anterior." if session_handle else
+                     "Diálogo previo, solo como contexto:\n" + self.obtener_log_conversacion())
+                    + "\nEstado autoritativo del pedido: "
+                    + json.dumps(self.orchestrator._pedido_flujo.estado_publico(), ensure_ascii=False)
+                    + "\nSi hay resultado registrado, comunica su referencia y estado sin repetir herramientas. "
+                    "Si solo hay borrador o propuesta, pide repetir lo último sin alterarlo. "
+                    "La recuperación no representa una nueva aceptación del cliente."
+                )
+                await session.send_realtime_input(
+                    text=(
+                        "La conexión de audio se ha interrumpido brevemente y puede faltar "
+                        f"parte de la última respuesta del cliente. {contexto_recuperacion} "
+                        "Si no hay pedido registrado, di: 'Perdona, se ha cortado un momento. "
+                        "¿Puedes repetirme lo último, por favor?' No supongas ningún dato."
+                    )
+                )
+            elif reconexiones and self._saludo_completado:
+                self.live.iniciar_respuesta_interna()
+                self._diagnosticar("recovery_without_client_input")
+                await session.send_realtime_input(text=(
+                    "Todavía no hay una petición del cliente. Pregunta brevemente en qué puedes ayudarle. "
+                    "No inventes una reserva anterior ni pidas repetir algo que no ha dicho."
+                ))
+            elif frames_saludo:
+                self.log("[LIVE] Sesión de Gemini Live conectada. Escuchando flujo de audio del usuario...")
+            else:
+                self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
+                self.live.iniciar_respuesta_interna()
+                await session.send_realtime_input(
+                    text=(
+                        "El cliente acaba de llamar. Inicia ahora la conversación con "
+                        "un saludo breve, espontáneo y natural, adecuado al restaurante "
+                        "y al momento del día. Si las instrucciones específicas de la sede "
+                        "fijan un saludo, respétalo; en caso contrario, improvísalo sin leer "
+                        "una frase prefijada. Este es el único saludo de la llamada; "
+                        "en los turnos posteriores no vuelvas a saludar."
+                    )
+                )
+
+            self._live_phase = "streaming"
+            tarea_envio = asyncio.create_task(self._tarea_live_diagnosticada(
+                self.live.enviar_audio(session, self._fuente_audio(), 16000), "send_audio"
+            ))
+            tarea_recepcion = asyncio.create_task(
+                self._tarea_live_diagnosticada(self.live.recibir(
+                    session,
+                    on_audio=self._on_audio,
+                    on_interrupted=self._on_interrupted,
+                    on_input_unrecognized=self._on_input_unrecognized,
+                    on_input_activity=self._on_input_activity,
+                    on_input_transcription=self._on_input_transcription,
+                    on_output_transcription=self._on_output_transcription,
+                    on_turn_complete=self._on_turn_complete,
+                    on_tool_response=self._on_tool_response,
+                    on_usage_metadata=self._on_usage_metadata,
+                ), "receive")
+            )
+            try:
+                await asyncio.gather(tarea_envio, tarea_recepcion)
+            finally:
+                for tarea in (tarea_envio, tarea_recepcion):
+                    if not tarea.done():
+                        tarea.cancel()
+                await asyncio.gather(
+                    tarea_envio,
+                    tarea_recepcion,
+                    return_exceptions=True,
+                )
+            self._live_phase = "session_close"
+
     async def ejecutar(self):
         self._diagnosticar(
             "call_session_start", assistant_config_source="cloud_run_environment",
@@ -1140,116 +1295,48 @@ class ControladorTelefoniaLive:
             session_handle = None
             while self.activo:
                 try:
-                    self._live_phase = "connect"
-                    self._economics_session_index = reconexiones
-                    self._diagnosticar("live_connect_attempt", resumable=bool(session_handle))
-                    economics_recorder = getattr(self, "_economics_recorder", None)
-                    if economics_recorder is not None:
-                        economics_recorder.start_session(
-                            reconexiones,
-                            stable_connection_id(
-                                economics_recorder.call_id or f"prewarm:{self.call_sid or self.stream_sid}",
-                                reconexiones,
-                            ),
-                        )
-                    async with self.live.conectar(session_handle=session_handle) as session:
-                        self._live_session = session
-                        self._live_phase = "opening_prompt"
-                        self._diagnosticar("live_connected", resumable=bool(session_handle))
-                        if not self.prewarm_ready_event.is_set():
-                            self.prewarm_ready_event.set()
-                            self.log(
-                                "[LATENCIA] /voice -> Gemini conectado: "
-                                f"{time.monotonic() - self._prewarm_iniciado_en:.2f}s"
-                            )
-                        if reconexiones and (getattr(self, "_cliente_ha_hablado", False) or self._voz_detectada_en_turno):
-                            self._bloquear_escucha_usuario(AudioTurnState.PROCESSING)
-                            self.live.iniciar_respuesta_interna()
-                            self.log(
-                                "[LIVE] Sesión de Gemini Live recuperada; "
-                                "solicitando repetir la intervención interrumpida."
-                            )
-                            contexto_recuperacion = (
-                                "Conserva todo el contexto anterior."
-                                if session_handle
-                                else (
-                                    "La sesión anterior no entregó un identificador reanudable. "
-                                    "Este es el diálogo previo, solo como contexto:\n"
-                                    f"{self.obtener_log_conversacion()}"
-                                )
-                            )
-                            await session.send_realtime_input(
-                                text=(
-                                    "La conexión de audio se ha interrumpido brevemente y puede faltar "
-                                    f"parte de la última respuesta del cliente. {contexto_recuperacion} "
-                                    "Di exactamente: 'Perdona, se ha cortado un momento. "
-                                    "¿Puedes repetirme lo último, por favor?' No supongas ningún dato."
-                                )
-                            )
-                        elif reconexiones and self._saludo_completado:
-                            self.live.iniciar_respuesta_interna()
-                            self._diagnosticar("recovery_without_client_input")
-                            await session.send_realtime_input(text=(
-                                "Todavía no hay una petición del cliente. Pregunta brevemente en qué puedes ayudarle. "
-                                "No inventes una reserva anterior ni pidas repetir algo que no ha dicho."
-                            ))
-                        elif frames_saludo:
-                            self.log("[LIVE] Sesión de Gemini Live conectada. Escuchando flujo de audio del usuario...")
-                        else:
-                            self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
-                            self.live.iniciar_respuesta_interna()
-                            await session.send_realtime_input(
-                                text=(
-                                    "El cliente acaba de llamar. Inicia ahora la conversación con "
-                                    "un saludo breve, espontáneo y natural, adecuado al restaurante "
-                                    "y al momento del día. Si las instrucciones específicas de la sede "
-                                    "fijan un saludo, respétalo; en caso contrario, improvísalo sin leer "
-                                    "una frase prefijada. Este es el único saludo de la llamada; "
-                                    "en los turnos posteriores no vuelvas a saludar."
-                                )
-                            )
-
-                        self._live_phase = "streaming"
-                        tarea_envio = asyncio.create_task(self._tarea_live_diagnosticada(
-                            self.live.enviar_audio(session, self._fuente_audio(), 16000), "send_audio"
-                        ))
-                        tarea_recepcion = asyncio.create_task(
-                            self._tarea_live_diagnosticada(self.live.recibir(
-                                session,
-                                on_audio=self._on_audio,
-                                on_interrupted=self._on_interrupted,
-                                on_input_unrecognized=self._on_input_unrecognized,
-                                on_input_activity=self._on_input_activity,
-                                on_input_transcription=self._on_input_transcription,
-                                on_output_transcription=self._on_output_transcription,
-                                on_turn_complete=self._on_turn_complete,
-                                on_tool_response=self._on_tool_response,
-                                on_usage_metadata=self._on_usage_metadata,
-                            ), "receive")
-                        )
-                        try:
-                            await asyncio.gather(tarea_envio, tarea_recepcion)
-                        finally:
-                            for tarea in (tarea_envio, tarea_recepcion):
-                                if not tarea.done():
-                                    tarea.cancel()
-                            await asyncio.gather(
-                                tarea_envio,
-                                tarea_recepcion,
-                                return_exceptions=True,
-                            )
-                        self._live_phase = "session_close"
+                    tarea_sesion = asyncio.create_task(self._ejecutar_sesion_live(
+                        frames_saludo, reconexiones, session_handle))
+                    tarea_espera = asyncio.create_task(self._response_wait.wait_expired())
+                    try:
+                        terminadas, _ = await asyncio.wait(
+                            (tarea_sesion, tarea_espera), return_when=asyncio.FIRST_COMPLETED)
+                        for tarea in terminadas:
+                            tarea.result()
+                    finally:
+                        for tarea in (tarea_sesion, tarea_espera):
+                            if not tarea.done():
+                                tarea.cancel()
+                        await asyncio.gather(tarea_sesion, tarea_espera, return_exceptions=True)
+                        self._response_wait.cancel()
                     break
                 except Exception as error:
-                    session_handle = self.live.session_handle
+                    response_timeout = isinstance(error, LiveResponseTimeout)
+                    session_handle = None if response_timeout else self.live.session_handle
                     self._diagnosticar("live_session_failed", severity="ERROR", error=error_details(error), resumable=bool(session_handle), reconnects_used=reconexiones, retryable_close=_es_cierre_live_recuperable(error))
                     if (
                         reconexiones >= _MAX_RECONEXIONES_LIVE
                         or not self.activo
-                        or self._cuelgue_pendiente
-                        or not _es_cierre_live_recuperable(error)
+                        or (self._cuelgue_pendiente and not response_timeout)
+                        or not (response_timeout or _es_cierre_live_recuperable(error))
                     ):
+                        if response_timeout or reconexiones:
+                            self._clasificar_historial_pendiente('error')
+                            self.log(f'[LIVE] Recuperación agotada: tipo={type(error).__name__}.')
+                            await self._avisar_fallo_conexion()
+                            break
                         raise
+                    # Un commit protegido por shield termina antes de reconstruir contexto.
+                    await asyncio.gather(*set(self.orchestrator._en_curso.values()), return_exceptions=True)
+                    if self.orchestrator._pedido_flujo.estado_publico().get('resultado', {}).get('exito'):
+                        self._historial_estado = 'completada'
+                        if Config.COLGAR_LLAMADA:
+                            self._accion_final = 'colgar'
+                            self._cuelgue_pendiente = True
+                            self._esperando_despedida = True
+                    self._limpiar_transporte_live()
+                    self.live.reset_for_recovery()
+                    self._response_wait.start()
                     reconexiones += 1
                     self._diagnosticar("live_reconnect_scheduled", severity="WARNING", next_session_index=reconexiones, resumable=bool(session_handle))
                     codigo, motivo = _detalle_cierre_live(error)

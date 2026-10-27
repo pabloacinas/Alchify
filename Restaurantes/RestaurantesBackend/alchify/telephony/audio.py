@@ -8,6 +8,7 @@ Este módulo ofrece helpers para trocear y convertir audio entre mu-law 8 kHz y 
 import audioop
 import io
 import wave
+from pathlib import Path
 
 from alchify.config import Config
 from alchify.restaurant.runtime import _greeting_period, get_restaurant_config
@@ -36,6 +37,14 @@ def es_silencio_mulaw(frame_mulaw, umbral_rms=500):
 
 
 _CACHE_SALUDO_MULAW = {}
+
+
+def cargar_aviso_error_mulaw():
+    """Aviso incluido en la imagen; no necesita Gemini, Storage ni un sintetizador."""
+    with wave.open(str(Path(__file__).with_name('assets') / 'error_conexion.wav'), 'rb') as wav:
+        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, 8000):
+            raise ValueError('El aviso local debe ser PCM16 mono a 8 kHz')
+        return list(trocear_frames(audioop.lin2ulaw(wav.readframes(wav.getnframes()), 2)))
 
 
 def cargar_saludo_mulaw(nombre_voz=None):

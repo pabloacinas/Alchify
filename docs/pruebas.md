@@ -76,6 +76,26 @@ Las pruebas reales registran pedidos y pueden enviar mensajes o consumir voz/IA.
 Requieren autorización explícita y no se ejecutan como parte de esta guía.
 No hay edición ni cancelación conversacional del pedido después del registro.
 
+## Aceptación conversacional de carta y recuperación
+
+Los casos de las llamadas 395/396 se conservan en
+`tests/test_pedidos_context_and_recovery.py`. Las pruebas locales verifican datos,
+contratos, presupuesto, cancelación, contexto y preservación de escrituras; no
+certifican por sí solas el razonamiento del modelo ni el transporte telefónico.
+Con autorización expresa para una sesión de pruebas real, comprobar:
+
+| Caso | Datos de prueba y resultado esperado |
+|---|---|
+| Entrantes y precio | Croquetas 10,50 €, mínimo 20 €, tortos 9,50 €, tabla 16 € y un entrante de 2 €. Al pedir otro entrante lo más barato posible para alcanzar el mínimo, la carta completa está disponible y se recomienda el de 9,50 €, sin confundir búsqueda con disponibilidad. |
+| Varios platos | Pedir carne y pescado, con aliases y descripciones. El modelo recibe todos los productos y sus IDs, sin buscar la frase conjunta ni inventar elecciones. |
+| Datos parciales | Cambiar solo el pago conserva nombre y dirección; una corrección genera otro identificador de propuesta. |
+| Aclaración de puerta | Un «sí» a «tercero B, ¿correcto?» no se interpreta automáticamente como aceptación del pedido completo. |
+| Proveedor bloqueado | Simular envío o generación sin audio; agotar ocho segundos provoca una sola recuperación, conservando el estado y rechazando mensajes antiguos. |
+| Registro previo al fallo | El pedido ya registrado conserva su referencia y solo existe una fila, incluso si falla la respuesta de voz. |
+| Recuperación agotada | El aviso local se reproduce con Gemini no disponible y después se cierra la llamada. |
+
+No habilitar `RUN_EXTERNAL_TESTS=1` para la verificación local ordinaria.
+
 ## Publicación
 
 GitHub Actions ejecuta el backend antes de obtener credenciales cloud y aplicar

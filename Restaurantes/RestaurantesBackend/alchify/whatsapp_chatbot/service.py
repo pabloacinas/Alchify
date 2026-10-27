@@ -272,6 +272,7 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
         return {
             "gestion": state.get('gestion'),
             "pedido": {key:value for key,value in (state.get('pedido',{}).get('datos') or {}).items() if key != 'telefono'},
+            "pedido_actual": self._pedido_flow(state).estado_publico(),
             "pedido_pendiente_confirmacion": bool(state.get('pedido',{}).get('propuesta')),
             "reserva_seleccionada": selected.get("code"),
             "propuesta": {key: proposal.get(key) for key in ("operation", "fecha", "hora", "personas", "ubicacion") if proposal.get(key) is not None},
@@ -436,8 +437,8 @@ class WhatsAppChatbotService(ConversationMixin, ReservationFlowsMixin, Selection
             state['gestion'] = 'pedido'
         return self._pedido_flow(state).preparar(args, phone=_normalizar_telefono(phone), turn=state.get('_turn_index',0))
 
-    def _tool_confirmar_pedido(self, state, phone, message_sid):
-        result = self._pedido_flow(state).confirmar(turn=state.get('_turn_index',0), origen='whatsapp')
+    def _tool_confirmar_pedido(self, state, phone, message_sid, proposal_id=None):
+        result = self._pedido_flow(state).confirmar(turn=state.get('_turn_index',0), origen='whatsapp', proposal_id=proposal_id)
         if result.get('exito') and self.pedidos.session is not None:
             from alchify.database.models import MessageDelivery, NotificationEvent
             session = self.pedidos.session

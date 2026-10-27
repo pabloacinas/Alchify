@@ -412,14 +412,14 @@ Mensaje: {body}
         if name in PEDIDO_TOOLS:
             turn['pedido'] = True
             if name == 'consultar_carta_pedidos':
-                return self.service._pedido_flow(state).consultar(args.get('busqueda',''))
+                return self.service._pedido_flow(state).consultar()
             if name == 'preparar_pedido':
                 turn['changed_proposal'] = True
                 return self.service._tool_preparar_pedido(state, args, phone)
             if name == 'confirmar_pedido':
                 if turn['changed_proposal']:
                     return {'exito':False,'estado':'pedido_confirmacion_no_autorizada','respuesta':'La corrección requiere un nuevo resumen y otra confirmación.'}
-                return self.service._tool_confirmar_pedido(state, phone, turn.get('message_sid',''))
+                return self.service._tool_confirmar_pedido(state, phone, turn.get('message_sid',''), args.get('proposal_id'))
             self.service._clear_flow(state, preserve_selection=False)
             return {'exito':True,'estado':'pedido_abandonado'}
         if name in {'preparar_reserva','preparar_modificacion','preparar_cancelacion','listar_reservas_activas','seleccionar_reserva'} and state.get('gestion') == 'pedido':

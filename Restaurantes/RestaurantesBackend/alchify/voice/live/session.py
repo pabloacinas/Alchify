@@ -2,6 +2,7 @@
 
 import inspect
 import logging
+import time
 
 from google.genai import types
 
@@ -16,10 +17,10 @@ AUDIO_STREAM_START = object()
 AUDIO_STREAM_END = object()
 
 
-async def _invocar(callback, *args):
+async def _invocar(callback, *args, **kwargs):
     if callback is None:
         return None
-    resultado = callback(*args)
+    resultado = callback(*args, **kwargs)
     if inspect.isawaitable(resultado):
         return await resultado
     return resultado
@@ -38,6 +39,7 @@ class GeminiLiveSession:
         output_correction=None,
         input_context=None,
         initial_input_context=None,
+        event_callback=None,
     ):
         self.cliente = cliente
         self.model = model
@@ -48,6 +50,9 @@ class GeminiLiveSession:
         self.output_correction = output_correction
         self.input_context = input_context
         self._last_input_context = initial_input_context
+        self.event_callback = event_callback
+        self.allow_mutations = True
+        self._first_audio_received = False
         self._audio_authorized = not require_tool_before_audio
         self._retener_audio_hasta_herramienta = False
         self._audio_retenido = []
@@ -58,6 +63,14 @@ class GeminiLiveSession:
         self._transcripcion_entrada_pendiente = []
         self._transcripcion_salida_pendiente = False
         self._respuesta_sin_transcripcion = None
+
+    def reset_for_recovery(self):
+        """Vacía el estado de transporte conservando herramientas y dominio de la llamada."""
+        self.__init__(self.cliente, self.model, self.config, orchestrator=self.orchestrator,
+                      require_tool_before_audio=self.require_tool_before_audio,
+                      output_correction=self.output_correction, input_context=self.input_context,
+                      initial_input_context=self._last_input_context, event_callback=self.event_callback)
+        self.allow_mutations = False
 
     @staticmethod
     def _correccion_herramienta_fallida(nombre, respuesta):
@@ -78,12 +91,14 @@ class GeminiLiveSession:
         self._turno_tuvo_audio_audible = False
         self._respuesta_audible_completada = False
         self._respuesta_sin_transcripcion = None
+        self._first_audio_received = False
 
     def esperar_respuesta_cliente(self):
         """Mantiene cerrada la salida hasta reconocer un nuevo turno cliente."""
         self._turno_tuvo_audio_audible = False
         self._respuesta_audible_completada = True
         self._respuesta_sin_transcripcion = None
+        self._first_audio_received = False
 
     async def descartar_respuesta_sin_transcripcion(self, session):
         """Rechaza tools retenidas sin ejecutar efectos ni perder sus ids."""
@@ -227,6 +242,10 @@ class GeminiLiveSession:
                 await _invocar(on_input_activity, "end")
 
         contenido = mensaje.server_content
+        if contenido is not None and contenido.model_turn is not None and not self._first_audio_received:
+            if any(p.inline_data is not None and p.inline_data.data for p in contenido.model_turn.parts or []):
+                self._first_audio_received = True
+                await _invocar(self.event_callback, "provider_first_audio")
         if contenido is not None:
             if contenido.interrupted:
                 self._audio_authorized = not self.require_tool_before_audio
@@ -389,6 +408,15 @@ class GeminiLiveSession:
             # medias cuando llegaba la siguiente comprobación.
             retener_respuesta_posterior = self._retener_audio_hasta_herramienta
             for function_call in mensaje.tool_call.function_calls or []:
+                if not self.allow_mutations and function_call.name not in {
+                    "consultar_carta_pedidos", "consultar_hora_actual", "consultar_reserva",
+                    "comprobar_disponibilidad", "validar_fecha_hora_reserva",
+                }:
+                    respuestas_modelo.append(types.FunctionResponse(
+                        id=function_call.id, name=function_call.name,
+                        response={"exito": False, "estado": "recuperacion_sin_turno_cliente"},
+                    ))
+                    continue
                 if self._respuesta_audible_completada:
                     # Responder al id mantiene el protocolo sin ejecutar una
                     # operación basada en ruido o en el turno anterior.
@@ -404,20 +432,27 @@ class GeminiLiveSession:
                 # cliente ni competir con la respuesta posterior al resultado.
                 self._audio_retenido.clear()
                 self._retener_audio_hasta_herramienta = False
-                respuesta = await self.orchestrator.procesar_function_call(function_call)
-                respuestas_modelo.append(
-                    self._respuesta_visible_para_modelo(function_call, respuesta)
-                )
-                correccion = self._correccion_herramienta_fallida(
-                    function_call.name,
-                    respuesta.response,
-                )
-                if correccion:
-                    self._descartar_audio_hasta_fin_turno = True
-                    self._respuesta_correctiva_pendiente = correccion
-                self._audio_authorized = True
-                await _invocar(on_tool_response, function_call, respuesta)
+                started = time.monotonic()
+                await _invocar(self.event_callback, "tool_execution_started", tool=function_call.name)
+                try:
+                    respuesta = await self.orchestrator.procesar_function_call(function_call)
+                    respuestas_modelo.append(
+                        self._respuesta_visible_para_modelo(function_call, respuesta)
+                    )
+                    correccion = self._correccion_herramienta_fallida(
+                        function_call.name,
+                        respuesta.response,
+                    )
+                    if correccion:
+                        self._descartar_audio_hasta_fin_turno = True
+                        self._respuesta_correctiva_pendiente = correccion
+                    self._audio_authorized = True
+                    await _invocar(on_tool_response, function_call, respuesta)
+                finally:
+                    await _invocar(self.event_callback, "tool_execution_finished", tool=function_call.name,
+                                   duration_ms=round((time.monotonic() - started) * 1000))
             if respuestas_modelo:
+                await _invocar(self.event_callback, "tool_send_started", count=len(respuestas_modelo))
                 nombres = ", ".join(
                     str(respuesta.name or "desconocida")
                     for respuesta in respuestas_modelo
@@ -434,6 +469,7 @@ class GeminiLiveSession:
                         else respuestas_modelo
                     )
                 )
+                await _invocar(self.event_callback, "tool_send_finished", count=len(respuestas_modelo))
                 logger.info(
                     "[LIVE] tool_response enviado a Gemini: herramientas=%s, cantidad=%d.",
                     nombres,

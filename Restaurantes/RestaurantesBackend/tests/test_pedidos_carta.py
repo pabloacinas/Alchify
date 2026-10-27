@@ -1,6 +1,7 @@
 import pytest
 from alchify.pedidos.domain import euros_centimos, ProductoEntrada
-from alchify.pedidos.carta import buscar_productos
+from alchify.pedidos.conversation import FlujoPedido
+from alchify.config import Config
 
 
 @pytest.mark.parametrize('value,expected', [('', 0), ('0', 0), ('12.50', 1250), ('0.01', 1)])
@@ -14,14 +15,15 @@ def test_minimo_invalido(value):
         euros_centimos(value)
 
 
-def test_carta_busca_sin_inventar(monkeypatch):
-    monkeypatch.setattr('alchify.pedidos.carta.listar_carta', lambda **_: [
+def test_carta_completa_sin_busqueda_ni_truncamiento(monkeypatch):
+    monkeypatch.setattr(Config, 'ORDERS_PICKUP_ENABLED', True)
+    monkeypatch.setattr('alchify.pedidos.conversation.listar_carta', lambda **_: [
         dict(id=1, nombre='Hamburguesa clásica', aliases=['burger'], precio_centimos=900),
         dict(id=2, nombre='Hamburguesa doble', aliases=[], precio_centimos=1200),
     ])
-    assert buscar_productos('burger')[0]['id'] == 1
-    assert len(buscar_productos('hamburguesa')) == 2
-    assert buscar_productos('tornillos galvanizados') == []
+    result = FlujoPedido().consultar()
+    assert result['catalogo_completo'] is True
+    assert [x['id'] for x in result['productos']] == [1, 2]
 
 
 def test_precio_no_acepta_float():
