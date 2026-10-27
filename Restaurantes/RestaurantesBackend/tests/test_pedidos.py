@@ -19,7 +19,7 @@ def pedidos(db_session, monkeypatch):
     monkeypatch.setattr(Config, 'ORDERS_DELIVERY_REQUIRE_CONFIRMATION', False)
     monkeypatch.setattr(Config, 'MESSAGE_CHANNEL', 'none')
     monkeypatch.setattr(Config, 'ORDERS_MIN_TOTAL_EUR', '0')
-    item = guardar_producto(ProductoEntrada(nombre='Hamburguesa clásica', precio_centimos=950), 'test')
+    item = guardar_producto(ProductoEntrada(nombre='Hamburguesa clásica', precio_centimos=950, disponible_para_pedidos=True), 'test')
     data = dict(modalidad='recogida', nombre='Ana', telefono='600123456', forma_pago='tarjeta',
                 lineas=[dict(producto_id=item['id'], cantidad=2, notas='Sin cebolla')])
     clock = lambda: datetime(2026, 10, 28, 13, 0, tzinfo=timezone.utc)
@@ -354,3 +354,133 @@ def test_api_pedidos_autenticada_y_versionada(pedidos):
     assert accepted.status_code == 200 and accepted.json()['estado'] == 'en_preparacion'
     assert client.post(f"/api/v1/pedidos/{row['id']}/rechazo", json={'version':1}).status_code == 409
     assert client.post('/api/v1/pedidos/carta', json=dict(nombre='Otro tenant',precio_centimos=100,restaurant_id='otro')).status_code == 422
+
+
+@pytest.mark.parametrize('activo,habilitado', [(True, False), (False, True), (False, False)])
+def test_producto_fuera_de_pedidos_no_se_ofrece_ni_se_registra(pedidos, db_session, activo, habilitado):
+    from alchify.pedidos.carta import buscar_productos, listar_carta
+    service, data = pedidos
+    quote = service.preparar(data)
+    db_session.execute(text("UPDATE productos_pedido SET activo=:activo, disponible_para_pedidos=:habilitado, version=version+1"),
+                       dict(activo=activo, habilitado=habilitado))
+    db_session.commit()
+    assert len(listar_carta()) == 1
+    for query in ('', 'Hamburguesa clásica', 'Hamburgesa clasica'):
+        assert buscar_productos(query) == []
+    with pytest.raises(PedidoError) as error:
+        service.preparar(data)
+    assert error.value.code == 'pedido_producto_no_disponible'
+    with pytest.raises(PedidoError):
+        service.registrar(quote, operation_key='excluded', origen='whatsapp')
+    assert db_session.scalar(select(func.count()).select_from(Pedido)) == 0
+    assert db_session.scalar(select(func.count()).select_from(NotificationEvent)) == 0
+
+
+def test_carta_compatibilidad_auditoria_version_y_tenant(db_session, monkeypatch):
+    import json
+    from alchify.pedidos.carta import listar_carta, buscar_productos
+    item = guardar_producto(ProductoEntrada(nombre='Café', precio_centimos=150), 'staff')
+    assert item['activo'] and not item['disponible_para_pedidos']
+    assert buscar_productos('Café') == []
+    enabled = guardar_producto(ProductoEntrada(nombre='Café', precio_centimos=150,
+        disponible_para_pedidos=True, version=1), 'staff', item['id'])
+    assert enabled['version'] == 2
+    legacy = guardar_producto(ProductoEntrada(nombre='Café solo', precio_centimos=160, version=2), 'legacy', item['id'])
+    assert legacy['disponible_para_pedidos'] and legacy['version'] == 3
+    assert buscar_productos('cafe solo')[0]['id'] == item['id']
+    disabled = guardar_producto(ProductoEntrada(nombre='Café solo', precio_centimos=160,
+        disponible_para_pedidos=False, version=3), 'staff', item['id'])
+    legacy_disabled = guardar_producto(ProductoEntrada(nombre='Café solo', precio_centimos=160, version=4), 'legacy', item['id'])
+    assert not disabled['disponible_para_pedidos'] and not legacy_disabled['disponible_para_pedidos']
+    with pytest.raises(PedidoError) as error:
+        guardar_producto(ProductoEntrada(nombre='Cambio obsoleto', precio_centimos=1, version=3), 'staff', item['id'])
+    assert error.value.status == 409
+    audits = db_session.execute(text("SELECT before_snapshot, after_snapshot FROM admin_audit_log WHERE entity_type='producto_pedido' AND entity_id=:id AND username_snapshot='legacy' ORDER BY id DESC"), {'id':str(item['id'])}).all()
+    before, after = audits[0]
+    if isinstance(after, str):
+        before, after = json.loads(before), json.loads(after)
+    assert before['disponible_para_pedidos'] is False and after['disponible_para_pedidos'] is False
+    monkeypatch.setattr(Config, 'RESTAURANT_ID', 'otro-restaurante')
+    assert listar_carta() == [] and buscar_productos('Café solo') == []
+    with pytest.raises(PedidoError) as error:
+        guardar_producto(ProductoEntrada(nombre='Ajeno', precio_centimos=1, version=5), 'staff', item['id'])
+    assert error.value.status == 404
+
+
+def test_desmarcar_producto_con_pedido_registrado_conserva_historico_y_gestion(pedidos, db_session):
+    service, data = pedidos
+    quote = service.preparar(data)
+    row = service.registrar(quote, operation_key='history', origen='voz')
+    db_session.execute(text("UPDATE productos_pedido SET disponible_para_pedidos=false, nombre='Cambio', precio_centimos=1, version=version+1"))
+    db_session.commit()
+    assert service.obtener(row['id'])['lineas'] == row['lineas']
+    assert service.registrar(quote, operation_key='history', origen='voz')['id'] == row['id']
+    assert service.actuar(row['id'], 'aceptacion', 1, 1)['estado'] == 'en_preparacion'
+
+
+def test_desmarcado_concurrente_bloquea_confirmacion_y_refresca_sesion(pedidos, db_session):
+    from threading import Event
+    from sqlalchemy import event
+    from alchify.database.engine import get_db_session
+    service, data = pedidos
+    quote = service.preparar(data)
+    locked = Event()
+    release = Event()
+    def disable():
+        with get_db_session() as session:
+            product = session.scalar(select(ProductoPedido).with_for_update())
+            product.disponible_para_pedidos = False
+            product.version += 1
+            session.flush()
+            locked.set()
+            assert release.wait(10)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        changer = executor.submit(disable)
+        assert locked.wait(10)
+        # Simular una sesión conversacional que ya había leído el producto.
+        with get_db_session() as session:
+            cached = session.scalar(select(ProductoPedido))
+            assert cached.disponible_para_pedidos
+            bound = ServicioPedidos(session=session, clock=service.clock)
+            lock_attempted = Event()
+            def observe_lock(conn, cursor, statement, parameters, context, executemany):
+                if 'FOR UPDATE' in statement and 'productos_pedido' in statement:
+                    lock_attempted.set()
+            event.listen(session.connection(), 'before_cursor_execute', observe_lock)
+            registration = executor.submit(bound.registrar, quote, operation_key='concurrent-disabled', origen='voz')
+            try:
+                assert lock_attempted.wait(10)
+                assert not registration.done()
+            finally:
+                release.set()
+            changer.result(timeout=10)
+            with pytest.raises(PedidoError) as error:
+                registration.result(timeout=10)
+            assert error.value.code == 'pedido_producto_no_disponible'
+    assert db_session.scalar(select(func.count()).select_from(Pedido)) == 0
+
+
+
+def test_api_carta_expone_indicador_y_conserva_ediciones_anteriores(db_session):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from alchify.api.router import api_router
+    from alchify.api.errors import register_exception_handlers
+    from alchify.api.dependencies import get_user_context, UserContext
+    app = FastAPI()
+    app.include_router(api_router)
+    register_exception_handlers(app)
+    app.dependency_overrides[get_user_context] = lambda: UserContext(subject='1', username='staff')
+    client = TestClient(app)
+    base = dict(nombre='Agua', precio_centimos=200)
+    created = client.post('/api/v1/pedidos/carta', json=base)
+    assert created.status_code == 201
+    product = created.json()
+    assert product['disponible_para_pedidos'] is False
+    url = f"/api/v1/pedidos/carta/{product['id']}"
+    enabled = client.put(url, json={**base, 'version':1, 'disponible_para_pedidos':True})
+    assert enabled.status_code == 200 and enabled.json()['disponible_para_pedidos'] is True
+    legacy = client.put(url, json={**base, 'version':2})
+    assert legacy.status_code == 200 and legacy.json()['disponible_para_pedidos'] is True
+    assert client.get('/api/v1/pedidos/carta').json()['items'][0]['disponible_para_pedidos'] is True
+    assert client.put(url, json={**base, 'version':1, 'disponible_para_pedidos':False}).status_code == 409

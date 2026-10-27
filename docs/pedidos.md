@@ -86,10 +86,23 @@ gestión posterior. Desactivar una modalidad no oculta ni bloquea su histórico.
 ## Publicación y activación
 
 Aplicar Alembic mediante el Job global y publicar todos los backends con
-`EXPECTED_SCHEMA_REVISION=a8c1d2e3f4b5`. Después verificar aplicación y administrador,
+`EXPECTED_SCHEMA_REVISION=b9d2e3f4a5c6`. Después verificar aplicación y administrador,
 y distribuir la compilación nativa cuando corresponda. La activación exige carta
 revisada, SID aprobados cuando se use WhatsApp proactivo y despacho periódico
 comprobado. Las variables se aplican por revisión: un corte estricto de admisión
 requiere drenar conversaciones atendidas por revisiones anteriores. Para desactivar
 solo las altas, apagar las modalidades conservando la imagen y el esquema.
 No volver a una imagen de head anterior ni borrar datos históricos como rollback.
+
+
+## Carta y disponibilidad para pedidos
+
+La carta puede incluir productos que no se sirven para recogida ni domicilio.
+`activo` indica que el producto sigue vigente; `disponible_para_pedidos` permite
+incluirlo en pedidos únicamente si también está activo. En Ajustes → Carta se
+editan ambos indicadores por separado. Los productos nuevos tienen el segundo
+desmarcado; la migración `b9d2e3f4a5c6` habilita los existentes para conservar su
+comportamiento. Editar desde un cliente anterior que omite el campo conserva
+su valor. El asistente solo consulta productos habilitados y el backend vuelve
+a comprobarlos al registrar. Desmarcar un producto no cambia pedidos históricos.
+Publicar la migración global antes del backend y después la aplicación.

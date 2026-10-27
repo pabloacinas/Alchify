@@ -347,3 +347,16 @@ con propuestas y presentación propias de cada canal. La carta operativa se mant
 desde la aplicación; los documentos siguen siendo contexto. Se entrega con ambas
 modalidades desactivadas y políticas exclusivamente de entorno. Véase
 [Pedidos](../../docs/pedidos.md) para estados, mensajes, activación y despliegue.
+
+
+## Carta y disponibilidad para pedidos
+
+La carta puede incluir productos que no se sirven para recogida ni domicilio.
+`activo` indica que el producto sigue vigente; `disponible_para_pedidos` permite
+incluirlo en pedidos únicamente si también está activo. En Ajustes → Carta se
+editan ambos indicadores por separado. Los productos nuevos tienen el segundo
+desmarcado; la migración `b9d2e3f4a5c6` habilita los existentes para conservar su
+comportamiento. Editar desde un cliente anterior que omite el campo conserva
+su valor. El asistente solo consulta productos habilitados y el backend vuelve
+a comprobarlos al registrar. Desmarcar un producto no cambia pedidos históricos.
+Publicar la migración global antes del backend y después la aplicación.

@@ -36,6 +36,7 @@ class ProductoEntrada(PedidoModel):
     aliases: list[str] = Field(default_factory=list, max_length=20)
     precio_centimos: int = Field(ge=0, le=2_147_483_647, strict=True)
     activo: bool = True
+    disponible_para_pedidos: bool = False
     version: int | None = Field(default=None, ge=1)
 
 

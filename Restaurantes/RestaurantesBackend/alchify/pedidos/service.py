@@ -82,9 +82,10 @@ class ServicioPedidos:
         with self._scope() as session:
             ids = {x["producto_id"] for x in data["lineas"]}
             products = {x.id: x for x in session.scalars(select(ProductoPedido).where(
-                ProductoPedido.restaurant_id == Config.RESTAURANT_ID, ProductoPedido.id.in_(ids), ProductoPedido.activo.is_(True)))}
+                ProductoPedido.restaurant_id == Config.RESTAURANT_ID, ProductoPedido.id.in_(ids), ProductoPedido.activo.is_(True),
+                ProductoPedido.disponible_para_pedidos.is_(True)).execution_options(populate_existing=True))}
             if ids != products.keys():
-                raise PedidoError("pedido_producto_no_disponible", "Algún producto no existe o ya no está disponible.", 409)
+                raise PedidoError("pedido_producto_no_disponible", "Algún producto no está disponible para pedidos. Debemos revisar la comanda.", 409)
             lines = [dict(producto_id=x["producto_id"], nombre=products[x["producto_id"]].nombre,
                 cantidad=x["cantidad"], notas=x["notas"], precio_centimos=products[x["producto_id"]].precio_centimos,
                 importe_centimos=products[x["producto_id"]].precio_centimos * x["cantidad"],
@@ -112,7 +113,8 @@ class ServicioPedidos:
                 raise PedidoError("pedido_propuesta_caducada", "El resumen ha caducado. Debemos revisarlo antes de confirmar.", 409)
             ids = sorted({x["producto_id"] for x in propuesta["entrada"]["lineas"]})
             session.scalars(select(ProductoPedido).where(ProductoPedido.restaurant_id == Config.RESTAURANT_ID,
-                ProductoPedido.id.in_(ids)).order_by(ProductoPedido.id).with_for_update()).all()
+                ProductoPedido.id.in_(ids)).order_by(ProductoPedido.id).with_for_update()
+                .execution_options(populate_existing=True)).all()
             current = ServicioPedidos(session, self.clock).preparar(propuesta["entrada"])
             if current["firma"] != digest:
                 raise PedidoError("pedido_propuesta_cambiada", "La carta o las condiciones han cambiado. Necesito presentar un resumen nuevo.", 409)

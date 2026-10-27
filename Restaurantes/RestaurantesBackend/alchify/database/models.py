@@ -1051,6 +1051,7 @@ class ProductoPedido(Base):
     descripcion = Column(String(500), nullable=False, default="", server_default="")
     aliases = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     precio_centimos = Column(Integer, nullable=False)
+    disponible_para_pedidos = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     activo = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     version = Column(Integer, nullable=False, default=1, server_default=text("1"))
     __table_args__ = (

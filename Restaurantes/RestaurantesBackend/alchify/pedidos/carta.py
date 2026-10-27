@@ -13,16 +13,18 @@ from .domain import PedidoError, ProductoEntrada
 
 def producto_publico(row):
     return {key: getattr(row, key) for key in (
-        "id", "nombre", "descripcion", "aliases", "precio_centimos", "activo", "version")}
+        "id", "nombre", "descripcion", "aliases", "precio_centimos", "activo", "disponible_para_pedidos", "version")}
 
 
-def listar_carta(*, activos=False, session=None):
+def listar_carta(*, activos=False, para_pedidos=False, session=None):
     if session is None:
         with get_db_session() as own:
-            return listar_carta(activos=activos, session=own)
+            return listar_carta(activos=activos, para_pedidos=para_pedidos, session=own)
     query = select(ProductoPedido).where(ProductoPedido.restaurant_id == Config.RESTAURANT_ID)
-    if activos:
+    if activos or para_pedidos:
         query = query.where(ProductoPedido.activo.is_(True))
+    if para_pedidos:
+        query = query.where(ProductoPedido.disponible_para_pedidos.is_(True))
     return [producto_publico(row) for row in session.scalars(query.order_by(ProductoPedido.nombre, ProductoPedido.id))]
 
 
@@ -43,6 +45,9 @@ def guardar_producto(data: ProductoEntrada, username: str, producto_id=None):
             row = ProductoPedido(restaurant_id=Config.RESTAURANT_ID, version=1)
             session.add(row)
         values = data.model_dump(exclude={"version"})
+        # Los clientes anteriores no conocen este campo: editar no cambia su valor.
+        if producto_id is not None and "disponible_para_pedidos" not in data.model_fields_set:
+            values.pop("disponible_para_pedidos")
         values["aliases"] = list(dict.fromkeys(str(x).strip()[:200] for x in data.aliases if str(x).strip()))
         for key, value in values.items():
             setattr(row, key, value)
@@ -59,9 +64,9 @@ def guardar_producto(data: ProductoEntrada, username: str, producto_id=None):
 def buscar_productos(query, *, session=None):
     needle = normalizar_nombre_busqueda(query)
     if not needle:
-        return listar_carta(activos=True, session=session)
+        return listar_carta(para_pedidos=True, session=session)
     matches = []
-    for product in listar_carta(activos=True, session=session):
+    for product in listar_carta(para_pedidos=True, session=session):
         names = [normalizar_nombre_busqueda(x) for x in [product["nombre"], *product["aliases"]]]
         exact = needle in names
         partial = any(needle in x for x in names)

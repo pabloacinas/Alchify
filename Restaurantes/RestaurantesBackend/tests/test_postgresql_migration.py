@@ -354,3 +354,26 @@ def test_modificacion_exitosa_cancelacion_libera_mesa_y_doble_cancelacion_idempo
                 ReservaMesa.reserva_id == original["reserva_id"]
             )
         ) == 0
+
+
+def test_carta_migracion_disponibilidad_instalacion_y_upgrade(fresh_installation):
+    from pathlib import Path
+    from alembic import command
+    from alembic.config import Config as AlembicConfig
+    from alchify.database.engine import engine
+    cfg = AlembicConfig(str(Path(__file__).resolve().parents[1] / 'alembic.ini'))
+    with engine.begin() as connection:
+        row = connection.execute(text("INSERT INTO productos_pedido (restaurant_id,nombre,precio_centimos) VALUES ('alchi-burger','Nuevo',100) RETURNING disponible_para_pedidos")).scalar_one()
+        assert row is False
+        connection.execute(text("DELETE FROM productos_pedido"))
+    command.downgrade(cfg, 'a8c1d2e3f4b5')
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO productos_pedido (restaurant_id,nombre,precio_centimos,activo) VALUES ('alchi-burger','Anterior activo',100,true), ('alchi-burger','Anterior inactivo',200,false)"))
+    finally:
+        command.upgrade(cfg, 'head')
+    with engine.begin() as connection:
+        rows = connection.execute(text("SELECT activo,disponible_para_pedidos FROM productos_pedido ORDER BY id")).all()
+        assert rows == [(True, True), (False, True)]
+        assert connection.execute(text("INSERT INTO productos_pedido (restaurant_id,nombre,precio_centimos) VALUES ('alchi-burger','Posterior',100) RETURNING disponible_para_pedidos")).scalar_one() is False
+        assert connection.execute(text('SELECT version_num FROM alembic_version')).scalar_one() == Config.EXPECTED_SCHEMA_REVISION
