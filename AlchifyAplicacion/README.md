@@ -1,98 +1,67 @@
 # Alchify Aplicación
 
-Cliente universal para el equipo de sala. La primera entrega se ejecuta en web
-y el mismo proyecto Expo queda preparado para Android e iOS.
+Cliente operativo para personal de restaurantes. El código está en `Web/`:
+Expo 57, React Native, TypeScript y Expo Router, con exportación web a Vercel y
+perfiles EAS para APK Android y AAB. La web publicada y una APK instalada son
+artefactos distintos: los cambios nativos requieren otra compilación.
 
-## Arranque local
+## Funciones actuales
 
-Primero levanta el backend y PostgreSQL:
+- Agenda, alta, modificación, cancelación y finalización de reservas.
+- Mesas y ocupación presencial, asignación automática/manual y planos editables.
+- Avisos compartidos de reservas y pedidos, con acciones según el estado vigente.
+- Aceptación/rechazo de solicitudes de reserva desde Avisos, comprobando disponibilidad
+  y motivo de rechazo; aceptación y avance de pedidos sin asignar mesas.
+- Carta completa, precios, aliases y los indicadores independientes de producto
+  activo/disponible para pedidos. Acceso: **Ajustes → Carta**.
+- Detalle de pedido con comanda histórica, total, pago presencial y dirección para domicilio.
+- Documentos, menú del día, cuenta, consumo y preferencias push.
+
+Las ubicaciones y el nombre visible proceden del restaurante autenticado, no de
+un inventario común. `alchi-burger` es un identificador técnico; el nombre visible
+puede ser El Alquimista sin crear otro tenant.
+
+## Desarrollo
+
+Sigue primero [el arranque local](../docs/docker-arranque-local.md) para preparar
+PostgreSQL, esquema, tenant, usuario y recursos. Compose no crea esos datos por sí solo.
+
+Desde la raíz del repositorio, en otra terminal:
 
 ```powershell
-cd ..\Restaurantes\RestaurantesBackend
-docker compose up -d --build
-Invoke-RestMethod http://localhost:8080/health/ready
-```
-
-Después inicia el cliente:
-
-```powershell
-cd ..\AlchifyAplicacion\Web
+cd AlchifyAplicacion/Web
 Copy-Item .env.example .env.local
 npm install
 npm run web
 ```
 
-Abre `http://localhost:8081` y entra con `alchiburger / alchiburger`.
+El usuario de personal determina internamente el backend. La configuración está en
+`Web/src/config/restaurants.ts`; `EXPO_PUBLIC_API_URL` cambia el destino incorporado
+de Alchi Burger, mientras `EXPO_PUBLIC_RESTAURANTS_JSON` sustituye la lista completa.
+Las variables públicas se incorporan en la compilación y nunca contienen secretos.
+No existe un único dominio de API obligatorio para todos los restaurantes.
 
-## Funciones operativas
+## Comprobaciones y publicación
 
-- agenda diaria con búsqueda, filtros y refresco al recuperar el foco;
-- alta, detalle y edición completa de reservas;
-- asignación automática o manual de mesas de Comedor/Terraza;
-- advertencia, no bloqueo, cuando faltan plazas; los solapes siempre se rechazan;
-- cancelación lógica y finalización anticipada para liberar mesas;
-- aviso opcional al cliente, sin revertir la reserva si el envío falla;
-- centro compartido de eventos creados por voz, asistente textual o WhatsApp;
-- Web Push con service worker y base Expo Push para los futuros binarios nativos;
-- cuenta, cambio de contraseña y cierre de sesión.
-
-El access token web sólo vive en memoria y la renovación usa cookie HttpOnly.
-La app no instala caché offline ni guarda reservas o datos personales en el
-dispositivo.
-
-## Comandos de calidad y exportación
+Desde `Web/`:
 
 ```powershell
 npm run lint
 npm run typecheck
 npm test
 npm run export:web
-npx expo-doctor
 ```
 
-La exportación queda en `Web/dist`. Las rutas son estáticas y el identificador
-de reserva viaja como consulta, por ejemplo `/reserva?id=123`.
+La exportación queda en `Web/dist`. La publicación habitual es la integración Git
+de Vercel descrita en [build.md](../docs/build.md). Publicar primero esquema y
+backend cuando cambien sus contratos. Las URLs de detalle usan consulta,
+por ejemplo `/reserva?id=123` y `/pedido?id=456`.
 
-## Variables del cliente
+El token de acceso web reside en memoria y la renovación usa cookie HttpOnly;
+no hay caché offline de datos personales. CORS permite los orígenes de la app,
+no una lista de destinos backend. Para producción se necesitan cookies seguras.
 
-```dotenv
-EXPO_PUBLIC_API_URL=http://localhost:8080
-```
-
-Para producción usa `https://api.alchify.co`. El backend debe permitir
-únicamente `https://app.alchify.co` en CORS y configurar cookies seguras.
-
-## Despliegue previsto
-
-No se crea infraestructura desde este repositorio. Para una publicación real:
-
-1. Ejecuta PostgreSQL administrado y aplica `alembic upgrade head` antes de
-   enviar tráfico a la nueva revisión.
-2. Despliega el backend en Cloud Run como `https://api.alchify.co` con secretos
-   para PostgreSQL, JWT, VAPID, Twilio y, cuando corresponda, Expo.
-3. Sirve `Web/dist` bajo HTTPS en `https://app.alchify.co`.
-4. Programa Cloud Scheduler para hacer `POST` a
-   `/internal/v1/notificaciones/despachar` con el bearer
-   `INTERNAL_DISPATCH_SECRET`.
-5. Para Android/iOS, crea el proyecto EAS y configura FCM/APNs. El código usa
-   SecureStore y Expo Push, pero su entrega real requiere esas credenciales.
-
-Consulta también [docker-arranque-local.md](../docs/docker-arranque-local.md)
-y [PRODUCT.md](PRODUCT.md).
-
-## Verificación manual web
-
-Con backend y cliente activos:
-
-1. inicia sesión y comprueba que la agenda cambia de día y filtra;
-2. crea una reserva automática y edita nombre/teléfono;
-3. crea otra manual con déficit y confirma la advertencia;
-4. intenta reutilizar una mesa ocupada y abre la reserva conflictiva;
-5. cancela una reserva y finaliza otra que ya haya comenzado;
-6. crea o modifica una reserva desde Alchify y comprueba el badge, la lectura
-   compartida y la navegación desde el aviso;
-7. bajo HTTPS o localhost con VAPID, activa push mediante el botón y verifica el
-   deep link autenticado.
-
-La contraseña inicial conocida es un riesgo aceptado para V1; debe cambiarse
-antes de exponer el sistema a usuarios reales.
+El [README del cliente](Web/README.md) detalla las pantallas y las
+[instrucciones Android](Web/docs/APK_PRIVADA_ANDROID.md) explican firma, EAS,
+publicación de la descarga y push nativo. No utilizar contraseñas de ejemplo
+como credenciales de un restaurante público.

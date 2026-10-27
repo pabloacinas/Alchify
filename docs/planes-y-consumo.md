@@ -23,6 +23,10 @@ gestiona contratos Stripe desde el administrador.
 | `billing_subscriptions` | Plan contratado, nombre visible opcional, fecha de alta y periodicidad. |
 | `billing_subscription_restaurants` | Periodos de pertenencia de cada restaurante a una suscripción o pool. |
 | `billing_usage_events` | Mediciones idempotentes por restaurante, contador y fecha. |
+| `billing_payment_operations` | Operaciones de pago y sus reintentos/idempotencia. |
+| `billing_cycles` | Cierres de ciclo con condiciones y cálculos conservados. |
+| `billing_invoices` | Facturas, importes y estado de cobro del servicio Alchify. |
+| `billing_stripe_events` | Recepción y deduplicación de eventos de Stripe. |
 
 Un restaurante solo puede tener una pertenencia vigente a la vez. Una
 suscripción puede incluir cualquier número de restaurantes y las pertenencias
@@ -247,22 +251,27 @@ python -m alchify.billing.sample_data
 $env:TEST_DATABASE_URL = "postgresql+psycopg://.../alchify_test"
 python -m pytest -q tests/test_billing.py
 
-cd ..\AlchifyAplicacion\Web
+cd ..\..\AlchifyAplicacion\Web
 npm run typecheck
 npm test
 npm run export:web
 ```
 
-La revisión de esquema esperada por readiness es `0a1b2c3d4e5f`. La migración
-debe ejecutarse antes de desplegar la imagen que contiene estas rutas.
+La revisión `0a1b2c3d4e5f` introdujo el modelo inicial; no es el head actual.
+Consultar [modelo de datos](modelo-de-datos.md) y verificar Alembic/Config.
+En producción usar el Job global y [la publicación habitual](build.md), no
+ejecutar Alembic o datos de demostración como parte de una prueba del servicio.
 
-## Trabajo futuro antes de cobrar
+## Cobros y límites
 
-Antes de activar pagos reales hacen falta, como mínimo:
+El cierre de ciclos, snapshots de condiciones, facturas, auditoría y operaciones
+Stripe ya tienen implementación en el administrador. No son una lista de trabajo
+pendiente de esta versión. El [tutorial de pagos](tutorial-suscripciones-y-pagos.md)
+describe configuración, impuestos opcionales, webhooks y comprobaciones. Activar
+pagos reales sigue requiriendo configurar y validar esa integración por separado.
 
-1. Cerrar y conservar snapshots inmutables de cada ciclo.
-2. Definir impuestos, redondeo, descuentos y prorrateos.
-3. Diseñar reintentos, impagos, notas de crédito y conciliación.
-4. Separar estimación en tiempo real de factura emitida.
-5. Automatizar la importación y reconciliación de cada proveedor.
-6. Añadir roles administrativos y auditoría para cambios comerciales.
+Esto corresponde al cobro del **servicio Alchify**, no del pedido del comensal:
+los pedidos de restaurante se pagan presencialmente en efectivo o con tarjeta,
+sin Checkout ni captura de datos bancarios. Ningún plan bloquea técnicamente los
+canales o los pedidos por agotar una cuota. Las tarifas de ejemplo no acreditan
+precios actuales del proveedor ni contratos efectivos de un tenant.

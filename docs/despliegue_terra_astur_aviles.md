@@ -1,5 +1,12 @@
 # Piloto Terra Astur Avilés — confirmación manual
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 Este piloto utiliza `ALCHIFY_MODE=complete` con
 `RESERVATIONS_REQUIRE_CONFIRMATION=true`: las reservas de IA llegan como
 solicitudes pendientes, sin consultar ni bloquear mesas. El encargado conserva

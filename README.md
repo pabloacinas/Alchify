@@ -1,22 +1,42 @@
 # Alchify
 
-Monorepositorio de Alchify organizado por sectores, con web, administrador y aplicación comunes. `Restaurantes/` contiene el backend y el simulador actuales; `Clinicas/ClinicasBackend/` implementa el backend independiente de citas para clínicas. El backend es multi-restaurante: reutiliza una imagen y una base PostgreSQL compartida, pero ejecuta un servicio Cloud Run independiente por restaurante.
+Monorepositorio organizado por sectores. Restaurantes dispone de backend propio,
+aplicación del personal, administrador y web. Clínicas tiene un backend independiente;
+las interfaces actuales siguen conectadas a restaurantes.
 
-## Componentes
+## Componentes presentes
 
-- `Restaurantes/RestaurantesBackend/`: FastAPI, reservas, autenticación, facturación informativa, Gemini Live y canales Twilio. Es la autoridad del esquema mediante Alembic.
-- `AlchifyAdministrador/`: panel interno Next.js para planes, suscripciones, consumo y auditoría; accede a Cloud SQL únicamente desde servidor.
-- `AlchifyAplicacion/Web/`: cliente Expo universal para el equipo de sala, publicado inicialmente como web y preparado para Android/iOS.
-- `AlchifyWeb/`: web pública y demostraciones.
-- `AlchifyMCP/`: servidor MCP local con OAuth, Playwright y herramientas restringidas al repositorio.
-- `Restaurantes/RestaurantesRealtimeTest/`: simulador aislado para conversaciones Gemini Live y WhatsApp.
-- `AlchifyVideoStudio/`: pipeline de campañas, TTS, vídeo y renderizado Remotion.
-- `docs/`: arquitectura, operación, altas y despliegues comunes.
+- `Restaurantes/RestaurantesBackend/`: FastAPI, reservas, carta y pedidos, autenticación,
+  Gemini Live, Twilio, avisos, consumo y costes. Alembic es la autoridad de su esquema.
+- `Restaurantes/RestaurantesRealtimeTest/`: simulador aislado de voz y WhatsApp.
+- `AlchifyAplicacion/Web/`: Expo universal para personal; web en Vercel y compilaciones EAS.
+- `AlchifyAdministrador/`: Next.js para configuración, planes, suscripciones, pagos,
+  consumo y auditoría; acceso a Cloud SQL solo desde servidor.
+- `AlchifyWeb/`: web pública, demos locales y descarga de Android.
+- `Clinicas/ClinicasBackend/`: API de citas, voz y WhatsApp con paquete, BD y migraciones propios.
+- `docs/`: guías comunes. Los paquetes MCP, Video Studio y Negocio citados en
+  referencias históricas no están incluidos en este checkout.
 
-## Arquitectura y operación
+## Documentación y operación
 
-Empieza por [Restaurantes/RestaurantesBackend/README.md](Restaurantes/RestaurantesBackend/README.md) para el runtime y por [docs/build.md](docs/build.md) para la publicación. Las reglas multi-restaurante están en [docs/multi-restaurant.md](docs/multi-restaurant.md), las operaciones de esquema en [docs/database-operations.md](docs/database-operations.md) y el alta de clientes en [docs/alta-nuevo-cliente.md](docs/alta-nuevo-cliente.md).
+Empieza por el [índice de documentación](docs/README.md). Las referencias principales son:
 
-Los frontends conectados a Vercel siguen `main`. El backend se publica mediante `.github/workflows/deploy-backend.yml`: ejecuta pruebas, construye imágenes, aplica la migración global cuando corresponde y despliega secuencialmente los servicios Cloud Run.
+- [Alta de un restaurante](docs/alta-nuevo-cliente.md).
+- [Arquitectura y estructura](docs/arquitectura.md).
+- [Modelo de datos](docs/modelo-de-datos.md) y [operaciones de esquema](docs/database-operations.md).
+- [Pedidos](docs/pedidos.md), [reservas](docs/reservas.md) y [WhatsApp](docs/whatsapp-chatbot.md).
+- [Publicación](docs/build.md), [variables](docs/environment-catalog.md) y [pruebas](docs/pruebas.md).
 
-Las instrucciones persistentes para agentes están en [AGENTS.md](AGENTS.md) y se especializan dentro de cada componente. La selección de modelo en OpenCode es manual; las reglas de planificación, implementación y verificación no dependen del proveedor elegido.
+Cada restaurante tiene un servicio Cloud Run y bucket propios; comparte imagen y
+PostgreSQL con los demás restaurantes. El tenant procede de `RESTAURANT_ID`.
+Las políticas `ORDERS_*` son de entorno; la carta autorizada y el histórico son de BD.
+Los documentos del restaurante no sustituyen precios, mínimos ni validaciones.
+
+La publicación normal de código usa GitHub Actions para backend y migración global,
+y la integración Git de Vercel para frontends. Respetar el orden migración → backend
+listo → clientes dependientes: Vercel no espera al workflow por sí solo.
+Clínicas tiene un workflow manual y recursos independientes.
+
+Las reglas de trabajo están en [AGENTS.md](AGENTS.md) y sus variantes por componente.
+Los planes e informes fechados se conservan como históricos; el código y las guías
+vigentes prevalecen. La selección de modelo de desarrollo sigue siendo manual.

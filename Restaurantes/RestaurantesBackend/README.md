@@ -1,14 +1,22 @@
 # RestaurantesBackend
 
-Las reservas propias usan `ALCHIFY_MODE=complete`.
-`RESERVATIONS_REQUIRE_CONFIRMATION=true` deja las nuevas reservas de IA
-pendientes; `false` las confirma automáticamente si hay disponibilidad.
-El personal conserva toda la aplicación. Los únicos modos admitidos son
-`complete` e `integrated`; antes de publicar este backend se aplica
-`f1b4c5d6e7a8`. La política de solicitudes puede editarse desde el administrador
-y la aplicación; se guarda por restaurante y se aplica sin reiniciar.
-`observaciones` reutiliza su columna
-existente. Detalles y orden de publicación en [reservas.md](../../docs/reservas.md).
+Referencia revisada el 27/10/2026. Las revisiones citadas en las secciones de
+funciones indican cuándo se introdujeron; no son una instrucción para fijar un
+head antiguo. Consultar el modelo de datos y las migraciones actuales antes de publicar.
+
+Backend FastAPI de restaurantes, con reservas y pedidos inmediatos en
+`ALCHIFY_MODE=complete`. El modo `integrated` sigue en código como compatibilidad
+obsoleta; no se utiliza para pedidos ni se recomienda para nuevas altas.
+
+La revisión vigente se obtiene de Alembic y debe coincidir con
+`Config.EXPECTED_SCHEMA_REVISION`; véase [modelo de datos](../../docs/modelo-de-datos.md).
+La publicación normal aplica la migración global antes de los servicios.
+Las políticas de solicitudes y límites de reservas admiten configuración en BD;
+las políticas de pedidos proceden solo de `ORDERS_*` en el entorno.
+
+Guías: [alta](../../docs/alta-nuevo-cliente.md), [arquitectura](../../docs/arquitectura.md),
+[reservas](../../docs/reservas.md), [pedidos](../../docs/pedidos.md) y
+[pruebas](../../docs/pruebas.md).
 
 En llamadas, el modelo interpreta los datos y las ambigüedades de la conversación;
 el servidor valida los argumentos y las operaciones, sin interpretar frases por
@@ -186,7 +194,7 @@ el objeto del bucket si continúa registrado como recurso activo.
 
 ## Cierre tras una gestión
 
-`COLGAR_LLAMADA=false` hace que, tras crear, modificar o cancelar una reserva,
+`COLGAR_LLAMADA=false` hace que, tras registrar un pedido o crear, modificar o cancelar una reserva,
 el asistente pregunte si puede ayudar con algo más y mantenga abierta la llamada.
 Con `COLGAR_LLAMADA=true` conserva el cierre automático histórico. Las
 transferencias a un camarero siguen cerrando el stream para que Twilio pueda
@@ -266,7 +274,9 @@ alembic upgrade head
 Para recursos locales se puede configurar `RESTAURANT_ASSETS_DIR`; producción
 exige `RESTAURANT_ASSETS_BUCKET` y usa Application Default Credentials.
 
-El alta de un restaurante se realiza con un manifiesto, sin modificar código:
+El manifiesto aplica los datos del restaurante sin DDL. El alta completa también
+requiere registrar servicio/Job en el workflow y administrador, enrutamiento de la
+app, canales y tareas periódicas; no queda terminada con el bootstrap:
 
 ```powershell
 $env:RESTAURANT_ID = "mi-restaurante"
@@ -301,7 +311,8 @@ Consulta [build.md](../../docs/build.md) para publicar producción mediante la s
 
 Consulta [planes-y-consumo.md](../../docs/planes-y-consumo.md) para configurar planes,
 ciclos, add-ons, mediciones y pools compartidos. Los planes son informativos y
-no bloquean voz ni mensajería; la capa no procesa pagos.
+no bloquean voz ni mensajería. El administrador gestiona los cobros Stripe del
+servicio Alchify; el pedido de comida solo admite pago presencial.
 
 ## Configuración agrupada y duración
 

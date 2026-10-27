@@ -1,5 +1,12 @@
 # Auditoría de fechas, UTC y zonas horarias
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 Fecha: 4 de octubre de 2026. Componentes principales: backend, administrador y aplicación de personal.
 
 > Este documento conserva el diagnóstico previo a la corrección. La política aplicada y los cambios de publicación se describen en [politica-fechas.md](politica-fechas.md).

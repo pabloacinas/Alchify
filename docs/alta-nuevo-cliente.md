@@ -2,8 +2,9 @@
 
 Este tutorial describe cómo incorporar un restaurante nuevo reutilizando la
 misma base PostgreSQL, la misma imagen Docker y la misma aplicación Alchify.
-Revisado el 12 de octubre de 2026 contra el código, el workflow, el historial
-de Ronda 14 y el servicio desplegado de Alchi Burger. Para el alta de La Chalana
+Revisado el **27 de octubre de 2026** contra código, migraciones, catálogos,
+clientes y workflows. El identificador técnico `alchi-burger` se utiliza también
+para el restaurante de ejemplo El Alquimista; el nombre visible no cambia el tenant. Para el alta de La Chalana
 con infraestructura copiada y configuración vacía, consulta
 [alta-la-chalana.md](alta-la-chalana.md).
 
@@ -17,12 +18,9 @@ Cada restaurante tiene:
 - un número de Twilio y sus webhooks;
 - una entrada de enrutamiento en la aplicación desplegada en Vercel.
 
-Para un restaurante integrado con CoverManager, configura además
-`ALCHIFY_MODE=integrated`, `INTEGRATED_PROVIDER=covermanager`, el transporte,
-el slug y la clave. CoverManager gestiona agenda, zonas, disponibilidad y
-comprobantes; la app de personal oculta agenda y mesas. El registro del
-restaurante, su usuario y los recursos conversacionales siguen siendo
-obligatorios, pero el inventario local no decide la disponibilidad.
+Las altas nuevas de esta guía usan `ALCHIFY_MODE=complete`. El modo
+`integrated` permanece en código como compatibilidad obsoleta; no es una opción
+para la nueva funcionalidad de pedidos ni se amplía en este procedimiento.
 
 No se crea un usuario PostgreSQL por cliente. Todos los servicios usan por
 ahora el usuario PostgreSQL administrativo `alchify`. El usuario de los
@@ -60,7 +58,9 @@ el login. No muestra la lista de restaurantes en pantalla.
 Antes de crear recursos, concreta si se prepara un restaurante listo para
 operar, una copia provisional de configuración o un alta vacía para completar
 desde el administrador. Confirma usuario/contraseña, datos que se copiarán,
-suscripción (o ninguna), canales y publicación de la app/panel.
+suscripción (o ninguna), canales y publicación de la app/panel. Concreta también
+recogida/domicilio, revisión manual, mínimo común, productos admitidos y avisos
+al cliente; no heredes la política comercial de la demo por copiar su servicio.
 
 Para un **alta vacía**, aplica estas diferencias al resto de la guía:
 
@@ -78,7 +78,9 @@ Para un **alta vacía**, aplica estas diferencias al resto de la guía:
   remitentes, caller ID, Content SID y contacto propios del restaurante.
   Configura `MESSAGE_CHANNEL=none`, `SMS_ENABLED=false`,
   `WHATSAPP_ENABLED=false`, `WHATSAPP_CHATBOT_ENABLED=false` y
-  `CALL_TRANSFER_ENABLED=false` mientras falten sus datos. Documenta las
+  `CALL_TRANSFER_ENABLED=false` mientras falten sus datos. Conserva también
+  `ORDERS_PICKUP_ENABLED=false` y `ORDERS_DELIVERY_ENABLED=false`; deja vacía
+  la carta y los seis Content SID de pedidos hasta configurarlos expresamente. Documenta las
   diferencias respecto al origen sin imprimir credenciales.
 - Registra el servicio y Job en el workflow y el administrador, y el usuario
   en ambas fuentes de enrutamiento de la app. Añade la anotación de revisión
@@ -96,7 +98,7 @@ asistente, email válido, duración/máximo, ubicación, horario de cocina y un
 prompt principal habilitado. Añade mesas, documentos e instrucciones según
 su operación. Marca **activo** y usa **Guardar y desplegar**: el administrador
 retira el marcador y exige readiness correcto. Configura canales desde
-**Infraestructura** y webhooks desde Twilio. Si eliges saludo pregrabado,
+**Configuración → Variables de entorno de Cloud Run** y webhooks desde Twilio. Si eliges saludo pregrabado,
 debes subir también su WAV; el saludo dinámico no lo exige.
 
 ## 2. Preparar los recursos
@@ -111,7 +113,8 @@ alchify-nuevo-restaurante-assets/
 │   └── restaurant.md
 ├── context/
 │   ├── carta.pdf
-│   └── horario.md
+│   ├── horario.md
+│   └── pedidos.md                 # si ofrece recogida/domicilio
 └── audio/                         # solo para saludo pregrabado
     └── greeting.wav
 ```
@@ -128,6 +131,27 @@ Revisa antes de continuar:
 - que los documentos se abran correctamente;
 - que el horario de reservas también esté estructurado en la base de datos;
 - si se usa saludo pregrabado, que `greeting.wav` sea válido y definitivo.
+
+### 2.1. Contexto y capacidades
+
+El prompt de producción debe permitir las gestiones que tengan herramientas
+habilitadas. No copiar una prohibición antigua de «tomar pedidos» o «reparto».
+Si se quiere ofrecer reservas y pedidos al saludar, indicarlo brevemente en
+`system.md`; antes de solicitar confirmación, pedir que diga el total en euros
+que devuelve la herramienta y repita el total después de cambiar la comanda.
+No inventar frases de aceptación/preparación antes del resultado del registro.
+
+`instructions/restaurant.md` y `context/pedidos.md` contienen particularidades:
+punto de recogida, envases, condiciones y tiempos orientativos. No repetir en
+ellos la máquina de estados ni mantener un mínimo numérico que contradiga el
+entorno. La carta documental no autoriza productos ni precios. El horario de
+cocina y sus excepciones se mantienen en BD.
+
+Al editar un restaurante existente, leer primero los objetos GCS realmente
+registrados, no asumir que una carpeta local es la versión publicada. Registrar
+el SHA-256 actualizado en `restaurant_resources`, guardar auditoría y publicar
+una revisión si cambia prompt o instrucciones. Usar el administrador realiza
+estas operaciones con control de concurrencia.
 
 ## 3. Crear el bucket y subir los archivos
 
@@ -222,7 +246,7 @@ retiradas; `ASSISTANT_MAX_PARTY_SIZE` sigue siendo un límite independiente
 del bot, aplicado desde el umbral inclusive.
 
 Una copia inicial reutiliza la configuración, pero empieza sin reservas,
-llamadas, clientes, sesiones, notificaciones, dispositivos push ni consumo
+pedidos ni líneas históricas, llamadas, clientes, sesiones, notificaciones, dispositivos push ni consumo
 histórico de Alchi Burger. Crea un usuario propio; no copies sus sesiones.
 La pertenencia a una suscripción se configura por separado desde el
 administrador. El seed de ejemplos solo contempla los tres restaurantes
@@ -258,6 +282,26 @@ Usuario PostgreSQL: alchify
 ```
 
 No guardes la contraseña en el SQL ni en Git.
+
+### 4.1. Carta estructurada
+
+Si habrá pedidos, cargar la carta después de aplicar el esquema vigente. El
+bootstrap de manifiestos **no importa productos**: hacerlo desde **Aplicación
+del personal → Ajustes → Carta** o mediante una carga administrativa auditada
+con `restaurant_id` explícito y comprobación posterior de nombres/precios.
+No convertir esta carga en otra migración ni copiar pedidos del restaurante origen.
+
+- Registrar nombre, precio final en céntimos, descripción y aliases cuando proceda.
+- Separar variantes de precio, por ejemplo botella/copa, en productos distintos.
+- Marcar `activo` según la vigencia y `disponible_para_pedidos` según la operación.
+  Los nuevos productos empiezan desmarcados para pedidos.
+- Se puede digitalizar toda la carta dejando menús o bebidas de sala como «Solo carta».
+- Definir con el restaurante qué productos y formatos admite para pedidos;
+  no deducir ingredientes, variantes, formatos o importes que falten.
+- Una carga repetida debe detectar coincidencias antes de escribir. Conservar
+  el lote y auditoría, verificar los datos y no modificar otros tenants.
+
+Ver [modelo de datos](modelo-de-datos.md) y [Pedidos](pedidos.md).
 
 ## 5. Reutilizar la imagen del backend
 
@@ -320,6 +364,12 @@ los secretos y el bucket durante el arranque. Sobre la copia modifica solamente:
 | `RESTAURANT_ID` | `$RestaurantId` |
 | `RESTAURANT_ASSETS_BUCKET` | `$BucketName` |
 | `TELEFONIA_PUBLIC_HOST` | host del nuevo servicio, sin `https://` |
+
+Antes de conectar los canales, establecer explícitamente
+`ORDERS_PICKUP_ENABLED=false` y `ORDERS_DELIVERY_ENABLED=false` en el servicio nuevo,
+aunque estén activadas en el origen. Revisar el mínimo, revisión manual, avisos y
+los seis SID; no copiar su carta o sus condiciones sin autorización. La configuración
+de pedidos se aplica por entorno, sin overrides de BD. Su activación se hace al final.
 
 El nombre efectivo se configura en `restaurantes.name`. Si existe la clave
 adicional `RESTAURANT_NAME`, actualízala por coherencia, pero no sustituye al
@@ -395,6 +445,45 @@ registrado para un servicio seleccionado. El administrador necesita también
 `run.jobs.get`, `run.jobs.update` y `iam.serviceAccounts.actAs` para sincronizarlo.
 No ejecutes una reconciliación real como simple prueba local.
 
+### 6.3. Despacho periódico de notificaciones
+
+Es independiente del Job económico. Crear un Scheduler por restaurante para hacer
+POST cada minuto a `$ServiceUrl/internal/v1/notificaciones/despachar`, con
+cabecera `Authorization: Bearer <INTERNAL_DISPATCH_SECRET de ese servicio>`.
+Usar `europe-west1` como región de Scheduler y `Europe/Madrid` como zona; la región
+actual de Cloud Run no es una región válida de Scheduler. Comprobar las regiones
+soportadas si cambia la infraestructura.
+
+Revisar si ya existe una tarea para esa URL antes de crear otra. Configurar la
+cabecera sensible desde una interfaz o herramienta que no la escriba en Git ni
+la imprima en comandos/logs. Este endpoint usa su secreto interno, no el JWT del
+personal ni el OAuth del Job económico. Verificar una ejecución y su HTTP correcto.
+El envío inmediato posterior a una operación no sustituye esta recuperación.
+Revisar las entregas antiguas pendientes o inciertas antes de arrancar un despacho
+que pudiera enviar mensajes reales.
+
+### 6.4. Activación de pedidos
+
+En **Administrador → Configuración → Variables de entorno de Cloud Run**, elegir
+el servicio por `RESTAURANT_ID`, actualizar desde Google Cloud y abrir **Pedidos**.
+Son nueve variables `ORDERS_*` y seis Content SID; ver [catálogo](environment-catalog.md).
+
+1. Confirmar carta habilitada, cocina y excepciones, contexto publicado y transportes.
+2. Configurar `ORDERS_MIN_TOTAL_EUR` (común a ambas modalidades) y las dos revisiones
+   manuales. La confirmación del cliente sigue siendo obligatoria en ambos casos.
+3. Para mensajes de estado por WhatsApp, obtener plantillas Utility españolas
+   aprobadas y configurar los SID y avisos correspondientes. El panel valida el
+   formato, no la aprobación de Twilio. Para probar sin plantillas, desactivar los
+   cuatro avisos de estado: el chatbot puede seguir conversando y registrar pedidos.
+4. Activar solo las modalidades contratadas y usar **Guardar y desplegar**.
+5. Comprobar nueva revisión, salud, entorno efectivo y sincronización del Job económico.
+6. Probar llamadas y WhatsApp dentro de cocina, Avisos y sus acciones. Registrar
+   como pendientes las comprobaciones con proveedores que no se hayan realizado.
+
+No trasladar la precedencia BD/entorno de reservas a pedidos ni mantener el mínimo
+manualmente en otro documento. No activar una modalidad antes de tener productos
+válidos o prometer mensajes que estén apagados.
+
 ## 7. Configurar Twilio
 
 En el número asignado al cliente configura:
@@ -410,7 +499,7 @@ verifica el saludo, el nombre del restaurante y sus ubicaciones.
 
 Este paso puede posponerse en una copia provisional. Conserva los webhooks de
 Alchi Burger y personaliza después remitentes, transferencia y plantillas desde
-**Configuración → Infraestructura**. Revisa `TWILIO_VALIDATE_SIGNATURES` con
+**Configuración → Variables de entorno de Cloud Run**. Revisa `TWILIO_VALIDATE_SIGNATURES` con
 el host definitivo: el código permite desactivarlo expresamente; no asumas
 que `/health/ready` garantiza que esté activado.
 
@@ -510,22 +599,31 @@ Realiza estas comprobaciones:
 9. El administrador resuelve un único servicio por `RESTAURANT_ID` y puede
    gestionar sus documentos y crear una revisión sin alterar otros tenants.
 10. Servicio y Job económico tienen la misma imagen y entorno; Scheduler
-    apunta al Job nuevo y el workflow contempla el destino individual y `all`.
+    económico apunta al Job nuevo y el workflow contempla el destino individual y `all`.
+11. Hay despacho de notificaciones cada minuto, con secreto del servicio y ejecución correcta.
+12. Si se ofrecen pedidos: productos/precios/indicadores, mínimo, confirmación del
+    cliente, revisión del restaurante, total verbalizado, duplicados y estados finales
+    correctos en llamada y WhatsApp. La bandeja no acciona snapshots históricos.
+13. La app web incorpora el restaurante; las compilaciones nativas usadas también
+    deben actualizarse. No confundir una publicación Vercel con una APK nueva.
 
 Si se han pospuesto la app o Twilio, registra esas comprobaciones como
 pendientes; un servicio listo no equivale a un canal o login ya habilitado.
 
 ## 10. Cambios posteriores
 
-- Contraseña: genera un hash nuevo y actualiza `app_users.password_hash`.
-- Mesas y ubicaciones: actualiza la base de datos con `restaurant_id` correcto.
+- Contraseña: preferir el cambio desde Cuenta; invalida sesiones según el contrato
+  de autenticación. Una reparación SQL debe conservar esas garantías y auditoría.
+- Mesas y ubicaciones: usar la app o el administrador con el tenant correcto.
+- Carta: Ajustes → Carta; cambiar un producto no altera las líneas históricas.
+- Pedidos: sus políticas se cambian en el grupo Pedidos y requieren revisión nueva.
+  Desactivar una modalidad no bloquea los pedidos ya registrados.
 - Documentos: usa la app o el administrador, que actualizan objeto y
   manifiesto/checksum; las conversaciones nuevas refrescan el contexto sin
   reiniciar. Para una sustitución manual, sincroniza también el checksum.
 - Prompt, instrucciones o WAV: sincroniza objeto y manifiesto y usa el flujo
   **Guardar y desplegar** del administrador para recargar con una revisión.
-- Voz, saludo y transferencia: se gestionan desde **Configuración →
-  Infraestructura**; las columnas históricas `assistant_*` ya no gobiernan
+- Voz, saludo y transferencia: se gestionan desde **Configuración → Variables de entorno de Cloud Run**; las columnas históricas `assistant_*` ya no gobiernan
   el runtime y el endpoint de edición desde la app se ha retirado.
 - Nombre de usuario: actualiza tanto `app_users.username` como `username` en
   `EXPO_PUBLIC_RESTAURANTS_JSON` y vuelve a desplegar Vercel.

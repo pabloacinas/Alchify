@@ -1,5 +1,12 @@
 # Plan de migración de SQLite a PostgreSQL y dockerización de Restaurantes/RestaurantesBackend
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 ## 1. Objetivo
 
 Migrar `Restaurantes/RestaurantesBackend` desde SQLite a PostgreSQL, ejecutar PostgreSQL localmente con Docker Compose y producir una imagen Docker del backend apta para desplegarse posteriormente en Google Cloud Run.

@@ -28,3 +28,11 @@ Una clínica por revisión (`CLINIC_ID`), imagen común de clínicas y base lóg
 El entorno local utiliza PostgreSQL 55434 y API 8082, con PostgreSQL de pruebas aparte en 55435. El despliegue futuro tiene un workflow manual, imagen/job de Alembic, bootstrap administrativo y jobs/Scheduler de economía y notificaciones. El procedimiento está preparado; no constituye verificación de infraestructura cloud real.
 
 Las interfaces y el propietario de pagos siguen fuera de esta entrega. La API, los acuerdos locales, medición, agenda y canales pueden funcionar sin ellos. El contexto dental real, los remitentes y las plantillas se configuran durante la prueba de integración solicitada.
+
+## Separación respecto a la evolución de restaurantes
+
+La referencia de origen anterior es la instantánea de copia, no la versión
+actual del backend de restaurantes. Los pedidos, su carta estructurada y
+`ORDERS_*` pertenecen exclusivamente a restaurantes. No actualizar el catálogo
+de clínicas copiando el JSON actual del otro sector ni ejecutar sus migraciones
+sobre la BD lógica de clínicas. Su head propio sigue definido por Alembic/Config.

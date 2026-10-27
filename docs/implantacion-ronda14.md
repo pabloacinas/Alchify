@@ -1,5 +1,12 @@
 # Implantación de Ronda 14: caso real y plantilla para el siguiente restaurante
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 Este documento registra el alta de la **demo de Ronda 14 (Avilés)** realizada el
 25 de septiembre de 2026. Finalmente no se convirtió en cliente y sus recursos
 operativos se retiraron ese mismo día. Los identificadores y rutas siguientes

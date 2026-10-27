@@ -24,8 +24,8 @@ ejecucion:
 5. despliega secuencialmente la misma imagen en:
    - `alchify-alchi-burger`;
    - `alchify-caprichos-oviedo`;
-   - `alchify-caprichos-salinas`.
-   - `alchify-la-chalana`, después de completar su alta vacía.
+   - `alchify-caprichos-salinas`;
+   - `alchify-la-chalana` (solo se omite si mantiene el marcador de alta pendiente).
 6. exige revision lista y respuestas correctas de `/health/live` y
    `/health/ready`.
 
@@ -47,7 +47,7 @@ En GitHub abre **Actions**, selecciona **Deploy backend to Cloud Run** y pulsa
 | `la-chalana` | Redespliega solo La Chalana; exige completar y activar su configuración primero. |
 | `migrate-only` | Ejecuta solo el Job global; exige `run_migrations=true`. |
 
-La Chalana se creó sin ubicaciones, horarios ni recursos, con
+La Chalana se creó inicialmente sin ubicaciones, horarios ni recursos, con
 `restaurantes.active=false` y la anotación de revisión
 `alchify.co/onboarding=pending`. El destino `all` consulta únicamente ese
 marcador para omitir el alta incompleta; no omite servicios por fallos de salud.
@@ -96,3 +96,31 @@ despliegues Cloud Run localmente mientras exista el workflow.
 `docs/actualizar-backend` queda como referencia de recuperacion manual. No debe
 usarse junto con una ejecucion activa de GitHub Actions porque produciria dos
 despliegues concurrentes fuera del control de concurrencia del workflow.
+
+
+## Orden de publicación y cambios de configuración
+
+Con contratos de BD/API nuevos, publicar primero migración y backend listo, y
+después los clientes dependientes. Las integraciones Git de Vercel no esperan al
+workflow backend: separar commits/publicaciones cuando el frontend necesite el
+nuevo contrato. El head actual está en [modelo de datos](modelo-de-datos.md).
+
+El administrador puede cambiar el entorno o publicar otra revisión del mismo
+backend después de editar configuración/recursos; eso no construye una imagen
+ni ejecuta Alembic. Los nombres visibles del restaurante no cambian el slug del
+workflow: El Alquimista de ejemplo usa `alchi-burger`.
+
+Una entrega de pedidos exige revisar sus variables, carta y contexto, plantillas
+si se activan avisos y despacho cada minuto. El workflow sincroniza el Job
+económico, pero no crea automáticamente todos los Scheduler de notificaciones.
+Una publicación no prueba por sí sola llamadas, mensajes ni dispositivos reales.
+
+## Otros sectores y workflows conservados
+
+`deploy-clinics.yml` es manual, exige un servicio `alchify-clinic-*` y valida
+su base lógica propia antes de modificar producción. No usar el workflow de
+restaurantes para clínicas. Su esquema y migraciones son independientes.
+
+`video-studio.yml` conserva comandos para `AlchifyVideoStudio/`, carpeta ausente
+en este checkout. No se ha validado como workflow ejecutable ni debe lanzarse
+para verificar documentación o backends de restaurantes.

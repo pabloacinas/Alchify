@@ -11,9 +11,10 @@ origen, no sustituirla por estos valores de ejemplo.
 
 ## Arquitectura
 
-- Cloud Run Service: FastAPI, Twilio Voice/Media Streams y API administrativa.
+- Cloud Run Service: FastAPI, reservas/pedidos, Twilio Voice/Media Streams, chatbot WhatsApp y API del personal.
 - Cloud Run Job de migraciones: únicamente Alembic cuando cambia el esquema.
 - Cloud Run Job económico por restaurante: conciliación diaria vía Scheduler.
+- Cloud Scheduler de notificaciones por restaurante: POST al dispatcher cada minuto, independiente del Job económico.
 - Cloud SQL PostgreSQL 16: persistencia operativa.
 - Variables de entorno de Cloud Run: contraseñas, tokens y claves privadas.
 - Cuenta de servicio: ADC para Vertex AI, sin archivos JSON en Cloud Run.
@@ -367,13 +368,13 @@ gcloud run services update $Service `
   --update-env-vars="GEMINI_LIVE_VOICE=Umbriel,MESSAGE_CHANNEL=whatsapp"
 ```
 
-Para probar Gemini Developer API con un modelo Live más reciente, define
+Para probar Gemini Developer API con un modelo verificado en el proyecto, define
 `GEMINI_API_KEY` como variable de entorno de la revisión y actualiza:
 
 ```powershell
 gcloud run services update $Service `
   --region=$Region `
-  --update-env-vars="GEMINI_LIVE_PROVIDER=gemini_api,GEMINI_LIVE_MODEL=gemini-3.8-live,GEMINI_API_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO"
+  --update-env-vars="GEMINI_LIVE_PROVIDER=gemini_api,GEMINI_LIVE_MODEL=MODELO_COMPATIBLE_VERIFICADO,GEMINI_API_KEY=VALOR_CONFIGURADO_FUERA_DEL_REPO"
 ```
 
 La clave no debe figurar en manifiestos ni logs. Para
@@ -390,9 +391,30 @@ gcloud run services update $Service `
 ```
 
 Cada cambio crea una revisión de Cloud Run, pero no reconstruye la imagen.
-Carta, prompt y audios viven en Storage/manifiesto; horarios, mesas y ubicaciones
+La carta documental, el prompt y los audios viven en Storage/manifiesto;
+la carta estructurada de productos/precios, pedidos, horarios, mesas y ubicaciones
 viven en PostgreSQL. Sus ediciones no requieren una imagen nueva ni Alembic.
 Los documentos se refrescan para nuevas conversaciones; usa **Guardar y
 desplegar** del administrador para una recarga de configuración mediante nueva
 revisión. Solo los cambios de código requieren reconstruir la imagen, y solo
 los cambios de esquema requieren el Job global de migraciones.
+
+
+## 12. Pedidos y despacho periódico
+
+Consultar [Pedidos](pedidos.md) y [alta de restaurante](alta-nuevo-cliente.md).
+Las 15 variables del grupo Pedidos se configuran por servicio. El mínimo es una
+variable de entorno, la carta autorizada es de BD y los documentos solo aportan
+contexto. Las modalidades se entregan apagadas; una copia debe revisar sus valores
+porque el origen puede tenerlas ya activadas.
+
+El despacho usa `POST /internal/v1/notificaciones/despachar` cada minuto y bearer
+`INTERNAL_DISPATCH_SECRET`. No utiliza el OAuth del Job económico ni el JWT del
+personal. Scheduler se configura actualmente en `europe-west1`; consultar sus
+regiones soportadas antes de usar la región de Cloud Run (`europe-southwest1`).
+No imprimir la cabecera sensible ni ejecutar un despacho real como prueba local.
+
+Activar avisos WhatsApp requiere los SID aprobados correspondientes. Se puede
+activar recogida/domicilio sin ellos dejando apagados los cuatro avisos de estado;
+el chatbot conserva resumen/acuse conversacional. El backend valida estas
+dependencias al arrancar. Rellenar SID no enciende los avisos por sí solo.

@@ -6,7 +6,7 @@ y el chatbot de WhatsApp. La entrada hacia Live es texto; el audio de salida se
 descarta y se analiza su transcripción.
 
 La URL del restaurante se usa **solo para leer** horario, zonas y mesas. Todas
-las reservas de la simulación se crean en un PostgreSQL local separado. El
+las reservas y pedidos de la simulación se crean en un PostgreSQL local separado. El
 programa se niega a arrancar si la URL de la base no apunta a localhost o su
 nombre no contiene `test`/`pytest`.
 
@@ -44,7 +44,8 @@ En el primer arranque crea un perfil con:
 
 - Nombre e identificador del restaurante.
 - URL de la API o del proxy local.
-- Carpeta local de assets correspondiente dentro de `RestaurantesBackend`.
+- Carpeta local de assets del restaurante, en la ruta elegida para el perfil.
+  No asumir que una carpeta local coincide con el contexto publicado en GCS.
 
 Elige `0` sesiones para ejecutar hasta pulsar `Ctrl+C`. Cada sesión tiene un
 límite predeterminado de 12 turnos y 120 segundos. Los informes quedan en
@@ -98,3 +99,10 @@ marcando el resumen como presentado sin habilitar transportes externos. Para
 escenarios de pedidos se debe preparar una carta en la base desechable y activar
 las modalidades en ese entorno; los documentos no generan productos. Las pruebas
 unitarias no requieren sesiones Gemini ni envíos Twilio.
+
+
+Los defaults del cliente sintético pertenecen a `alchify_realtime_test/settings.py`,
+no acreditan disponibilidad del modelo en el proyecto ni el modelo del backend
+productivo. El reset de cada sesión elimina también la carta/pedidos locales;
+preparar el catálogo del escenario después del reset. No se importa la carta real
+ni se prueban automáticamente los Scheduler o plantillas de producción.

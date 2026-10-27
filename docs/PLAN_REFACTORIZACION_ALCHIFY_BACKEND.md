@@ -1,5 +1,12 @@
 # Plan de reestructuración y refactor de Restaurantes/RestaurantesBackend
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 ## Estado de ejecución
 
 Completado en la rama `RefactorBackend` el 2026-08-17. Los hitos se registran en

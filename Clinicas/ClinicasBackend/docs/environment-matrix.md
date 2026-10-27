@@ -1,6 +1,6 @@
 # Matriz de configuración
 
-Referencia: `alchify-alchi-burger-00228-b7n`. No se guardan credenciales, identificadores de recursos ni destinos del restaurante. Los valores de referencia son observados; el catálogo define los valores para nuevas claves.
+Instantánea histórica de origen: `alchify-alchi-burger-00228-b7n`; no es una lectura actual del servicio ni el catálogo vigente de restaurantes. Las variables de pedidos no se trasladan a clínicas. No se guardan credenciales, identificadores de recursos ni destinos del restaurante. Los valores de referencia son observados; el catálogo define los valores para nuevas claves.
 
 | Original | Clínicas | Tratamiento | Ámbito | Referencia observada |
 |---|---|---|---|---|

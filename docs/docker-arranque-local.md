@@ -1,176 +1,122 @@
-# Arranque local con Docker después de reiniciar
+# Arranque local de restaurantes
 
-Este procedimiento levanta PostgreSQL, aplica las migraciones y arranca el
-backend. Los datos locales se conservan entre reinicios porque PostgreSQL usa
-el volumen `postgres_data`.
+Desde `Restaurantes/RestaurantesBackend`. Usa `compose.yaml`, una base de desarrollo
+y recursos propios; no apuntes a producción. Para clínicas el Compose y las
+instrucciones están en [su backend](../Clinicas/ClinicasBackend/README.md).
 
-## 1. Abrir Docker Desktop
+## Preparación inicial
 
-Inicia Docker Desktop y espera a que indique que el motor está en ejecución.
-Después abre PowerShell y sitúate en el directorio del backend:
+1. Iniciar Docker Desktop y comprobar `docker info`.
+2. Copiar `.env.example` a `.env` si todavía no existe y revisar sus valores.
+   No sobrescribir un archivo privado ya preparado ni subirlo a Git.
+3. Preparar los recursos del restaurante en el directorio que se montará como
+   `/app/restaurant-assets`. El default es `./alchify-alchi-burger-assets`, no
+   una carta o un prompt incorporados automáticamente en la imagen. El override
+   del host es `RESTAURANT_ASSETS_DIR_HOST`.
+4. Crear un manifiesto propio a partir de
+   `scripts/restaurant.manifest.example.json`, con rutas que existan de verdad.
+   Para saludo dinámico, `SALUDO_GRABACION=true`; no se exige WAV. Para saludo
+   grabado, registrar y preparar el WAV. No inventar datos de un restaurante real.
+
+## Base, esquema, configuración y usuario
 
 ```powershell
-cd C:\Users\Usuario\Desktop\Alchify\Restaurantes\RestaurantesBackend
-docker info
+docker compose up -d postgres migrate
 ```
 
-Si `docker info` devuelve datos del servidor, Docker está listo. Si falla,
-espera a que Docker Desktop termine de arrancar.
+`migrate` ejecuta **solo `alembic upgrade head`**. No sincroniza mesas, horarios o
+recursos, no importa carta y no crea usuarios. Una salida `exited (0)` es normal.
+El volumen `postgres_data` conserva los datos entre reinicios.
 
-## 2. Arrancar el servicio
+Para aplicar el manifiesto y el seed explícitos desde el host:
 
 ```powershell
-docker compose up -d
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-dev.txt
+$env:DATABASE_URL = 'postgresql+psycopg://alchify:alchify_local@127.0.0.1:5432/alchify'
+$env:RESTAURANT_ID = 'mi-restaurante'
+# Preparar antes mi-restaurante.manifest.json y los INITIAL_APP_* privados.
+python scripts/bootstrap_restaurant.py mi-restaurante.manifest.json
+python -m alchify.database.seed
+```
+
+El puerto, usuario y contraseña anteriores son los defaults **locales** de Compose;
+adaptarlos si se han cambiado. El `RESTAURANT_ID` del manifiesto, seed y backend
+ha de coincidir. Los `INITIAL_APP_*` son del seed del host; escribirlos en `.env`
+no implica que el contenedor `migrate` los consuma. El seed puede crear ejemplos
+comerciales ausentes en tenants de demo. No usar credenciales de ejemplo en público.
+Reaplicar el bootstrap sustituye colecciones de configuración: revisar antes
+si se han editado desde las interfaces.
+
+## Arrancar y comprobar
+
+```powershell
+docker compose up -d --build backend
 docker compose ps
+Invoke-RestMethod http://localhost:8080/health/live
+Invoke-RestMethod http://localhost:8080/health/ready
 ```
 
-Compose realiza esta secuencia automáticamente:
+El backend espera PostgreSQL y que `migrate` termine. Readiness verifica el head
+y la configuración; un 200 de liveness no garantiza recursos, tenant o canales.
+Si falla, consultar logs y corregir datos/rutas en lugar de crear tablas a mano.
+Las variables del host no se pasan todas al contenedor: comprobar `environment`
+y los volúmenes de `compose.yaml`.
 
-1. Arranca `postgres`.
-2. Ejecuta `migrate` para aplicar Alembic y sincronizar la configuración de
-   ubicaciones y mesas.
-3. Arranca `backend` solo si `migrate` termina correctamente.
+## Pedidos en desarrollo
 
-Es normal que `migrate` aparezca como `exited (0)`: es una tarea de un solo
-uso, no un servicio que deba permanecer activo.
+El Compose actual no enumera las nuevas `ORDERS_*`. Para probar en Docker,
+crear un `compose.override.yaml` local ignorado, además de carta estructurada:
 
-El backend queda disponible en `http://localhost:8080`.
-
-La migración crea idempotentemente la cuenta operativa local:
-
-- usuario: `alchiburger`
-- contraseña: `alchiburger`
-
-La contraseña sólo se almacena como hash Argon2. Esta credencial conocida es
-adecuada únicamente para desarrollo; en un despliegue real cámbiala desde la
-aplicación y configura un `APP_JWT_SECRET` aleatorio.
-
-## 3. Comprobar que está listo
-
-```powershell
-Invoke-WebRequest http://localhost:8080/health/live
-Invoke-WebRequest http://localhost:8080/health/ready
+```yaml
+services:
+  backend:
+    environment:
+      ORDERS_PICKUP_ENABLED: "true"
+      ORDERS_DELIVERY_ENABLED: "true"
+      ORDERS_MIN_TOTAL_EUR: "20"
+      ORDERS_PICKUP_REQUIRE_CONFIRMATION: "true"
+      ORDERS_DELIVERY_REQUIRE_CONFIRMATION: "true"
+      ORDERS_PICKUP_DECISION_MESSAGE_ENABLED: "false"
+      ORDERS_DELIVERY_DECISION_MESSAGE_ENABLED: "false"
+      ORDERS_PICKUP_READY_MESSAGE_ENABLED: "false"
+      ORDERS_DELIVERY_DISPATCHED_MESSAGE_ENABLED: "false"
 ```
 
-Ambas peticiones deben devolver el estado `200`. La comprobación `ready`
-también valida la conexión con PostgreSQL y que la revisión Alembic aplicada
-sea la esperada.
+Es un ejemplo de entorno local: no activa datos en producción ni sustituye el
+catálogo. Sin transportes preparados, mantener `MESSAGE_CHANNEL=none` y no iniciar
+sesiones reales. Con Python fuera de Docker, las variables se leen directamente
+del entorno/archivo local. Los documentos no generan productos en BD.
 
-Si no arranca o quieres ver el motivo:
+## Reinicio, logs y aplicación
 
 ```powershell
-docker compose logs --tail=100 migrate
 docker compose logs --tail=100 backend
-docker compose logs --tail=100 postgres
-```
-
-Para seguir los logs en tiempo real, usa por ejemplo:
-
-```powershell
-docker compose logs -f backend
-```
-
-Pulsa `Ctrl+C` para dejar de ver los logs; el servicio seguirá ejecutándose.
-
-## Detener y volver a arrancar
-
-Para detener los contenedores conservando la base de datos:
-
-```powershell
-docker compose down
-```
-
-Para volver a iniciarlos:
-
-```powershell
+docker compose stop
+# Para volver a levantar sin borrar datos:
 docker compose up -d
 ```
 
-No uses `docker compose down -v` salvo que quieras eliminar deliberadamente
-todos los datos locales de PostgreSQL y empezar desde una instalación limpia.
+No usar `down -v` como reinicio: elimina la base del volumen. Requiere intención
+expresa de borrar el entorno local. Tras cambiar código o variables incorporadas,
+reconstruir/recrear el servicio; no basta con reiniciar el proceso anterior.
 
-## Cuando cambie el código o la imagen
+La [aplicación del personal](../AlchifyAplicacion/README.md) se inicia en otra
+terminal desde `AlchifyAplicacion/Web` con `npm install` y `npm run web`.
+`EXPO_PUBLIC_API_URL=http://localhost:8080` cambia la entrada incorporada de
+Alchi Burger; un tenant local con otro usuario necesita su entrada en la lista
+`EXPO_PUBLIC_RESTAURANTS_JSON`.
 
-Después de cambios en el backend, recompila y reinicia los servicios:
+## Pruebas y despacho
 
-```powershell
-docker compose up -d --build
-```
+Las pruebas destructivas requieren **otra base** con `test`/`pytest` en el nombre;
+ver [pruebas.md](pruebas.md). Nunca utilizar la URL de producción ni esta base de
+trabajo con datos que se deban conservar. La instancia de PostgreSQL puede ser
+local/Docker, pero la base de test debe ser explícita.
 
-Después de incorporar una migración Alembic nueva, el mismo comando ejecuta
-de nuevo `migrate` antes de levantar el backend.
-
-## Credenciales para llamadas reales
-
-El repositorio incluye un `compose.override.yaml` local (ignorado por Git) que
-monta el archivo ADC de Google Cloud en modo solo lectura. También mantiene el
-montaje de `private_secrets.py` como compatibilidad temporal, aunque la opción
-recomendada es trasladar esos valores a `.env` usando los nombres documentados
-en `.env.example`.
-
-Como mínimo, para llamadas reales configura `GCP_PROJECT_ID`, las variables
-`TWILIO_*` y `MESSAGE_CHANNEL`. Las variables de entorno siempre tienen
-prioridad sobre el archivo Python local.
-
-Configura en `.env` la ruta del ADC del host:
-
-```dotenv
-GOOGLE_APPLICATION_CREDENTIALS_HOST=C:/Users/Usuario/AppData/Roaming/gcloud/application_default_credentials.json
-```
-
-Si todavía no existe el archivo ADC, créalo con:
-
-```powershell
-gcloud auth application-default login
-```
-
-Después recrea el backend para aplicar los montajes:
-
-```powershell
-docker compose up -d --force-recreate backend
-docker compose exec backend sh -c "test -r /run/secrets/google-adc.json && echo adc-mounted"
-```
-
-El estado saludable del backend no comprueba que Gemini haya podido iniciar;
-la prueba explícita es:
-
-```powershell
-docker compose exec backend python -c "from alchify.llm.client import obtener_cliente; obtener_cliente(); print('gemini-client-ok')"
-```
-
-No copies ninguno de estos archivos a la imagen ni los subas al repositorio.
-
-## Aplicación web y CORS
-
-Con el backend saludable, sigue el arranque del cliente en
-[`AlchifyAplicacion/README.md`](../../AlchifyAplicacion/README.md). El origen
-local permitido por defecto es `http://localhost:8081`. Si usas otro puerto,
-añádelo explícitamente en `CORS_ALLOWED_ORIGINS`; no se admiten comodines con
-cookies de sesión.
-
-## Push local
-
-El centro de notificaciones funciona sin claves push. Para recibir Web Push,
-genera VAPID y copia los dos valores que imprime el siguiente comando a `.env`:
-
-```powershell
-docker compose run --rm backend python scripts/generate_vapid_keys.py
-```
-
-```dotenv
-VAPID_PUBLIC_KEY=...
-VAPID_PRIVATE_KEY=...
-VAPID_SUBJECT=mailto:admin@alchify.co
-```
-
-Después ejecuta `docker compose up -d --force-recreate backend`. El permiso se
-solicita únicamente al pulsar **Activar push** en la aplicación. En producción
-Web Push requiere HTTPS; `localhost` se considera un contexto seguro durante
-el desarrollo.
-
-La cola también se puede procesar manualmente:
-
-```powershell
-$headers = @{ Authorization = "Bearer $env:INTERNAL_DISPATCH_SECRET" }
-Invoke-RestMethod -Method Post -Headers $headers http://localhost:8080/internal/v1/notificaciones/despachar
-```
+El dispatcher no es un servicio Compose. Puede invocarse de forma controlada
+con POST a `/internal/v1/notificaciones/despachar` y bearer
+`INTERNAL_DISPATCH_SECRET`; puede producir envíos si los transportes están
+habilitados. Los tests unitarios los simulan. En producción se programa por
+restaurante cada minuto, separado del Scheduler económico diario.

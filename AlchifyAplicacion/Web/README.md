@@ -1,6 +1,10 @@
 # Alchify Aplicacion
 
-Cliente operativo universal de Alchify para camareros. La primera entrega se exporta como web estática; el mismo código está preparado para Android e iOS.
+Referencia revisada el 27/10/2026. Las revisiones citadas en las secciones de
+funciones indican cuándo se introdujeron; no son una instrucción para fijar un
+head antiguo. Consultar el modelo de datos y las migraciones actuales antes de publicar.
+
+Cliente operativo universal de Alchify para camareros. La publicación web usa una exportación estática; el mismo código está preparado para Android e iOS.
 
 Los ajustes de voz, saludo y transferencia se gestionan exclusivamente desde
 el administrador. La aplicación permite editar los datos operativos del
@@ -15,9 +19,8 @@ Requiere la migración `f1b4c5d6e7a8` y el backend publicados previamente.
 
 Las solicitudes aparecen en la bandeja de **Avisos**, también si está
 desactivado `RESERVATIONS_REQUIRE_CONFIRMATION` en el backend. Esta variable solo
-controla las nuevas reservas de IA; el personal confirma directamente. Aceptar
-una solicitud utiliza la misma ficha y el mismo formulario que una reserva:
-incluye asignación automática o manual de mesas. Los datos y la aceptación se
+controla las nuevas reservas de IA; el personal confirma directamente. Aceptar una solicitud desde la bandeja usa asignación automática. El detalle
+conserva la edición y asignación manual cuando se necesite. Los datos y la aceptación se
 guardan juntos; si no hay disponibilidad, permanece pendiente. Al rechazar,
 un modal solicita el motivo. La aceptación no pide comentarios. Los enlaces
 antiguos de Solicitudes redirigen a Avisos o a la ficha de reserva.
@@ -42,7 +45,7 @@ npm run web
 
 El acceso solo solicita usuario y contraseña. El usuario compartido del restaurante determina internamente el backend al que se envían el login y todas las operaciones posteriores. La aplicación no muestra el catálogo de clientes.
 
-El enrutamiento incorporado reconoce `alchiburger`, `caprichos-oviedo`, `caprichos-salinas` y `chalana`. La Chalana está dada de alta sin configuración operativa; su login estará disponible después de completar y activar el restaurante desde el administrador. Para desarrollo local, `EXPO_PUBLIC_API_URL=http://localhost:8080` cambia la URL de Alchi Burger. El último restaurante autenticado se recuerda únicamente para restaurar su sesión.
+El enrutamiento incorporado reconoce `alchiburger`, `caprichos-oviedo`, `caprichos-salinas` y `chalana`. El estado y nombre visible de cada tenant se consultan en el administrador; no se deducen del nombre técnico ni de un informe histórico de alta. Para desarrollo local, `EXPO_PUBLIC_API_URL=http://localhost:8080` cambia la URL de Alchi Burger. El último restaurante autenticado se recuerda únicamente para restaurar su sesión.
 
 Para sustituir el enrutamiento sin modificar código, define `EXPO_PUBLIC_RESTAURANTS_JSON` en `.env.local` usando el formato documentado en `.env.example`. Cada entrada asocia `username`, identidad visual y `apiUrl`. Estas variables son públicas y Expo las incorpora durante la compilación: nunca contienen contraseñas y cualquier cambio requiere volver a generar y desplegar la aplicación.
 
@@ -141,12 +144,13 @@ publicar el export web. No se solicita permiso de micrófono.
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run export:web
 ```
 
 ## APK privada de Android
 
-El proyecto incluye un único perfil EAS de producción que genera una APK
+El proyecto incluye el perfil EAS `internal` para generar una APK
 instalable sin Google Play ni Android Studio:
 
 ```bash
@@ -155,61 +159,6 @@ npm run build:android:apk
 
 La preparación inicial, actualización de versiones, descarga e instalación se
 documentan en [docs/APK_PRIVADA_ANDROID.md](docs/APK_PRIVADA_ANDROID.md).
-
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
-
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
 
 ## Fechas y zonas horarias
 
@@ -247,7 +196,7 @@ por el primer horario disponible.
 
 ## Pedidos
 
-Los restaurantes con soporte de Pedidos disponen de Ajustes → Carta para pedidos.
+Los restaurantes con soporte de Pedidos disponen de Ajustes → Carta.
 Avisos muestra reservas y pedidos con acciones basadas en su estado vigente;
 Por gestionar reúne el trabajo pendiente. La aceptación de reservas desde la
 bandeja usa asignación automática y comprueba disponibilidad; el rechazo conserva

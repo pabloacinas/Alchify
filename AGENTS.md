@@ -14,7 +14,7 @@ These instructions apply to the complete repository and must be followed regardl
 
 | Path | Responsibility | Runtime / deployment |
 | --- | --- | --- |
-| `Restaurantes/RestaurantesBackend/` | Multi-restaurant FastAPI backend, reservations, auth, billing, Twilio voice/SMS/WhatsApp and Gemini Live | One Cloud Run service per restaurant; shared PostgreSQL; shared image |
+| `Restaurantes/RestaurantesBackend/` | Multi-restaurant FastAPI backend, reservations, menu and orders, auth, billing, Twilio voice/SMS/WhatsApp and Gemini Live | One Cloud Run service per restaurant; shared PostgreSQL; shared image |
 | `Clinicas/ClinicasBackend/` | Independent clinics FastAPI backend, single-agenda appointments and copied shared infrastructure | Local Docker; separate clinics image and logical PostgreSQL database; Cloud Run deployment prepared |
 | `AlchifyAdministrador/` | Internal plans, subscriptions, usage and audit panel | Next.js on Vercel; server-only direct access to Cloud SQL |
 | `AlchifyAplicacion/Web/` | Expo universal client for restaurant staff | Web export/Vercel now; Android and iOS prepared through Expo/EAS |
@@ -24,7 +24,9 @@ These instructions apply to the complete repository and must be followed regardl
 | `AlchifyVideoStudio/` | Campaign, TTS, video generation and Remotion rendering pipeline | Local/CI; paid providers disabled by default |
 | `docs/` | Cross-service architecture, operations, onboarding and deployment source material | Documentation |
 
-`AlchifyNegocio/` and root-level experimental assets are not production entry points unless their own documentation says otherwise. Confirm their role before modifying them.
+`AlchifyMCP/`, `AlchifyVideoStudio/` and `AlchifyNegocio/` are historical/optional references: these packages are not versioned in this checkout, even if an old workflow mentions them. Do not assume their commands can run. Root-level experimental assets are not production entry points unless their own documentation says otherwise. Confirm their role before modifying them.
+
+Current documentation starts at `docs/README.md`; architecture, schema and verification references are `docs/arquitectura.md`, `docs/modelo-de-datos.md` and `docs/pruebas.md`. Order policies come only from `ORDERS_*` environment variables; unlike reservation policy overrides, the database does not override them. The structured menu requires both `activo` and `disponible_para_pedidos` for order admission.
 
 ## System contracts
 

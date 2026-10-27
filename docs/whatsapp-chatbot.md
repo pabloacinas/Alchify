@@ -25,14 +25,14 @@ Antes de activarlo:
 ```dotenv
 WHATSAPP_ENABLED=true
 WHATSAPP_CHATBOT_ENABLED=true
-GEMINI_WHATSAPP_MODEL=gemini-2.5-flash-lite
-GEMINI_WHATSAPP_LOCATION=europe-southwest1
+GEMINI_WHATSAPP_MODEL=gemini-3.5-flash
+GEMINI_WHATSAPP_LOCATION=eu
 TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT=HX...
 ```
 
 Al arrancar en producción, el backend rechaza una configuración con el chatbot
-activo si falta el sender o WhatsApp está deshabilitado. El único SID de
-comprobantes es `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`. Para desactivarlo basta
+activo si falta el sender o WhatsApp está deshabilitado. El SID de
+comprobantes de reservas es `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`. Para desactivarlo basta
 con `WHATSAPP_CHATBOT_ENABLED=false`; el webhook original vuelve a usarse sin
 otros cambios.
 
@@ -56,7 +56,7 @@ Gracias por tu reserva.
 ```
 
 El backend utiliza exclusivamente `TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT`,
-también si se desactiva temporalmente la conversación del chatbot. Sin SID se
+para el comprobante de reserva, también si se desactiva temporalmente la conversación del chatbot. Sin SID se
 conserva el envío de texto directo, sujeto a las restricciones de WhatsApp.
 La variable anterior se elimina del entorno al guardar desde Infraestructura
 o en el siguiente despliegue habitual; no se copia su valor al SID vigente.
@@ -70,9 +70,10 @@ desde Python. Cambiar el cuerpo requiere una plantilla aprobada compatible.
 ## Alcance y seguridad
 
 El número remitente es la identidad de la conversación. Solo se consultan
-reservas activas del mismo restaurante y teléfono. Gemini interpreta intenciones
-y responde preguntas con el contexto ya cargado del local, pero nunca escribe
-en PostgreSQL. Las modificaciones y cancelaciones naturales requieren resumen y
+reservas activas del mismo restaurante y teléfono. El agente Gemini de producción usa herramientas para consultar y preparar
+operaciones; sus escrituras pasan siempre por servicios validados. Los intérpretes
+inyectados del flujo antiguo se conservan para compatibilidad con pruebas, no
+describen el agente productivo. El modelo no ejecuta SQL directamente. Las modificaciones y cancelaciones naturales requieren resumen y
 una confirmación posterior; `CANCELAR <código>` conserva el atajo inmediato.
 
 La conversación se conserva 24 horas y guarda como máximo ocho turnos. La
@@ -104,3 +105,34 @@ El simulador `Restaurantes/RestaurantesRealtimeTest` registra por turno el `Mess
 intención, el identificador de reserva y la fuente de selección. Declara fallo
 crítico si el objetivo cambia en un flujo, si continúa una selección ambigua,
 si escribe sin confirmación o si toca una reserva de otro teléfono.
+
+
+## Pedidos por conversación
+
+En `complete`, con una modalidad activa, el agente puede consultar la carta,
+preparar y confirmar pedidos de recogida/domicilio. Comparte `ServicioPedidos`
+con voz, conservando sesión y transacción propias de WhatsApp. Los borradores
+no se mezclan con los de reservas; un teléfono alternativo solo cambia contacto.
+
+Los productos deben estar activos y habilitados para pedidos en BD. El backend
+calcula el importe, aplica el mínimo `ORDERS_MIN_TOTAL_EUR` y cocina actual, y
+requiere resumen y confirmación en un turno posterior. El resumen completo se
+conserva en la outbox, dividido si es largo; no se marca presentado hasta que
+todos los fragmentos hayan sido aceptados para envío. Sesión, deduplicación de
+`MessageSid`, pedido y respuestas se guardan de forma transaccional.
+
+Las seis plantillas de pedidos son distintas del comprobante de reservas. No
+hacen falta para que el cliente inicie una conversación y reciba resumen y
+acuse de registro dentro del canal de atención; sí para los avisos de estado
+WhatsApp habilitados. Se puede probar con los cuatro avisos apagados. Si hay
+aceptación automática, canal WhatsApp y mismo destinatario, se evita duplicar el
+acuse y la aceptación; con SMS o contacto distinto se mantienen sus funciones.
+
+Después de registrar no se ofrece modificación/cancelación del pedido. La
+aceptación del restaurante y el final se gestionan en la app. Ver [Pedidos](pedidos.md)
+y [pruebas](pruebas.md). El despacho periódico sigue siendo necesario aunque el
+webhook intente enviar inmediatamente después del commit.
+
+Los modelos/regiones anteriores son defaults de `Config` a esta revisión;
+Compose puede declarar otros. Comprobar el entorno efectivo antes de atribuir
+un modelo o región a una conversación real.

@@ -1,5 +1,9 @@
 # Alchify Administrador
 
+Referencia revisada el 27/10/2026. Las revisiones citadas en las secciones de
+funciones indican cuándo se introdujeron; no son una instrucción para fijar un
+head antiguo. Consultar el modelo de datos y las migraciones actuales antes de publicar.
+
 Panel interno para gestionar planes, suscripciones, pools, consumo y configuración runtime de restaurantes Alchify. La aplicación es una app independiente de Next.js; Cloud SQL y Cloud Run se administran exclusivamente desde Server Components/Server Actions.
 
 El guardado de variables admite únicamente `ALCHIFY_MODE=complete` o
@@ -39,7 +43,7 @@ El proyecto Vercel recomendado es `alchify-administrador`, con región de Functi
 
 Variables esenciales: `GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL`, `GCP_RUN_REGION`, `INSTANCE_CONNECTION_NAME`, `IAM_DB_USER`, `DB_NAME` y `ADMIN_SESSION_SECRET`.
 
-La sección **Configuración → Infraestructura** lee las variables declaradas directamente en los servicios de Cloud Run y permite actualizar la vista desde Google Cloud, añadir variables ausentes y sustituir el conjunto completo. Cada guardado crea una nueva revisión; WhatsApp activo exige un remitente configurado. Si el restaurante tiene un Job de reconciliación económica conocido, el panel sincroniza también su imagen y variables para que Twilio y la base de datos usen exactamente la misma configuración. La identidad WIF del administrador necesita permisos para `run.services.get`, `run.services.list`, `run.services.update`, `run.jobs.get` y `run.jobs.update`, además de `iam.serviceAccounts.actAs` sobre la cuenta de servicio del Job. La concesión limitada a la cuenta concreta se explica en [la guía operativa](docs/operacion.md); no se usa Secret Manager para este flujo.
+La sección **Configuración → Variables de entorno de Cloud Run** lee las variables declaradas directamente en los servicios de Cloud Run y permite actualizar la vista desde Google Cloud, añadir variables ausentes y sustituir el conjunto completo. Cada guardado crea una nueva revisión; WhatsApp activo exige un remitente configurado. Si el restaurante tiene un Job de reconciliación económica conocido, el panel sincroniza también su imagen y variables para que Twilio y la base de datos usen exactamente la misma configuración. La identidad WIF del administrador necesita permisos para `run.services.get`, `run.services.list`, `run.services.update`, `run.jobs.get` y `run.jobs.update`, además de `iam.serviceAccounts.actAs` sobre la cuenta de servicio del Job. La concesión limitada a la cuenta concreta se explica en [la guía operativa](docs/operacion.md); no se usa Secret Manager para este flujo.
 
 En **Restaurantes → Documentos** se pueden consultar los recursos `context_document`, abrir PDF, editar `.txt`/`.md`, crear `.txt` y eliminar documentos. El panel usa `restaurant_resources` y el bucket que declara el servicio Cloud Run del restaurante; cada cambio queda en `admin_audit_log` y se aplica a las nuevas conversaciones del asistente. La identidad WIF del administrador necesita `roles/storage.objectUser` en cada bucket de recursos que deba administrar. Limita el permiso a esos buckets.
 
@@ -47,7 +51,7 @@ En **Restaurantes → Configuración** se editan los datos generales, saludos y 
 
 Los recursos permiten editar TXT/Markdown, subir o sustituir PDF y WAV, y gestionar el WAV general y las tres variantes de la voz configurada. El conjunto de archivos y configuración admite 4 MiB por petición; los PDF deben ser legibles, sin contraseña y de hasta 200 páginas. El checksum y el tipo de contenido se calculan a partir del archivo. Quitar un recurso elimina su registro, pero conserva el objeto de Storage para recuperación. La edición usa generaciones de Storage para evitar sobrescrituras concurrentes y restaura los archivos si falla la transacción o la auditoría SQL.
 
-Voz, modo de saludo, transferencia, bucket, límite comercial de comensales del asistente y plantillas de Twilio enlazan a **Configuración → Infraestructura**, con el servicio seleccionado por `RESTAURANT_ID` y la variable destacada. La duración se edita en minutos y se guarda exclusivamente en PostgreSQL; las antiguas variables de duración se han retirado. El saludo inicial y la despedida telefónica son editables, pero se indica que el flujo de voz actual no los consume. Quitar una mesa y guardar elimina físicamente la mesa y sus asignaciones a reservas; las reservas permanecen registradas. Se admite inventario vacío. El traslado de mesas con historial sigue restringido. Marcar un restaurante como inactivo guarda el estado sin desplegar ni detener las instancias existentes.
+Voz, modo de saludo, transferencia, bucket, límite comercial de comensales del asistente y plantillas de Twilio enlazan a **Configuración → Variables de entorno de Cloud Run**, con el servicio seleccionado por `RESTAURANT_ID` y la variable destacada. La duración se edita en minutos y se guarda exclusivamente en PostgreSQL; las antiguas variables de duración se han retirado. El saludo inicial y la despedida telefónica son editables, pero se indica que el flujo de voz actual no los consume. Quitar una mesa y guardar elimina físicamente la mesa y sus asignaciones a reservas; las reservas permanecen registradas. Se admite inventario vacío. El traslado de mesas con historial sigue restringido. Marcar un restaurante como inactivo guarda el estado sin desplegar ni detener las instancias existentes.
 
 La consulta de operaciones de despliegue requiere también `run.operations.get` si se utiliza un rol personalizado. La gestión de archivos exige un bucket y no admite servicios que carguen recursos locales con `RESTAURANT_ASSETS_DIR`. Estas funciones no cambian el esquema ni requieren nuevas migraciones.
 
@@ -98,3 +102,14 @@ El mínimo admite euros no negativos con punto y hasta dos decimales. Al activar
 avisos cuyo canal principal es WhatsApp se exigen los SID correspondientes.
 El detalle de llamadas muestra pedidos asociados sin reutilizar los campos de
 reserva. Durante el despliegue admite la ausencia temporal de las tablas nuevas.
+
+
+El acceso actual es el menú **Configuración**, pantalla **Variables de entorno de
+Cloud Run**, no una pestaña nueva de pedidos dentro de la ficha del restaurante.
+Seleccionar servicio → Actualizar desde Google Cloud → grupo Pedidos → Guardar y
+desplegar. Se usan campos de texto, `true`/`false` y mínimo con punto decimal.
+El panel no verifica la aprobación de Twilio ni crea plantillas o Scheduler.
+No mantiene productos ni realiza decisiones de pedido: son funciones de la app.
+Consultar [la guía operativa](docs/operacion.md), [modelo de datos](../docs/modelo-de-datos.md)
+y [pruebas](../docs/pruebas.md). El nombre visible El Alquimista corresponde al
+identificador técnico `alchi-burger`; no cambiar el tenant al editar su nombre.

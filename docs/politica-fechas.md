@@ -59,3 +59,10 @@ El backend se publica mediante GitHub Actions y los frontends mediante la
 integración Git de Vercel. La exportación web actualiza la aplicación web; una
 APK ya instalada necesita una nueva compilación e instalación para incorporar
 los cambios de presentación.
+
+## Pedidos inmediatos
+
+La admisión usa el instante actual en la zona del restaurante y el calendario de
+cocina con excepciones. No existe fecha/hora programada de pedido. Sus fechas de
+creación, decisión y final son instantes UTC; la interfaz aplica la presentación
+habitual. El cierre de cocina no bloquea las acciones sobre pedidos registrados.

@@ -1,5 +1,12 @@
 # Investigación de llamadas del 1 de octubre de 2026
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 Investigación en lectura realizada esa noche sobre Google Cloud, PostgreSQL, Twilio y el repositorio. No se modificaron configuración, datos, tráfico ni despliegues de producción. No se hicieron llamadas ni se abrieron sesiones de Gemini para probar.
 
 Este análisis describe el código y la configuración durante el incidente.

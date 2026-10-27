@@ -1,5 +1,10 @@
 # Verificación realizada
 
+> Registro histórico de las comprobaciones de preparación de clínicas. Sus recuentos,
+> contenedores y túneles no acreditan el estado actual del equipo ni un despliegue
+> remoto. Para volver a verificar, ejecutar los comandos del README con base local
+> desechable. Los cambios de pedidos de restaurantes no se copian a clínicas.
+
 - `python -m pytest -q`: **82 passed**, sobre PostgreSQL 16 local desechable `alchify_clinics_test`. Incluye migración inicial desde cero, bootstrap idempotente, auth/API, agenda concurrente voz/WhatsApp, versiones/idempotencia, calendario/DST, propuestas/confirmación, sesiones WhatsApp simuladas, planes/consumo/cancelación local, auditoría, outbox y fallos de envío; además de pruebas copiadas de sesión de audio, precalentamiento, diagnóstico y medición.
 - Tras sanear los identificadores de proveedor en el catálogo/ejemplos: comprobaciones específicas de catálogo/perfil **2 passed**. No cambió la lógica de runtime.
 - Alembic: `clinic_0001 (head)`. Compose ejecutó correctamente la imagen de migración sobre otra base local limpia y el bootstrap administrativo separado.

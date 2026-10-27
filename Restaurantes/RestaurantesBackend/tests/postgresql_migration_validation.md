@@ -1,5 +1,10 @@
 # Validación de la migración PostgreSQL
 
+> **Resultado histórico, no suite vigente.** Conserva el entorno y recuentos de
+> aquella intervención. El Job de migración actual ejecuta solo Alembic; bootstrap
+> y seed son independientes. Para comprobar el código actual usar
+> [pruebas](../../../docs/pruebas.md) y [esquema](../../../docs/modelo-de-datos.md).
+
 ## Baseline actualizado
 
 - Python: `3.11.5`.

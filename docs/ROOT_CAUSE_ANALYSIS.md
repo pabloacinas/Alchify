@@ -1,5 +1,12 @@
 # Revisión del asistente de WhatsApp
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 ## Alcance investigado
 
 Se revisaron `messaging/chatbot.py`, el webhook `/whatsapp/reply`, los validadores y la fachada de reservas, la entidad `WhatsAppChatSession`, la configuración de Gemini, y la implementación de Gemini Live (tools, orquestador y sesión). También se analizó completa la exportación `C:\Users\Usuario\Downloads\chatAlchi.zip` (29 de agosto–2 de septiembre de 2026) y se convirtieron sus secuencias relevantes en regresiones multiturno.

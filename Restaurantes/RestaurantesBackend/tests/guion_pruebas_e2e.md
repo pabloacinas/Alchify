@@ -1,91 +1,63 @@
-# Guion de Pruebas Manuales E2E (Llamada Real)
+# Guion de pruebas manuales de reservas y pedidos
 
-Este guion está preparado para que lo leas literalmente durante las llamadas telefónicas de prueba hacia Alchi. Asegúrate de tener el servidor local (`uvicorn alchify.telephony.server:app --port 5050`) y `ngrok` corriendo, y guarda los logs del terminal tras las llamadas.
+Realizar solo con autorización para usar Twilio/Gemini y el restaurante de prueba.
+Una llamada, mensaje o registro de pedido en producción es real. No ejecutar
+como parte de pytest ni borrar el histórico para preparar otra conversación.
+Ver [pruebas](../../../docs/pruebas.md) para suites y aislamiento de PostgreSQL.
 
----
+## Preparación
 
-### E2E-01 | Reserva Fluida + Confirmación en WhatsApp
-**Objetivo:** Flujo ideal de reserva y transición de voz a WhatsApp.
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Hola, me gustaría reservar una mesa para 4 personas esta noche a las 21:00. Me llamo Carlos."
-*   **Asistente:** *(Debe extraer todos los datos de golpe y pedir confirmación del número desde el que llamas)*.
-*   **Usuario:** "Sí, es correcto."
-*   **Acción final:** Cuelgas. Revisa tu móvil, deberías recibir un WhatsApp de Twilio. Responde "CONFIRMAR" a ese mensaje.
+- Identificar tenant, servicio, número y aplicación; no asumir que «Alchi Burger»
+  es el nombre visible actual de `alchi-burger`.
+- Verificar readiness y que la revisión usa contexto, carta y políticas correctos.
+- Tener cocina abierta; usar una excepción puntual si se necesita una prueba hoy.
+- Preparar carta con productos admitidos, solo carta, variantes y precios conocidos.
+- Revisar mensajes habilitados, SID y destinatarios. Con avisos apagados no esperar
+  aceptación/listo/enviado; las respuestas del chatbot siguen siendo otra función.
+- Para entorno local usar el puerto/host real y configurar firmas/webhooks; no
+  copiar el antiguo ejemplo fijo `5050` o desactivar validaciones para probar.
 
----
+## Reservas
 
-### E2E-02 | RAG en Llamada (Context Switching)
-**Objetivo:** Interrumpir el flujo de reserva con una pregunta del menú y luego retomarlo.
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Hola, quería hacer una reserva, pero antes me gustaría saber ¿qué tenéis de postre?"
-*   **Asistente:** *(Lee la lista de postres buscando en el documento de contexto RAG)*.
-*   **Usuario:** "Ah, qué buena pinta. Vale, pues quiero reservar mesa para 2 el próximo viernes a las 14:00. Soy Carlos."
-*   **Asistente:** *(Debe recordar que querías reservar y procesar los nuevos datos)*.
-*   **Usuario:** "Sí, todo correcto."
+1. Crear una reserva con fecha/hora, personas, ubicación, nombre y contacto.
+   No inventar ubicaciones. El número capturado puede utilizarse sin dictarlo.
+2. Comprobar resumen y aceptación en turno posterior antes de la escritura.
+   Distinguir la confirmación del cliente de la revisión manual del restaurante.
+3. Cambiar fecha/hora y observaciones, comprobando propuesta nueva y disponibilidad.
+4. Probar un solape y una selección ambigua de reservas por WhatsApp.
+5. Rechazar con motivo o aceptar desde Avisos, y verificar disponibilidad y versión.
+6. Cancelar/finalizar por el flujo correspondiente y revisar mesas y eventos.
 
----
+No tratar una respuesta WhatsApp «CONFIRMAR» posterior al comprobante como un
+paso universal de alta: la confirmación necesaria pertenece al flujo conversacional.
 
-### E2E-03 | Tolerancia al Ruido / Titubeos
-**Objetivo:** Validar que el STT y el LLM extraen datos aunque hables mal o haya ruido.
-*   **Acción previa:** Pon música de fondo moderada o haz la llamada desde la calle si puedes.
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Eh... hola... sí, mira, estaba buscando... bueno, quería una mesa para... uf, no sé, para 3 personas. Sí, para 3. Eh... mañana a las... a las dos y media de la tarde. A nombre de Carlos."
-*   **Asistente:** *(Debe filtrar los titubeos y entender: 3 personas, mañana, 14:30)*.
-*   **Usuario:** "Sí, exacto."
+## Pedidos por llamada y WhatsApp
 
----
+1. Solicitar recogida con productos reales de la carta; comprobar cantidades,
+   pago presencial y que no solicita dirección, fecha programada ni comensales.
+2. Verificar que dice/muestra el total del backend en euros antes de confirmar.
+3. Cambiar la comanda o pago; exigir otro resumen y otra aceptación.
+4. Confirmar y comprobar una sola referencia, pedido, líneas y evento en Avisos.
+5. Crear domicilio: pedir vía/número, localidad y código postal; piso/puerta según
+   corresponda. Tarjeta requiere indicar datáfono al repartidor.
+6. Probar cocina cerrada, importe inferior al mínimo, producto inexistente,
+   ambiguo y de solo carta; ninguno debe provocar un registro inválido.
+7. Aceptar/rechazar una pendiente y marcar el final correcto desde la app.
+   Doble pulsación y otro dispositivo no deben repetir la transición.
+8. Cambiar el precio/indicador de un producto tras un pedido registrado y comprobar
+   que la comanda histórica se conserva. No editar ese pedido por conversación.
+9. Con mensajes configurados, verificar aceptación/final, callbacks y deduplicación.
+   Una entrega incierta se revisa antes de repetir; no simular fallos enviando a
+   teléfonos reales no autorizados.
 
-### E2E-04 | Sobreaforo (Negociación)
-**Objetivo:** Forzar al asistente a buscar huecos alternativos.
-*   **Acción previa:** Asegúrate de saber qué hora de qué día está llena en tu base de datos (por ejemplo, imagina que el Sábado a las 21:00 está completamente lleno).
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Hola, quiero mesa para 2 este sábado a las 21:00."
-*   **Asistente:** *(Debe avisarte de que no hay aforo y ofrecerte +/- 30 minutos, ej: 20:30 o 21:30)*.
-*   **Usuario:** "Vaya... bueno, pues pónmela a las 20:30 entonces. A nombre de Carlos."
-*   **Asistente:** *(Confirma el cambio)*.
-*   **Usuario:** "Sí, gracias."
+## Audio, transferencia y diagnóstico
 
----
+Comprobar una interrupción con consulta informativa y retomar el flujo correcto;
+ruido/silencio y petición de repetición; cierre según `COLGAR_LLAMADA`; y transferencia
+solo tras solicitud o aceptación del cliente y resultado correcto de la herramienta.
+No confundir la transcripción con prueba perceptual de calidad del audio.
 
-### E2E-05 | Cancelación por Voz
-**Objetivo:** Cancelar una reserva existente dando un código alfanumérico.
-*   **Acción previa:** Ten a mano el código de confirmación corto (ej: `AB12`) de la reserva `E2E-01` o cualquier otra que esté en la base de datos.
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Hola, tengo un imprevisto y necesito cancelar una reserva que tenía."
-*   **Asistente:** *(Te pide el código de confirmación)*.
-*   **Usuario:** "Sí, el código es [Di el código lentamente, letra a letra. Ej: A de Alicante, B de Barcelona, 1, 2]."
-*   **Asistente:** *(Encuentra la reserva en la BD, lee los datos y te pregunta si estás seguro de cancelar)*.
-*   **Usuario:** "Sí, cancelar."
-
----
-
-### E2E-06 | Abandono (Hangup)
-**Objetivo:** Validar que el servidor limpia la memoria y el hilo si el usuario cuelga de golpe.
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Hola, quiero mesa para el jueves."
-*   **Asistente:** "¿A qué hora y para cuántas personas?"
-*   **Acción final:** Cuelga la llamada repentinamente sin responder.
-*   **Verificación:** Observa en los logs (`llamadas_logs.txt`) que el WebSocket de Twilio detecta la desconexión (`Stream detenido`) y no se queda consumiendo API.
-
----
-
-### E2E-07 | Corrección de datos en tiempo real
-**Objetivo:** Validar que el asistente puede rectificar un dato durante el proceso de captura antes de terminar.
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Hola, quería reservar mesa para 5 personas mañana a las 21:00."
-*   **Asistente:** *(Extrae los datos y te pide el teléfono o confirmación)*.
-*   **Usuario:** "Espera, perdona, al final seremos 6 personas, no 5. Mi nombre es Carlos."
-*   **Asistente:** *(Debe actualizar el número de personas a 6 y continuar el flujo con el nuevo dato)*.
-*   **Usuario:** "Sí, correcto, a las 21:00 para 6 personas."
-
----
-
-### E2E-08 | Modificación de Reserva Existente
-**Objetivo:** Modificar una reserva ya registrada aportando el código alfanumérico.
-*   **Acción previa:** Ten a mano el código de confirmación corto (ej: `AB12`) de una reserva pendiente o confirmada.
-*   **Asistente:** *(Descuelga)* "Hola, soy Alchi..."
-*   **Usuario:** "Hola, quería modificar una reserva que tengo."
-*   **Asistente:** *(Te pide el código de confirmación)*.
-*   **Usuario:** "Sí, el código es [Di el código lentamente]. Quería cambiar la hora, en vez de a las 21:00 llegaremos a las 21:30."
-*   **Asistente:** *(Encuentra la reserva en la BD, comprueba si hay hueco a las 21:30 y te pide confirmar la modificación)*.
-*   **Usuario:** "Sí, cámbialo a las 21:30."
+Registrar revisión, hora con zona, referencia y resultado esperado/observado.
+En logs usar `restaurant_id`/`call_sid` y no copiar teléfonos, credenciales ni
+contenido de clientes a documentos versionados. Las pruebas de recepción/push
+requieren también dispositivos e integraciones configurados.

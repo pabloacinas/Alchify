@@ -50,7 +50,8 @@ antes de guardar. El guardado mantiene la transacción y la auditoría habituale
 - **Pagos** crea enlaces de Checkout para contrataciones pendientes, muestra facturas, permite bajas inmediatas o al vencimiento y reintenta operaciones. Stripe Tax queda desactivado por defecto. Sigue el [tutorial de suscripciones y pagos](../../docs/tutorial-suscripciones-y-pagos.md) para claves, webhook, permisos SQL y activación fiscal.
 - **Auditoría** conserva antes/después y `batch_id` para cascadas.
 - **Cuenta** permite rotar la contraseña; al cambiarla se invalidan las sesiones anteriores.
-- **Configuración → Infraestructura** carga las variables declaradas en cada servicio Cloud Run. **Actualizar desde Google Cloud** vuelve a consultar el servicio seleccionado y descarta los cambios locales tras confirmación. Una variable ausente en Cloud Run no aparece en la lista; si falta `TWILIO_WHATSAPP_FROM_NUMBER` en Alchi Burger, el panel ofrece añadirla. Guardar sustituye el conjunto de variables del contenedor principal, espera la nueva revisión y sincroniza sus variables e imagen con el Job económico correspondiente. El panel rechaza WhatsApp activo sin remitente para evitar que el backend deje de estar preparado. Si el Job todavía no existe, muestra una advertencia sin revertir el servicio.
+- **Configuración → Variables de entorno de Cloud Run** carga las variables declaradas en cada servicio Cloud Run. **Actualizar desde Google Cloud** vuelve a consultar el servicio seleccionado y descarta los cambios locales tras confirmación. El catálogo completa las variables productivas ausentes y las muestra como
+  pendientes de declarar; también se conservan claves adicionales. Si falta `TWILIO_WHATSAPP_FROM_NUMBER` en Alchi Burger, el panel ofrece añadirla. Guardar sustituye el conjunto de variables del contenedor principal, espera la nueva revisión y sincroniza sus variables e imagen con el Job económico correspondiente. El panel rechaza WhatsApp activo sin remitente para evitar que el backend deje de estar preparado. Si el Job todavía no existe, muestra una advertencia sin revertir el servicio.
 - **Restaurantes → Documentos** muestra los archivos de contexto de cada restaurante. Permite abrir PDF, editar texto, crear `.txt` y eliminar documentos con comprobación de versión y auditoría. Los cambios llegan a conversaciones nuevas sin reiniciar el backend.
 - **Restaurantes → Configuración** permite editar todas sus secciones, incluso vacías, y guardar un único borrador con **Guardar y desplegar**. La auditoría conserva snapshots antes/después, versiones de archivos y un `batch_id` común. El despliegue reutiliza la imagen y las variables actuales del servicio, crea una revisión con un marcador nuevo y envía el 100 % del tráfico a la última revisión. No reconstruye la imagen, ejecuta migraciones ni modifica el Job económico, pues sus variables e imagen se mantienen.
 - Los archivos, incluidos los cambios de texto, quedan en el borrador hasta guardar. El límite total es 4 MiB por petición. Los PDF se consultan o sustituyen, los TXT/Markdown se editan y los WAV pueden escucharse y sustituirse. Las variantes de la voz efectiva se guardan en `audio/buenos_dias`, `audio/buenas_tardes` y `audio/buenas_noches` cuando la ruta base termina en `/greeting.wav`; una variante ausente conserva el respaldo del WAV general. Los PDF se validan con un parser real y tienen un límite de 200 páginas.
@@ -63,7 +64,7 @@ El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las 
 ## Cambios manuales SQL
 
 Voz (`GEMINI_LIVE_VOICE`), saludo (`SALUDO_GRABACION`) y transferencia se
-gestionan exclusivamente en Configuración → Infraestructura. Ya no se aplican
+gestionan exclusivamente en Configuración → Variables de entorno de Cloud Run. Ya no se aplican
 los overrides históricos `assistant_*` de PostgreSQL ni se editan desde la
 aplicación de personal. Para activar transferencia, `CALL_TRANSFER_ENABLED=true`
 requiere un destino internacional completo en `TWILIO_TRANSFER_PHONE_NUMBER`.
@@ -95,4 +96,36 @@ No borres filas de `admin_audit_log`. Para un borrado físico usa la zona de pel
 - Si el readiness del backend falla por revisión, despliega una imagen con `EXPECTED_SCHEMA_REVISION` igual a Alembic; no edites la tabla de versión a mano.
 - Si una migración falla, consulta la ejecución del job `alchify-migrate-economics` y sus logs antes de reintentar.
 - Revocar el acceso del panel consiste en quitar `roles/iam.workloadIdentityUser` al principal WIF o desactivar `admin_users.active`; no es necesario tocar reservas ni otras tablas operativas.
-- La contraseña inicial es `alchify/alchify` y es pública por decisión del proyecto: rótala antes de dar acceso a la URL.
+- Las credenciales iniciales de ejemplo son solo para preparación local.
+  Rotarlas antes de exponer el panel; no documentar contraseñas reales ni asumir
+  que el valor de un seed continúa vigente en producción.
+
+
+## Pedidos: configuración y límites del panel
+
+En **Configuración → Variables de entorno de Cloud Run**, seleccionar el servicio,
+actualizar desde Google Cloud y abrir **Pedidos**. Hay nueve políticas y seis
+Content SID, con búsqueda por clave y descripción. Editar `true`/`false` o el
+mínimo en euros con punto decimal y pulsar **Guardar y desplegar**.
+
+Activación, revisión manual y avisos se separan por recogida/domicilio. El mínimo
+es común. Las políticas solo proceden del entorno, sin overrides de BD. Los
+cuatro avisos pueden quedar apagados mientras se obtienen plantillas aprobadas;
+esto no apaga el chatbot ni los eventos en la app. El panel valida formato de
+SID y dependencias, no la aprobación en Twilio. Rellenar SID no activa los avisos.
+
+El canal `MESSAGE_CHANNEL` es compartido con reservas. Los horarios y excepciones
+de cocina se editan en **Restaurantes → Configuración** y afectan a ambos flujos.
+`pedidos.md` aporta condiciones propias, nunca otro mínimo o precios autorizados.
+Prompt, instrucciones y recursos se publican mediante su configuración auditada.
+
+El panel no incluye catálogo de productos ni bandeja operativa de pedidos.
+Usar **Aplicación del personal → Ajustes → Carta** para productos/precios y
+**Avisos** para aceptar, rechazar o avanzar. El detalle de llamada del administrador
+muestra referencia, modalidad, estado y total de pedidos asociados a esa llamada;
+no es un listado general de pedidos ni su pantalla de gestión.
+
+Cloud Scheduler del dispatcher se gestiona en Google Cloud, no desde este panel;
+crear uno por restaurante y verificar ejecución cada minuto. No confundirlo con
+el Job económico, que sí se sincroniza al guardar entorno. Las instrucciones de
+alta están en [alta-nuevo-cliente.md](../../docs/alta-nuevo-cliente.md).

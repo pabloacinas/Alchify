@@ -12,11 +12,11 @@ Expo, React Native, TypeScript and Expo Router. The same source targets web firs
 
 ## Users
 
-Restaurant staff, primarily waiters using shared restaurant credentials on phones and tablets during active service. They need to understand the current reservation state and act in seconds, often one-handed and under interruption.
+Restaurant staff, primarily waiters using shared restaurant credentials on phones and tablets during active service. They need to understand the current reservation and order state and act in seconds, often one-handed and under interruption.
 
 ## Product Purpose
 
-Alchify Aplicacion is the operational client for the reservation system. It lets restaurant staff authenticate, review the daily agenda, create and update reservations, manage assigned tables, finish a sitting early, cancel reservations, notify guests when explicitly requested, and react to reservations handled by the Alchify assistant.
+Alchify Aplicacion is the operational client for restaurant reservations and pickup/delivery orders. It lets restaurant staff authenticate, review the daily agenda, create and update reservations, manage assigned tables, finish a sitting early, cancel reservations, notify guests when explicitly requested, and react to reservations handled by the Alchify assistant.
 
 ## Positioning
 
@@ -26,9 +26,9 @@ The app is not a generic booking dashboard: it operates directly on Alchify's li
 
 - Mobile-first use in a busy restaurant, with tablet and desktop support.
 - Shared restaurant account in V1.
-- Comedor and Terraza are the current locations; Alchify initially assigns tables automatically.
+- Locations and tables come from the authenticated restaurant; example names are not a global inventory. Reservations support automatic assignment.
 - Staff can replace that assignment, see remaining capacity, and end an active sitting early to release its tables.
-- Assistant reservation events must reach a shared notification centre and subscribed devices.
+- Reservation and order events reach the shared inbox and subscribed devices. Actions use current entity state, not historical event snapshots.
 
 ## Capabilities and Constraints
 
@@ -42,6 +42,11 @@ The app is not a generic booking dashboard: it operates directly on Alchify's li
 - The authenticated restaurant is remembered to restore its session, and access and refresh tokens are isolated between restaurants.
 - Native push validation is deferred until Android/iOS credentials and builds exist.
 
+- Staff maintain the complete menu in Settings → Carta, with independent active and available-for-orders flags. New products are not orderable until enabled.
+- Pickup/delivery orders have a prominent historical item list, total and in-person payment; delivery adds address. Pending orders can be accepted/rejected, then marked ready/dispatched. There are no collected/delivered states.
+- In-app read status is separate from order acceptance/progress. Menu changes never rewrite historical order prices.
+- Technical order policies, minimum and messaging templates are configured in the administrator, not staff settings. There is no online order payment or stock management.
+
 ## Brand Commitments
 
 - Alchify is the primary brand.
@@ -52,7 +57,7 @@ The app is not a generic booking dashboard: it operates directly on Alchify's li
 
 - The production-oriented FastAPI backend and PostgreSQL schema live in `../Restaurantes/RestaurantesBackend`.
 - The established Alchify product and design records, logos, and visual implementation live in `../AlchifyWeb`.
-- Current restaurant configuration exposes Comedor, Terraza, active tables, reservation duration, and party limits.
+- Restaurant configuration exposes its own locations, active tables, kitchen calendar, reservation policies and order capabilities. Structured menu data is separate from context documents.
 
 ## Product Principles
 

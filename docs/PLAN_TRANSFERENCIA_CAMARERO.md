@@ -1,5 +1,12 @@
 # Plan: transferencia de llamada a un camarero (persona real)
 
+> **Referencia histórica.** Conserva decisiones/evidencias de su fecha; los estados,
+> revisiones, modelos y resultados de pruebas que aparecen no describen necesariamente
+> la versión actual. Para operar usa el [índice vigente](README.md),
+> [alta de restaurantes](alta-nuevo-cliente.md), [modelo de datos](modelo-de-datos.md)
+> y [pruebas](pruebas.md). No ejecutar comandos antiguos de migración o despliegue
+> como procedimiento habitual.
+
 Objetivo: cuando el cliente pida hablar con una persona real, Alchi se despide brevemente y
 Twilio redirige la llamada en curso a un número de teléfono configurable (móvil del local /
 camarero), sin cortar la llamada del cliente.

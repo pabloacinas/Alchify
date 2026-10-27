@@ -10,7 +10,7 @@ El panel, la aplicación y la web existentes siguen conectados a restaurantes. S
 
 ## Configuración y referencia
 
-Lee [la matriz completa](docs/environment-matrix.md). Incluye las 92 opciones del catálogo de origen, las 88 variables declaradas en Cloud Run y las claves de plataforma/bootstrap. El JSON incluye consumidores por archivo. No contiene secretos ni destinos del restaurante.
+Lee [la matriz completa](docs/environment-matrix.md). Documenta la instantánea de origen usada para la copia (92 opciones y 88 variables observadas entonces), no el catálogo actual de restaurantes. Clínicas conserva su propio catálogo y no hereda las 15 variables de pedidos. El JSON incluye consumidores por archivo. No contiene secretos ni destinos del restaurante.
 
 Se conservan Leda, silencio 1400 ms, respuesta 14 s, intervención máxima 30 s, audio incomprensible 18 s, precalentamiento 1,25/30 s, IE1/Dublín y modelos/regiones observados. `SALUDO_GRABACION=true` significa saludo dinámico; con `false` se necesita un WAV registrado. Los recursos de ejemplo son ficticios y deberán sustituirse por el contexto real.
 
@@ -98,4 +98,4 @@ Prueba: consulta informativa, disponibilidad, cita con resumen y aceptación en 
 
 ## Publicación futura
 
-Lee [cloud-run.md](docs/cloud-run.md). Incluye alta inicial, imágenes, migración separada, bootstrap, servicio, jobs/Scheduler y workflow manual independiente. No se ha ejecutado ningún despliegue ni modificado producción.
+Lee [cloud-run.md](docs/cloud-run.md). Incluye alta inicial, imágenes, migración separada, bootstrap, servicio, jobs/Scheduler y workflow manual independiente. La preparación inicial no ejecutó un despliegue remoto. Comprobar Cloud Run para conocer el estado operativo actual; este README no mantiene una instantánea viva.

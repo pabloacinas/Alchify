@@ -3,6 +3,9 @@
 `alchify.reservations.manager.GestorReservas` mantiene la máquina de estados conversacional. `service.py` coordina la persistencia y `validators.py` centraliza las reglas reutilizadas por Gemini Live.
 
 Voz y WhatsApp acceden al motor mediante `ReservationProvider`. El modo
+`integrated` está obsoleto y se conserva por compatibilidad; nuevas altas y
+pedidos usan `complete`. La sección de integración describe código existente,
+no una ampliación recomendada de producto. El modo
 `complete` usa `AlchifyReservationProvider`; `integrated` delega en
 el provider configurado y no copia las reservas externas a `reservas` ni a
 `reservas_mesas`.
@@ -231,7 +234,7 @@ No requiere migración. Se entrega desactivada y se activa guardando la
 variable en el servicio del restaurante mediante Infraestructura, con su
 nueva revisión habitual. Volver a `0` recupera el comportamiento previo.
 
-## CoverManager
+## CoverManager (compatibilidad obsoleta)
 
 `INTEGRATED_PROVIDER=covermanager` habilita el adaptador. El transporte `mock`
 simula disponibilidad, creación, búsqueda, modificación y cancelación sin
@@ -248,3 +251,22 @@ CoverManager es la fuente de verdad y envía sus propios comprobantes. Alchify
 guarda únicamente referencias externas e información de recuperación. Las
 escrituras no se reintentan automáticamente: un timeout posterior al envío se
 registra como resultado incierto y debe verificarse antes de repetirlo.
+
+
+## Convivencia con pedidos y acciones de bandeja
+
+La intención de pedido utiliza un borrador separado y las herramientas de
+`alchify.pedidos`, sin personas, mesas, duración ni antelación de reserva.
+Se comparte horario de cocina, autenticación, eventos y transportes, conservando
+validaciones distintas. Las políticas `ORDERS_*` son solo entorno: no heredan
+los overrides de reservas almacenados en `restaurantes`.
+
+Desde Avisos se acepta una solicitud de reserva con asignación automática y
+comprobación de disponibilidad; se rechaza con motivo obligatorio. El detalle
+sigue permitiendo gestionar la asignación. Las acciones parten de estado/versión
+vigentes, no del snapshot del evento histórico. Una lectura de aviso no acepta
+la solicitud; una decisión repetida se rechaza y obliga a refrescar.
+
+La versión esperada en aceptación/rechazo de reserva es opcional por compatibilidad
+con clientes anteriores; los clientes nuevos la envían. Las acciones de pedidos
+usan su versión obligatoria independiente. Ver [Pedidos](pedidos.md).

@@ -1,4 +1,9 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Alchify Web
+
+Web pública Next.js/React, con portada, demos locales de producto, formulario de
+información y descarga Android. No es el backend de reservas/pedidos ni el
+administrador. La entrada principal es `src/app/page.tsx`; la dirección visual
+vigente está en [DESIGN.md](DESIGN.md).
 
 ## Información comercial privada
 
@@ -21,37 +26,30 @@ compilación: requiere reconstruir y publicar la web; no es un interruptor en
 tiempo de ejecución ni depende de parámetros de URL o del navegador. El formulario
 seguirá solicitando información, sin incorporar una selección de plan.
 
-## Getting Started
+## Desarrollo y comprobaciones
 
-First, run the development server:
+Desde `AlchifyWeb`:
 
-```bash
+```powershell
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint
+npm run build
+node --experimental-strip-types --test tests/demo-data.test.mjs
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Los scripts disponibles se definen en `package.json`. La publicación habitual
+usa la integración Git de Vercel descrita en [build.md](../docs/build.md).
+Los textos de ejemplo y datos de [DEMOS.md](DEMOS.md) no acreditan que una
+función del backend esté incluida en las demos ni habilitada en un restaurante concreto:
+consultar cada demo y el backend real por separado. Las demos de reservas no
+constituyen una demo de pedidos ni escriben en PostgreSQL de producción.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`NEXT_PUBLIC_LIVE_CALL_PHONE` controla el enlace telefónico de la demo real.
+Probar ese enlace puede iniciar una llamada real; no hacerlo como prueba de build.
+`src/data/android-release.json` conserva los metadatos de la APK publicada;
+la compilación y subida se realizan desde `AlchifyAplicacion/Web` y después se
+publica esta web. No se versiona el binario en Git.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Consulta [PRODUCT.md](PRODUCT.md) para el contexto comercial y
+[la arquitectura](../docs/arquitectura.md) para el sistema operativo completo.

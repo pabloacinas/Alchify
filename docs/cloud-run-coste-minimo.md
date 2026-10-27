@@ -10,3 +10,7 @@ Para reducir coste sin romper el aislamiento:
 - Reutilizar el mismo digest de imagen; no construir imágenes por restaurante.
 - Mantener un único Job de Alembic y un bucket por restaurante.
 - Medir arranque, conexiones, CPU y latencia antes de reducir recursos.
+
+El dispatcher periódico evita perder recuperación entre operaciones, pero puede
+producir invocaciones/arranques incluso sin tráfico de clientes. Medir ese coste
+junto con la fiabilidad; no eliminarlo por confundirlo con conciliación económica.

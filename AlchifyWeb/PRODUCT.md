@@ -8,7 +8,7 @@ Alchify is a complete reservation management and automation system for restauran
 2. **Alchify AI** — the full app plus the AI call assistant and reservation automation.
 3. **WhatsApp AI and SMS** — independent add-ons for App or AI.
 
-Voice, app and WhatsApp share restaurant context, availability, reservation rules and the same operational source of truth.
+Voice, app and WhatsApp share restaurant context and operational persistence. The backend also supports pickup/delivery orders with a structured menu and separate order rules. Those capabilities do not imply that the public reservation demos simulate orders, that every tenant has them enabled, or that new commercial promises/prices may be inferred here.
 
 ## Services
 
@@ -17,12 +17,13 @@ Voice, app and WhatsApp share restaurant context, availability, reservation rule
 - Answers calls using natural real-time voice.
 - Answers questions about the menu, daily menu, hours, allergens and restaurant-specific context.
 - Creates, modifies and cancels reservations.
+- When enabled by the restaurant, voice and WhatsApp can prepare and confirm immediate pickup/delivery orders. Order changes after registration are not supported.
 - Checks availability and uses the configured table-allocation rules.
 - Can send automatic confirmations through separately contracted SMS or WhatsApp add-ons.
 
 ### Alchify App
 
-- Web/Android application with a full reservation agenda.
+- Web/Android application with a full reservation agenda, shared reservation/order inbox and structured-menu management.
 - Availability, zone and table management, manual reservation lifecycle and interactive table map.
 - Reports and statistics, and online reservations from the restaurant's website.
 - Alchify AI inherits these capabilities and adds automatic reservation, zone and table management and automatic table combinations.
@@ -50,7 +51,7 @@ public contact form requests information without a plan, package or quote; the
 older proposal-form description below is historical. Demos and the opportunity
 calculator remain public. See README.md for reactivation instructions.
 
-The public website displays prices in `src/components/PlansSection.tsx`. Cards
+When commercial visibility is enabled, the retained pricing interface uses `src/components/PlansSection.tsx`. Cards
 contain no consumption sliders. A collapsed block beneath the cards provides
 call-minute, WhatsApp-message and optional SMS package selectors. Shared
 pricing lives in `src/lib/pricing.ts`; `PlanSelectionProvider` carries the
@@ -75,9 +76,9 @@ configuration into the contact form, where it can also be edited.
 These are public commercial descriptions. Website selectors do not change
 subscriptions, billing, backend modes or staff-app access restrictions.
 
-The proposal form sends the selected plan, applicable call minutes, optional
+Historical proposal-flow reference (not the current information form): the proposal form sent the selected plan, applicable call minutes, optional
 WhatsApp and SMS packages and monthly quote through the existing FormSubmit
-endpoint. It no longer asks for the current reservation system or a generic
+endpoint. That historical version no longer asked for the current reservation system or a generic
 interest category. App omits call minutes; Enterprise requests custom volumes
 in the comments and displays custom pricing. Failed submissions remain on the
 form with an error instead of displaying a success message.

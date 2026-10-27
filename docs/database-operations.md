@@ -1,8 +1,9 @@
 # Operaciones de esquema y configuración física
 
 Alembic es la única autoridad para crear o cambiar el esquema PostgreSQL.
-El servicio web no ejecuta DDL al arrancar. La configuración se aplica de forma
-idempotente desde un manifiesto externo y el seed solo crea el usuario inicial.
+El servicio web no ejecuta DDL al arrancar. El manifiesto aplica configuración del restaurante y el seed crea el usuario
+inicial; para los tenants de demostración puede insertar datos comerciales
+ausentes. Son operaciones explícitas separadas de Alembic, no DDL en runtime.
 
 ## Zona horaria
 
@@ -110,3 +111,27 @@ entre -10000 y 10000. Omitirlos conserva su valor; quitar el fondo los
 restablece. El editor ofrece flechas para mover la imagen, Centrar fondo
 y Ampliar vista del plano para ocupar el panel central conservando el
 borrador y los controles. Guardar/Cancelar incluye el desplazamiento.
+
+
+## Carta, pedidos y outbox
+
+El [modelo de datos vigente](modelo-de-datos.md) describe las tablas y relaciones.
+Las nuevas tablas son `productos_pedido`, `pedidos` y `pedido_lineas`. Las
+migraciones amplían `notification_events`, `message_deliveries` y
+`whatsapp_chat_sessions`; la última añade `disponible_para_pedidos`.
+
+El alta de un restaurante no requiere otra migración si el esquema compartido
+ya está actualizado. La carta es una carga de datos por tenant y no está en el
+bootstrap. Usar la API/app de carta o una operación administrativa con auditoría,
+control de duplicados y verificación posterior. El mínimo y las políticas
+`ORDERS_*` solo están en el entorno; no crear overrides en la BD.
+
+No reescribir `pedido_lineas` cuando cambie el catálogo. Mantener sus FKs y el
+histórico; desactivar un producto o modalidad no elimina pedidos. Los scripts de
+limpieza de desarrollo incluyen pedidos/outbox y son destructivos: comprobar
+el destino y no ejecutarlos sobre producción para preparar una prueba.
+
+La revisión esperada se consulta en `Config` y Alembic, no en un informe antiguo.
+Para una migración comprobar instalación limpia y actualización desde el head
+anterior con datos representativos, incluidos defaults de columnas nuevas.
+Ver [pruebas](pruebas.md). No marcar una revisión a mano para ocultar un fallo.

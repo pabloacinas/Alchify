@@ -96,3 +96,12 @@ creating/modifying/cancelling requires a later confirmation.
 The data tests cover supplied-plan capacities and coordinate bounds, grouped tables,
 occupancy time boundaries, full-interval assignment, manual group release, requests,
 overlaps, unique identifiers, analytics periods and activity/service consistency.
+
+
+## Relationship to restaurant orders
+
+The production backend now supports structured menus and pickup/delivery orders.
+These public reservation demos remain scripted/local and do not validate that
+flow or write orders. Do not describe demo interactions as real backend tests.
+The live phone/WhatsApp links depend on the target service's current capabilities,
+menu, kitchen calendar and messaging configuration. See [Pedidos](../docs/pedidos.md).

@@ -1,5 +1,12 @@
 # La Chalana: alta vacía y pasos para activarla
 
+> **Registro histórico del alta del 12/10/2026.** Los valores vacíos, readiness 503,
+> número de variables, imagen y tareas pendientes describen esa intervención,
+> no el estado actual del servicio. La Chalana ha participado después en el
+> despliegue verificado de pedidos; consultar administrador y Cloud Run para su
+> configuración efectiva. Para altas nuevas usar [alta-nuevo-cliente.md](alta-nuevo-cliente.md)
+> y para esquema actual [modelo-de-datos.md](modelo-de-datos.md).
+
 Alta creada el **12 de octubre de 2026**, según las respuestas del usuario:
 configuración técnica copiada de Alchi Burger, datos del restaurante vacíos,
 usuario propio y sin suscripción. No se copiaron documentos, audios, horarios,

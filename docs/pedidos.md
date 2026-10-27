@@ -1,26 +1,96 @@
 # Pedidos de restaurantes
 
-## Iteraciones
+Funcionalidad implementada para `ALCHIFY_MODE=complete`, revisada el 27 de octubre
+de 2026. Voz y chatbot WhatsApp permiten consultar, completar y confirmar pedidos
+inmediatos. El modo integrado obsoleto no forma parte de esta funcionalidad.
 
-1. Carta estructurada y configuración por entorno.
-2. Núcleo transaccional, estados, referencia y API.
-3. Avisos con estado vigente y aplicación operativa.
-4. Mensajería, plantillas, reintentos y entrega conversacional.
-5. Herramientas de voz Live.
-6. Chatbot de WhatsApp y comprobación del recorrido completo.
+## Carta y validación
 
-La carta de pedidos se mantiene desde Ajustes de la aplicación. El menú del
-día y los documentos siguen siendo contexto: no autorizan productos ni precios.
-Una variante con precio distinto se registra como otro producto. No hay stock,
-pagos online ni suplemento de reparto. Las notas por línea no cambian el precio.
+La carta se mantiene en **Aplicación del personal → Ajustes → Carta**. También
+puede cargarse administrativamente con aislamiento y auditoría. El bootstrap y
+los documentos de contexto no crean productos. Se puede guardar toda la carta:
+un producto se ofrece para pedidos solo si `activo` y `disponible_para_pedidos`
+son verdaderos. Los nuevos empiezan desmarcados para pedidos; las filas anteriores
+a la migración del indicador conservan su disponibilidad previa.
 
-Las políticas `ORDERS_*` proceden solo del entorno. `ORDERS_MIN_TOTAL_EUR`
-es la única fuente del mínimo; los documentos como `pedidos.md` no deben
-contener una segunda cifra mantenida manualmente. Se entrega desactivado.
+Precio final en céntimos, cantidades enteras y notas por línea. Variantes con
+precio distinto son productos diferentes. Búsquedas con aliases y aproximación
+proponen coincidencias; el asistente debe aclarar ambigüedades. El backend valida
+IDs y precios, calcula el importe y vuelve a comprobar la carta al registrar.
+Un cambio relevante invalida la propuesta; no se inventan productos ni importes.
 
-Cada cambio de esquema añade una revisión Alembic y actualiza
-`EXPECTED_SCHEMA_REVISION`. Publicar la migración global y todos los backends
-antes de activar las modalidades y distribuir los clientes actualizados.
+Las líneas guardan nombres y precios históricos. Editar/desactivar un producto
+no altera pedidos registrados. No hay stock, modificadores con sobrecoste,
+suplemento de reparto, pago online ni captura de datos bancarios.
+
+## Datos, confirmación y estados
+
+Datos comunes: modalidad `recogida|domicilio`, nombre, teléfono, comanda, pago
+`efectivo|tarjeta` y referencia. Se reutiliza el número de origen/remitente y se
+permite contacto alternativo explícito. Solo domicilio exige dirección con
+vía/número, localidad y código postal; piso/puerta e indicaciones son opcionales.
+Tarjeta es pago presencial; en domicilio se indica datáfono al repartidor.
+
+Se admiten solo pedidos inmediatos dentro del horario de cocina estructurado y
+sus excepciones. No se asignan mesas ni se heredan comensales, duración, aforo o
+antelación de reservas. Una excepción de cocina también afecta al calendario de
+reservas. El cierre de cocina no impide gestionar pedidos previamente registrados.
+
+El cliente recibe un resumen con productos, cantidades, precios, total y datos;
+confirma en un turno posterior. Correcciones requieren nueva propuesta y aceptación.
+La propuesta caduca a los cinco minutos. Solo una operación exitosa permite
+anunciar referencia y estado. Los borradores de reserva y pedido no se mezclan.
+
+| Modalidad | Con revisión manual | Sin revisión manual | Final operativo |
+|---|---|---|---|
+| Recogida | `pendiente` | `en_preparacion` | `listo_para_recoger` |
+| Domicilio | `pendiente` | `en_preparacion` | `enviado` |
+
+El restaurante acepta una pendiente para comenzar preparación o la rechaza.
+No hay estados recogido/entregado. La referencia existe incluso si se rechaza.
+No hay edición ni cancelación conversacional tras el registro. Bloqueos, versión
+y clave de operación protegen transiciones, doble pulsación y reintentos.
+
+## Aplicación y API
+
+Avisos contiene reservas y pedidos. La última fila usa el estado vigente para
+Aceptar/Rechazar o Marcar listo/enviado; leer un aviso no realiza esas acciones.
+Los históricos conservan su snapshot, pero no autorizan repetir decisiones.
+La aceptación de reservas desde Avisos conserva disponibilidad y el rechazo
+requiere motivo. La ficha de pedido destaca comanda, total, contacto y recorrido.
+
+API autenticada del tenant: `GET/POST /api/v1/pedidos/carta`,
+`PUT /api/v1/pedidos/carta/{producto_id}`, `GET /pedidos/configuracion`,
+`GET /pedidos`, `GET /pedidos/{id}` y `POST /pedidos/{id}/{accion}`, todos bajo
+`/api/v1`. Las acciones son `aceptacion`, `rechazo`, `listo`, `envio` y requieren
+versión. No hay POST público de alta que evite la confirmación conversacional.
+Una edición de producto desde cliente antiguo que omite el indicador conserva
+su valor; un alta sin campo queda desmarcada.
+
+## Configuración y controles del administrador
+
+**Configuración → Variables de entorno de Cloud Run → servicio → Pedidos**.
+Actualizar desde Google Cloud, editar y usar **Guardar y desplegar**. Hay 15
+entradas: nueve políticas y seis SID. [Catálogo](environment-catalog.md).
+
+- Activación por modalidad: `ORDERS_PICKUP_ENABLED`, `ORDERS_DELIVERY_ENABLED`.
+- Revisión del restaurante: `ORDERS_PICKUP_REQUIRE_CONFIRMATION`,
+  `ORDERS_DELIVERY_REQUIRE_CONFIRMATION`.
+- Aceptación/rechazo manual o automático: `ORDERS_PICKUP_DECISION_MESSAGE_ENABLED`,
+  `ORDERS_DELIVERY_DECISION_MESSAGE_ENABLED`.
+- Finales: `ORDERS_PICKUP_READY_MESSAGE_ENABLED`,
+  `ORDERS_DELIVERY_DISPATCHED_MESSAGE_ENABLED`.
+- Mínimo común: `ORDERS_MIN_TOTAL_EUR`; 0 o vacío desactiva el mínimo.
+
+Defaults: modalidades apagadas, revisión y avisos encendidos, mínimo 0. Los
+valores efectivos de un servicio pueden ser distintos. Las políticas proceden
+solo del entorno; no se trasladan overrides de reservas ni otra cifra manual al
+contexto. El asistente recibe el mínimo efectivo y el backend lo exige.
+
+El administrador configura políticas y documentos; la carta y las decisiones
+operativas se gestionan en la aplicación del personal. El canal es el existente
+`MESSAGE_CHANNEL`, compartido con reservas, con transportes y respaldo configurados.
+No se prometen mensajes apagados ni estados no registrados.
 
 ## Mensajería y plantillas Twilio
 
@@ -54,55 +124,56 @@ Hola {{1}}, no hemos podido aceptar tu solicitud de pedido a domicilio con refer
 
 Hola {{1}}, tu pedido a domicilio con referencia {{2}} en {{3}} ha salido para reparto y está en camino a tu dirección. Gracias.
 
+Las seis variables son:
 
-Las decisiones y finales se guardan con el pedido antes del envío. Se omiten los
-avisos pendientes superados por un estado posterior. `sending` se persiste antes
-del POST; un timeout ambiguo o un proceso caído pasa a `uncertain`, nunca a un
-reintento ciego ni a fallback. El callback firmado, correlacionado por entrega e
-intento, permite recuperar el resultado e ignora estados atrasados. Un resultado
-sin callback ni SID requiere comprobación operativa antes de repetir un envío.
-El orden físico de mensajes ya aceptados por Twilio no se puede garantizar.
+- `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_RECOGIDA_ACEPTADO`
+- `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_RECOGIDA_RECHAZADO`
+- `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_RECOGIDA_LISTO`
+- `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_DOMICILIO_ACEPTADO`
+- `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_DOMICILIO_RECHAZADO`
+- `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_DOMICILIO_ENVIADO`
 
-El endpoint existente `POST /internal/v1/notificaciones/despachar` debe invocarse
-cada minuto por restaurante con `INTERNAL_DISPATCH_SECRET`. El despacho inmediato
-posterior al commit no sustituye esa recuperación periódica. Los resúmenes de
-WhatsApp no se truncan: la outbox conserva cada fragmento, y la propuesta solo
-queda presentada cuando se han aceptado todos los fragmentos para envío.
+## Outbox y recuperación
 
-## Conversación y aceptación
+Decisiones y finales se guardan con el pedido antes del envío. Se omiten avisos
+superados por un estado posterior. `sending` se persiste antes del POST; un timeout
+ambiguo o proceso caído pasa a `uncertain`, sin reintento ciego ni respaldo que
+pueda duplicarlo. El callback firmado se correlaciona por entrega/intento y no
+retrocede estados. Sin SID ni callback, revisar operativamente antes de repetir.
+No se garantiza el orden físico de mensajes ya aceptados por el proveedor.
 
-Voz usa herramientas Live de carta, preparación, confirmación y abandono.
-WhatsApp usa el agente productivo con su sesión PostgreSQL. Sus borradores se
-separan de reservas; un cambio de intención invalida la propuesta anterior.
-Correcciones requieren otro resumen y otro turno. Solo se registra tras un
-resultado exitoso; los pedidos registrados no se editan ni cancelan en esta versión.
-El teléfono alternativo es contacto, nunca identidad de la sesión.
+WhatsApp conserva el resumen completo en fragmentos de outbox y solo lo marca
+presentado al aceptar todos para envío. El registro confirmado devuelve su
+referencia. En aceptación automática por WhatsApp al mismo destinatario se evita
+un segundo acuse duplicado. Las respuestas conversacionales a un cliente que
+inicia el chat se distinguen de los avisos posteriores de estado.
 
-La revisión manual es independiente por modalidad. Con revisión nace pendiente;
-sin ella, en preparación. Los finales operativos son enviado o listo para recoger,
-y desde pendiente se puede rechazar. El horario limita nuevas altas, pero no la
-gestión posterior. Desactivar una modalidad no oculta ni bloquea su histórico.
+Sin SID aprobados, se pueden activar modalidades con los **cuatro avisos de estado
+apagados**. El chatbot sigue permitiendo preparar y registrar; los eventos siguen
+en Avisos. Después de configurar SID también hay que encender los avisos elegidos.
+No se crean plantillas ni se envían mensajes por ejecutar tests unitarios.
 
-## Publicación y activación
+Cada restaurante necesita POST periódico, cada minuto, a
+`/internal/v1/notificaciones/despachar` con su `INTERNAL_DISPATCH_SECRET`.
+El despacho inmediato posterior al commit no sustituye esta recuperación.
+La conciliación económica diaria es otra tarea y no despacha notificaciones.
 
-Aplicar Alembic mediante el Job global y publicar todos los backends con
-`EXPECTED_SCHEMA_REVISION=b9d2e3f4a5c6`. Después verificar aplicación y administrador,
-y distribuir la compilación nativa cuando corresponda. La activación exige carta
-revisada, SID aprobados cuando se use WhatsApp proactivo y despacho periódico
-comprobado. Las variables se aplican por revisión: un corte estricto de admisión
-requiere drenar conversaciones atendidas por revisiones anteriores. Para desactivar
-solo las altas, apagar las modalidades conservando la imagen y el esquema.
-No volver a una imagen de head anterior ni borrar datos históricos como rollback.
+## Publicación, activación y comprobación
 
+Las migraciones de pedidos son `e6a9b0c1d2f3` (carta), `f7b0c1d2e3a4` (pedidos),
+`a8c1d2e3f4b5` (mensajería) y `b9d2e3f4a5c6` (disponibilidad por producto).
+Ver [modelo de datos](modelo-de-datos.md) para head y relaciones. Publicar la
+migración global, todos los backends listos y después app/administrador dependientes.
+Una publicación web no distribuye otra APK.
 
-## Carta y disponibilidad para pedidos
+Antes de activar: carta revisada, cocina/excepciones, contexto productivo sin
+prohibiciones antiguas, mínimo, revisión, transportes, SID si se usarán avisos,
+despacho periódico y prueba por ambos canales. El prompt debe dejar presentar
+las modalidades habilitadas y decir el total en euros antes de confirmar; el
+resumen del backend ya contiene los importes. Las instrucciones no sustituyen
+la validación ni garantizan por sí solas lo verbalizado: revisar llamadas reales.
 
-La carta puede incluir productos que no se sirven para recogida ni domicilio.
-`activo` indica que el producto sigue vigente; `disponible_para_pedidos` permite
-incluirlo en pedidos únicamente si también está activo. En Ajustes → Carta se
-editan ambos indicadores por separado. Los productos nuevos tienen el segundo
-desmarcado; la migración `b9d2e3f4a5c6` habilita los existentes para conservar su
-comportamiento. Editar desde un cliente anterior que omite el campo conserva
-su valor. El asistente solo consulta productos habilitados y el backend vuelve
-a comprobarlos al registrar. Desmarcar un producto no cambia pedidos históricos.
-Publicar la migración global antes del backend y después la aplicación.
+La configuración se aplica por revisión. Desactivar nuevas entradas no borra
+histórico; un corte estricto requiere drenar conversaciones de revisiones previas.
+No borrar datos ni volver a una imagen incompatible con el head como rollback.
+Consultar [alta](alta-nuevo-cliente.md) y [pruebas](pruebas.md).

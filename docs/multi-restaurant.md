@@ -128,7 +128,7 @@ restaurante. El backend los guarda en `restaurantes` para el tenant fijado por
 `RESTAURANT_ID` y las instancias refrescan esos campos cada 30 segundos.
 La duración efectiva procede exclusivamente de PostgreSQL; las variables
 históricas de duración están retiradas. Voz, modo de saludo y transferencia se
-gestionan exclusivamente desde **Configuración → Infraestructura** del
+gestionan exclusivamente desde **Configuración → Variables de entorno de Cloud Run** del
 administrador y se activan mediante una revisión de Cloud Run. Las columnas
 históricas `assistant_*` no alteran el runtime; el endpoint de escritura desde
 la aplicación de personal se ha retirado. El saludo pregrabado requiere un
@@ -145,3 +145,25 @@ el archivo guardado conserva el Markdown original.
 
 Nunca ejecutar Alembic desde los servicios. Existe un único Job de migración por
 base compartida.
+
+
+## Pedidos y nuevas altas
+
+El tenant fija catálogo, pedidos, líneas, eventos y entregas mediante sus filtros
+y FKs compuestas. No se comparte una carta entre restaurantes por compartir la
+imagen o base física. La carga de productos y su disponibilidad es independiente
+del contexto documental. El bootstrap no importa productos ni pedidos.
+
+Al copiar un servicio con pedidos activos, desactivar expresamente ambas
+modalidades en el nuevo tenant hasta revisar su carta y condiciones. No copiar
+mínimos, Content SID o políticas del origen como si fueran acuerdos del cliente.
+`ORDERS_*` no admite el override BD de las políticas de reservas. El mínimo es
+común inicialmente; desactivar una modalidad conserva gestión e histórico.
+
+Crear despacho periódico de notificaciones por restaurante además del Job/Scheduler
+económico. Es necesario para push, reintentos y respuestas de pedidos por WhatsApp.
+Ver [alta-nuevo-cliente.md](alta-nuevo-cliente.md) y [pedidos.md](pedidos.md).
+
+El modo `integrated` se conserva como compatibilidad obsoleta de reservas;
+no se usa para nuevas capacidades de pedidos. Las interfaces compartidas no
+convierten a clínicas en otro tenant de restaurantes: usa paquete y BD separados.

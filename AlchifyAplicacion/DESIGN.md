@@ -3,42 +3,42 @@ name: Alchify Aplicacion
 description: Una agenda de sala reglada, calmada y tactil donde el tiempo y los cambios se leen de un vistazo.
 colors:
   charcoal: "#171513"
-  charcoal-soft: "#292622"
-  ivory: "#F6F0E4"
-  ivory-deep: "#E8DECD"
-  paper: "#FFFDF8"
+  charcoal-soft: "#23201C"
+  ivory: "#F8F5EE"
+  ivory-deep: "#F1EBE0"
+  paper: "#FFFFFF"
   copper: "#A85229"
   copper-dark: "#8E4324"
-  ink: "#201D1A"
-  muted: "#70685F"
-  line: "#D5C9B8"
-  success: "#2F6A4F"
-  warning: "#965C12"
-  danger: "#A23E35"
+  ink: "#1C1917"
+  muted: "#78716C"
+  line: "#E7DFD3"
+  success: "#2D6A4F"
+  warning: "#B45309"
+  danger: "#B91C1C"
   white: "#FFFFFF"
 typography:
   display:
-    fontFamily: "Aptos, Segoe UI, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, Segoe UI, Roboto, sans-serif"
     fontSize: "42px"
     fontWeight: 900
     letterSpacing: "2px"
   headline:
-    fontFamily: "Aptos, Segoe UI, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, Segoe UI, Roboto, sans-serif"
     fontSize: "32px"
     fontWeight: 900
     lineHeight: 1.1875
     letterSpacing: "-0.8px"
   title:
-    fontFamily: "Aptos, Segoe UI, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, Segoe UI, Roboto, sans-serif"
     fontSize: "20px"
     fontWeight: 900
   body:
-    fontFamily: "Aptos, Segoe UI, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, Segoe UI, Roboto, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.4
   label:
-    fontFamily: "Aptos, Segoe UI, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, Segoe UI, Roboto, sans-serif"
     fontSize: "13px"
     fontWeight: 700
 rounded:
@@ -271,3 +271,18 @@ Cada mesa es un control de 132 por al menos 106 px que muestra nombre, capacidad
 - **Don't** elevar campos, filas, secciones o navegacion con sombras; la sombra pertenece al FAB.
 - **Don't** codificar confirmacion, advertencia, cancelacion, lectura o seleccion solo mediante color.
 - **Don't** reducir controles por debajo del objetivo tactil establecido ni ocultar la accion de alta fuera del alcance operativo.
+
+
+## Implementación operativa vigente (27/10/2026)
+
+Los tokens consumidos por los componentes están en `Web/src/theme/tokens.ts`:
+Inter/system, título de página 26/32 con peso 800, sección 18/24 con peso 700,
+cuerpo 15/21, etiqueta 13/17 y área táctil mínima 48. Espaciado 2, 4, 8, 12,
+16, 20, 28 y 40; radios 4, 8, 10, 14, 18 y píldora. Los ejemplos de jerarquía
+gráfica anteriores son criterios de diseño, no un segundo objeto de tokens.
+Las superficies y componentes reales se contrastan con `Web/src/components/ui.tsx`.
+
+Avisos reúne reservas y pedidos sin un nuevo destino principal de navegación.
+El pedido destaca la comanda histórica y el total; iconos/recorrido acompañan el
+estado y sus acciones. La carta muestra por separado vigencia y disponibilidad
+para pedidos. No representar leído, aceptado y enviado como el mismo estado.
