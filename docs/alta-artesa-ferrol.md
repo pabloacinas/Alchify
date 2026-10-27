@@ -2,7 +2,7 @@
 
 Alta del **27 de octubre de 2026**, con infraestructura y configuración técnica
 copiadas de la revisión lista de Alchi Burger, sin datos operativos ni recursos
-de ese restaurante. La Chalana se conserva sin cambios.
+de ese restaurante.
 
 ## Recursos
 
@@ -106,8 +106,8 @@ por una publicación web. No se ha solicitado una compilación EAS en esta alta.
 - Scheduler económico creado; dispatcher preparado y pausado.
 - No se han conectado números ni alterado webhooks, realizado llamadas,
   enviado mensajes o invocado Gemini. No se ha ejecutado el Job como prueba.
-- La plantilla de configuración de Alchi Burger y la de La Chalana se
-  compararon antes/después y permanecen sin cambios.
+- La plantilla de configuración de Alchi Burger se comparó antes/después y
+  permanece sin cambios.
 
 ## Comprobaciones de la publicación
 

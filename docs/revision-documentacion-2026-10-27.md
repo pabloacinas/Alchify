@@ -120,7 +120,6 @@ de este alcance; no implica una prueba de ejecución de sus instrucciones.
 | [docs/PLAN_REFACTORIZACION_ALCHIFY_BACKEND.md](PLAN_REFACTORIZACION_ALCHIFY_BACKEND.md) | Referencia histórica señalizada |
 | [docs/PLAN_TRANSFERENCIA_CAMARERO.md](PLAN_TRANSFERENCIA_CAMARERO.md) | Referencia histórica señalizada |
 | [docs/ROOT_CAUSE_ANALYSIS.md](ROOT_CAUSE_ANALYSIS.md) | Referencia histórica señalizada |
-| [docs/alta-la-chalana.md](alta-la-chalana.md) | Referencia histórica señalizada |
 | [docs/alta-nuevo-cliente.md](alta-nuevo-cliente.md) | Actualizado y contrastado |
 | [docs/auditoria-zonas-horarias-2026-10-04.md](auditoria-zonas-horarias-2026-10-04.md) | Referencia histórica señalizada |
 | [docs/build.md](build.md) | Actualizado y contrastado |

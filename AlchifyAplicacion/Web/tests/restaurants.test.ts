@@ -10,8 +10,6 @@ describe('restaurant login routing', () => {
       .toBe('https://alchify-caprichos-oviedo-os6f3lu2qa-no.a.run.app');
     expect(findRestaurantByUsername('caprichos-salinas')?.apiUrl)
       .toBe('https://alchify-caprichos-salinas-os6f3lu2qa-no.a.run.app');
-    expect(findRestaurantByUsername('chalana')?.apiUrl)
-      .toBe('https://alchify-la-chalana-os6f3lu2qa-no.a.run.app');
     expect(findRestaurantByUsername('artesa-ferrol')?.apiUrl)
       .toBe('https://alchify-artesa-ferrol-os6f3lu2qa-no.a.run.app');
   });
@@ -19,7 +17,6 @@ describe('restaurant login routing', () => {
   it('resolves each shared restaurant account without exposing a selector', () => {
     expect(findRestaurantByUsername('caprichos-salinas')?.id).toBe('caprichos-salinas');
     expect(findRestaurantByUsername(' CAPRICHOS-OVIEDO ')?.id).toBe('caprichos-oviedo');
-    expect(findRestaurantByUsername(' CHALANA ')?.id).toBe('la-chalana');
     expect(findRestaurantByUsername(' ARTESA-FERROL ')?.id).toBe('artesa-ferrol');
   });
 

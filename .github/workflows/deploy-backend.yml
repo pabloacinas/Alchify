@@ -20,7 +20,6 @@ on:
           - alchi-burger
           - caprichos-oviedo
           - caprichos-salinas
-          - la-chalana
           - artesa-ferrol
       run_migrations:
         description: Construir y ejecutar el Job de migraciones
@@ -196,18 +195,16 @@ jobs:
               # An empty onboarding tenant is deliberately unready. Activation
               # from the administrator removes this marker; subsequent all
               # releases then include it with the normal readiness checks.
-              for ONBOARDING_SERVICE in alchify-la-chalana alchify-artesa-ferrol; do
-                ONBOARDING_STATE="$(gcloud run services describe "${ONBOARDING_SERVICE}" \
-                  --project="${PROJECT_ID}" --region="${REGION}" --format=json \
-                  | python -c 'import json,sys; print(json.load(sys.stdin)["spec"]["template"]["metadata"].get("annotations", {}).get("alchify.co/onboarding", ""))')"
-                if [[ "${ONBOARDING_STATE}" == "pending" ]]; then
-                  echo "${ONBOARDING_SERVICE}: onboarding pendiente; completar y activar desde el administrador."
-                else
-                  SERVICES="${SERVICES} ${ONBOARDING_SERVICE}"
-                fi
-              done
+              ONBOARDING_STATE="$(gcloud run services describe alchify-artesa-ferrol \
+                --project="${PROJECT_ID}" --region="${REGION}" --format=json \
+                | python -c 'import json,sys; print(json.load(sys.stdin)["spec"]["template"]["metadata"].get("annotations", {}).get("alchify.co/onboarding", ""))')"
+              if [[ "${ONBOARDING_STATE}" == "pending" ]]; then
+                echo "Artesa Ferrol: onboarding pendiente; completar y activar desde el administrador."
+              else
+                SERVICES="${SERVICES} alchify-artesa-ferrol"
+              fi
               ;;
-            alchi-burger|caprichos-oviedo|caprichos-salinas|la-chalana|artesa-ferrol)
+            alchi-burger|caprichos-oviedo|caprichos-salinas|artesa-ferrol)
               SERVICES="alchify-${REQUESTED_TARGET}"
               ;;
             *)
@@ -296,9 +293,6 @@ jobs:
                 ;;
               alchify-caprichos-salinas)
                 JOB="alchify-economics-reconcile-caprichos-salinas"
-                ;;
-              alchify-la-chalana)
-                JOB="alchify-economics-reconcile-la-chalana"
                 ;;
               alchify-artesa-ferrol)
                 JOB="alchify-economics-reconcile-artesa-ferrol"

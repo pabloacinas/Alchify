@@ -71,7 +71,7 @@ Infraestructura agrupa las variables por ámbito, con etiquetas y descripciones 
 
 `npm test` incluye pruebas de validación, permisos, interfaz, Cloud Run y Storage simulados, además de SQL contra PostgreSQL efímero en memoria mediante PGlite. Su fixture reducido reproduce los contratos relevantes de las migraciones del backend y se crea únicamente en el esquema `alchify_configuration_test`; no es un segundo sistema de migración y nunca usa `DATABASE_URL`. Esta comprobación no sustituye las pruebas de Alembic ni la verificación operativa con Cloud SQL/Cloud Run reales.
 
-Un alta vacía como La Chalana o Artesa Ferrol puede permanecer inactiva, sin inventario ni recursos,
+Un alta vacía como Artesa Ferrol puede permanecer inactiva, sin inventario ni recursos,
 para completarse desde el panel. Su servicio conserva el marcador
 `alchify.co/onboarding=pending`, que lo excluye temporalmente del destino `all`
 del workflow. **Guardar y desplegar**, después de completar y activar el

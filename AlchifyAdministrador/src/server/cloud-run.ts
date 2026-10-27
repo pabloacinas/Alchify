@@ -67,7 +67,6 @@ const ECONOMICS_JOB_BY_SERVICE: Record<string, string> = {
   'alchify-alchi-burger': 'alchify-economics-reconcile-alchiburger',
   'alchify-caprichos-oviedo': 'alchify-economics-reconcile-caprichos-oviedo',
   'alchify-caprichos-salinas': 'alchify-economics-reconcile-caprichos-salinas',
-  'alchify-la-chalana': 'alchify-economics-reconcile-la-chalana',
   'alchify-artesa-ferrol': 'alchify-economics-reconcile-artesa-ferrol',
 };
 
