@@ -60,6 +60,8 @@ verificados. Un ID ajeno se informa como inexistente, sin nombres de otro tenant
 `productos_no_disponibles` distingue `no_existe`, `inactivo` y
 `no_habilitado_pedidos`; `errores` identifica campos, sin incluir sus valores.
 El backend vuelve a validar precios y disponibilidad al preparar y registrar.
+Los errores del borrador no generan otra respuesta correctiva interna. Un fallo
+al confirmar el registro conserva esa protección para evitar anunciar éxito.
 
 Reproducir sin confirmar pedidos reales: entrantes; carnes y pescados; croquetas y
 el complemento más barato que cubra el mínimo; sangría; y cambio domicilio/recogida

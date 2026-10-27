@@ -70,7 +70,12 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     from alchify.pedidos.conversation import PEDIDO_TOOLS
     if tool_name(name) in PEDIDO_TOOLS:
         # El resultado ya contiene datos pendientes y errores concretos. Una
-        # regeneración interna añadía rondas de tools sin un nuevo turno cliente.
+        # regeneración del borrador añadía rondas de tools sin un nuevo turno.
+        # El registro fallido conserva la protección de la operación crítica.
+        if tool_name(name) == 'confirmar_pedido' and payload.get('exito') is not True:
+            return ('No se ha registrado el pedido con este intento. No anuncies una referencia ni éxito. '
+                    'Explica únicamente el resultado real: ' +
+                    str(payload.get('respuesta') or payload.get('estado')))
         return None
     status = payload.get("estado")
     missing = list(payload.get("datos_faltantes") or [])

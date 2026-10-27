@@ -405,8 +405,9 @@ El borrador valida líneas antes de pedir otros datos; acepta objetos o sus
 representaciones JSON válidas y conserva las líneas anteriores ante una
 sustitución inválida. Los errores añaden `errores` (campo y motivo),
 `productos_no_disponibles` (ID, nombre del tenant y motivo) y `pedido_actual`.
-Las respuestas de pedido no disparan una regeneración correctiva interna; el
-modelo continúa con el resultado estructurado. Las confirmaciones y la
+Las respuestas de preparación de pedido no disparan una regeneración correctiva
+interna; el modelo continúa con el resultado estructurado. Un registro fallido
+conserva la protección correctiva de audio. Las confirmaciones y la
 revalidación transaccional permanecen obligatorias.
 
 La carta puede incluir productos que no se sirven para recogida ni domicilio.

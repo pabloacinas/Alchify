@@ -32,6 +32,7 @@ Las líneas se validan aunque falten nombre o pago; las representaciones JSON
 válidas se convierten en objetos antes de guardarlas. Los errores identifican
 productos rechazados y campos inválidos y conservan el estado público. No se
 genera otra respuesta interna automáticamente para errores recuperables.
+Un fallo de confirmación de registro conserva la protección correctiva de audio.
 El backend valida
 IDs y precios, calcula el importe y vuelve a comprobar la carta al registrar.
 Un cambio relevante invalida la propuesta; no se inventan productos ni importes.

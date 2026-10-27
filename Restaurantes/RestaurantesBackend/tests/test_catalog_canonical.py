@@ -173,6 +173,13 @@ def test_order_error_audio_does_not_start_corrective_round():
     asyncio.run(run())
 
 
+def test_failed_order_confirmation_keeps_critical_audio_protection():
+    result = {'exito':False,'estado':'pedido_propuesta_no_vigente','respuesta':'Propuesta anterior'}
+    correction = correction_after_tool_failure('confirmar_pedido',result)
+    assert 'No se ha registrado' in correction and 'Propuesta anterior' in correction
+    assert correction_after_tool_failure('confirmar_pedido',{'exito':True,'referencia':'P-1'}) is None
+
+
 def test_import_is_atomic_idempotent_and_audited(db_session):
     from alchify.pedidos.catalog_import import importar_catalogo
     from sqlalchemy import text
