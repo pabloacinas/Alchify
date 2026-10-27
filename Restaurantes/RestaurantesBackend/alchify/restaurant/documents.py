@@ -15,6 +15,7 @@ from alchify.database.engine import get_db_session
 from alchify.database.models import RestaurantResource
 from alchify.reservations.domain import ReservationDomainError
 from alchify.restaurant.runtime import _resource_reader, _text_from_resource
+from alchify.restaurant.catalog import is_retired_menu
 
 
 _cache_lock = threading.Lock()
@@ -40,7 +41,7 @@ def current_documents_context() -> str:
     """Refresca el contexto al cambiar el manifiesto, también en otras instancias."""
     global _cache_key, _cache_text
     with get_db_session() as session:
-        rows = _document_rows(session, active_only=True)
+        rows = [row for row in _document_rows(session, active_only=True) if not is_retired_menu(row)]
         key = tuple((r.id, r.object_path, r.sha256, r.content_type, r.sort_order) for r in rows)
         if key == _cache_key:
             return _cache_text

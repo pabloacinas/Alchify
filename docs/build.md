@@ -24,14 +24,17 @@ ejecucion:
 5. despliega secuencialmente la misma imagen en:
    - `alchify-alchi-burger`;
    - `alchify-caprichos-oviedo`;
-   - `alchify-caprichos-salinas`;
-   - `alchify-artesa-ferrol` (se omite mientras conserve el marcador de alta pendiente).
+   - `alchify-caprichos-salinas`.
 6. exige revision lista y respuestas correctas de `/health/live` y
    `/health/ready`.
 
 La migracion siempre termina antes de actualizar los servicios. Un fallo
 detiene las fases posteriores. El grupo de concurrencia impide que dos
 publicaciones backend se ejecuten simultaneamente.
+
+Los pushes usan el destino `active`, limitado a esos tres servicios. La Chalana
+y Artesa Ferrol no se seleccionan automáticamente. El destino manual `all`
+conserva su comportamiento y puede incluir Artesa Ferrol cuando esté activada.
 
 ## Ejecucion manual
 
@@ -40,6 +43,7 @@ En GitHub abre **Actions**, selecciona **Deploy backend to Cloud Run** y pulsa
 
 | Destino | Resultado |
 |---|---|
+| `active` | Despliega Alchi Burger, Caprichos Oviedo y Caprichos Salinas; destino por defecto. |
 | `all` | Redespliega los servicios configurados; omite Artesa Ferrol mientras conserve el marcador de alta pendiente. |
 | `alchi-burger` | Redespliega solo Alchi Burger. |
 | `caprichos-oviedo` | Redespliega solo Caprichos Oviedo. |

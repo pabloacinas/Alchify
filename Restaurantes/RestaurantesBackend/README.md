@@ -388,6 +388,27 @@ modalidades desactivadas y políticas exclusivamente de entorno. Véase
 
 ## Carta y disponibilidad para pedidos
 
+La carta fija se lee exclusivamente de `productos_pedido`. Cada conversación nueva
+recibe todos los productos activos con IDs, descripciones, aliases, precios y
+`disponible_para_pedidos`, también si las modalidades están apagadas. WhatsApp
+refresca este bloque por turno; voz al abrir o reconstruir sesión. El catálogo no
+se trunca con la documentación general y un fallo de lectura no se presenta como
+una lista vacía. `consultar_carta_pedidos` permite refrescar la vista habilitada
+para pedidos. El menú del día conserva su documento y edición independientes.
+
+Las rutas antiguas `context/carta.md` y `context/carta-bebidas.md` ya no entran en
+el contexto ni son recursos requeridos por el runtime. La retirada operativa y
+las importaciones de Caprichos se describen en
+[la guía de transición](../../docs/carta-canonica-2026-10-27.md).
+
+El borrador valida líneas antes de pedir otros datos; acepta objetos o sus
+representaciones JSON válidas y conserva las líneas anteriores ante una
+sustitución inválida. Los errores añaden `errores` (campo y motivo),
+`productos_no_disponibles` (ID, nombre del tenant y motivo) y `pedido_actual`.
+Las respuestas de pedido no disparan una regeneración correctiva interna; el
+modelo continúa con el resultado estructurado. Las confirmaciones y la
+revalidación transaccional permanecen obligatorias.
+
 La carta puede incluir productos que no se sirven para recogida ni domicilio.
 `activo` indica que el producto sigue vigente; `disponible_para_pedidos` permite
 incluirlo en pedidos únicamente si también está activo. En Ajustes → Carta se

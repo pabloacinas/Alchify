@@ -6,6 +6,13 @@ inmediatos. El modo integrado obsoleto no forma parte de esta funcionalidad.
 
 ## Carta y validación
 
+La carta fija es exclusivamente la tabla `productos_pedido`. El modelo recibe
+todos los productos activos con sus IDs, precios y disponibilidad desde el inicio
+de la conversación; WhatsApp refresca esa información por turno y voz durante
+una recuperación. Los documentos antiguos de carta fija y bebidas se retiran del
+contexto. El menú del día conserva su edición independiente. Véase
+[transición y pruebas de aceptación](carta-canonica-2026-10-27.md).
+
 La carta se mantiene en **Aplicación del personal → Ajustes → Carta**. También
 puede cargarse administrativamente con aislamiento y auditoría. El bootstrap y
 los documentos de contexto no crean productos. Se puede guardar toda la carta:
@@ -21,6 +28,10 @@ El modelo interpreta categorías, compara precios y combina platos usando estos
 datos; no se mantiene un clasificador gastronómico ni un buscador aproximado.
 Los argumentos antiguos de búsqueda se ignoran en voz y WhatsApp. Una carta vacía
 se distingue de un error de lectura, que devuelve `carta_no_disponible`.
+Las líneas se validan aunque falten nombre o pago; las representaciones JSON
+válidas se convierten en objetos antes de guardarlas. Los errores identifican
+productos rechazados y campos inválidos y conservan el estado público. No se
+genera otra respuesta interna automáticamente para errores recuperables.
 El backend valida
 IDs y precios, calcula el importe y vuelve a comprobar la carta al registrar.
 Un cambio relevante invalida la propuesta; no se inventan productos ni importes.

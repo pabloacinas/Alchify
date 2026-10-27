@@ -284,6 +284,9 @@ def load_restaurant_config(
         voice=Config.LIVE_VOICE_NAME,
     )
     for resource in resources:
+        from alchify.restaurant.catalog import is_retired_menu
+        if is_retired_menu(resource):
+            continue
         if resource.resource_type == "greeting_audio":
             continue
         object_path = resource.object_path

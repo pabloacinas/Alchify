@@ -17,7 +17,7 @@ from alchify.database.models import Pedido, PedidoLinea, ProductoPedido, Notific
 from alchify.restaurant.runtime import get_restaurant_config
 from alchify.restaurant.schedule import is_service_open
 from alchify.reservations.validators import validar_nombre_titular
-from .domain import PedidoEntrada, PedidoError, dinero, euros_centimos
+from .domain import PedidoEntrada, PedidoError, dinero, euros_centimos, normalizar_lineas, errores_validacion
 
 
 def configuracion():
@@ -59,11 +59,39 @@ class ServicioPedidos:
             with get_db_session() as session:
                 yield session
 
+    def validar_lineas(self, entrada):
+        data = normalizar_lineas(entrada)
+        with self._scope() as session:
+            ids = {x['producto_id'] for x in data}
+            products = {x.id: x for x in session.scalars(select(ProductoPedido).where(
+                ProductoPedido.restaurant_id == Config.RESTAURANT_ID,
+                ProductoPedido.id.in_(ids)).execution_options(populate_existing=True))}
+            rejected = []
+            for product_id in sorted(ids):
+                product = products.get(product_id)
+                reason = ('no_existe' if product is None else 'inactivo' if not product.activo
+                          else 'no_habilitado_pedidos' if not product.disponible_para_pedidos else None)
+                if reason:
+                    rejected.append({'producto_id': product_id, 'motivo': reason,
+                                     **({'nombre': product.nombre} if product is not None else {})})
+            if rejected:
+                names = ', '.join(x.get('nombre', f"ID {x['producto_id']}") for x in rejected)
+                raise PedidoError('pedido_producto_no_disponible',
+                    f'No están disponibles para pedidos: {names}. Revisa esos productos.', 409,
+                    productos_no_disponibles=rejected)
+            lines = [dict(producto_id=x['producto_id'], nombre=products[x['producto_id']].nombre,
+                cantidad=x['cantidad'], notas=x['notas'], precio_centimos=products[x['producto_id']].precio_centimos,
+                importe_centimos=products[x['producto_id']].precio_centimos * x['cantidad'],
+                producto_version=products[x['producto_id']].version) for x in data]
+        return data, lines
+
     def preparar(self, entrada):
         try:
             data = PedidoEntrada.model_validate(entrada).model_dump()
         except ValidationError as error:
-            raise PedidoError("pedido_datos_invalidos", "Completa los datos del pedido: " + ", ".join(str(e['loc'][0]) for e in error.errors())) from error
+            errors = errores_validacion(error)
+            raise PedidoError("pedido_datos_invalidos", "Revisa los datos del pedido: " +
+                              ', '.join(e['campo'] for e in errors), errores=errors) from error
         cfg = configuracion()
         if Config.ALCHIFY_MODE != "complete" or not cfg[data["modalidad"]]["habilitado"]:
             raise PedidoError("pedido_modalidad_desactivada", "Esta modalidad de pedidos está desactivada.", 409)
@@ -79,17 +107,7 @@ class ServicioPedidos:
         data.update(nombre=name, telefono=phone)
         if (data["modalidad"] == "domicilio") != (data["direccion"] is not None):
             raise PedidoError("pedido_direccion_invalida", "Indica la dirección completa solo para pedidos a domicilio.")
-        with self._scope() as session:
-            ids = {x["producto_id"] for x in data["lineas"]}
-            products = {x.id: x for x in session.scalars(select(ProductoPedido).where(
-                ProductoPedido.restaurant_id == Config.RESTAURANT_ID, ProductoPedido.id.in_(ids), ProductoPedido.activo.is_(True),
-                ProductoPedido.disponible_para_pedidos.is_(True)).execution_options(populate_existing=True))}
-            if ids != products.keys():
-                raise PedidoError("pedido_producto_no_disponible", "Algún producto no está disponible para pedidos. Debemos revisar la comanda.", 409)
-            lines = [dict(producto_id=x["producto_id"], nombre=products[x["producto_id"]].nombre,
-                cantidad=x["cantidad"], notas=x["notas"], precio_centimos=products[x["producto_id"]].precio_centimos,
-                importe_centimos=products[x["producto_id"]].precio_centimos * x["cantidad"],
-                producto_version=products[x["producto_id"]].version) for x in data["lineas"]]
+        data['lineas'], lines = self.validar_lineas(data['lineas'])
         total = sum(x["importe_centimos"] for x in lines)
         if total > 2_147_483_647:
             raise PedidoError("pedido_importe_invalido", "El importe del pedido es demasiado grande.")

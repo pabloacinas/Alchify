@@ -1,15 +1,22 @@
 """Contratos independientes de mesas, capacidad y políticas de reservas."""
+import json
 import re
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 
 class PedidoError(Exception):
-    def __init__(self, code, message, status=400):
+    def __init__(self, code, message, status=400, **details):
         super().__init__(message)
         self.code, self.message, self.status = code, message, status
+        self.details = details
+
+
+def errores_validacion(error):
+    return [{"campo": ".".join(map(str, e["loc"])), "motivo": e["msg"]}
+            for e in error.errors()]
 
 
 def euros_centimos(value):
@@ -61,6 +68,28 @@ class PedidoEntrada(PedidoModel):
     forma_pago: Literal["efectivo", "tarjeta"]
     direccion: Direccion | None = None
     lineas: list[LineaEntrada] = Field(min_length=1, max_length=100)
+
+
+def normalizar_lineas(value):
+    """Compatibilidad acotada con líneas JSON emitidas por algunos turnos Live."""
+    if isinstance(value, list):
+        decoded = []
+        for item in value:
+            if isinstance(item, str):
+                try:
+                    item = json.loads(item)
+                except (ValueError, TypeError):
+                    pass  # El validador devuelve el índice y el formato esperado.
+            decoded.append(item)
+        value = decoded
+    try:
+        return [line.model_dump() for line in TypeAdapter(
+            Annotated[list[LineaEntrada], Field(min_length=1, max_length=100)]).validate_python(value)]
+    except ValidationError as error:
+        errors = [{"campo": ("lineas." + e["campo"]).rstrip('.'), "motivo": e["motivo"]}
+                  for e in errores_validacion(error)]
+        raise PedidoError("pedido_datos_invalidos", "Revisa los productos y cantidades del pedido.",
+                          errores=errors) from error
 
 
 class AccionPedido(PedidoModel):

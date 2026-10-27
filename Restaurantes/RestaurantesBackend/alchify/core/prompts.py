@@ -148,7 +148,7 @@ def reservation_request_rule(channel: str = "voz") -> str:
     )
 
 
-def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=False):
+def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=False, *, limite_documentos=None):
     """Renderiza el prompt externo y añade reglas técnicas no personalizables."""
 
     config = get_restaurant_config()
@@ -156,6 +156,8 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
     weekday = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")[now.weekday()]
     from alchify.restaurant.documents import current_documents_context
     documents = current_documents_context()
+    if limite_documentos is not None:
+        documents = documents[:limite_documentos]
     # Los argumentos de contexto se conservan por compatibilidad con los callers
     # históricos. Documentos y horarios se obtienen de sus fuentes actuales;
     # el horario no se mezcla con los documentos.
@@ -193,6 +195,8 @@ def crear_system_prompt(contexto_carta="", contexto_horario="", modo_voz_live=Fa
         sections.append(request_rule)
     if Config.ALCHI_ASTURIAN_MODE:
         sections.append(_ASTURIAN_MODE_RULES)
+    from alchify.restaurant.catalog import catalog_context
+    sections.append(catalog_context())
     return "\n\n".join(sections)
 
 

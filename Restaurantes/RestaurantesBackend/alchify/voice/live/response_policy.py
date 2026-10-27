@@ -69,10 +69,9 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
         return None
     from alchify.pedidos.conversation import PEDIDO_TOOLS
     if tool_name(name) in PEDIDO_TOOLS:
-        if payload.get("resumen") or payload.get("productos") is not None or payload.get("exito"):
-            return None
-        missing = ", ".join(payload.get("datos_faltantes") or [])
-        return "No se ha registrado un pedido. Explica únicamente el resultado real: " + str(payload.get("respuesta") or payload.get("estado")) + (". Recoge estos datos sin inventarlos: " + missing if missing else "")
+        # El resultado ya contiene datos pendientes y errores concretos. Una
+        # regeneración interna añadía rondas de tools sin un nuevo turno cliente.
+        return None
     status = payload.get("estado")
     missing = list(payload.get("datos_faltantes") or [])
     name = tool_name(name)

@@ -12,9 +12,10 @@ on:
       target:
         description: Backend que se desplegara
         required: true
-        default: all
+        default: active
         type: choice
         options:
+          - active
           - all
           - migrate-only
           - alchi-burger
@@ -94,7 +95,7 @@ jobs:
         env:
           BEFORE_SHA: ${{ github.event.before }}
           REQUESTED_MIGRATIONS: ${{ inputs.run_migrations || false }}
-          REQUESTED_TARGET: ${{ inputs.target || 'all' }}
+          REQUESTED_TARGET: ${{ inputs.target || 'active' }}
         run: |
           set -euo pipefail
 
@@ -186,10 +187,13 @@ jobs:
       - name: Select Cloud Run services
         if: steps.changes.outputs.deploy == 'true'
         env:
-          REQUESTED_TARGET: ${{ inputs.target || 'all' }}
+          REQUESTED_TARGET: ${{ inputs.target || 'active' }}
         run: |
           set -euo pipefail
           case "${REQUESTED_TARGET}" in
+            active)
+              SERVICES="alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"
+              ;;
             all)
               SERVICES="alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"
               # An empty onboarding tenant is deliberately unready. Activation

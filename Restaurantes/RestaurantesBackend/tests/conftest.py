@@ -95,6 +95,9 @@ def configurar_restaurante_runtime_de_prueba(monkeypatch):
     # Las pruebas de conversación usan una instantánea sin acceder a la base ni a Storage.
     from alchify.restaurant import documents
     monkeypatch.setattr(documents, "current_documents_context", lambda: "carta")
+    # Las pruebas de prompt no consultan políticas ni cartas de una BD implícita.
+    from alchify.restaurant import catalog
+    monkeypatch.setattr(catalog, "catalog_context", lambda: "Carta estructurada de prueba")
 
 
 @pytest.fixture(autouse=True)

@@ -1157,6 +1157,11 @@ class ControladorTelefoniaLive:
                 break
 
     async def _ejecutar_sesion_live(self, frames_saludo, reconexiones, session_handle):
+        recovery_catalog = ''
+        if reconexiones:
+            from alchify.restaurant.catalog import catalog_context
+            recovery_catalog = ('[ACTUALIZACIÓN AUTORITATIVA DE CARTA: sustituye la instantánea anterior]\n'
+                                + catalog_context() + '\n')
         self._live_phase = "connect"
         self._economics_session_index = reconexiones
         self._diagnosticar("live_connect_attempt", resumable=bool(session_handle))
@@ -1196,7 +1201,7 @@ class ControladorTelefoniaLive:
                     "La recuperación no representa una nueva aceptación del cliente."
                 )
                 await session.send_realtime_input(
-                    text=(
+                    text=recovery_catalog + (
                         "La conexión de audio se ha interrumpido brevemente y puede faltar "
                         f"parte de la última respuesta del cliente. {contexto_recuperacion} "
                         "Si no hay pedido registrado, di: 'Perdona, se ha cortado un momento. "
@@ -1206,7 +1211,7 @@ class ControladorTelefoniaLive:
             elif reconexiones and self._saludo_completado:
                 self.live.iniciar_respuesta_interna()
                 self._diagnosticar("recovery_without_client_input")
-                await session.send_realtime_input(text=(
+                await session.send_realtime_input(text=recovery_catalog + (
                     "Todavía no hay una petición del cliente. Pregunta brevemente en qué puedes ayudarle. "
                     "No inventes una reserva anterior ni pidas repetir algo que no ha dicho."
                 ))
@@ -1216,7 +1221,7 @@ class ControladorTelefoniaLive:
                 self.log("[LIVE] Solicitando saludo inicial al modelo Gemini Live...")
                 self.live.iniciar_respuesta_interna()
                 await session.send_realtime_input(
-                    text=(
+                    text=recovery_catalog + (
                         "El cliente acaba de llamar. Inicia ahora la conversación con "
                         "un saludo breve, espontáneo y natural, adecuado al restaurante "
                         "y al momento del día. Si las instrucciones específicas de la sede "

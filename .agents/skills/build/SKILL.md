@@ -60,7 +60,8 @@ una versión no verificada.
 6. Ejecuta `git push origin main`, incluso si solo habia commits locales.
 
 Un push a `main` que cambie `Restaurantes/RestaurantesBackend/**` activa automaticamente el
-workflow remoto para todos los servicios. Si cambia Alembic o sus archivos de
+workflow remoto con `target=active`: Alchi Burger, Caprichos Oviedo y Caprichos
+Salinas. No incluye La Chalana ni Artesa Ferrol. Si cambia Alembic o sus archivos de
 imagen/dependencias, el workflow ejecuta primero la migracion global. El push
 activa tambien las integraciones Git de Vercel para los frontends afectados.
 
@@ -75,12 +76,12 @@ gh workflow run deploy-backend.yml --ref main -f target=caprichos-oviedo -f run_
 gh workflow run deploy-backend.yml --ref main -f target=migrate-only -f run_migrations=true
 ```
 
-Los destinos validos son `all`, `alchi-burger`, `caprichos-oviedo`,
+Los destinos validos son `active`, `all`, `alchi-burger`, `caprichos-oviedo`,
 `caprichos-salinas`, `artesa-ferrol` y `migrate-only`. `all` omite Artesa Ferrol
 mientras conserve la anotacion `alchify.co/onboarding=pending`; el administrador
 la retira al completar y desplegar su configuracion activa. El destino individual
 exige esa configuracion completa. Una publicacion que incluya cambios bajo
-`Restaurantes/RestaurantesBackend/**` siempre despliega todos los backends; el modo de restaurante
+`Restaurantes/RestaurantesBackend/**` siempre despliega los tres backends activos; el modo de restaurante
 individual sirve para redesplegar la version ya publicada en `main`.
 
 Si `gh` no esta disponible, usa la integracion de GitHub para lanzar el mismo

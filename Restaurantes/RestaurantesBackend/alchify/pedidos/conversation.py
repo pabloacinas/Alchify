@@ -22,7 +22,8 @@ Modalidades disponibles: {modes}. Mínimo efectivo: {dinero(cfg['minimo_centimos
 Solo pedidos inmediatos dentro del horario de cocina; no pidas fecha, hora, comensales,
 zona ni mesas. No apliques antelación o capacidad de reservas a pedidos.
 consultar_carta_pedidos entrega la carta COMPLETA habilitada, con nombres, descripciones,
-aliases, IDs y precios vigentes en céntimos. Razona con esos datos para interpretar categorías,
+aliases, IDs y precios vigentes en céntimos. La carta estructurada ya está en el contexto;
+usa esta herramienta para refrescarla. Razona con esos datos para interpretar categorías,
 comparar precios y combinar platos; no necesitas buscar una palabra por cada producto.
 Los documentos aportan contexto, pero no autorizan productos ni precios de pedidos.
 Si la petición es ambigua, aclárala; solo elige IDs de la carta y no inventes preferencias.
@@ -57,7 +58,7 @@ def declaraciones_pedidos():
         'forma_pago': {'type':'string','enum':['efectivo','tarjeta']},
         'direccion': {'type':'object','properties':{key:{'type':'string'} for key in ('via_numero','localidad','codigo_postal','piso_puerta','indicaciones')}},
         'lineas': {'type':'array','items':{'type':'object','properties':{
-            'producto_id':{'type':'integer','description':'ID exacto devuelto por consultar_carta_pedidos'},
+            'producto_id':{'type':'integer','description':'ID exacto de la carta estructurada del contexto o de consultar_carta_pedidos'},
             'cantidad':{'type':'integer'}, 'notas':{'type':'string'}}, 'required':['producto_id','cantidad']}},
     }
     return [
@@ -96,6 +97,8 @@ class FlujoPedido:
         data = deepcopy(self.state.get('datos') or {})
         data.pop('telefono', None)
         result = {'datos': data}
+        if self.state.get('lineas_verificadas'):
+            result['lineas'] = deepcopy(self.state['lineas_verificadas'])
         proposal = self.state.get('propuesta')
         if proposal:
             quote = proposal['cotizacion']
@@ -116,7 +119,7 @@ class FlujoPedido:
         # Una corrección invalida la propuesta incluso si la nueva validación falla.
         self.state.pop('propuesta', None); self.state.pop('resultado', None)
         data = dict(self.state.get('datos') or {})
-        for key in ('modalidad','nombre','forma_pago','direccion','lineas'):
+        for key in ('modalidad','nombre','forma_pago','direccion'):
             if key in args:
                 data[key] = {**(data.get('direccion') or {}), **args[key]} if key == 'direccion' and isinstance(args[key], dict) else args[key]
         alternative = re.sub(r'\D','',str(args.get('telefono') or ''))
@@ -127,6 +130,19 @@ class FlujoPedido:
             data['telefono'] = phone
         if data.get('modalidad') == 'recogida':
             data.pop('direccion', None)
+        candidate = args.get('lineas') if 'lineas' in args else data.get('lineas')
+        if candidate is not None or 'lineas' in args:
+            try:
+                canonical, verified = self.service.validar_lineas(candidate)
+                data['lineas'] = canonical
+                self.state['lineas_verificadas'] = [
+                    {k: v for k, v in line.items() if k != 'producto_version'} for line in verified]
+            except PedidoError as error:
+                if not self.state.get('lineas_verificadas') or candidate == data.get('lineas'):
+                    data.pop('lineas', None)
+                    self.state.pop('lineas_verificadas', None)
+                self.state['datos'] = data
+                return self._error_publico(error)
         self.state['datos'] = data
         missing = [x for x in ('modalidad','lineas','nombre','telefono','forma_pago') if not data.get(x)]
         if data.get('modalidad') == 'domicilio':
@@ -138,7 +154,7 @@ class FlujoPedido:
         try:
             quote = self.service.preparar(data)
         except PedidoError as error:
-            return {'exito':False,'estado':error.code,'respuesta':error.message}
+            return self._error_publico(error)
         proposal = {'id':secrets.token_urlsafe(18), 'cotizacion':quote, 'creada_turno':turn,
                     'presentada':False, 'presentada_turno':turn}
         self.state['propuesta'] = proposal
@@ -149,6 +165,10 @@ class FlujoPedido:
     def presentada(self, turn):
         if self.state.get('propuesta') and not self.state['propuesta']['presentada']:
             self.state['propuesta'].update(presentada=True, presentada_turno=turn)
+
+    def _error_publico(self, error):
+        return {'exito': False, 'estado': error.code, 'respuesta': error.message,
+                **error.details, 'pedido_actual': self.estado_publico()}
 
     def confirmar(self, *, turn, origen, proposal_id=None, source_call_id=None):
         proposal = self.state.get('propuesta')
@@ -164,7 +184,7 @@ class FlujoPedido:
             row = self.service.registrar(proposal['cotizacion'], operation_key=proposal['id'], origen=origen, source_call_id=source_call_id)
         except PedidoError as error:
             self.state.pop('propuesta',None)
-            return {'exito':False,'estado':error.code,'respuesta':error.message}
+            return self._error_publico(error)
         result = {'exito':True,'pedido_id':row['id'],'referencia':row['referencia'],'estado':row['estado'],'total_centimos':row['total_centimos'],
             'respuesta':f"Pedido registrado con referencia {row['referencia']}. " + ('Está pendiente de aceptación del restaurante; todavía no se preparará.' if row['estado']=='pendiente' else 'Está aceptado y en preparación.')}
         self.state.clear(); self.state['resultado'] = result

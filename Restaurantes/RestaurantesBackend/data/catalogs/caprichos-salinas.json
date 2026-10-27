@@ -1,0 +1,596 @@
+{
+  "restaurant_id": "caprichos-salinas",
+  "source_object": "context/carta.md",
+  "source_sha256": "4c5465c9fff09c31a6399e8335f52da3fe7d880ecea8755fc68698038714dfd5",
+  "productos": [
+    {
+      "nombre": "Salpicón",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 2400,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Foie a la plancha con cebolla confitada",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 2490,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Zamburiñas a la plancha",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 2390,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Milhojas de berenjena, verduras y foie",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 2150,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Calamares frescos",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 2400,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Longaniza de Avilés con crema de patata, aceite de oliva y pimentón",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 1690,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Pulpo a la plancha con crema de patata, aceite de oliva y pimentón",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 2590,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Cecina de Wagyu",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 2700,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Ensaladilla de marisco",
+      "descripcion": "Carta: Las Entradas.",
+      "aliases": [],
+      "precio_centimos": 1900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Ensalada de tronco de Bonito del Norte con lechuga, tomate y cebolla",
+      "descripcion": "Carta: Las Ensaladas.",
+      "aliases": [],
+      "precio_centimos": 1790,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Ensalada de pulpo y langostinos con vinagreta de tomate",
+      "descripcion": "Carta: Las Ensaladas.",
+      "aliases": [],
+      "precio_centimos": 1990,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Ensalada de cecina y cabra, frutos secos y manzana",
+      "descripcion": "Carta: Las Ensaladas.",
+      "aliases": [],
+      "precio_centimos": 1790,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Ensalada templada de boletus, vinagreta de tomate y foie",
+      "descripcion": "Carta: Las Ensaladas.",
+      "aliases": [],
+      "precio_centimos": 1850,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Croquetas de jamón",
+      "descripcion": "Croquetas. Precio por ración.",
+      "aliases": [],
+      "precio_centimos": 1150,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Croquetas de boletus",
+      "descripcion": "Croquetas. Precio por ración.",
+      "aliases": [],
+      "precio_centimos": 1150,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Croquetas de cecina",
+      "descripcion": "Croquetas. Precio por ración.",
+      "aliases": [],
+      "precio_centimos": 1150,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Caprichos 200 g",
+      "descripcion": "Carne de buey, lechugas variadas, queso fundido, bacon, mayonesa y ketchup.",
+      "aliases": [],
+      "precio_centimos": 1490,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Caprichos 350 g",
+      "descripcion": "Carne de buey, lechugas variadas, queso fundido, bacon, mayonesa y ketchup.",
+      "aliases": [],
+      "precio_centimos": 1790,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Caprichos 500 g",
+      "descripcion": "Carne de buey, lechugas variadas, queso fundido, bacon, mayonesa y ketchup.",
+      "aliases": [],
+      "precio_centimos": 2090,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Caprichos con Huevo de Corral 200 g",
+      "descripcion": "Carne de buey, lechugas variadas, queso fundido, bacon, mayonesa, ketchup y huevo de corral.",
+      "aliases": [],
+      "precio_centimos": 1590,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Caprichos con Huevo de Corral 350 g",
+      "descripcion": "Carne de buey, lechugas variadas, queso fundido, bacon, mayonesa, ketchup y huevo de corral.",
+      "aliases": [],
+      "precio_centimos": 1890,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Caprichos con Huevo de Corral 500 g",
+      "descripcion": "Carne de buey, lechugas variadas, queso fundido, bacon, mayonesa, ketchup y huevo de corral.",
+      "aliases": [],
+      "precio_centimos": 2190,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Foie 200 g",
+      "descripcion": "Carne de ternera seleccionada, cebolla confitada y foie.",
+      "aliases": [],
+      "precio_centimos": 1790,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Foie 350 g",
+      "descripcion": "Carne de ternera seleccionada, cebolla confitada y foie.",
+      "aliases": [],
+      "precio_centimos": 2190,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Foie 500 g",
+      "descripcion": "Carne de ternera seleccionada, cebolla confitada y foie.",
+      "aliases": [],
+      "precio_centimos": 2490,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Pimientos 200 g",
+      "descripcion": "Carne de buey, tomate plancha, pimientos del piquillo, mayonesa y mostaza con curry y miel.",
+      "aliases": [],
+      "precio_centimos": 1590,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Pimientos 350 g",
+      "descripcion": "Carne de buey, tomate plancha, pimientos del piquillo, mayonesa y mostaza con curry y miel.",
+      "aliases": [],
+      "precio_centimos": 1890,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Pimientos 500 g",
+      "descripcion": "Carne de buey, tomate plancha, pimientos del piquillo, mayonesa y mostaza con curry y miel.",
+      "aliases": [],
+      "precio_centimos": 2000,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Mozzarella 200 g",
+      "descripcion": "Carne de buey, mozzarella fundida, tomate plancha, aceite de oliva virgen y albahaca.",
+      "aliases": [],
+      "precio_centimos": 1490,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Mozzarella 350 g",
+      "descripcion": "Carne de buey, mozzarella fundida, tomate plancha, aceite de oliva virgen y albahaca.",
+      "aliases": [],
+      "precio_centimos": 1790,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Mozzarella 500 g",
+      "descripcion": "Carne de buey, mozzarella fundida, tomate plancha, aceite de oliva virgen y albahaca.",
+      "aliases": [],
+      "precio_centimos": 2090,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Barbacoa 200 g",
+      "descripcion": "Carne de buey, salchichas Frankfurt a la parrilla, lechugas variadas, mayonesa, queso fundido, bacon y salsa barbacoa.",
+      "aliases": [],
+      "precio_centimos": 1490,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Barbacoa 350 g",
+      "descripcion": "Carne de buey, salchichas Frankfurt a la parrilla, lechugas variadas, mayonesa, queso fundido, bacon y salsa barbacoa.",
+      "aliases": [],
+      "precio_centimos": 1790,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Barbacoa 500 g",
+      "descripcion": "Carne de buey, salchichas Frankfurt a la parrilla, lechugas variadas, mayonesa, queso fundido, bacon y salsa barbacoa.",
+      "aliases": [],
+      "precio_centimos": 2090,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Queso de Cabra 200 g",
+      "descripcion": "Carne de buey, cebolla confitada, láminas de manzana a la plancha y queso de rulo de cabra.",
+      "aliases": [],
+      "precio_centimos": 1590,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Queso de Cabra 350 g",
+      "descripcion": "Carne de buey, cebolla confitada, láminas de manzana a la plancha y queso de rulo de cabra.",
+      "aliases": [],
+      "precio_centimos": 1890,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Queso de Cabra 500 g",
+      "descripcion": "Carne de buey, cebolla confitada, láminas de manzana a la plancha y queso de rulo de cabra.",
+      "aliases": [],
+      "precio_centimos": 2190,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Bestial 350 g",
+      "descripcion": "Carne de buey, mayonesa, patatas fritas, bacon fundido, huevo frito y ketchup.",
+      "aliases": [],
+      "precio_centimos": 1950,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa Bestial 500 g",
+      "descripcion": "Carne de buey, mayonesa, patatas fritas, bacon fundido, huevo frito y ketchup.",
+      "aliases": [],
+      "precio_centimos": 2250,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Cachopo 350 g",
+      "descripcion": "Carne de buey rellena de queso de cabra y cecina, ensaladas variadas, mayonesa y ketchup.",
+      "aliases": [],
+      "precio_centimos": 1900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa de Cachopo 500 g",
+      "descripcion": "Carne de buey rellena de queso de cabra y cecina, ensaladas variadas, mayonesa y ketchup.",
+      "aliases": [],
+      "precio_centimos": 2200,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa con Pepinos y Cebolla 200 g",
+      "descripcion": "Carne de buey, ensaladas variadas, mayonesa, ketchup, aros de cebolla a la plancha, pepinillos y mostaza.",
+      "aliases": [],
+      "precio_centimos": 1590,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa con Pepinos y Cebolla 350 g",
+      "descripcion": "Carne de buey, ensaladas variadas, mayonesa, ketchup, aros de cebolla a la plancha, pepinillos y mostaza.",
+      "aliases": [],
+      "precio_centimos": 1890,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Hamburguesa con Pepinos y Cebolla 500 g",
+      "descripcion": "Carne de buey, ensaladas variadas, mayonesa, ketchup, aros de cebolla a la plancha, pepinillos y mostaza.",
+      "aliases": [],
+      "precio_centimos": 2190,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Sexy Burger 200 g",
+      "descripcion": "Mayonesa de trufa y tuétano, rúcula, carne de vaca vieja Trasacar, queso Monterrey Jack, panceta ibérica y chutney de triguero y fresa. La receta Sexy Burger fue reconocida como mejor hamburguesa de Asturias en 2023 y finalista en el Campeonato de España.",
+      "aliases": [],
+      "precio_centimos": 1690,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Sexy Burger 350 g",
+      "descripcion": "Mayonesa de trufa y tuétano, rúcula, carne de vaca vieja Trasacar, queso Monterrey Jack, panceta ibérica y chutney de triguero y fresa. La receta Sexy Burger fue reconocida como mejor hamburguesa de Asturias en 2023 y finalista en el Campeonato de España.",
+      "aliases": [],
+      "precio_centimos": 1900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Sexy Burger 500 g",
+      "descripcion": "Mayonesa de trufa y tuétano, rúcula, carne de vaca vieja Trasacar, queso Monterrey Jack, panceta ibérica y chutney de triguero y fresa. La receta Sexy Burger fue reconocida como mejor hamburguesa de Asturias en 2023 y finalista en el Campeonato de España.",
+      "aliases": [],
+      "precio_centimos": 2400,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Magic Burger 200 g",
+      "descripcion": "Salsa holandesa, brotes tiernos, carne de vaca vieja Trasacar, queso Geo de Lazana, mermelada de tocino, piparras y chicharrón.",
+      "aliases": [],
+      "precio_centimos": 1690,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Magic Burger 350 g",
+      "descripcion": "Salsa holandesa, brotes tiernos, carne de vaca vieja Trasacar, queso Geo de Lazana, mermelada de tocino, piparras y chicharrón.",
+      "aliases": [],
+      "precio_centimos": 1900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Magic Burger 500 g",
+      "descripcion": "Salsa holandesa, brotes tiernos, carne de vaca vieja Trasacar, queso Geo de Lazana, mermelada de tocino, piparras y chicharrón.",
+      "aliases": [],
+      "precio_centimos": 2400,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Ración de patatas",
+      "descripcion": "Acompañadas de ketchup y mahonesa.",
+      "aliases": [],
+      "precio_centimos": 650,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con entrecot troceado",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 1990,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con jamón ibérico",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 1850,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con gambas al ajillo y sus guindillas",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 2050,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con chistorra de Navarra",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 1790,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con foie fresco a la plancha",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 1900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con gulas al ajillo",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 1850,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con picadillo",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 1700,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Huevos rotos con setas",
+      "descripcion": "Huevos rotos o sin romper, con patatas.",
+      "aliases": [],
+      "precio_centimos": 1900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Rabo de toro estofado con patatinas",
+      "descripcion": "Carta: Nuestros Guisos.",
+      "aliases": [],
+      "precio_centimos": 2490,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Callos",
+      "descripcion": "Carta: Nuestros Guisos.",
+      "aliases": [],
+      "precio_centimos": 1900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Manos, morros y patas",
+      "descripcion": "Carta: Nuestros Guisos.",
+      "aliases": [],
+      "precio_centimos": 2490,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Carrilleras de ibérico guisadas al vino tinto y crema de patata",
+      "descripcion": "Carta: Nuestros Guisos.",
+      "aliases": [],
+      "precio_centimos": 2390,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Entrecot gran selección",
+      "descripcion": "Carta: Las Carnes.",
+      "aliases": [],
+      "precio_centimos": 2590,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Escalopines de ternera asturiana con crema de queso \"La Peral\"",
+      "descripcion": "Carta: Las Carnes.",
+      "aliases": [],
+      "precio_centimos": 1650,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Menú Mar y Montaña para dos personas",
+      "descripcion": "Plato de jamón, salpicón, entrecot de buey gran selección y tarta de la abuela. No incluye bebida.",
+      "aliases": [],
+      "precio_centimos": 5800,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Queso La Peral",
+      "descripcion": "Carta: Quesos.",
+      "aliases": [],
+      "precio_centimos": 900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Queso Manchego curado",
+      "descripcion": "Carta: Quesos.",
+      "aliases": [],
+      "precio_centimos": 990,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Tarta de queso mascarpone",
+      "descripcion": "Carta: Postres.",
+      "aliases": [],
+      "precio_centimos": 650,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Tarta de la abuela",
+      "descripcion": "Carta: Postres.",
+      "aliases": [],
+      "precio_centimos": 650,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Brownie con helado de vainilla",
+      "descripcion": "Carta: Postres.",
+      "aliases": [],
+      "precio_centimos": 650,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Arroz con leche",
+      "descripcion": "Carta: Postres.",
+      "aliases": [],
+      "precio_centimos": 650,
+      "activo": true,
+      "disponible_para_pedidos": false
+    },
+    {
+      "nombre": "Bombones de Diego Verdú",
+      "descripcion": "Carta: Postres.",
+      "aliases": [],
+      "precio_centimos": 900,
+      "activo": true,
+      "disponible_para_pedidos": false
+    }
+  ],
+  "exclusiones": [
+    "Pescados según mercado: sin producto ni precio concreto.",
+    "Hamburguesa Bestial 200 g: no disponible.",
+    "Hamburguesa de Cachopo 200 g: no disponible."
+  ]
+}

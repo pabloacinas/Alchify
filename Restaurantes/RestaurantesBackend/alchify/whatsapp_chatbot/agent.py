@@ -225,9 +225,7 @@ class WhatsAppConversationAgent:
     def _instruction(self, body, state, history):
         restaurant = get_restaurant_config()
         now = datetime.now(ZoneInfo(restaurant.timezone)).isoformat()
-        context = crear_system_prompt()
-        if len(context) > MAX_CONTEXT_CHARS:
-            context = context[:MAX_CONTEXT_CHARS]
+        context = crear_system_prompt(limite_documentos=MAX_CONTEXT_CHARS)
         # La política operativa no puede perderse al truncar documentos largos.
         request_rule = reservation_request_rule("whatsapp")
         if request_rule and request_rule not in context:

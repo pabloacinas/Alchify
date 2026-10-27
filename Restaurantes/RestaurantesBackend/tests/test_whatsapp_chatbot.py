@@ -1761,7 +1761,7 @@ def test_prompt_whatsapp_conserva_regla_de_solicitudes_con_contexto_largo(monkey
     from alchify.whatsapp_chatbot import agent as agent_module
     _enable_requests(monkeypatch)
     rule = reservation_request_rule("whatsapp")
-    monkeypatch.setattr(agent_module, "crear_system_prompt", lambda: "x" * chatbot_contracts.MAX_CONTEXT_CHARS + rule)
+    monkeypatch.setattr(agent_module, "crear_system_prompt", lambda **_: "x" * chatbot_contracts.MAX_CONTEXT_CHARS + rule)
     service = WhatsAppChatbotService(FakeReservations([]), interpreter=lambda *_: _interpretation("unknown"))
 
     instruction = WhatsAppConversationAgent(service)._instruction("Quiero reservar", {}, [])
