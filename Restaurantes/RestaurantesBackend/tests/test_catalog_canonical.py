@@ -223,7 +223,10 @@ def test_active_workflow_target_is_explicit(tmp_path):
     assert "inputs.target || 'active'" in source
     block = re.search(r'- name: Select Cloud Run services.*?        run: \|\n(.*?)\n      - name:',source,re.S).group(1)
     script = '\n'.join(line[10:] for line in block.splitlines())
+    # La selección consulta el alta de Artesa; nunca necesita credenciales reales en un test.
+    script = 'gcloud() { printf \'%s\\n\' \'{"spec":{"template":{"metadata":{"annotations":{}}}}}\'; }\n' + script
     bash = 'C:/Program Files/Git/bin/bash.exe' if os.name == 'nt' else shutil.which('bash')
     output = tmp_path/'env'
-    subprocess.run([bash,'-c',script],env={**os.environ,'REQUESTED_TARGET':'active','GITHUB_ENV':output.as_posix()},check=True,capture_output=True)
-    assert output.read_text().strip() == 'SERVICES=alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas'
+    subprocess.run([bash,'-c',script],env={**os.environ,'REQUESTED_TARGET':'active',
+        'PROJECT_ID':'synthetic','REGION':'test','GITHUB_ENV':output.as_posix()},check=True,capture_output=True)
+    assert output.read_text().strip() == 'SERVICES=alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas alchify-artesa-ferrol'
