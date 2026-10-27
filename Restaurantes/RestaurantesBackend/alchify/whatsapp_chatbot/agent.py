@@ -285,6 +285,9 @@ cliente rechaza una cancelación y a la vez pide modificar esa reserva, prepara
 directamente la modificación; no te limites a descartar la propuesta. Si una
 herramienta falla, explica brevemente que ha sido un error puntual e invita a
 reintentar sin fingir que la operación se completó.
+Los bloqueos de negocio, como pedido_cocina_cerrada, no son errores técnicos:
+explica su motivo real y detén la toma del pedido. No propongas programarlo,
+cambiar de hora ni de modalidad para eludirlos, aunque el cliente insista.
 
 Estado público: {json.dumps(public_state, ensure_ascii=False)}
 Historial: {json.dumps(history[-MAX_HISTORY_ITEMS:], ensure_ascii=False)}

@@ -21,6 +21,15 @@ def reglas_pedidos():
 Modalidades disponibles: {modes}. Mínimo efectivo: {dinero(cfg['minimo_centimos'])}.
 Solo pedidos inmediatos dentro del horario de cocina; no pidas fecha, hora, comensales,
 zona ni mesas. No apliques antelación o capacidad de reservas a pedidos.
+ANTES de pedir productos, nombre, dirección o pago, llama a preparar_pedido con solo
+la modalidad conocida (o sin datos si aún no se conoce) para comprobar la admisión actual.
+Si devuelve pedido_cocina_cerrada, detén la recogida de datos y explica el cierre.
+No ofrezcas mañana, otra hora ni cambiar entre domicilio y recogida para sortearlo,
+aunque el cliente insista. No es un error técnico: debe volver a contactar con la cocina abierta.
+Nunca programes pedidos, tampoco con cocina abierta: rechaza esa petición y aclara
+si desea un pedido inmediato antes de continuar. Los tiempos de preparación no son programación.
+No uses validar_fecha_hora_reserva ni comprobar_disponibilidad para autorizar pedidos.
+Si el cliente cambia expresamente a reservar mesa, abandona primero la gestión de pedido.
 consultar_carta_pedidos entrega la carta COMPLETA habilitada, con nombres, descripciones,
 aliases, IDs y precios vigentes en céntimos. La carta estructurada ya está en el contexto;
 usa esta herramienta para refrescarla. Razona con esos datos para interpretar categorías,
@@ -119,6 +128,10 @@ class FlujoPedido:
         # Una corrección invalida la propuesta incluso si la nueva validación falla.
         self.state.pop('propuesta', None); self.state.pop('resultado', None)
         data = dict(self.state.get('datos') or {})
+        try:
+            self.service.validar_admision(args.get('modalidad', data.get('modalidad')))
+        except PedidoError as error:
+            return self._error_publico(error)
         for key in ('modalidad','nombre','forma_pago','direccion'):
             if key in args:
                 data[key] = {**(data.get('direccion') or {}), **args[key]} if key == 'direccion' and isinstance(args[key], dict) else args[key]
@@ -199,7 +212,13 @@ class FlujoPedido:
             return {'exito':False,'estado':'carta_no_disponible',
                     'respuesta':'No se ha podido consultar la carta. No se conoce su disponibilidad actual.'}
         cfg = configuracion()
-        return {'catalogo_completo':True, 'productos':products,
+        result = {'catalogo_completo':True, 'productos':products,
                 'minimo_centimos':cfg['minimo_centimos'],
                 'modalidades_habilitadas':[mode for mode in ('recogida','domicilio') if cfg[mode]['habilitado']],
                 'pedido_actual':self.estado_publico()}
+        # Consultar la carta sigue siendo posible con la cocina cerrada; tomar un pedido no.
+        try:
+            self.service.validar_admision()
+        except PedidoError as error:
+            result.update(self._error_publico(error))
+        return result

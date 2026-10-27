@@ -54,6 +54,16 @@ sus excepciones. No se asignan mesas ni se heredan comensales, duración, aforo 
 antelación de reservas. Una excepción de cocina también afecta al calendario de
 reservas. El cierre de cocina no impide gestionar pedidos previamente registrados.
 
+Antes de pedir comanda o datos personales, el asistente usa `preparar_pedido`
+con la modalidad conocida para validar la admisión. El mismo control de modalidad
+y cocina se ejecuta antes de devolver datos pendientes y se mantiene al registrar.
+Consultar la carta sigue siendo posible con cocina cerrada, pero su resultado
+incluye `pedido_cocina_cerrada`: no autoriza tomar un pedido ni programarlo.
+La recuperación de voz explica el cierre sin pedir más datos ni ofrecer mañana,
+otra hora o cambiar de modalidad. Los pedidos nunca usan el validador de fechas
+de reservas; durante un pedido devuelve `pedido_no_programable` sin borrar su
+borrador. Para cambiar expresamente a una reserva, se abandona primero el pedido.
+
 El cliente recibe un resumen con productos, cantidades, precios, total y datos;
 confirma en un turno posterior. Correcciones requieren nueva propuesta y aceptación.
 La propuesta caduca a los cinco minutos. Solo una operación exitosa permite

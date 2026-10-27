@@ -68,6 +68,12 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     if not isinstance(payload, dict):
         return None
     from alchify.pedidos.conversation import PEDIDO_TOOLS
+    if payload.get('estado') in {'pedido_cocina_cerrada', 'pedido_no_programable'}:
+        return ('No se ha preparado ni registrado un pedido. Explica el motivo real: ' +
+                str(payload.get('respuesta') or payload['estado']) +
+                ' No pidas productos ni datos personales y no presentes un resumen para confirmar. '
+                'No ofrezcas mañana, otra hora, otra modalidad ni herramientas de reservas '
+                'para eludir el bloqueo. No lo describas como un problema técnico.')
     if tool_name(name) in PEDIDO_TOOLS:
         # El resultado ya contiene datos pendientes y errores concretos. Una
         # regeneración del borrador añadía rondas de tools sin un nuevo turno.

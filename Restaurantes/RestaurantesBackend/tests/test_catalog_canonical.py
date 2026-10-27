@@ -110,7 +110,8 @@ def test_call_397_rejected_ids_have_specific_names(pedidos, product_id, name):
     from alchify.pedidos.service import ServicioPedidos
     session = MagicMock()
     session.scalars.return_value = [SimpleNamespace(id=product_id,nombre=name,activo=True,disponible_para_pedidos=False)]
-    flow = FlujoPedido(service=ServicioPedidos(session=session))
+    service, _ = pedidos
+    flow = FlujoPedido(service=ServicioPedidos(session=session, clock=service.clock))
     error = flow.preparar({'lineas':[json.dumps({'producto_id':product_id,'cantidad':1})]},phone='600123456',turn=1)
     assert error['productos_no_disponibles'] == [{'producto_id':product_id,'nombre':name,'motivo':'no_habilitado_pedidos'}]
     assert name in error['respuesta'] and 'lineas' not in error['pedido_actual']['datos']

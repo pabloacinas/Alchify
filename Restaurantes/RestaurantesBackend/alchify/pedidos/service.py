@@ -85,7 +85,21 @@ class ServicioPedidos:
                 producto_version=products[x['producto_id']].version) for x in data]
         return data, lines
 
+    def validar_admision(self, modalidad=None):
+        """Valida nuevas entradas sin exigir comanda ni datos personales."""
+        cfg = configuracion()
+        if (not pedidos_habilitados() or
+                (modalidad in ('recogida', 'domicilio') and not cfg[modalidad]['habilitado'])):
+            raise PedidoError("pedido_modalidad_desactivada", "Esta modalidad de pedidos está desactivada.", 409)
+        now = self.clock().astimezone(ZoneInfo(get_restaurant_config().timezone))
+        if not is_service_open(now.date(), now.time(), "kitchen"):
+            raise PedidoError("pedido_cocina_cerrada",
+                "Ahora la cocina está cerrada. Solo admitimos pedidos para preparar en el momento; "
+                "no podemos tomar ni programar pedidos, ni a domicilio ni para recoger. "
+                "Puedes volver a contactar cuando abra la cocina.", 409)
+
     def preparar(self, entrada):
+        self.validar_admision(entrada.get('modalidad') if isinstance(entrada, dict) else None)
         try:
             data = PedidoEntrada.model_validate(entrada).model_dump()
         except ValidationError as error:
@@ -93,11 +107,6 @@ class ServicioPedidos:
             raise PedidoError("pedido_datos_invalidos", "Revisa los datos del pedido: " +
                               ', '.join(e['campo'] for e in errors), errores=errors) from error
         cfg = configuracion()
-        if Config.ALCHIFY_MODE != "complete" or not cfg[data["modalidad"]]["habilitado"]:
-            raise PedidoError("pedido_modalidad_desactivada", "Esta modalidad de pedidos está desactivada.", 409)
-        now = self.clock().astimezone(ZoneInfo(get_restaurant_config().timezone))
-        if not is_service_open(now.date(), now.time(), "kitchen"):
-            raise PedidoError("pedido_cocina_cerrada", "Ahora la cocina está cerrada; solo admitimos pedidos inmediatos.", 409)
         valid, name = validar_nombre_titular(data["nombre"])
         phone = re.sub(r"\D", "", data["telefono"])
         if phone.startswith("34") and len(phone) == 11:

@@ -643,6 +643,10 @@ class LiveTurnOrchestrator:
                 from alchify.reservations.service import ServicioReservasReal
                 ServicioReservasReal._despachar_notificaciones("voz")
             return result
+        if nombre in {LiveToolName.VALIDATE_BOOKING_TIME, LiveToolName.CHECK_AVAILABILITY} and self._flujo_pedido_activo:
+            return {"exito": False, "estado": "pedido_no_programable",
+                    "respuesta": "Los pedidos solo son inmediatos; validar una fecha de reserva no permite programarlos.",
+                    "pedido_actual": self._pedido_flujo.estado_publico()}
         if nombre in RESERVATION_FLOW_TOOLS and self._flujo_pedido_activo:
             self._pedido_flujo.state.clear(); self._flujo_pedido_activo = False
         if nombre == LiveToolName.VALIDATE_BOOKING_TIME:
