@@ -2,6 +2,7 @@ import 'server-only';
 
 import { getVercelOidcToken } from '@vercel/oidc';
 import { ExternalAccountClient, GoogleAuth, type AuthClient } from 'google-auth-library';
+import { requestTimeoutSchema } from '../lib/restaurant-configuration';
 
 const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 
@@ -13,6 +14,7 @@ export type CloudRunServiceConfig = {
   latestReadyRevision: string | null;
   env: CloudRunEnvVar[];
   etag: string | null;
+  requestTimeoutSeconds: number;
 };
 
 export type EconomicsJobSyncResult = {
@@ -30,6 +32,7 @@ type RunService = {
   terminalCondition?: { state?: string; message?: string };
   etag?: string;
   template?: {
+    timeout?: string;
     annotations?: Record<string, string>;
     containers?: Array<{
       name?: string;
@@ -154,7 +157,17 @@ function toConfig(service: RunService): CloudRunServiceConfig {
     latestReadyRevision: service.latestReadyRevision ? serviceId(service.latestReadyRevision) : null,
     env,
     etag: service.etag ?? null,
+    requestTimeoutSeconds: serviceRequestTimeout(service),
   };
+}
+
+function serviceRequestTimeout(service: RunService): number {
+  const timeout = service.template?.timeout ?? '300s';
+  const match = /^(\d+)(?:\.0{1,9})?s$/.exec(timeout);
+  if (!match || !requestTimeoutSchema.safeParse(Number(match[1])).success) {
+    throw new Error('Cloud Run devolvió un tiempo de espera no compatible. Revísalo en Google Cloud.');
+  }
+  return Number(match[1]);
 }
 
 export async function listCloudRunServices(): Promise<CloudRunServiceConfig[]> {
@@ -184,16 +197,18 @@ export async function resolveRestaurantCloudRun(restaurantId: string) {
   return matches[0];
 }
 
-export async function startRestaurantRevision(serviceName: string, restaurantId: string, batchId: string, expectedEtag: string | null) {
+export async function startRestaurantRevision(serviceName: string, restaurantId: string, batchId: string, expectedEtag: string | null, requestTimeoutSeconds?: number) {
+  if (requestTimeoutSeconds !== undefined) requestTimeoutSchema.parse(requestTimeoutSeconds);
   const service = await getCloudRunService(serviceName);
   if (!service.template?.containers?.[0]?.env?.some((item) => item.name === 'RESTAURANT_ID' && item.value === restaurantId)) throw new Error('El servicio no pertenece a este restaurante.');
   if (!expectedEtag || service.etag !== expectedEtag) throw new Error('Cloud Run cambió. Recarga la configuración antes de desplegar.');
   const annotations: Record<string, string> = { ...service.template.annotations, 'alchify.co/configuration-batch': batchId };
   delete annotations['alchify.co/onboarding'];
-  const operation = await request<RunOperation>(`https://run.googleapis.com/v2/${service.name}?updateMask=template.annotations,traffic`, {
+  const updateMask = 'template.annotations,traffic' + (requestTimeoutSeconds !== undefined ? ',template.timeout' : '');
+  const operation = await request<RunOperation>(`https://run.googleapis.com/v2/${service.name}?updateMask=${updateMask}`, {
     method: 'PATCH',
     body: JSON.stringify({ name: service.name, etag: service.etag,
-      template: { annotations },
+      template: { annotations, ...(requestTimeoutSeconds !== undefined ? { timeout: `${requestTimeoutSeconds}s` } : {}) },
       traffic: [{ type: 'TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST', percent: 100 }],
     }),
   });
@@ -201,7 +216,7 @@ export async function startRestaurantRevision(serviceName: string, restaurantId:
   return operation.name;
 }
 
-export async function restaurantRevisionStatus(serviceName: string, restaurantId: string, operationName: string | null, batchId: string) {
+export async function restaurantRevisionStatus(serviceName: string, restaurantId: string, operationName: string | null, batchId: string, expectedRequestTimeoutSeconds?: number) {
   if (operationName) {
     const prefix = `projects/${projectId()}/locations/${location()}/operations/`;
     if (!operationName.startsWith(prefix) || !/^[a-zA-Z0-9_-]+$/.test(operationName.slice(prefix.length))) throw new Error('Operación no válida.');
@@ -215,6 +230,9 @@ export async function restaurantRevisionStatus(serviceName: string, restaurantId
   if (service.terminalCondition?.state === 'CONDITION_FAILED') return { status: 'failed' as const, error: service.terminalCondition.message || 'La revisión no está lista.' };
   if (service.reconciling || !service.latestCreatedRevision || service.latestReadyRevision !== service.latestCreatedRevision) return { status: 'pending' as const };
   if (!service.trafficStatuses?.some((target) => serviceId(target.revision) === serviceId(service.latestReadyRevision) && target.percent === 100)) return { status: 'pending' as const };
+  if (expectedRequestTimeoutSeconds !== undefined && serviceRequestTimeout(service) !== expectedRequestTimeoutSeconds) {
+    return { status: 'failed' as const, error: 'La revisión no aplicó el límite de conexión solicitado. Recarga y revisa Cloud Run.' };
+  }
   if (!service.uri?.startsWith('https://') || !new URL(service.uri).hostname.endsWith('.run.app')) throw new Error('La URL del servicio no es válida para comprobar su salud.');
   const health = await fetch(`${service.uri}/health/ready`, { cache: 'no-store', signal: AbortSignal.timeout(8000), redirect: 'error' });
   if (!health.ok) return { status: 'failed' as const, error: 'La revisión está lista, pero /health/ready no responde correctamente.' };

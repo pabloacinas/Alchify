@@ -57,6 +57,16 @@ La consulta de operaciones de despliegue requiere también `run.operations.get` 
 
 ## Pruebas de configuración
 
+En **Restaurantes → Configuración → Conexión de llamadas**, el **Límite de conexión
+de voz (segundos)** edita el tiempo máximo de solicitud de Cloud Run, incluida la
+conexión WebSocket telefónica. Acepta enteros de 1 a 3600; 300 son cinco minutos y
+3600 son sesenta. Lee el valor real del servicio y se aplica con **Guardar y
+desplegar**, sin cambiar la imagen ni las variables. No modifica los silencios ni
+la espera entre turnos. El borrador solicitado y el valor aplicado se distinguen;
+una edición de un restaurante inactivo queda pendiente hasta su activación. La
+auditoría conserva antes/después y el objetivo del despliegue, recuperable tras
+recargar. El éxito exige que Cloud Run haya aplicado también el límite pedido.
+
 En **Restaurante y reservas**, `MIN_BOOKING_NOTICE_MINUTES` configura la
 **Antelación mínima de reserva automática** para voz y WhatsApp. Acepta enteros
 no negativos; ausente, vacío o `0` desactiva la restricción. Por ejemplo, `60`

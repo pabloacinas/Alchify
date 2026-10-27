@@ -25,7 +25,7 @@ beforeEach(async () => {
   const functionSql = sql.slice(functionStart, functionEnd);
   await db.exec(sql.slice(0, functionStart) + 'SET check_function_bodies = off;\n' + functionSql + sql.slice(functionEnd));
   mocks.transaction.mockImplementation((work) => db.transaction((client) => work(client)));
-  mocks.resolve.mockResolvedValue({ name: 'alchify-test', etag: 'etag', env: [{ name: 'RESTAURANT_ID', value: 'test-restaurant' }, { name: 'SALUDO_GRABACION', value: 'true' }] });
+  mocks.resolve.mockResolvedValue({ name: 'alchify-test', etag: 'etag', requestTimeoutSeconds: 300, env: [{ name: 'RESTAURANT_ID', value: 'test-restaurant' }, { name: 'SALUDO_GRABACION', value: 'true' }] });
   stored = { bytes: Buffer.from('Hola {restaurant_name}'), generation: '1', contentType: 'text/markdown' };
   mocks.read.mockImplementation(async (_id, path) => { if (path !== 'prompts/system.md') throw new StorageRequestError(404); return stored; });
   mocks.write.mockImplementation(async (_id, _path, bytes, generation, contentType) => { stored = { bytes, generation: String(Number(generation) + 1), contentType }; return { generation: stored.generation }; });
@@ -46,6 +46,18 @@ async function payload() {
 }
 
 describe('configuration against ephemeral PostgreSQL constraints', () => {
+  it('persists the requested timeout in the audit and restores it without adding a restaurant column', async () => {
+    const result = await saveRestaurantConfiguration('test-restaurant', { ...await payload(), requestTimeoutSeconds: 3600 }, new Map());
+    const audit = await db.query<{ before_snapshot: { requestTimeoutSeconds: number }; after_snapshot: { requestTimeoutSeconds: number }; metadata: { requestTimeoutSeconds: number } }>('SELECT before_snapshot, after_snapshot, metadata FROM admin_audit_log');
+    expect(audit.rows[0].before_snapshot.requestTimeoutSeconds).toBe(300);
+    expect(audit.rows[0].after_snapshot.requestTimeoutSeconds).toBe(3600);
+    expect(audit.rows[0].metadata.requestTimeoutSeconds).toBe(3600);
+    const fresh = await getConfigurationEditorData('test-restaurant');
+    expect(fresh.pendingBatch).toBe(result.batchId);
+    expect(fresh.requestTimeoutSeconds).toBe(3600);
+    expect(fresh.environment?.requestTimeoutSeconds).toBe(300);
+    expect(fresh.configuration).not.toHaveProperty('requestTimeoutSeconds');
+  });
   it('enables zone numbers and swaps visible numbers without changing table identities', async () => {
     const input = await payload();
     const originalPk = input.configuration.locations[0].mesas[0].pk;

@@ -15,7 +15,7 @@ let configuration: RestaurantConfiguration;
 let entries: Array<{ batch_id: string; action: string; metadata: Record<string, unknown>; after_snapshot: unknown }>;
 let objects: Map<string, { bytes: Buffer; generation: string; contentType: string }>;
 const restaurantId = 'test-restaurant';
-const service = { name: 'alchify-test', etag: 'etag-1', env: [{ name: 'RESTAURANT_ID', value: restaurantId }, { name: 'SALUDO_GRABACION', value: 'true' }] };
+const service = { name: 'alchify-test', etag: 'etag-1', requestTimeoutSeconds: 300, env: [{ name: 'RESTAURANT_ID', value: restaurantId }, { name: 'SALUDO_GRABACION', value: 'true' }] };
 
 beforeEach(() => {
   vi.resetAllMocks(); entries = [];
@@ -66,6 +66,88 @@ async function payload() {
 }
 
 describe('audited restaurant configuration', () => {
+  it('reads the effective timeout, audits the requested change and deploys that value', async () => {
+    expect((await getConfigurationEditorData(restaurantId)).environment?.requestTimeoutSeconds).toBe(300);
+    const result = await saveRestaurantConfiguration(restaurantId, { ...await payload(), requestTimeoutSeconds: 3600 }, new Map());
+    const saved = entries.find((entry) => entry.action === 'restaurant.configuration_saved')!;
+    expect(saved.metadata).toMatchObject({ requestTimeoutSecondsBefore: 300, requestTimeoutSeconds: 3600 });
+    expect(saved.after_snapshot).toMatchObject({ requestTimeoutSeconds: 3600 });
+    expect((await getConfigurationEditorData(restaurantId)).requestTimeoutSeconds).toBe(3600);
+    await deployRestaurantConfiguration(restaurantId, result.batchId);
+    expect(mocks.start).toHaveBeenCalledWith(service.name, restaurantId, expect.any(String), 'etag-1', 3600);
+    await getRestaurantDeploymentStatus(restaurantId, result.batchId);
+    expect(mocks.status.mock.calls.at(-1)?.[4]).toBe(3600);
+  });
+  it.each([0, 3601, 1.5, '3600', null])('rejects invalid submitted timeout %s before reading Cloud Run', async (seconds) => {
+    const input = await payload(); mocks.resolve.mockClear();
+    await expect(saveRestaurantConfiguration(restaurantId, { ...input, requestTimeoutSeconds: seconds }, new Map())).rejects.toThrow();
+    expect(mocks.resolve).not.toHaveBeenCalled(); expect(entries).toHaveLength(0);
+  });
+  it('keeps the current timeout when older clients omit the new field', async () => {
+    mocks.resolve.mockResolvedValue({ ...service, requestTimeoutSeconds: 3600 });
+    const result = await saveRestaurantConfiguration(restaurantId, await payload(), new Map());
+    expect(result.requestTimeoutSeconds).toBe(3600);
+    await deployRestaurantConfiguration(restaurantId, result.batchId);
+    expect(mocks.start.mock.calls[0][4]).toBe(3600);
+  });
+  it('restores the pending timeout for an inactive restaurant without deploying', async () => {
+    const input = await payload(); input.configuration.information.active = false;
+    await saveRestaurantConfiguration(restaurantId, { ...input, requestTimeoutSeconds: 3600 }, new Map());
+    const fresh = await getConfigurationEditorData(restaurantId);
+    expect(fresh.pendingBatch).toBeNull();
+    expect(fresh.requestTimeoutSeconds).toBe(3600);
+    expect(fresh.environment?.requestTimeoutSeconds).toBe(300);
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+  it('rejects superseded batches even when only the timeout changed', async () => {
+    const first = await saveRestaurantConfiguration(restaurantId, { ...await payload(), requestTimeoutSeconds: 3600 }, new Map());
+    await saveRestaurantConfiguration(restaurantId, { ...await payload(), requestTimeoutSeconds: 1200 }, new Map());
+    await expect(deployRestaurantConfiguration(restaurantId, first.batchId)).rejects.toThrow('guardado posterior');
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+  it('rechecks the latest save after waiting for the restaurant lock', async () => {
+    const result = await saveRestaurantConfiguration(restaurantId, { ...await payload(), requestTimeoutSeconds: 3600 }, new Map());
+    const query = mocks.query.getMockImplementation()!;
+    mocks.query.mockImplementation(async (sql, values) => {
+      if (sql.includes('FROM restaurantes') && sql.includes('FOR UPDATE')) {
+        entries.push({ ...structuredClone(entries[0]), batch_id: 'a1597173-17e6-45a1-866a-906e76cdd10a' });
+      }
+      return query(sql, values);
+    });
+    await expect(deployRestaurantConfiguration(restaurantId, result.batchId)).rejects.toThrow('guardado posterior');
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+  it('rejects a manual timeout change between save and deployment', async () => {
+    const result = await saveRestaurantConfiguration(restaurantId, { ...await payload(), requestTimeoutSeconds: 3600 }, new Map());
+    mocks.resolve.mockResolvedValue({ ...service, requestTimeoutSeconds: 1200 });
+    await expect(deployRestaurantConfiguration(restaurantId, result.batchId)).rejects.toThrow('límite de conexión cambió');
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+  it('retries a failed revision when its timeout already changed, retaining the saved target', async () => {
+    const result = await saveRestaurantConfiguration(restaurantId, { ...await payload(), requestTimeoutSeconds: 3600 }, new Map());
+    await deployRestaurantConfiguration(restaurantId, result.batchId);
+    mocks.status.mockResolvedValue({ status: 'failed', error: 'Not ready' });
+    mocks.resolve.mockResolvedValue({ ...service, requestTimeoutSeconds: 3600, etag: 'etag-2' });
+    await deployRestaurantConfiguration(restaurantId, result.batchId);
+    expect(mocks.start).toHaveBeenCalledTimes(2);
+    expect(mocks.start.mock.calls[1][4]).toBe(3600);
+  });
+  it('uses the actual Cloud Run timeout after an applied batch instead of restoring the old target', async () => {
+    const result = await saveRestaurantConfiguration(restaurantId, { ...await payload(), requestTimeoutSeconds: 3600 }, new Map());
+    await deployRestaurantConfiguration(restaurantId, result.batchId);
+    mocks.status.mockResolvedValue({ status: 'ready', revision: 'new-revision' });
+    await getRestaurantDeploymentStatus(restaurantId, result.batchId);
+    mocks.resolve.mockResolvedValue({ ...service, requestTimeoutSeconds: 1200 });
+    const fresh = await getConfigurationEditorData(restaurantId);
+    expect(fresh.pendingBatch).toBeNull(); expect(fresh.requestTimeoutSeconds).toBe(1200);
+  });
+  it('preserves timeouts for a pending batch created by the old editor', async () => {
+    const result = await saveRestaurantConfiguration(restaurantId, await payload(), new Map());
+    delete entries[0].metadata.requestTimeoutSeconds;
+    delete entries[0].metadata.requestTimeoutSecondsBefore;
+    await deployRestaurantConfiguration(restaurantId, result.batchId);
+    expect(mocks.start.mock.calls[0][4]).toBeUndefined();
+  });
   it('rejects unauthenticated mutation before touching SQL, Storage or Cloud Run', async () => {
     mocks.context.mockRejectedValueOnce(new Error('No autorizado'));
     await expect(saveRestaurantConfiguration(restaurantId, {}, new Map())).rejects.toThrow('No autorizado');

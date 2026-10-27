@@ -4,7 +4,7 @@ vi.mock('./cloud-run', () => ({ accessToken: vi.fn(async () => 'test-token'), re
 import { resolveRestaurantCloudRun, type CloudRunServiceConfig } from './cloud-run';
 import { createDocumentStorage } from './document-storage';
 
-const service = (bucket: string, tenant = 'test'): CloudRunServiceConfig => ({ name: 'service-test', location: 'europe-southwest1', uri: null, etag: 'etag', latestReadyRevision: null, env: [{ name: 'RESTAURANT_ID', value: tenant }, { name: 'RESTAURANT_ASSETS_BUCKET', value: bucket }] });
+const service = (bucket: string, tenant = 'test'): CloudRunServiceConfig => ({ name: 'service-test', location: 'europe-southwest1', uri: null, etag: 'etag', latestReadyRevision: null, requestTimeoutSeconds: 300, env: [{ name: 'RESTAURANT_ID', value: tenant }, { name: 'RESTAURANT_ASSETS_BUCKET', value: bucket }] });
 const fetchMock = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('fetch', fetchMock); });
 

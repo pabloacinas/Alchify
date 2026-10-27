@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const CONFIGURATION_BODY_LIMIT = 4 * 1024 * 1024;
+export const requestTimeoutSchema = z.number().int('Indica segundos enteros.').min(1, 'El mínimo es 1 segundo.').max(3600, 'El máximo es 3600 segundos (60 minutos).');
 export const RESOURCE_TYPES = ['system_prompt', 'restaurant_instructions', 'context_document', 'greeting_audio'] as const;
 export const GREETING_PERIODS = ['buenos_dias', 'buenas_tardes', 'buenas_noches'] as const;
 export const MESSAGE_FIELDS = ['initial_greeting', 'reservation_farewell', 'phone_reservation_farewell', 'sms_reservation_template', 'sms_cancellation_message', 'whatsapp_reservation_template'] as const;
@@ -86,8 +87,8 @@ export const configurationSchema = z.object({
 
 export type RestaurantConfiguration = z.infer<typeof configurationSchema>;
 export type RestaurantResource = RestaurantConfiguration['resources'][number];
-export type RestaurantEnvironment = { serviceName: string; etag: string | null; mode: string; voice: string; dynamicGreeting: boolean; durationOverride: number | null; durationVariable?: string | null; transferEnabled: boolean };
-export type ConfigurationEditorData = { configuration: RestaurantConfiguration; version: string; environment: RestaurantEnvironment | null; cloudError?: string; pendingBatch?: string | null };
+export type RestaurantEnvironment = { serviceName: string; etag: string | null; mode: string; voice: string; dynamicGreeting: boolean; durationOverride: number | null; durationVariable?: string | null; transferEnabled: boolean; requestTimeoutSeconds: number };
+export type ConfigurationEditorData = { configuration: RestaurantConfiguration; version: string; environment: RestaurantEnvironment | null; requestTimeoutSeconds?: number; cloudError?: string; pendingBatch?: string | null };
 export const TEMPLATE_EXAMPLE: Record<string, string> = { nombre: 'Ana', fecha: '15/10/2026', hora: '21:00', personas: '4', codigo: 'ABC123', ubicacion: 'Terraza' };
 export const PROMPT_FIELDS = ['restaurant_name', 'assistant_name', 'current_datetime', 'weekday', 'locations', 'schedule_context', 'documents_context', 'specific_instructions'];
 

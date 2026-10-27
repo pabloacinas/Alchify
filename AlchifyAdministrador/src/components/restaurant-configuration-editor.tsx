@@ -4,7 +4,7 @@ import { ReservationConfirmationControl } from './reservation-confirmation-contr
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { configurationSchema, CONFIGURATION_BODY_LIMIT, environmentLink, greetingVariantPath, GREETING_PERIODS, MESSAGE_FIELDS, renderTemplate, RESOURCE_TYPES, TEMPLATE_EXAMPLE,
+import { configurationSchema, requestTimeoutSchema, CONFIGURATION_BODY_LIMIT, environmentLink, greetingVariantPath, GREETING_PERIODS, MESSAGE_FIELDS, renderTemplate, RESOURCE_TYPES, TEMPLATE_EXAMPLE,
   type ConfigurationEditorData, type RestaurantConfiguration, type RestaurantResource } from '@/lib/restaurant-configuration';
 import { PERIOD_TYPE, RESOURCE_TYPE, WEEKDAY_NAMES } from '@/lib/constants';
 
@@ -88,10 +88,12 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
   const [data, setData] = useState(initialData), [draft, setDraft] = useState(initialData.configuration), [uploads, setUploads] = useState<Record<string, Upload>>({});
   const [errors, setErrors] = useState<Errors>({}), [message, setMessage] = useState(initialData.pendingBatch ? 'Hay una configuración guardada con despliegue pendiente. Puedes consultar o reintentar.' : ''), [phase, setPhase] = useState<'idle' | 'saving' | 'deploying' | 'failed' | 'ready'>('idle'), [batch, setBatch] = useState<string | null>(initialData.pendingBatch || null);
   const [resourceKeys, setResourceKeys] = useState(initialData.configuration.resources.map((resource) => resource.id!));
+  const [requestTimeout, setRequestTimeout] = useState(String(initialData.requestTimeoutSeconds ?? initialData.environment?.requestTimeoutSeconds ?? ''));
   const [loadingFiles, setLoadingFiles] = useState(0);
   const fileLoading = (delta: number) => setLoadingFiles((current) => current + delta);
   const api = `/api/admin/restaurants/${encodeURIComponent(restaurantId)}/configuration`;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(data.configuration) || Object.keys(uploads).length > 0;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(data.configuration) || Object.keys(uploads).length > 0
+    || requestTimeout !== String(data.requestTimeoutSeconds ?? data.environment?.requestTimeoutSeconds ?? '');
   const busy = phase === 'saving' || phase === 'deploying' || loadingFiles > 0;
   const mounted = useRef(true);
   const environment = data.environment;
@@ -138,7 +140,7 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
       if (result.status !== 'ready') throw new Error(result.error || 'Cloud Run sigue procesando la revisión. Puedes consultar el despliegue de nuevo.');
       setPhase('ready'); setMessage(`Configuración aplicada. Revisión: ${result.revision}.`);
       const freshResponse = await fetch(api, { cache: 'no-store' });
-      if (freshResponse.ok) { const fresh: ConfigurationEditorData = await freshResponse.json(); setData(fresh); setDraft(fresh.configuration); setResourceKeys(fresh.configuration.resources.map((r) => r.id!)); }
+      if (freshResponse.ok) { const fresh: ConfigurationEditorData = await freshResponse.json(); setData(fresh); setDraft(fresh.configuration); setRequestTimeout(String(fresh.requestTimeoutSeconds ?? fresh.environment?.requestTimeoutSeconds ?? '')); setResourceKeys(fresh.configuration.resources.map((r) => r.id!)); }
     } catch (err) {
       if (mounted.current) { setPhase('failed'); setMessage(`Configuración guardada; despliegue pendiente o fallido. ${(err as Error).message}`); }
     }
@@ -149,9 +151,11 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
     const validated = configurationSchema.safeParse(draft);
     if (!validated.success) { setErrors(Object.fromEntries(validated.error.issues.map((issue) => [issue.path.join('.'), issue.message]))); setMessage('Revisa los campos indicados antes de guardar.'); return; }
     if (!environment?.etag) { setMessage('No se pudo verificar Cloud Run. Recarga la configuración.'); return; }
+    const timeout = requestTimeoutSchema.safeParse(Number(requestTimeout));
+    if (!timeout.success) { setErrors({ requestTimeoutSeconds: timeout.error.issues[0].message }); setMessage('Revisa el límite de conexión antes de guardar.'); return; }
     if (!window.confirm(draft.information.active ? '¿Guardar todos los cambios y desplegar una nueva revisión de este restaurante?' : '¿Guardar el restaurante como inactivo? No se creará una revisión ni se detendrá el servicio existente.')) return;
     const attached = Object.entries(uploads).map(([path, upload], index) => ({ path, field: `file_${index}`, generation: upload.generation }));
-    const payload = JSON.stringify({ configuration: validated.data, version: data.version, etag: environment.etag, uploads: attached });
+    const payload = JSON.stringify({ configuration: validated.data, requestTimeoutSeconds: timeout.data, version: data.version, etag: environment.etag, uploads: attached });
     if (new Blob([payload]).size + Object.values(uploads).reduce((total, upload) => total + upload.file.size, 0) + (attached.length + 1) * 1000 > CONFIGURATION_BODY_LIMIT) { setMessage('Los archivos y la configuración juntos superan 4 MiB. Reduce los archivos o guarda en varios lotes.'); return; }
     const form = new FormData(); form.set('payload', payload);
     attached.forEach((attachment) => form.set(attachment.field, uploads[attachment.path].file, uploads[attachment.path].name));
@@ -159,7 +163,8 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
     try {
       const response = await fetch(api, { method: 'POST', body: form }); const result = await response.json();
       if (!response.ok) { setErrors(result.errors || {}); throw new Error(result.error); }
-      setData({ configuration: result.configuration, version: result.version, environment: result.environment });
+      setData({ configuration: result.configuration, version: result.version, environment: result.environment, requestTimeoutSeconds: result.requestTimeoutSeconds });
+      setRequestTimeout(String(result.requestTimeoutSeconds ?? timeout.data));
       setDraft(result.configuration); setUploads({}); setBatch(result.batchId);
       setResourceKeys(result.configuration.resources.map((r: RestaurantResource) => r.id!));
       if (result.inactive) { setPhase('idle'); setMessage('Configuración guardada. Restaurante inactivo: no se desplegó ninguna revisión ni se detuvo el servicio existente.'); }
@@ -172,7 +177,7 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
     try {
       const response = await fetch(api, { cache: 'no-store' }); const result = await response.json();
       if (!response.ok) throw new Error(result.error);
-      setData(result); setDraft(result.configuration); setUploads({}); setErrors({}); setPhase('idle'); setBatch(result.pendingBatch || null); setResourceKeys(result.configuration.resources.map((r: RestaurantResource) => r.id!)); setMessage(result.pendingBatch ? 'Configuración actualizada. Hay un despliegue pendiente.' : 'Configuración actualizada.');
+      setData(result); setDraft(result.configuration); setRequestTimeout(String(result.requestTimeoutSeconds ?? result.environment?.requestTimeoutSeconds ?? '')); setUploads({}); setErrors({}); setPhase('idle'); setBatch(result.pendingBatch || null); setResourceKeys(result.configuration.resources.map((r: RestaurantResource) => r.id!)); setMessage(result.pendingBatch ? 'Configuración actualizada. Hay un despliegue pendiente.' : 'Configuración actualizada.');
     } catch (err) { setMessage((err as Error).message); }
   };
   const errorProps = (path: string) => ({ id: `config-${path}`, 'aria-invalid': Boolean(errors[path]), 'aria-describedby': errors[path] ? `error-${path}` : undefined });
@@ -202,6 +207,14 @@ export function RestaurantConfigurationEditor({ restaurantId, initialData }: { r
           <Link href={environmentLink(restaurantId, 'TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT')}>Plantilla de comprobante del chatbot</Link>
         </div>
         {environment?.mode === 'integrated' ? <p className="notice info">En modo integrado, el proveedor externo gestiona disponibilidad y reservas. Estos horarios y mesas locales no sustituyen su configuración.</p> : null}
+      </section>
+
+      <section className="section"><div className="section-head"><div><h2>Conexión de llamadas</h2><p>Límite de Cloud Run para cada solicitud, incluida la conexión de audio de una llamada.</p></div></div>
+        <Field label="Límite de conexión de voz (segundos)" path="requestTimeoutSeconds" errors={errors}>
+          <input {...errorProps('requestTimeoutSeconds')} type="number" min={1} max={3600} step={1} required value={requestTimeout} disabled={!environment} onChange={(event) => setRequestTimeout(event.target.value)} />
+          <span className="helper">{environment ? `Actual en Cloud Run: ${environment.requestTimeoutSeconds} segundos. ` : 'No se pudo leer el valor de Cloud Run. '}300 segundos son 5 minutos; 3600 son 60 minutos, el máximo permitido y el valor recomendado para llamadas.</span>
+          <span className="helper">Se aplica con Guardar y desplegar a las conexiones nuevas. Si el restaurante está inactivo, se conserva como pendiente hasta activarlo. No cambia la espera entre turnos.</span>
+        </Field>
       </section>
 
       <section className="section"><div className="section-head"><div><h2>Saludos y plantillas</h2><p>El saludo inicial y la despedida telefónica se guardan, pero el flujo de voz actual no los utiliza. Los WAV se gestionan en Recursos.</p></div></div>

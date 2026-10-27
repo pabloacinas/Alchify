@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('google-auth-library', () => ({ GoogleAuth: class { async getClient() { return { getAccessToken: async () => 'test-token' }; } }, ExternalAccountClient: { fromJSON: vi.fn() } }));
-import { resolveRestaurantCloudRun, restaurantRevisionStatus, startRestaurantRevision, syncEconomicsJobForService } from './cloud-run';
+import { getCloudRunServiceConfig, resolveRestaurantCloudRun, restaurantRevisionStatus, startRestaurantRevision, syncEconomicsJobForService } from './cloud-run';
 
 const fetchMock = vi.fn();
 const serviceName = 'alchify-test';
@@ -17,6 +17,33 @@ beforeEach(() => {
 });
 
 describe('restaurant Cloud Run deployment', () => {
+  it('reads request timeouts from the service, including the Cloud Run default', async () => {
+    for (const [timeout, expected] of [['3600s', 3600], ['300.000s', 300], [undefined, 300]] as const) {
+      fetchMock.mockResolvedValueOnce(Response.json({ ...service, template: { ...service.template, timeout } }));
+      expect((await getCloudRunServiceConfig(serviceName)).requestTimeoutSeconds).toBe(expected);
+    }
+  });
+  it('changes the timeout through its revision field without changing containers or credentials', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(service)).mockResolvedValueOnce(Response.json({ name: operation }));
+    await startRestaurantRevision(serviceName, 'test', 'new-batch', 'etag', 3600);
+    const body = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(body.template.timeout).toBe('3600s');
+    expect(body.template.annotations.preserved).toBe('yes');
+    expect(body.template).not.toHaveProperty('containers');
+    expect(fetchMock.mock.calls[1][0]).toContain('template.timeout');
+    expect(JSON.stringify(body)).not.toContain('private');
+  });
+  it.each([0, 3601, 2.5, NaN])('rejects invalid timeout %s before contacting Cloud Run', async (seconds) => {
+    await expect(startRestaurantRevision(serviceName, 'test', 'batch', 'etag', seconds)).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('does not confirm a healthy deployment if the requested timeout was not applied', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(service));
+    await expect(restaurantRevisionStatus(serviceName, 'test', null, 'batch', 3600)).resolves.toMatchObject({ status: 'failed', error: expect.stringContaining('límite') });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(Response.json({ ...service, template: { ...service.template, timeout: '3600s' } })).mockResolvedValueOnce(Response.json({ status: 'ready' }));
+    await expect(restaurantRevisionStatus(serviceName, 'test', null, 'batch', 3600)).resolves.toMatchObject({ status: 'ready' });
+  });
   it('registers the Artesa Ferrol economics job for environment synchronization', async () => {
     fetchMock.mockImplementation(async (url: string) => url.includes('/jobs/')
       ? new Response('', { status: 404 }) : Response.json(service));

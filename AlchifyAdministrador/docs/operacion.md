@@ -61,6 +61,26 @@ antes de guardar. El guardado mantiene la transacción y la auditoría habituale
 
 El importe mostrado es cuota fija por los meses del ciclo más exceso sobre las unidades incluidas. Los contratos Stripe cobran pagos reales cuando se configura la integración; los contratos locales siguen siendo informativos. Las bajas no bloquean automáticamente voz, SMS ni WhatsApp.
 
+## Límite de conexión de voz
+
+Se edita en **Restaurantes → Configuración → Conexión de llamadas**. Introduce
+segundos enteros entre 1 y 3600 y pulsa **Guardar y desplegar**. Para permitir
+llamadas de hasta una hora, usa 3600. El valor de Cloud Run se muestra junto al
+solicitado; el límite se aplica a todas las solicitudes del servicio, incluida la
+conexión de audio, y no sustituye los temporizadores de silencio o de respuesta.
+
+Este ajuste pertenece a `template.timeout` de Cloud Run v2, no a una variable de
+entorno ni a una columna PostgreSQL. El despliegue conserva imagen, contenedores
+y variables, y verifica el límite además de revisión, tráfico y salud. El rol
+actual `run.services.update` es suficiente. Una edición concurrente de Cloud Run
+exige recargar; una configuración guardada puede consultarse o reintentarse sin
+volver a escribir los datos. Un restaurante inactivo conserva el objetivo en su
+guardado auditado hasta activarlo. Un guardado posterior invalida los lotes
+anteriores, incluso cuando solo cambió este límite.
+
+Los despliegues de imagen del backend deben conservar este valor; no añadir un
+`--timeout` fijo al workflow que sobrescriba la selección del restaurante.
+
 ## Cambios manuales SQL
 
 Voz (`GEMINI_LIVE_VOICE`), saludo (`SALUDO_GRABACION`) y transferencia se

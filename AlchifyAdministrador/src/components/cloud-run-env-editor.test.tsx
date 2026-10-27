@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Cloud Run catalog in the editor', () => {
   it('displays missing settings and retains the full catalog after a real refresh', async () => {
-    const service = { name: 'alchify-alchi-burger', location: 'europe-southwest1', uri: null, latestReadyRevision: 'revision', etag: 'etag',
+    const service = { name: 'alchify-alchi-burger', location: 'europe-southwest1', uri: null, latestReadyRevision: 'revision', etag: 'etag', requestTimeoutSeconds: 300,
       env: [{ name: 'APP_ENV', value: 'production' }, { name: 'RESTAURANT_ID', value: 'alchi-burger' }] };
     actions.refreshCloudRunEnvironmentAction.mockResolvedValue({ service });
     const confirm = vi.spyOn(window, 'confirm');
@@ -25,7 +25,7 @@ describe('Cloud Run catalog in the editor', () => {
     expect((screen.getByLabelText('Valor de ASSISTANT_MAX_PARTY_SIZE') as HTMLInputElement).value).toBe('20');
   });
   it('searches labels and descriptions and preserves drafts without advanced options or local settings', () => {
-    const service = { name: 'alchify-alchi-burger', location: 'europe-southwest1', uri: null, latestReadyRevision: 'revision', etag: 'etag', env: [{ name: 'RESTAURANT_ID', value: 'alchi-burger' }, { name: 'UNKNOWN', value: 'keep' }] };
+    const service = { name: 'alchify-alchi-burger', location: 'europe-southwest1', uri: null, latestReadyRevision: 'revision', etag: 'etag', requestTimeoutSeconds: 300, env: [{ name: 'RESTAURANT_ID', value: 'alchi-burger' }, { name: 'UNKNOWN', value: 'keep' }] };
     render(<CloudRunEnvEditor services={[service]} />);
     expect(screen.queryByLabelText('Valor de DATABASE_URL')).toBeNull();
     expect(screen.queryByLabelText('Valor de EXPO_ACCESS_TOKEN')).toBeNull();

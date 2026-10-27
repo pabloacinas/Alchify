@@ -9,7 +9,7 @@ vi.mock('@/server/reservation-confirmation', () => ({ getReservationConfirmation
 vi.mock('@/server/reservation-automation', () => ({ getReservationAutomation: vi.fn().mockResolvedValue({ max_people: 19, notice_enabled: false, notice_minutes: 0 }), saveReservationAutomation: vi.fn() }));
 const fetchMock = vi.fn();
 function initialData(): ConfigurationEditorData {
-  return { version: 'a'.repeat(64), environment: { serviceName: 'alchify-test', etag: 'etag-1', mode: 'complete', voice: 'Umbriel', dynamicGreeting: true, durationOverride: null, transferEnabled: false },
+  return { version: 'a'.repeat(64), environment: { serviceName: 'alchify-test', etag: 'etag-1', mode: 'complete', voice: 'Umbriel', dynamicGreeting: true, durationOverride: null, transferEnabled: false, requestTimeoutSeconds: 300 },
     configuration: {
       information: { name: 'Test', assistant_name: 'Ana', timezone: 'Europe/Madrid', language: 'es-ES', contact_email: 'test@example.com', reservation_duration_minutes: 60, max_party_size: 40, numeracion_por_zona: false, active: true, initial_greeting: 'Hola', reservation_farewell: 'Adiós', phone_reservation_farewell: 'Confirmada', sms_reservation_template: '{nombre}', sms_cancellation_message: '{nombre}', whatsapp_reservation_template: '{nombre}' },
       schedule: [{ id: '1', weekday: 0, period_type: 'kitchen', start_time: '13:00', end_time: '16:00' }], exceptions: [],
@@ -24,6 +24,36 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('restaurant editor interactions', () => {
+  it('edits the Cloud Run timeout in the same save and shows the effective value', async () => {
+    const data = initialData();
+    const applied = { ...data, requestTimeoutSeconds: 3600, environment: { ...data.environment!, requestTimeoutSeconds: 3600 } };
+    fetchMock.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (url.endsWith('/deployment')) return Response.json({ status: 'ready', revision: 'rev-2' });
+      if (options?.method === 'POST') return Response.json({ ...data, requestTimeoutSeconds: 3600, batchId: 'batch', inactive: false });
+      return Response.json(applied);
+    });
+    render(<RestaurantConfigurationEditor restaurantId="test" initialData={data} />);
+    expect((screen.getByLabelText('Límite de conexión de voz (segundos)') as HTMLInputElement).value).toBe('300');
+    fireEvent.change(screen.getByLabelText('Límite de conexión de voz (segundos)'), { target: { value: '3600' } });
+    fireEvent.click(screen.getByText('Guardar y desplegar'));
+    await waitFor(() => expect(screen.getByText(/Configuración aplicada/)).toBeTruthy());
+    const post = fetchMock.mock.calls.find(([, options]) => options?.body instanceof FormData);
+    expect(JSON.parse(post![1].body.get('payload')).requestTimeoutSeconds).toBe(3600);
+    expect(screen.getByText(/Actual en Cloud Run: 3600 segundos/)).toBeTruthy();
+  });
+  it.each(['', '0', '3601', '2.5'])('blocks invalid timeout %s without sending a save', (value) => {
+    render(<RestaurantConfigurationEditor restaurantId="test" initialData={initialData()} />);
+    fireEvent.change(screen.getByLabelText('Límite de conexión de voz (segundos)'), { target: { value } });
+    fireEvent.submit(screen.getByText('Guardar y desplegar').closest('form')!);
+    expect(screen.getByText('Revisa el límite de conexión antes de guardar.')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('restores a pending timeout after reload while showing the actual Cloud Run value', () => {
+    const data = initialData(); data.requestTimeoutSeconds = 3600; data.pendingBatch = 'saved-batch';
+    render(<RestaurantConfigurationEditor restaurantId="test" initialData={data} />);
+    expect((screen.getByLabelText('Límite de conexión de voz (segundos)') as HTMLInputElement).value).toBe('3600');
+    expect(screen.getByText(/Actual en Cloud Run: 300 segundos/)).toBeTruthy();
+  });
   it('shows empty sections, hidden messaging templates and precise environment links', () => {
     const data = initialData(); data.configuration.schedule = []; data.configuration.locations = []; data.configuration.resources = [];
     render(<RestaurantConfigurationEditor restaurantId="test" initialData={data} />);
