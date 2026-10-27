@@ -194,6 +194,7 @@ class PostgresRepository:
                         "personas": reserva.personas,
                         "ubicacion": ubicacion.nombre if ubicacion else reserva.ubicacion_id,
                         "codigo_confirmacion": reserva.codigo_confirmacion,
+                        "observaciones": reserva.observaciones,
                     },
                 ))
         from alchify.notifications.events import encolar_push

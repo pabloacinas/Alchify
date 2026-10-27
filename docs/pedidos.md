@@ -161,6 +161,14 @@ No se crean plantillas ni se realizan envíos por ejecutar pruebas. Variables:
 `{{4}}` importe con moneda. Cada SID se configura en su variable
 `TWILIO_WHATSAPP_CONTENT_SID_PEDIDO_<MODALIDAD>_<EVENTO>`.
 
+La auditoría de solo lectura descrita en [WhatsApp](whatsapp-chatbot.md#auditoría-de-plantillas-antes-de-publicar)
+contrasta los seis contratos con Twilio antes de publicar o configurar un SID.
+No debe omitirse ninguna variable, aunque Twilio tenga un ejemplo de aprobación.
+La revisión del 28/10/2026 verificó que las seis plantillas existentes coincidían
+con estos textos y posiciones, pero los seis SID estaban sin configurar en los
+servicios revisados. Ese estado es una fotografía de la revisión: comprobar
+la configuración efectiva antes de activar los avisos. Esta corrección no los configura.
+
 ### pedido_recogida_aceptado
 
 Hola {{1}}, hemos aceptado tu pedido para recoger con referencia {{2}} en {{3}} y hemos comenzado a prepararlo. El importe total es de {{4}}. Gracias.

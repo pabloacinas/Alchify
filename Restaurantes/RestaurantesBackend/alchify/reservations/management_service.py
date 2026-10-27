@@ -454,6 +454,7 @@ class ManagementService:
             reserva["aviso_cliente"] = solicitar_comprobante_reserva(
                 reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
                 reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"], reserva["ubicacion"]["nombre"],
+                reserva.get("observaciones"),
             )
             self._remember_whatsapp_notification(reserva)
         return reserva
@@ -530,6 +531,7 @@ class ManagementService:
             reserva["aviso_cliente"] = solicitar_comprobante_reserva(
                 reserva["nombre"], reserva["fecha_local"], reserva["hora_local"],
                 reserva["personas"], reserva["telefono"], reserva["codigo_confirmacion"], reserva["ubicacion"]["nombre"],
+                reserva.get("observaciones"),
             )
             self._remember_whatsapp_notification(reserva)
         return reserva

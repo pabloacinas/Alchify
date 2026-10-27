@@ -15,6 +15,19 @@ RESERVATION_ARGS = (
 )
 
 
+def test_fallback_sms_a_whatsapp_conserva_observaciones(monkeypatch):
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "sms")
+    monkeypatch.setattr(Config, "SMS_ENABLED", True)
+    monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
+    with (
+        patch.object(service.sms, "enviar_comprobante_reserva_async", return_value={"ok": False}) as sms,
+        patch.object(service.whatsapp, "enviar_comprobante_reserva_async", return_value={"ok": True}) as whatsapp,
+    ):
+        assert service.enviar_comprobante_reserva_async(*RESERVATION_ARGS, observaciones="1 silla de ruedas")["ok"]
+    sms.assert_called_once_with(*RESERVATION_ARGS, observaciones="1 silla de ruedas")
+    whatsapp.assert_called_once_with(*RESERVATION_ARGS, observaciones="1 silla de ruedas")
+
+
 def test_sms_falla_y_hace_fallback_a_whatsapp(monkeypatch):
     monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "sms")
     monkeypatch.setattr(Config, "SMS_ENABLED", True)

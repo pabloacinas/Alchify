@@ -235,6 +235,7 @@ class GestorReservas:
                     personas=self.datos["personas"],
                     telefono=self.datos["telefono"],
                     codigo_confirmacion=codigo_confirmacion,
+                    observaciones=self.datos.get("observaciones"),
                     ubicacion=next(
                         (ubicacion["nombre"] for ubicacion in _locations() if ubicacion["id"] == self.datos["ubicacion"]),
                         self.datos["ubicacion"],
@@ -489,6 +490,7 @@ class GestorReservas:
                         personas=p_actual,
                         telefono=self.reserva_mc["telefono"],
                         codigo_confirmacion=nuevo_codigo,
+                        observaciones=self.reserva_mc.get("observaciones"),
                         ubicacion=next(
                             (
                                 ubicacion["nombre"]

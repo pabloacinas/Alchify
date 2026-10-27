@@ -33,6 +33,12 @@ Backend conversacional multi-restaurante. Una sola imagen se despliega en un
 servicio de Cloud Run distinto por restaurante; cada servicio fija su tenant
 mediante `RESTAURANT_ID` y comparte PostgreSQL con el resto.
 
+Los comprobantes de WhatsApp usan una plantilla de ocho variables: la última
+incluye las observaciones guardadas y la ayuda, o solo la ayuda si no hay notas.
+El transporte valida también cancelaciones y los seis avisos de pedidos para
+evitar que Twilio inserte ejemplos de aprobación por variables omitidas.
+Antes de publicar, ejecutar la [auditoría de plantillas](../../docs/whatsapp-chatbot.md#auditoría-de-plantillas-antes-de-publicar).
+
 ## Planos de sala
 
 La ocupación presencial se registra desde el panel Mesas mediante

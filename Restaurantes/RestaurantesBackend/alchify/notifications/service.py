@@ -405,10 +405,18 @@ class NotificationService:
                         fecha = datetime.strptime(fecha, "%Y-%m-%d").strftime("%d/%m/%Y")
                     except ValueError:
                         pass
+                    observaciones = payload.get("observaciones")
+                    if "observaciones" not in payload and delivery.event_id:
+                        # Compatibilidad con mensajes encolados antes de incluir
+                        # observaciones en el payload. Usar el evento original.
+                        event = session.get(NotificationEvent, delivery.event_id)
+                        if event is not None:
+                            observaciones = (event.snapshot or {}).get("observaciones")
                     result = messaging.enviar_comprobante_reserva_async(
                         payload.get("nombre"), fecha, payload.get("hora"), payload.get("personas"),
                         payload.get("telefono"), payload.get("codigo_confirmacion"), payload.get("ubicacion", ""),
                         preferred_channel=delivery.channel,
+                        observaciones=observaciones,
                     )
             except Exception as error:
                 result = {"ok": False, "error": type(error).__name__, "permanent": False}

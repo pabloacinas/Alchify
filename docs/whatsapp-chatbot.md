@@ -38,7 +38,7 @@ otros cambios.
 
 ## Template de comprobante
 
-Debe registrarse como template de utilidad y mantener exactamente siete
+Debe registrarse como template de utilidad y mantener exactamente ocho
 variables:
 
 ```text
@@ -50,7 +50,7 @@ Número de personas: {{5}}
 Código de reserva: {{6}}
 Ubicación: {{7}}
 
-¿Necesitas ayuda? Responde a este mensaje para consultar información del local, modificar o cancelar tu reserva. Nuestro asistente de WhatsApp te guiará.
+{{8}}
 
 Gracias por tu reserva.
 ```
@@ -61,11 +61,50 @@ conserva el envío de texto directo, sujeto a las restricciones de WhatsApp.
 La variable anterior se elimina del entorno al guardar desde Infraestructura
 o en el siguiente despliegue habitual; no se copia su valor al SID vigente.
 
-Si una plantilla agrupa observaciones y ayuda en una sola variable, el salto
-de línea entre ambas debe incorporarse al cuerpo fijo de la plantilla,
-separando las observaciones de la ayuda. Twilio no admite saltos de línea
-dentro de las variables de las plantillas aprobadas; no basta con enviar `\n`
-desde Python. Cambiar el cuerpo requiere una plantilla aprobada compatible.
+La variable `8` contiene `Hemos apuntado: {observaciones}` seguido de la ayuda
+habitual, o solo la ayuda cuando no hay observaciones. Se construye sin IA a
+partir de los datos guardados; se envía siempre, aunque el chatbot esté apagado.
+Twilio usa los ejemplos de aprobación como valores predeterminados si se omite
+una variable. Por eso el backend exige todas las variables, con contenido no
+vacío, y nunca confía en esos ejemplos. Normaliza saltos de línea, tabulaciones
+y espacios en las variables antes del envío. La separación entre observaciones
+y ayuda dentro de `8` es un espacio: una nueva separación de párrafos requeriría
+cambiar el cuerpo fijo y aprobar otra plantilla.
+
+El contrato vigente corresponde a `confirmacion_reserva_observaciones`
+(`HX800a2fdcf1c511ea2de6eecf0af17619`). Las plantillas históricas de siete
+variables no son compatibles con este envío. No requieren borrado en Twilio,
+pero no deben configurarse como comprobante actual.
+
+La cola conserva las observaciones del evento que originó cada mensaje. Para
+mensajes antiguos sin ese campo en su payload, recupera la instantánea del
+evento original, sin leer las observaciones actuales de otra versión de la reserva.
+Cambiar exclusivamente observaciones sigue sin reenviar un comprobante.
+
+## Auditoría de plantillas antes de publicar
+
+Desde `Restaurantes/RestaurantesBackend`, con permisos de lectura de Cloud Run,
+Secret Manager y Twilio:
+
+```powershell
+python -m scripts.audit_whatsapp_templates --cloud-run-service alchify-artesa-ferrol --project alchify
+python -m scripts.audit_whatsapp_templates --cloud-run-service alchify-alchi-burger --project alchify
+```
+
+La herramienta solo consulta configuración y Content Templates. Contrasta las
+variables del cuerpo y sus defaults para reservas (8), cancelación (2),
+aceptaciones de pedidos (4) y los otros cuatro avisos de pedidos (3). Imprime el
+cuerpo y el significado esperado de cada posición para revisar también su orden.
+Una discrepancia o un error del proveedor devuelve código de salida 1. Un SID
+ausente aparece como `missing`, nunca como validado; `--require-all` hace que
+también falle por ausencias. Sin `--cloud-run-service` utiliza la configuración
+local. No envía mensajes, escribe configuración ni imprime credenciales.
+
+La validación del transporte usa estos contratos sin consultar Twilio en cada
+envío: rechaza variables omitidas, adicionales, nulas, vacías o de más de 1600
+caracteres antes de contactar con el proveedor. El SID remoto debe auditarse
+cuando se configure o cambie: esta validación local no descubre por sí sola
+un cambio del cuerpo aprobado en Twilio.
 
 ## Alcance y seguridad
 

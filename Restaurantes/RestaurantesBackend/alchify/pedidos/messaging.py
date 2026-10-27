@@ -113,7 +113,6 @@ def _enviar(delivery):
             variables = {'1':payload['nombre'], '2':payload['referencia'], '3':payload['restaurante']}
             if payload['mensaje'] == 'aceptado':
                 variables['4'] = payload['total']
-            variables = {k: ' '.join(str(v).split()) for k, v in variables.items()}
             result = whatsapp._enviar(whatsapp._normalizar_telefono(payload['telefono']), content_sid=sid,
                 content_variables=json.dumps(variables, ensure_ascii=False), delivery_context=(delivery.id, delivery.attempts))
         else:

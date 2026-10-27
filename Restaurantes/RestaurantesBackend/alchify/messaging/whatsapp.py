@@ -6,6 +6,18 @@ import json
 from alchify.config import Config
 from alchify.billing.runtime import BillingUsageService, twilio_status_callback_url
 from alchify.restaurant.runtime import get_restaurant_config
+from .template_contracts import TEMPLATE_FIELDS, normalize_variables
+
+
+AYUDA_RESERVA = (
+    "¿Necesitas ayuda? Responde a este mensaje para consultar información "
+    "del local, modificar o cancelar tu reserva. Nuestro asistente de WhatsApp te guiará."
+)
+
+
+def _observaciones_y_ayuda(observaciones):
+    texto = " ".join(str(observaciones or "").split())
+    return f"Hemos apuntado: {texto}\n\n{AYUDA_RESERVA}" if texto else AYUDA_RESERVA
 
 
 def _normalizar_telefono(telefono):
@@ -35,7 +47,7 @@ def _quitar_acentos(texto):
     return ''.join(c for c in unicodedata.normalize('NFD', str(texto)) if unicodedata.category(c) != 'Mn')
 
 
-def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion):
+def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion, observaciones=None):
     nombre_limpio = _quitar_acentos(nombre)
     message = get_restaurant_config().whatsapp_reservation_template.format(
         nombre=nombre_limpio,
@@ -45,11 +57,8 @@ def _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirm
         codigo=codigo_confirmacion,
         ubicacion=ubicacion,
     )
-    if getattr(Config, "WHATSAPP_CHATBOT_ENABLED", False):
-        message += (
-            "\n\n¿Necesitas ayuda? Responde a este mensaje para consultar información "
-            "del local, modificar o cancelar tu reserva."
-        )
+    if observaciones or getattr(Config, "WHATSAPP_CHATBOT_ENABLED", False):
+        message += "\n\n" + _observaciones_y_ayuda(observaciones)
     return message
 
 
@@ -67,6 +76,19 @@ def _construir_mensaje_cancelada(nombre=None):
 
 
 def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=None, *, delivery_context=None):
+    if content_sid:
+        # Este transporte solo admite los contratos conocidos. No se consulta
+        # Twilio en cada envío; la auditoría operativa contrasta el SID remoto.
+        settings = [name for name in TEMPLATE_FIELDS if getattr(Config, name, "") == content_sid]
+        try:
+            if len(settings) != 1:
+                raise ValueError("plantilla_desconocida_o_ambigua")
+            content_variables = json.dumps(
+                normalize_variables(settings[0], json.loads(content_variables)), ensure_ascii=False,
+            )
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "variables_plantilla_invalidas", "permanent": True}
+
     sid = Config.TWILIO_ACCOUNT_SID
     token = Config.TWILIO_AUTH_TOKEN
     remitente = Config.TWILIO_WHATSAPP_FROM_NUMBER
@@ -123,7 +145,7 @@ def _enviar(numero_destino, mensaje=None, content_sid=None, content_variables=No
         return {"ok": False, "error": type(e).__name__, "permanent": False}
 
 
-def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
+def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion="", *, observaciones=None):
     """Envía el resguardo antes de devolver el control al runtime."""
     if not Config.WHATSAPP_ENABLED:
         print("[TEST/WhatsApp DESACTIVADO] Envío de comprobante omitido.")
@@ -144,18 +166,19 @@ def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, co
         restaurante = get_restaurant_config().name
         variables = json.dumps({
             "1": str(nombre_limpio),
-            "2": str(restaurante),
-            "3": str(fecha),
-            "4": str(hora),
-            "5": str(personas),
-            "6": str(codigo_confirmacion),
-            "7": str(ubicacion),
+            "2": restaurante,
+            "3": fecha,
+            "4": hora,
+            "5": str(personas) if personas is not None else None,
+            "6": codigo_confirmacion,
+            "7": ubicacion,
+            "8": " ".join(_observaciones_y_ayuda(observaciones).split()),
         })
         envio = (destino, None, content_sid, variables)
     else:
         envio = (
             destino,
-            _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion),
+            _construir_comprobante_reserva(nombre, fecha, hora, personas, codigo_confirmacion, ubicacion, observaciones),
         )
     return _enviar(*envio)
 

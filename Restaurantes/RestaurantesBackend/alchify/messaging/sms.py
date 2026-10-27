@@ -102,8 +102,8 @@ def _enviar(numero_destino, mensaje, *, delivery_context=None):
         return {"ok": False, "error": type(e).__name__, "permanent": False}
 
 
-def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
-    """Envía el resguardo antes de devolver el control al runtime."""
+def enviar_comprobante_reserva_async(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion="", *, observaciones=None):
+    """Conserva el SMS breve; observaciones solo se incluyen en WhatsApp."""
     if not Config.SMS_ENABLED:
         print("[TEST/SMS DESACTIVADO] Envío de comprobante omitido.")
         return {"ok": False, "error": "canal_deshabilitado", "permanent": True}

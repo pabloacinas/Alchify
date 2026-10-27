@@ -31,7 +31,7 @@ def _resultado_fallido(error: str, *, channel: str | None = None) -> dict:
     return {"ok": False, "error": error, "permanent": True, "channel": channel}
 
 
-def _enviar_con_fallback(method: str, args: tuple, preferred_channel: str | None = None) -> dict:
+def _enviar_con_fallback(method: str, args: tuple, preferred_channel: str | None = None, kwargs: dict | None = None) -> dict:
     primary = preferred_channel if preferred_channel in CHANNELS else canal_configurado()
     if primary is None:
         return _resultado_fallido("canal_no_configurado")
@@ -46,7 +46,7 @@ def _enviar_con_fallback(method: str, args: tuple, preferred_channel: str | None
             continue
         attempted_channels.append(channel)
         try:
-            result = getattr(_modulo(channel), method)(*args)
+            result = getattr(_modulo(channel), method)(*args, **(kwargs or {}))
         except Exception as error:
             result = {"ok": False, "error": type(error).__name__, "permanent": False}
         if not isinstance(result, dict):
@@ -76,12 +76,14 @@ def enviar_comprobante_reserva_async(
     ubicacion="",
     *,
     preferred_channel: str | None = None,
+    observaciones: str | None = None,
 ):
     """Envía la confirmación por el canal principal y usa el alternativo si falla."""
     return _enviar_con_fallback(
         "enviar_comprobante_reserva_async",
         (nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion),
         preferred_channel,
+        {"observaciones": observaciones} if observaciones is not None else None,
     )
 
 
@@ -103,10 +105,11 @@ def _respuesta_solicitud(result: dict) -> dict:
     }
 
 
-def solicitar_comprobante_reserva(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion=""):
+def solicitar_comprobante_reserva(nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion="", observaciones=None):
     """Intenta enviar un comprobante y devuelve un resultado serializable para la API."""
     result = enviar_comprobante_reserva_async(
-        nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion
+        nombre, fecha, hora, personas, telefono, codigo_confirmacion, ubicacion,
+        observaciones=observaciones,
     )
     return _respuesta_solicitud(result)
 

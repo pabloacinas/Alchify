@@ -1,6 +1,7 @@
 """Centro compartido y cola push sobre PostgreSQL real."""
 
 from datetime import datetime, timedelta
+import json
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -252,6 +253,82 @@ def test_reserva_de_voz_encola_comprobante_transaccional(db_session, monkeypatch
     assert delivery.channel in {"sms", "whatsapp"}
     assert delivery.payload["codigo_confirmacion"] == result["codigo_confirmacion"]
     assert delivery.payload["telefono"] == "+34 684 633 443"
+
+
+@pytest.mark.parametrize("legacy_payload", [False, True])
+def test_comprobante_usa_observaciones_del_evento_aunque_cambie_la_reserva(db_session, monkeypatch, legacy_payload):
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "whatsapp")
+    monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
+    monkeypatch.setattr(Config, "SMS_ENABLED", False)
+    monkeypatch.setattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "+34600111222")
+    monkeypatch.setattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "HXtest")
+    _fecha, _hora, inicio = _future_open()
+    repository = PostgresRepository()
+    result = repository.crear_reserva_confirmada(
+        inicio, 3, "Jaime", "600111222", "1", origen="voz", observaciones="1 silla de ruedas",
+    )
+    assert result["ok"]
+    delivery = db_session.scalar(select(MessageDelivery))
+    assert delivery.payload["observaciones"] == "1 silla de ruedas"
+    if legacy_payload:
+        delivery.payload = {k: v for k, v in delivery.payload.items() if k != "observaciones"}
+        db_session.commit()
+    assert repository.actualizar_observaciones(result["reserva_id"], "Alergia al huevo")["ok"]
+    assert db_session.scalar(select(func.count()).select_from(MessageDelivery)) == 1
+    sent = []
+    def send(*args, **kwargs):
+        sent.append(json.loads(args[3]))
+        return {"ok": True, "provider_sid": "MMtest"}
+    monkeypatch.setattr("alchify.messaging.whatsapp._enviar", send)
+    assert NotificationService().dispatch_pending()["sent"] == 1
+    assert "Hemos apuntado: 1 silla de ruedas" in sent[0]["8"]
+    assert "carrito" not in sent[0]["8"]
+    assert "huevo" not in sent[0]["8"]
+
+
+def test_api_envia_observaciones_en_alta_modificacion_y_aceptacion(client, db_session, monkeypatch):
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "whatsapp")
+    monkeypatch.setattr(Config, "WHATSAPP_ENABLED", True)
+    monkeypatch.setattr(Config, "WHATSAPP_CHATBOT_ENABLED", False)
+    monkeypatch.setattr(Config, "SMS_ENABLED", False)
+    monkeypatch.setattr(Config, "TWILIO_WHATSAPP_FROM_NUMBER", "+34600111222")
+    monkeypatch.setattr(Config, "TWILIO_WHATSAPP_CONTENT_SID_COMPROBANTE_CHATBOT", "HXtest")
+    sent = []
+    def send(*args, **kwargs):
+        sent.append(json.loads(args[3]))
+        return {"ok": True, "provider_sid": "MMtest"}
+    monkeypatch.setattr("alchify.messaging.whatsapp._enviar", send)
+    fecha, hora, inicio = _future_open()
+    created = client.post("/api/v1/reservas", json={
+        "fecha": fecha, "hora": hora, "personas": 3, "nombre": "Jaime", "telefono": "600111222",
+        "ubicacion_id": "1", "observaciones": "1 silla de ruedas", "notificar": True,
+    })
+    assert created.status_code == 201, created.text
+    reserva = created.json()
+    assert "1 silla de ruedas" in sent[-1]["8"]
+    modified = client.patch(f"/api/v1/reservas/{reserva['id']}", json={
+        "personas": 4, "observaciones": "Alergia al huevo", "notificar": True,
+    })
+    assert modified.status_code == 200, modified.text
+    assert "Alergia al huevo" in sent[-1]["8"]
+    assert "silla" not in sent[-1]["8"]
+    count = len(sent)
+    changed = client.patch(f"/api/v1/reservas/{reserva['id']}", json={
+        "observaciones": "Sin gluten", "notificar": True,
+    })
+    assert changed.status_code == 200, changed.text
+    assert len(sent) == count
+    repository = PostgresRepository()
+    request = repository.crear_solicitud_pendiente(
+        inicio + timedelta(days=7), 2, "Ana", "600111222", "1", observaciones="Necesita trona",
+    )
+    assert request["ok"]
+    accepted = client.post(f"/api/v1/solicitudes/{request['reserva_id']}/aceptacion", json={})
+    assert accepted.status_code == 200, accepted.text
+    assert len(sent) == count + 1
+    assert NotificationService().dispatch_pending()["sent"] == 0
+    assert "Necesita trona" in sent[-1]["8"]
+    assert "Sin gluten" not in sent[-1]["8"]
 
 
 def test_mark_all_and_internal_dispatch_auth(client, db_session):
