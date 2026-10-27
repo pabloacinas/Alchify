@@ -191,14 +191,11 @@ jobs:
         run: |
           set -euo pipefail
           case "${REQUESTED_TARGET}" in
-            active)
-              SERVICES="alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"
-              ;;
-            all)
+            active|all)
               SERVICES="alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"
               # An empty onboarding tenant is deliberately unready. Activation
-              # from the administrator removes this marker; subsequent all
-              # releases then include it with the normal readiness checks.
+              # from the administrator removes this marker; subsequent automatic
+              # and manual releases include it with the normal readiness checks.
               ONBOARDING_STATE="$(gcloud run services describe alchify-artesa-ferrol \
                 --project="${PROJECT_ID}" --region="${REGION}" --format=json \
                 | python -c 'import json,sys; print(json.load(sys.stdin)["spec"]["template"]["metadata"].get("annotations", {}).get("alchify.co/onboarding", ""))')"

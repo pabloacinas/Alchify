@@ -15,6 +15,8 @@ WORKFLOW = Path(__file__).resolve().parents[3] / ".github/workflows/deploy-backe
 
 
 @pytest.mark.parametrize("target,onboarding,expected", [
+    ("active", "pending", "alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"),
+    ("active", "", "alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas alchify-artesa-ferrol"),
     ("all", "pending", "alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas"),
     ("all", "", "alchify-alchi-burger alchify-caprichos-oviedo alchify-caprichos-salinas alchify-artesa-ferrol"),
     ("artesa-ferrol", "pending", "alchify-artesa-ferrol"),

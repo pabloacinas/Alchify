@@ -63,7 +63,8 @@ No se copian reservas, pedidos, llamadas, sesiones, avisos ni consumo.
 La base compartida ya estaba en `b9d2e3f4a5c6`; no se ejecutó una migración.
 
 La revisión lleva `alchify.co/onboarding=pending`. El workflow omite este
-servicio en `all` mientras conserve ese marcador. Su destino individual exige
+servicio en `active` y `all` mientras conserve ese marcador. Al retirarlo,
+también se incluye en los despliegues automáticos. Su destino individual exige
 haber completado y activado la configuración. El administrador retira el
 marcador al solicitar la revisión activa y mantiene las comprobaciones de salud.
 

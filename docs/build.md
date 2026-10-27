@@ -24,7 +24,8 @@ ejecucion:
 5. despliega secuencialmente la misma imagen en:
    - `alchify-alchi-burger`;
    - `alchify-caprichos-oviedo`;
-   - `alchify-caprichos-salinas`.
+   - `alchify-caprichos-salinas`;
+   - `alchify-artesa-ferrol`, cuando ya no tenga el marcador de alta pendiente.
 6. exige revision lista y respuestas correctas de `/health/live` y
    `/health/ready`.
 
@@ -32,9 +33,9 @@ La migracion siempre termina antes de actualizar los servicios. Un fallo
 detiene las fases posteriores. El grupo de concurrencia impide que dos
 publicaciones backend se ejecuten simultaneamente.
 
-Los pushes usan el destino `active`, limitado a esos tres servicios. La Chalana
-y Artesa Ferrol no se seleccionan automáticamente. El destino manual `all`
-conserva su comportamiento y puede incluir Artesa Ferrol cuando esté activada.
+Los pushes usan el destino `active`. Tanto `active` como el destino manual `all`
+incluyen Artesa Ferrol cuando esté activada: ambos consultan el marcador de alta
+pendiente antes de seleccionarla. La Chalana no se selecciona automáticamente.
 
 ## Ejecucion manual
 
@@ -43,7 +44,7 @@ En GitHub abre **Actions**, selecciona **Deploy backend to Cloud Run** y pulsa
 
 | Destino | Resultado |
 |---|---|
-| `active` | Despliega Alchi Burger, Caprichos Oviedo y Caprichos Salinas; destino por defecto. |
+| `active` | Despliega Alchi Burger, Caprichos Oviedo, Caprichos Salinas y Artesa Ferrol activada; destino por defecto. |
 | `all` | Redespliega los servicios configurados; omite Artesa Ferrol mientras conserve el marcador de alta pendiente. |
 | `alchi-burger` | Redespliega solo Alchi Burger. |
 | `caprichos-oviedo` | Redespliega solo Caprichos Oviedo. |
@@ -53,7 +54,7 @@ En GitHub abre **Actions**, selecciona **Deploy backend to Cloud Run** y pulsa
 
 Artesa Ferrol se creó sin ubicaciones, horarios ni recursos, con
 `restaurantes.active=false` y la anotación de revisión
-`alchify.co/onboarding=pending`. El destino `all` consulta ese marcador para
+`alchify.co/onboarding=pending`. Los destinos `active` y `all` consultan ese marcador para
 omitir el alta incompleta; no omite servicios por fallos de salud. Al completar
 los campos, activar el restaurante y usar **Guardar y desplegar**, se retira
 el marcador y las publicaciones exigen la misma salud que al resto.
