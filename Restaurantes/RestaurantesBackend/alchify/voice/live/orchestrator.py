@@ -761,7 +761,9 @@ class LiveTurnOrchestrator:
         # llamada 234.
         campos = ("fecha", "hora", "personas", "ubicacion", "dia_semana_indicado")
         normalizados = tuple(str(argumentos.get(campo) or "").strip().casefold() for campo in campos)
-        return self._numero_turno_cliente, nombre, normalizados
+        # Un rechazo por estar en modo pedido deja de ser vigente al abandonarlo,
+        # incluso si Gemini consulta la misma fecha/zona en este mismo turno.
+        return self._numero_turno_cliente, nombre, normalizados, self._flujo_pedido_activo
 
     def _solicitar_confirmacion_transferencia(self):
         # Compatibilidad con sesiones que todavía usan la herramienta opcional.

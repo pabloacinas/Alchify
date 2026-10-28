@@ -119,7 +119,7 @@ def test_carta_informa_del_cierre_sin_impedir_consultarla(admission, monkeypatch
 
 
 @pytest.mark.parametrize('tool', ['validar_fecha_hora_reserva', 'comprobar_disponibilidad'])
-def test_validador_reservas_no_autoriza_pedido_ni_borra_borrador(admission, tool):
+def test_validador_reservas_no_autoriza_pedido_ni_borra_borrador(admission, monkeypatch, tool):
     service, clock = admission
     clock[0] = datetime(2026, 10, 28, 13, tzinfo=timezone.utc)
     orch = LiveTurnOrchestrator(SimpleNamespace())
@@ -133,6 +133,14 @@ def test_validador_reservas_no_autoriza_pedido_ni_borra_borrador(admission, tool
     # Un cambio explícito a reserva sigue siendo posible abandonando el pedido.
     asyncio.run(orch.procesar('abandon', 'abandonar_gestion_pedido', {}))
     assert not orch._flujo_pedido_activo
+    validator = MagicMock(return_value={'estado': 'fecha_hora_admisible'})
+    monkeypatch.setattr('alchify.voice.live.orchestrator.ejecutar_herramienta_live', validator)
+    monkeypatch.setattr('alchify.voice.live.orchestrator.validar_fecha_disponibilidad', lambda *a, **kw: None)
+    # Mismos argumentos y turno, distinto id: no reutilizar el rechazo cacheado.
+    result = asyncio.run(orch.procesar('reservation', tool,
+                                     {'fecha': '2026-10-29', 'hora': '22:00'}))
+    assert result['estado'] == 'fecha_hora_admisible'
+    validator.assert_called_once()
 
 
 @pytest.mark.parametrize('status', ['pedido_cocina_cerrada', 'pedido_no_programable'])

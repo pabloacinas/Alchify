@@ -66,6 +66,8 @@ borrador. Para cambiar expresamente a una reserva, se abandona primero el pedido
 Un rechazo inicial sin borrador no mantiene activa la gestión de pedido ni
 bloquea las herramientas de reservas. Si ya hay datos de un pedido, se conservan
 hasta abandonarlo expresamente; el cierre sigue sin permitir programar pedidos.
+Al abandonar un pedido, una consulta de reservas con los mismos argumentos en
+ese turno no reutiliza un rechazo de disponibilidad del modo pedido anterior.
 
 El cliente recibe un resumen con productos, cantidades, precios, total y datos;
 confirma en un turno posterior. Correcciones requieren nueva propuesta y aceptación.
