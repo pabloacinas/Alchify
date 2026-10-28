@@ -46,6 +46,26 @@ def test_cierre_tiene_prioridad_sobre_datos_y_productos(admission, mode):
     assert error.value.code == 'pedido_cocina_cerrada'
 
 
+@pytest.mark.parametrize('tool', ['validar_fecha_hora_reserva', 'comprobar_disponibilidad'])
+def test_llamada_405_pedido_rechazado_sin_borrador_no_bloquea_reserva(admission, monkeypatch, tool):
+    service, _ = admission
+    orch = LiveTurnOrchestrator(SimpleNamespace())
+    orch._pedido_flujo.service = service
+    rejected = asyncio.run(orch.procesar('closed', 'preparar_pedido', {'modalidad': 'domicilio'}))
+    assert rejected['estado'] == 'pedido_cocina_cerrada'
+    assert orch._pedido_flujo.state == {}
+    assert not orch._flujo_pedido_activo
+    orch.registrar_turno_cliente('¿Y puedo hacer una reserva desde aquí?')
+    validator = MagicMock(return_value={'estado': 'fecha_hora_admisible'})
+    monkeypatch.setattr('alchify.voice.live.orchestrator.ejecutar_herramienta_live', validator)
+    monkeypatch.setattr('alchify.voice.live.orchestrator.validar_fecha_disponibilidad', lambda *a, **kw: None)
+    result = asyncio.run(orch.procesar('reserve', tool,
+        {'fecha': '2026-10-29', 'hora': '21:30', 'personas': 3, 'ubicacion': '1'}))
+    assert result['estado'] == 'fecha_hora_admisible'
+    validator.assert_called_once()
+    assert orch._pedido_flujo.state == {}
+
+
 def test_modalidad_desactivada_se_detecta_sin_datos(admission, monkeypatch):
     service, clock = admission
     clock[0] = datetime(2026, 10, 28, 13, tzinfo=timezone.utc)

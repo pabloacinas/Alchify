@@ -1189,7 +1189,7 @@ class ControladorTelefoniaLive:
                 self.live.iniciar_respuesta_interna()
                 self.log(
                     "[LIVE] Sesión de Gemini Live recuperada; "
-                    "solicitando repetir la intervención interrumpida."
+                    "retomando el diálogo sin atribuir el fallo al audio del cliente."
                 )
                 contexto_recuperacion = (
                     ("Conserva todo el contexto anterior." if session_handle else
@@ -1197,15 +1197,16 @@ class ControladorTelefoniaLive:
                     + "\nEstado autoritativo del pedido: "
                     + json.dumps(self.orchestrator._pedido_flujo.estado_publico(), ensure_ascii=False)
                     + "\nSi hay resultado registrado, comunica su referencia y estado sin repetir herramientas. "
-                    "Si solo hay borrador o propuesta, pide repetir lo último sin alterarlo. "
+                    "Si solo hay borrador o propuesta, consérvalo sin alterarlo. "
                     "La recuperación no representa una nueva aceptación del cliente."
                 )
                 await session.send_realtime_input(
                     text=recovery_catalog + (
-                        "La conexión de audio se ha interrumpido brevemente y puede faltar "
-                        f"parte de la última respuesta del cliente. {contexto_recuperacion} "
-                        "Si no hay pedido registrado, di: 'Perdona, se ha cortado un momento. "
-                        "¿Puedes repetirme lo último, por favor?' No supongas ningún dato."
+                        "Ha habido un problema técnico al procesar la solicitud. "
+                        f"{contexto_recuperacion} No uses herramientas durante este aviso. "
+                        "Si no hay pedido registrado, di: 'Perdona, he tenido un problema "
+                        "al procesar la solicitud. Repíteme lo último para continuar, por favor.' No supongas ningún dato "
+                        "ni afirmes que no escuchas al cliente: conserva su última transcripción."
                     )
                 )
             elif reconexiones and self._saludo_completado:

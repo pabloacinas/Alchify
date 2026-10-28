@@ -63,6 +63,9 @@ La recuperación de voz explica el cierre sin pedir más datos ni ofrecer mañan
 otra hora o cambiar de modalidad. Los pedidos nunca usan el validador de fechas
 de reservas; durante un pedido devuelve `pedido_no_programable` sin borrar su
 borrador. Para cambiar expresamente a una reserva, se abandona primero el pedido.
+Un rechazo inicial sin borrador no mantiene activa la gestión de pedido ni
+bloquea las herramientas de reservas. Si ya hay datos de un pedido, se conservan
+hasta abandonarlo expresamente; el cierre sigue sin permitir programar pedidos.
 
 El cliente recibe un resumen con productos, cantidades, precios, total y datos;
 confirma en un turno posterior. Correcciones requieren nueva propuesta y aceptación.

@@ -73,7 +73,11 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
                 str(payload.get('respuesta') or payload['estado']) +
                 ' No pidas productos ni datos personales y no presentes un resumen para confirmar. '
                 'No ofrezcas mañana, otra hora, otra modalidad ni herramientas de reservas '
-                'para eludir el bloqueo. No lo describas como un problema técnico.')
+                'para eludir el bloqueo de pedidos. Si el cliente ha cambiado expresamente '
+                'a reservar mesa, usa abandonar_gestion_pedido y continúa con la reserva: '
+                'el cierre de pedidos no prohíbe gestionar reservas futuras. '
+                'No repitas una herramienta con los mismos datos esperando otro resultado. '
+                'No lo describas como un problema técnico.')
     if tool_name(name) in PEDIDO_TOOLS:
         # El resultado ya contiene datos pendientes y errores concretos. Una
         # regeneración del borrador añadía rondas de tools sin un nuevo turno.

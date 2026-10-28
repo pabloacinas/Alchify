@@ -633,9 +633,12 @@ class LiveTurnOrchestrator:
                 self._propuestas.clear(); self._propuesta_pendiente_id = None
                 self._flujo_reserva_activo = False; self._observaciones_borrador = UNSET
                 self._reserva_observaciones_id = None; self._reserva_observaciones_version = None
-                self._flujo_pedido_activo = True
-                return self._pedido_flujo.preparar(argumentos, phone=self._telefono_llamante,
+                resultado = self._pedido_flujo.preparar(argumentos, phone=self._telefono_llamante,
                     turn=self._numero_turno_cliente, voz=True)
+                # Un rechazo de admisión puede no haber creado ningún borrador.
+                # No bloquear una reserva posterior por una gestión inexistente.
+                self._flujo_pedido_activo = bool(self._pedido_flujo.state)
+                return resultado
             result = self._pedido_flujo.confirmar(turn=self._numero_turno_cliente, origen="voz",
                 proposal_id=argumentos.get("proposal_id"), source_call_id=self.pedido_source_call_id)
             if result.get("exito"):
@@ -646,6 +649,7 @@ class LiveTurnOrchestrator:
         if nombre in {LiveToolName.VALIDATE_BOOKING_TIME, LiveToolName.CHECK_AVAILABILITY} and self._flujo_pedido_activo:
             return {"exito": False, "estado": "pedido_no_programable",
                     "respuesta": "Los pedidos solo son inmediatos; validar una fecha de reserva no permite programarlos.",
+                    "cambio_de_gestion": "Si el cliente ha pedido reservar mesa, usa abandonar_gestion_pedido y continúa con las herramientas de reservas. No repitas esta consulta para programar un pedido.",
                     "pedido_actual": self._pedido_flujo.estado_publico()}
         if nombre in RESERVATION_FLOW_TOOLS and self._flujo_pedido_activo:
             self._pedido_flujo.state.clear(); self._flujo_pedido_activo = False

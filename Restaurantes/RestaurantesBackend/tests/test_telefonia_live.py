@@ -209,7 +209,10 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             "handle-1",
         )
         texto = segunda_sesion.send_realtime_input.await_args.kwargs["text"]
-        self.assertIn("se ha cortado un momento", texto)
+        self.assertIn("problema al procesar la solicitud", texto)
+        self.assertIn("Repíteme lo último para continuar", texto)
+        self.assertIn("No uses herramientas durante este aviso", texto)
+        self.assertIn("conserva su última transcripción", texto)
         self.assertTrue(any("reconectando (1/1" in call.args[0] for call in controlador.log.call_args_list))
 
     async def test_diagnostic_does_not_label_informational_tool_as_failed(self):

@@ -261,6 +261,13 @@ Twilio y el cierre espera su marcador de reproducción. El WAV español es PCM16
 mono a 8 kHz, generado una sola vez offline; no requiere sintetizador, Storage
 ni Gemini en runtime. Un pedido ya registrado permanece registrado.
 
+Tres fallos con la misma herramienta, argumentos y estado en un único turno
+activan esta misma recuperación, sin aumentar el número de reconexiones ni
+reiniciar el presupuesto. Una nueva intervención transcrita permite reintentar.
+El aviso atribuye el fallo al procesamiento, conserva la última transcripción
+y no afirma que el cliente sea inaudible. Un rechazo inicial de pedido sin
+borrador no deja activo el bloqueo de reservas (regresión de la llamada 405).
+
 Los diagnósticos `tool_execution_started/finished`, `tool_send_started/finished`,
 `provider_first_audio`, `response_audio_ready` y `live_recovery_exhausted` permiten
 separar ejecución local, envío, recepción y retención. Incluyen llamada, turno y

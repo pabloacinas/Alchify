@@ -11,6 +11,10 @@ class LiveResponseTimeout(TimeoutError):
     """La sesión no produjo audio reproducible dentro de su presupuesto."""
 
 
+class LiveToolLoopError(LiveResponseTimeout):
+    """La generación repite una herramienta fallida sin un nuevo turno cliente."""
+
+
 class ResponseWaitBudget:
     def __init__(self, seconds=RESPONSE_WAIT_SECONDS, clock=time.monotonic):
         self.seconds = seconds

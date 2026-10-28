@@ -1,6 +1,7 @@
 """Adaptador asíncrono sobre una sesión del SDK de Gemini Live."""
 
 import inspect
+import json
 import logging
 import time
 
@@ -8,6 +9,7 @@ from google.genai import types
 
 from .audio import crear_blob_pcm
 from .response_policy import correction_after_tool_failure, public_tool_payload
+from .response_wait import LiveToolLoopError
 
 
 logger = logging.getLogger(__name__)
@@ -63,6 +65,7 @@ class GeminiLiveSession:
         self._transcripcion_entrada_pendiente = []
         self._transcripcion_salida_pendiente = False
         self._respuesta_sin_transcripcion = None
+        self._fallos_herramientas = {}
 
     def reset_for_recovery(self):
         """Vacía el estado de transporte conservando herramientas y dominio de la llamada."""
@@ -92,6 +95,23 @@ class GeminiLiveSession:
         self._respuesta_audible_completada = False
         self._respuesta_sin_transcripcion = None
         self._first_audio_received = False
+
+    def _comprobar_progreso_herramienta(self, llamada, respuesta):
+        """Los reintentos idénticos no deben consumir todo el turno en silencio."""
+        if not isinstance(respuesta, dict):
+            return
+        if respuesta.get("exito") is True:
+            self._fallos_herramientas.clear()
+            return
+        if respuesta.get("exito") is not False and not self._correccion_herramienta_fallida(llamada.name, respuesta):
+            return
+        clave = (llamada.name, json.dumps(llamada.args or {}, sort_keys=True, ensure_ascii=True), respuesta.get("estado"))
+        intentos = self._fallos_herramientas.get(clave, 0) + 1
+        self._fallos_herramientas[clave] = intentos
+        if intentos >= 3:
+            # El supervisor usa el mismo único intento de recuperación que para
+            # un timeout, sin reanudar la generación que ha quedado en bucle.
+            raise LiveToolLoopError(f"Herramienta {llamada.name} repetida sin progreso")
 
     def esperar_respuesta_cliente(self):
         """Mantiene cerrada la salida hasta reconocer un nuevo turno cliente."""
@@ -167,6 +187,7 @@ class GeminiLiveSession:
         if texto:
             aceptada = await _invocar(callback, texto, True)
             if aceptada is not False:
+                self._fallos_herramientas.clear()
                 self._turno_tuvo_audio_audible = False
                 self._respuesta_audible_completada = False
 
@@ -268,6 +289,7 @@ class GeminiLiveSession:
                 if aceptada is False and transcripcion.text:
                     self._transcripcion_entrada_pendiente.clear()
                 elif aceptada is not False and final and (transcripcion.text or "").strip():
+                    self._fallos_herramientas.clear()
                     self._turno_tuvo_audio_audible = False
                     self._respuesta_audible_completada = False
 
@@ -436,6 +458,7 @@ class GeminiLiveSession:
                 await _invocar(self.event_callback, "tool_execution_started", tool=function_call.name)
                 try:
                     respuesta = await self.orchestrator.procesar_function_call(function_call)
+                    self._comprobar_progreso_herramienta(function_call, respuesta.response)
                     respuestas_modelo.append(
                         self._respuesta_visible_para_modelo(function_call, respuesta)
                     )

@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock
 
 from google.genai import types
+from alchify.voice.live.response_wait import LiveToolLoopError
 
 from alchify.voice.live.session import (
     AUDIO_STREAM_END,
@@ -11,6 +12,40 @@ from alchify.voice.live.session import (
 
 
 class TestGeminiLiveSession(unittest.IsolatedAsyncioTestCase):
+    async def test_tres_fallos_identicos_sin_cliente_cortan_bucle_aunque_cambie_id(self):
+        orch = AsyncMock()
+        orch.procesar_function_call.return_value = types.FunctionResponse(
+            name='comprobar_disponibilidad', response={'exito': False, 'estado': 'pedido_no_programable'})
+        adapter = GeminiLiveSession(None, 'test', None, orchestrator=orch)
+        session = AsyncMock()
+        for index in range(3):
+            message = types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[
+                types.FunctionCall(id=f'call-{index}', name='comprobar_disponibilidad', args={'personas': 3})]))
+            if index < 2:
+                await adapter.procesar_mensaje(session, message)
+            else:
+                with self.assertRaises(LiveToolLoopError):
+                    await adapter.procesar_mensaje(session, message)
+        self.assertEqual(session.send_tool_response.await_count, 2)
+
+    async def test_nueva_transcripcion_o_argumentos_distintos_permiten_reintentar(self):
+        orch = AsyncMock()
+        orch.procesar_function_call.return_value = types.FunctionResponse(
+            name='comprobar_disponibilidad', response={'exito': False, 'estado': 'pedido_no_programable'})
+        adapter = GeminiLiveSession(None, 'test', None, orchestrator=orch)
+        session = AsyncMock()
+        async def attempt(index, people=3):
+            await adapter.procesar_mensaje(session, types.LiveServerMessage(tool_call=types.LiveServerToolCall(
+                function_calls=[types.FunctionCall(id=str(index), name='comprobar_disponibilidad', args={'personas': people})])))
+        await attempt(1)
+        await attempt(2)
+        await attempt(3, people=4)
+        await adapter.procesar_mensaje(session, types.LiveServerMessage(server_content=types.LiveServerContent(
+            input_transcription=types.Transcription(text='Quiero reservar mesa', finished=True))))
+        await attempt(4)
+        await attempt(5)
+        self.assertEqual(session.send_tool_response.await_count, 5)
+
     async def test_transferencia_rechazada_descarta_anuncio_y_pide_recuperacion(self):
         for estado in ("transferencia_sin_confirmacion", "transferencia_no_disponible"):
             with self.subTest(estado=estado):

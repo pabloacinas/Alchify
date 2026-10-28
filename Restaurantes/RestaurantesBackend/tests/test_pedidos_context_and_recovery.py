@@ -197,7 +197,8 @@ def test_aviso_local_es_audio_reproducible_sin_proveedor():
         assert wav.getframerate() == 8000 and wav.getnchannels() == 1
 
 
-def test_timeout_recupera_una_vez_y_conserva_resultado(pedidos):
+@pytest.mark.parametrize('failure_type', ['timeout', 'tool_loop'])
+def test_timeout_recupera_una_vez_y_conserva_resultado(pedidos, failure_type):
     async def run():
         from test_telefonia_live import TestControladorTelefoniaLive
         c = TestControladorTelefoniaLive().crear_controlador_parcial()
@@ -219,6 +220,9 @@ def test_timeout_recupera_una_vez_y_conserva_resultado(pedidos):
         async def execute(_, number, handle):
             attempts.append((number, handle))
             if number == 0:
+                if failure_type == 'tool_loop':
+                    from alchify.voice.live.response_wait import LiveToolLoopError
+                    raise LiveToolLoopError('repeated failed tool')
                 raise LiveResponseTimeout('slow provider')
             assert handle is None and not c.live.allow_mutations
             assert flow.estado_publico()['resultado'] == registered
