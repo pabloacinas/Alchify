@@ -35,6 +35,17 @@ def pedidos(db_session, monkeypatch):
     data = dict(modalidad='recogida', nombre='Ana', telefono='600123456', forma_pago='tarjeta',
                 lineas=[dict(producto_id=item['id'], cantidad=2, notas='Sin cebolla')])
     clock = lambda: datetime(2026, 10, 28, 13, 0, tzinfo=timezone.utc)
+    # La outbox también comprueba la caducidad de la cotización. Debe usar
+    # el mismo instante que el servicio, no la fecha real de ejecución de CI.
+    from alchify.pedidos import messaging
+
+    class MessagingClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            instant = clock()
+            return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
+
+    monkeypatch.setattr(messaging, 'datetime', MessagingClock)
     return ServicioPedidos(clock=clock), data
 
 

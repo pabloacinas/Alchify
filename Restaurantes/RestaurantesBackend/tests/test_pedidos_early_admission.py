@@ -98,10 +98,8 @@ def test_inicio_de_pedido_bloqueado_en_ambos_canales(admission, channel):
         result = asyncio.run(orch.procesar('start', 'preparar_pedido', {'modalidad': 'domicilio'}))
     else:
         from alchify.whatsapp_chatbot.service import WhatsAppChatbotService
-        chatbot = WhatsAppChatbotService()
+        chatbot = WhatsAppChatbotService(pedido_service=service)
         state = {}
-        flow = chatbot._pedido_flow(state)
-        flow.service = service
         result = chatbot._agent._execute('preparar_pedido', {'modalidad': 'domicilio'},
                                         'Quiero un pedido', '600123456', state, {})
     assert result['estado'] == 'pedido_cocina_cerrada'
