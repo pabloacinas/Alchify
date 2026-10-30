@@ -217,7 +217,9 @@ def _obtener_herramientas_live(location_names):
                 "pregunta expresamente por la fecha, el día o la hora actuales, o para convertir "
                 "una referencia temporal explícita como hoy o mañana en una fecha de reserva. "
                 "Al resolver una fecha relativa, el resultado es interno: no anuncies la hora, "
-                "la fecha ni el día actuales. No la invoques ante ruido, audio dudoso, muletillas, "
+                "la fecha ni el día actuales. La hora actual no es la hora de la reserva; si el cliente "
+                "no ha indicado una hora de llegada, pregúntala y espera su respuesta. "
+                "No la invoques ante ruido, audio dudoso, muletillas, "
                 "asentimientos o pausas."
             ),
             parameters_json_schema={"type": "object", "properties": {}},
@@ -228,6 +230,9 @@ def _obtener_herramientas_live(location_names):
                 "Solo para reservas NUEVAS en modos locales: valida la fecha en cuanto se conoce, "
                 "y vuelve a validar cuando se conoce o cambia la hora, ANTES de pedir personas o zona. "
                 "Recibe solo datos temporales aportados por el cliente; no exige personas ni zona. "
+                "Si el cliente no ha indicado una hora, OMITE hora y valida solo la fecha; después "
+                "pregunta la hora y espera su respuesta. «Hoy para cuatro» o «para comer hoy» no "
+                "aportan una hora: no uses las 14:00, la hora actual ni el inicio de cocina por defecto. "
                 "No consulta mesas ni verifica alternativas. Un resultado temporal válido permite "
                 "seguir recogiendo datos, nunca anunciar disponibilidad. No la uses para modificar "
                 "o cancelar reservas ni en modo integrado."
@@ -237,7 +242,14 @@ def _obtener_herramientas_live(location_names):
                 "properties": {
                     "fecha": disponibilidad_schema["properties"]["fecha"],
                     "dia_semana_indicado": disponibilidad_schema["properties"]["dia_semana_indicado"],
-                    "hora": disponibilidad_schema["properties"]["hora"],
+                    "hora": {
+                        "type": "string",
+                        "description": (
+                            "Hora de llegada HH:MM indicada o elegida por el cliente. Opcional: "
+                            "OMITIR si aún no la ha aportado; no deducirla de comer/cenar, "
+                            "del horario de cocina ni de consultar_hora_actual."
+                        ),
+                    },
                 },
                 "required": ["fecha", "dia_semana_indicado"],
             },

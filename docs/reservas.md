@@ -188,6 +188,18 @@ continuar recogiendo datos. No se aplica a modificaciones, cancelaciones ni
 proveedores integrados; conserva la exención de solicitudes manuales al margen
 de antelación. Las comprobaciones finales de disponibilidad y escritura permanecen.
 
+La hora de llegada debe proceder del cliente. «Hoy para cuatro personas» o
+«para comer hoy» no indican una hora: Live debe omitir `hora` en la validación
+inicial de fecha, preguntar a qué hora y esperar antes de validar el horario o
+pedir zona. La hora actual sirve para resolver «hoy», no para rellenar la llegada;
+tampoco se elige una hora típica ni el inicio de cocina. `fecha_admisible` no
+significa que se haya validado una hora. El prompt y la declaración de herramientas
+refuerzan esta regla; el servidor valida argumentos estructurados, sin interpretar
+la transcripción para decidir si el cliente los dijo. En aceptación con voz real,
+probar ambas frases, comprobar que la primera validación omite `hora` y que solo
+se valida una hora después de recibirla del cliente. Las pruebas locales no
+certifican el cumplimiento conversacional del modelo.
+
 `MIN_BOOKING_NOTICE_MINUTES` es un entero no negativo configurado por
 restaurante en Cloud Run, desde **Restaurante y reservas** del administrador.
 Ausente, vacío o `0` desactiva la restricción. No cambia la disponibilidad ni
