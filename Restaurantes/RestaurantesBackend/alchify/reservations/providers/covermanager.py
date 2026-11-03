@@ -162,7 +162,10 @@ class CoverManagerProvider:
 
     @staticmethod
     def _require_success(result: dict[str, Any], *, write: bool = False) -> dict[str, Any]:
-        if str(result.get("resp")) not in {"1", "True", "true"} and result.get("resp") is not True:
+        status = str(result.get("resp")).lower()
+        if status not in {"1", "true"}:
+            if write and status not in {"0", "false"}:
+                raise ProviderError("respuesta_invalida", "CoverManager no confirmó el resultado.", uncertain=True)
             raise ProviderError("operacion_rechazada", str(result.get("message") or "CoverManager rechazó la operación."), uncertain=False)
         return result
 

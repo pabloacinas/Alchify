@@ -878,3 +878,12 @@ class TestLiveTurnOrchestrator(unittest.IsolatedAsyncioTestCase):
             result = await self.orchestrator.procesar("fecha-relative", "consultar_hora_actual", {})
         self.assertEqual(result["fecha"], "2030-09-25")
         execute.assert_called_once_with("consultar_hora_actual", {}, self.gestor)
+
+
+def test_voice_reservation_requires_server_call_identity():
+    orchestrator = LiveTurnOrchestrator(object())
+    orchestrator.twilio_booking = True
+    for tool in ("preparar_reserva", "confirmar_reserva"):
+        result = orchestrator._procesar_sincrono(tool, {"call_sid": "CA" + "1" * 32})
+        assert result["estado"] == "identidad_llamada_no_disponible"
+    assert orchestrator._procesar_sincrono("crear_reserva", {})["estado"] == "operacion_no_permitida"

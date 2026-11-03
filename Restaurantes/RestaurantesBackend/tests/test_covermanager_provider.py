@@ -154,3 +154,10 @@ def test_integrated_search_failure_is_not_reported_as_no_reservations(monkeypatc
     monkeypatch.setattr(provider, "search_reservations", unavailable)
     with pytest.raises(ProviderError, match="No se puede consultar ahora"):
         service.obtener_reservas_activas_por_telefono("600111222")
+
+
+@pytest.mark.parametrize("response, uncertain", [({}, True), ({"resp": "unknown"}, True), ({"resp": 0}, False)])
+def test_covermanager_write_distinguishes_rejection_from_missing_confirmation(response, uncertain):
+    with pytest.raises(ProviderError) as error:
+        CoverManagerProvider._require_success(response, write=True)
+    assert error.value.uncertain is uncertain

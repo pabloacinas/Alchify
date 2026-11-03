@@ -453,6 +453,16 @@ class Reserva(Base):
     )
 
 
+class VoiceCallBooking(Base):
+    """One reservation creation per tenant and Twilio call."""
+
+    __tablename__ = "voice_call_bookings"
+
+    restaurant_id = Column(String(64), ForeignKey("restaurantes.id", ondelete="CASCADE"), primary_key=True)
+    call_sid = Column(String(34), primary_key=True)
+    result = Column(JSONB)
+
+
 class ReservaMesa(Base):
     __tablename__ = "reservas_mesas"
 

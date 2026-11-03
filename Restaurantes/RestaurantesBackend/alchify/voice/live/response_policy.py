@@ -91,6 +91,13 @@ def correction_after_tool_failure(name: str, payload: Any) -> str | None:
     missing = list(payload.get("datos_faltantes") or [])
     name = tool_name(name)
 
+    if status == "limite_reservas_por_llamada":
+        return "Para hacer otra reserva tienes que iniciar una nueva llamada."
+    if status in {"resultado_incierto", "estado_reserva_no_verificado"}:
+        if name in {LiveToolName.PREPARE_RESERVATION, LiveToolName.CONFIRM_RESERVATION}:
+            return "Hay que verificar el estado de la reserva existente. No vuelvas a tramitar el alta."
+    if status == "identidad_llamada_no_disponible":
+        return "No se puede verificar la llamada para tramitar una reserva. Indica que vuelva a llamar."
     if name == LiveToolName.TRANSFER_TO_STAFF and payload.get("exito") is not True:
         if status == "transferencia_sin_confirmacion":
             return (

@@ -6,18 +6,22 @@ from datetime import datetime, timedelta
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select, update
 
 from alchify.config import Config
+from alchify.telephony.history import ConversationAuditService
 from alchify.database.engine import get_db_session
 from alchify.database.models import Mesa, MessageDelivery, NotificationEvent, Reserva, ReservaMesa
 from alchify.database.repository import PostgresRepository
 from alchify.reservations.service import ServicioReservasReal
 from alchify.restaurant.runtime import configure_restaurant, get_restaurant_config
 
+
+START_CALL_HISTORY = ConversationAuditService.iniciar_llamada
 
 DATE = "2030-10-06"
 ZONE = ZoneInfo("Europe/Madrid")
@@ -233,3 +237,158 @@ def test_delayed_external_operation_is_recorded_as_blocked_without_a_booking(res
         )).one()
         assert operation.status == "failed"
         assert operation.result["reason"] == "antelacion_insuficiente"
+
+
+VOICE_SID = "CA" + "1" * 32
+
+
+def test_voice_call_concurrent_creates_only_one_booking(restaurant):
+    def attempt(zone):
+        repo = PostgresRepository()
+        repo.voice_call_sid = VOICE_SID
+        service = ServicioReservasReal(repo, clock=lambda: restaurant.clock[0])
+        service._despachar_notificaciones = Mock()
+        return create(SimpleNamespace(service=service), zone=zone)
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(attempt, ["1", "2"]))
+    assert sum(result["ok"] for result in results) == 1
+    assert counts()[:3] == (1, 1, 1)
+
+
+def test_voice_call_rollback_and_distinct_call(restaurant, monkeypatch):
+    repo = restaurant.repo
+    repo.voice_call_sid = VOICE_SID
+    with monkeypatch.context() as patch:
+        patch.setattr(repo, "_crear_evento_notificacion", Mock(side_effect=RuntimeError))
+        assert create(restaurant)["reason"] == "error_persistencia"
+    assert repo.alta_de_llamada() is None
+    assert create(restaurant)["ok"]
+    assert create(restaurant, zone="2")["reason"] == "alta_ya_registrada"
+    repo.voice_call_sid = "CA" + "2" * 32
+    assert create(restaurant, zone="2")["ok"]
+
+
+def test_voice_call_reconfirmation_after_note_and_reconnect(restaurant, monkeypatch):
+    monkeypatch.setattr(Config, "MESSAGE_CHANNEL", "whatsapp")
+    from alchify.voice.live.orchestrator import LiveTurnOrchestrator
+
+    repo = restaurant.repo
+    repo.voice_call_sid = VOICE_SID
+    result = create(restaurant)
+    assert result["ok"]
+
+    def reconnect():
+        orchestrator = LiveTurnOrchestrator(restaurant.service)
+        orchestrator.twilio_booking = True
+        orchestrator.twilio_call_sid = VOICE_SID
+        return orchestrator
+
+    first = reconnect()
+    assert first._procesar_sincrono("guardar_observaciones", {"observaciones": "Silla de ruedas"})["exito"]
+    first._procesar_sincrono("abandonar_gestion_reserva", {})
+    second = reconnect()
+    for proposal in ({}, {"proposal_id": "inventada"}):
+        confirmation = second._procesar_sincrono("confirmar_reserva", proposal)
+        assert confirmation["reserva_id"] == result["reserva_id"]
+        assert confirmation["codigo"] == result["codigo_confirmacion"]
+    for changes in (
+        {}, {"personas": 3}, {"fecha": "2030-10-07"}, {"hora": "16:00"},
+        {"nombre": "Otro cliente"}, {"telefono": "600222333"}, {"ubicacion": "2"},
+    ):
+        assert second._procesar_sincrono("preparar_reserva", changes)["estado"] == "limite_reservas_por_llamada"
+    assert repo.obtener_reserva_por_id(result["reserva_id"])["observaciones"] == "Silla de ruedas"
+    assert counts() == (1, 1, 2, 1)
+    from alchify.database.models import Llamada
+    new_call_row = START_CALL_HISTORY(ConversationAuditService(), telefono="600111222", call_sid=VOICE_SID)
+    with get_db_session() as session:
+        assert session.get(Llamada, new_call_row).reserva_id == result["reserva_id"]
+
+
+@pytest.mark.parametrize("uncertain", [False, True])
+def test_voice_call_external_rejection_or_uncertainty(restaurant, uncertain):
+    from alchify.reservations.providers import ProviderError
+
+    restaurant.repo.voice_call_sid = VOICE_SID
+    provider = Mock()
+    provider.name = "covermanager"
+    restaurant.service.provider = provider
+    provider.create_reservation.side_effect = [
+        ProviderError("operacion_rechazada", "Rechazada", uncertain=uncertain),
+        {"ok": True, "reserva_id": "external-42", "provider": "covermanager", "external_id": "external-42"},
+    ]
+
+    first = create(restaurant)
+    assert not first["ok"] and first["uncertain"] is uncertain
+    result = create(restaurant)
+    if uncertain:
+        assert result["reason"] == "alta_ya_registrada"
+        provider.create_reservation.assert_called_once()
+    else:
+        assert result["ok"]
+        assert create(restaurant)["reason"] == "alta_ya_registrada"
+        assert provider.create_reservation.call_count == 2
+        keys = {call.args[1].operation_key for call in provider.create_reservation.call_args_list}
+        assert len(keys) == 2
+
+
+def test_voice_call_pending_request_and_cancellation_keep_slot(restaurant):
+    from alchify.voice.live.orchestrator import LiveTurnOrchestrator
+
+    restaurant.repo.voice_call_sid = VOICE_SID
+    request = restaurant.repo.crear_solicitud_pendiente(
+        DATE, "15:00", 2, "Cliente Prueba", "600111222", ubicacion_id="1", origen="voz",
+    )
+    orchestrator = LiveTurnOrchestrator(restaurant.service)
+    orchestrator.twilio_booking = True
+    orchestrator.twilio_call_sid = VOICE_SID
+    assert orchestrator._procesar_sincrono("confirmar_reserva", {})["estado"] == "pendiente"
+    with get_db_session() as session:
+        session.execute(update(Reserva).where(Reserva.id == request["reserva_id"]).values(
+            estado="cancelada", codigo_confirmacion="012345",
+        ))
+    assert orchestrator._procesar_sincrono("confirmar_reserva", {})["estado"] == "cancelada"
+    assert orchestrator._procesar_sincrono("preparar_reserva", {})["estado"] == "limite_reservas_por_llamada"
+    assert counts()[:3] == (1, 0, 1)
+
+
+def test_voice_call_recovers_remote_result_committed_before_local_response(restaurant):
+    from alchify.reservations import voice_call_booking
+    from alchify.reservations.providers.operations import ProviderOperationStore
+
+    restaurant.repo.voice_call_sid = VOICE_SID
+    provider = "covermanager"
+    operation_key = f"voice-recovery-test:{uuid4()}"
+    with get_db_session() as session:
+        assert voice_call_booking.claim(
+            session, Config.RESTAURANT_ID, VOICE_SID,
+            result={"uncertain": True, "provider": provider, "operation_key": operation_key},
+        )
+    store = ProviderOperationStore()
+    assert store.claim(provider, operation_key, "create", {"fecha": DATE}).execute
+    assert restaurant.repo.alta_de_llamada()["uncertain"]
+    store.finish(
+        provider, operation_key, status="succeeded",
+        result={"ok": True, "reserva_id": "42", "external_id": "42", "provider": provider},
+        external_id="42",
+    )
+    assert restaurant.repo.alta_de_llamada()["external_id"] == "42"
+
+
+def test_voice_call_slot_is_scoped_to_restaurant(restaurant):
+    from alchify.database.models import Restaurant
+    from alchify.reservations import voice_call_booking
+
+    other_tenant = f"voice-test-{uuid4().hex}"
+    with get_db_session() as session:
+        session.add(Restaurant(
+            id=other_tenant, name="Otro restaurante", assistant_name="Asistente",
+            contact_email="test@example.invalid", initial_greeting="Hola",
+            reservation_farewell="Adiós", phone_reservation_farewell="Adiós",
+            sms_reservation_template="", sms_cancellation_message="", whatsapp_reservation_template="",
+        ))
+        session.flush()
+        assert voice_call_booking.claim(session, restaurant.repo.restaurant_id, VOICE_SID)
+        assert voice_call_booking.claim(session, other_tenant, VOICE_SID)
+        assert not voice_call_booking.claim(session, other_tenant, VOICE_SID)
+        session.rollback()

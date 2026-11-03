@@ -279,7 +279,7 @@ def _obtener_herramientas_live(location_names):
                 "incompleta no aportan un nombre: vuelve a preguntarlo y espera otra respuesta. "
                 "Nunca completes ni inventes un nombre, ni propongas uno para que lo confirme. "
                 "No crea la reserva. No la uses para continuar una modificación de una reserva ya "
-                "identificada; en ese caso usa preparar_modificacion."
+                "identificada; en ese caso usa preparar_modificacion. Cada llamada telefónica admite una sola alta."
             ),
             parameters_json_schema=reserva_schema,
         ),
@@ -289,7 +289,8 @@ def _obtener_herramientas_live(location_names):
                 "Confirma la última propuesta presentada. Úsala sin argumentos solo en el turno "
                 "posterior a una aceptación clara de toda la propuesta. Si el cliente añade o corrige "
                 "un dato u observación, pregunta algo o introduce una condición, actualiza y vuelve a "
-                "presentar la propuesta: no confirmes en ese mismo turno aunque también diga que sí."
+                "presentar la propuesta: no confirmes en ese mismo turno aunque también diga que sí. "
+                "Si el cliente pide reconfirmar la reserva ya tramitada en esta llamada, úsala para consultar su estado."
             ),
             parameters_json_schema=confirmar_schema,
         ),
@@ -318,7 +319,8 @@ def _obtener_herramientas_live(location_names):
             description=(
                 "Prepara los cambios de una reserva y conserva tanto los campos originales como "
                 "los cambios ya propuestos que se omitan en llamadas posteriores. Puede usarse "
-                "varias veces mientras el cliente termina de concretar la modificación. No modifica nada."
+                "varias veces mientras el cliente termina de concretar la modificación. No modifica nada. "
+                "Omite codigo si el cliente se refiere a la reserva que ya se tramitó en esta llamada."
             ),
             parameters_json_schema=modificar_schema,
         ),
@@ -329,11 +331,13 @@ def _obtener_herramientas_live(location_names):
         ),
         types.FunctionDeclaration(
             name=LiveToolName.PREPARE_CANCELLATION,
-            description="Recupera y prepara el resumen de la reserva que se quiere cancelar. No cancela nada.",
+            description=(
+                "Prepara el resumen de la reserva que se quiere cancelar. No cancela nada. "
+                "Omite codigo si el cliente se refiere a la reserva que ya se tramitó en esta llamada."
+            ),
             parameters_json_schema={
                 "type": "object",
                 "properties": {"codigo": {"type": "string"}},
-                "required": ["codigo"],
             },
         ),
         types.FunctionDeclaration(

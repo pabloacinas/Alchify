@@ -1464,6 +1464,14 @@ async def gestionar_media_live(
                         call_sid=call_sid, saludo_dinamico=False if pending else None,
                     )
                     tarea_ejecucion = asyncio.create_task(controlador.ejecutar())
+                # Solo el CallSid del evento start identifica la llamada para el alta.
+                media_call_sid = start.get("callSid")
+                controlador.orchestrator.twilio_booking = True
+                controlador.orchestrator.twilio_call_sid = (
+                    media_call_sid if isinstance(media_call_sid, str)
+                    and re.fullmatch(r"CA[0-9a-fA-F]{32}", media_call_sid) else None
+                )
+                controlador.gestor.servicio.db.voice_call_sid = controlador.orchestrator.twilio_call_sid
                 break
             else:
                 logger(f"[LIVE] Evento inesperado esperando inicio: {evento}")

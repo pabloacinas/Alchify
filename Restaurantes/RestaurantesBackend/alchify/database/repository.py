@@ -21,6 +21,7 @@ from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from alchify.reservations import voice_call_booking
 from alchify.config import Config
 from alchify.reservations.observations import UNSET, normalize_observations
 from alchify.timezones import as_utc, local_start
@@ -56,6 +57,7 @@ class PostgresRepository:
         # Se rellena para operaciones originadas en una llamada de voz. Las
         # operaciones desde aplicación/WhatsApp permanecen sin este vínculo.
         self.source_call_id: int | None = None
+        self.voice_call_sid: str | None = None
         self._timezone = ZoneInfo(get_restaurant_config().timezone)
 
     @contextmanager
@@ -353,6 +355,11 @@ class PostgresRepository:
         inicio = self._parse_inicio(fecha_or_inicio, hora_or_personas)
         return inicio, personas_or_nombre, nombre_or_telefono, telefono_or_ubicacion, ubicacion_id, codigo_confirmacion
 
+    def alta_de_llamada(self):
+
+        with self._session_scope() as session:
+            return voice_call_booking.get(session, self.restaurant_id, self.voice_call_sid)
+
     def crear_reserva_confirmada(
         self,
         fecha_or_inicio,
@@ -383,6 +390,7 @@ class PostgresRepository:
         telefono_normalizado = self._normalizar_telefono(telefono)
         ultima_colision = None
         mesas_solicitadas = list(mesa_pks or [])
+        call_sid = self.voice_call_sid if origen == "voz" else None
 
         for _ in range(5):
             codigo_intento = codigo or self._generar_codigo()
@@ -414,6 +422,8 @@ class PostgresRepository:
                                 # No guest count is requested for a walk-in;
                                 # capacity is an internal value, excluded from analytics.
                                 personas = sum(mesa.capacidad for mesa in mesas)
+                            if call_sid and not voice_call_booking.claim(session, self.restaurant_id, call_sid):
+                                return {"ok": False, "reason": "alta_ya_registrada"}
                             reserva = Reserva(
                                 restaurant_id=self.restaurant_id,
                                 ubicacion_id=zona,
@@ -434,6 +444,8 @@ class PostgresRepository:
                             session.add(reserva)
                             session.flush()
                             reserva_id = reserva.id
+                            if call_sid:
+                                voice_call_booking.finish(session, self.restaurant_id, call_sid, {"reserva_id": reserva_id})
                             mesa_pks_asignadas = [mesa.pk for mesa in mesas]
                             capacidad_asignada = sum(mesa.capacidad for mesa in mesas)
                             session.add_all(
@@ -522,7 +534,11 @@ class PostgresRepository:
             codigo_confirmacion,
             ubicacion_id,
         )
+
+        call_sid = self.voice_call_sid if origen == "voz" else None
         with self._session_scope() as session:
+            if call_sid and not voice_call_booking.claim(session, self.restaurant_id, call_sid):
+                return {"ok": False, "reason": "alta_ya_registrada"}
             reserva = Reserva(
                 restaurant_id=self.restaurant_id,
                 ubicacion_id=zona,
@@ -550,6 +566,8 @@ class PostgresRepository:
                 mesas=[],
             )
             reserva_id = int(reserva.id)
+            if call_sid:
+                voice_call_booking.finish(session, self.restaurant_id, call_sid, {"reserva_id": reserva_id})
         return {
             "ok": True,
             "pendiente": True,

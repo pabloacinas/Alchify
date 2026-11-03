@@ -13,7 +13,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
 from alchify.database.engine import get_db_session
-from alchify.database.models import Llamada
+from alchify.database.models import Llamada, Reserva
+from alchify.reservations import voice_call_booking
 from alchify.config import Config
 from alchify.billing.runtime import BillingUsageService
 from alchify.economics.service import CallEconomicsRecorder, EconomicsService, runtime_snapshot
@@ -54,6 +55,16 @@ class ConversationAuditService:
                 telefono=str(telefono or "desconocido"),
                 call_sid=call_sid or None,
             )
+            alta = voice_call_booking.get(session, llamada.restaurant_id, call_sid) if call_sid else None
+            if alta and alta.get("external_id"):
+                llamada.reserva_proveedor = alta["provider"]
+                llamada.reserva_externa_id = alta["external_id"]
+                llamada.codigo_reserva = alta.get("codigo_confirmacion")
+            elif alta and alta.get("reserva_id") is not None:
+                reserva = session.get(Reserva, alta["reserva_id"])
+                if reserva and reserva.restaurant_id == llamada.restaurant_id:
+                    llamada.reserva_id = reserva.id
+                    llamada.codigo_reserva = reserva.codigo_confirmacion
             session.add(llamada)
             session.flush()
             # El resumen económico se crea en ``persist_final`` dentro de una

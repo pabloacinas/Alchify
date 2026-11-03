@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from alchify.config import Config
@@ -291,6 +292,43 @@ class ServicioReservasReal:
         self._finalizar_reservas_vencidas()
         return self.db.buscar_huecos_alternativos(*args, **kwargs)
 
+    def alta_de_llamada(self):
+        return self.db.alta_de_llamada()
+
+    def reserva_de_alta_telefonica(self, alta):
+        if alta.get("provider"):
+            return self._current_reservation(alta["external_id"], "voz")
+        return self.obtener_reserva_por_id(alta["reserva_id"])
+
+    def _crear_externa_voz(self, call_sid, create, *, operation_key=None):
+        from alchify.database.engine import get_db_session
+        from alchify.reservations import voice_call_booking
+
+        restaurant_id = Config.RESTAURANT_ID
+        pending = {"uncertain": True, "provider": self.provider.name, "operation_key": operation_key}
+        with get_db_session() as session:
+            if not voice_call_booking.claim(session, restaurant_id, call_sid, result=pending):
+                return {"ok": False, "reason": "alta_ya_registrada"}
+
+        try:
+            result = create()
+        except ProviderError as error:
+            if not error.uncertain and error.code == "operacion_rechazada":
+                with get_db_session() as session:
+                    voice_call_booking.release(session, restaurant_id, call_sid)
+            raise
+
+        with get_db_session() as session:
+            if result.get("ok"):
+                voice_call_booking.finish(
+                    session, restaurant_id, call_sid, voice_call_booking.external_reference(result),
+                )
+            elif result.get("reason") == "antelacion_insuficiente":
+                voice_call_booking.release(session, restaurant_id, call_sid)
+            else:
+                return {"ok": False, "reason": "resultado_incierto", "uncertain": True}
+        return result
+
     def crear_reserva_confirmada(self, *args, **kwargs):
         notice = self._notice_enabled(kwargs.get("origen", "asistente_textual")) and not requires_restaurant_confirmation(kwargs.get("origen", "asistente_textual"))
         if notice:
@@ -317,11 +355,24 @@ class ServicioReservasReal:
                 "observaciones": kwargs.get("observaciones"),
             }
             operation_key = kwargs.get("operation_key") or self._operation_key("create", values)
+            call_sid = getattr(self.db, "voice_call_sid", None) if values["origen"] == "voz" else None
+            if isinstance(call_sid, str) and call_sid:
+                # Cada adquisición nueva usa su propia operación del proveedor.
+                # La clave queda fija en el registro durable si el resultado es incierto.
+                operation_key = f"voice-create:{uuid4().hex}"
             try:
-                result = self._external_write(
-                    "create", operation_key, values,
-                    lambda: (check_notice() if notice else None) or self.provider.create_reservation(values, self._context(values["origen"], operation_key)),
-                )
+                def create():
+                    return self._external_write(
+                        "create", operation_key, values,
+                        lambda: (check_notice() if notice else None) or self.provider.create_reservation(
+                            values, self._context(values["origen"], operation_key),
+                        ),
+                    )
+
+                if isinstance(call_sid, str) and call_sid:
+                    result = self._crear_externa_voz(call_sid, create, operation_key=operation_key)
+                else:
+                    result = create()
             except ProviderError as error:
                 return {"ok": False, "reason": error.code, "message": error.message, "uncertain": error.uncertain}
         elif requires_restaurant_confirmation(kwargs.get("origen", "asistente_textual")):

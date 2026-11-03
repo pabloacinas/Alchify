@@ -172,6 +172,8 @@ class LiveTurnOrchestrator:
         from alchify.pedidos.conversation import FlujoPedido
         self._pedido_flujo = FlujoPedido()
         self.pedido_source_call_id = None
+        self.twilio_booking = False
+        self.twilio_call_sid = None
         self._flujo_pedido_activo = False
         self._flujo_reserva_activo = False
         self._propuestas = {}
@@ -480,7 +482,41 @@ class LiveTurnOrchestrator:
             reserva_version=reserva.get("actualizado_en"),
         )
 
+    def _alta_telefonica_actual(self):
+        if not self.twilio_booking:
+            return None
+        if not self.twilio_call_sid:
+            return {"exito": False, "estado": "identidad_llamada_no_disponible"}
+        servicio = self._reservations()
+        alta = servicio.alta_de_llamada()
+        if alta is None:
+            return None
+        pendiente = self._obtener_propuesta_pendiente("reserva")
+        if pendiente:
+            pendiente["estado"] = "invalidada"
+            self._propuesta_pendiente_id = None
+            self._flujo_reserva_activo = False
+        if alta.get("uncertain"):
+            return {"exito": False, "estado": "resultado_incierto"}
+        reserva = servicio.reserva_de_alta_telefonica(alta)
+        if reserva is None:
+            return {"exito": False, "estado": "estado_reserva_no_verificado"}
+        codigo = reserva.get("codigo_confirmacion") or alta.get("codigo_confirmacion")
+        return {
+            "exito": True,
+            "estado": reserva["estado"],
+            "reserva_existente": True,
+            "reserva_id": alta["reserva_id"],
+            "codigo": codigo,
+            **{key: alta[key] for key in ("provider", "external_id") if key in alta},
+            **({"requiere_confirmacion_restaurante": True} if reserva["estado"] == "pendiente" else {}),
+        }
+
     def _confirmar_propuesta(self, operacion, args):
+        if operacion == "reserva":
+            alta = self._alta_telefonica_actual()
+            if alta is not None:
+                return alta
         propuesta_id_solicitada = str(args.get("proposal_id") or "")
         propuesta_id = propuesta_id_solicitada
         propuesta = self._propuestas.get(propuesta_id)
@@ -571,8 +607,14 @@ class LiveTurnOrchestrator:
         self._log_estado("ejecucion_iniciada", propuesta)
         resultado = self._limpiar_resultado(ejecutar_herramienta_live(nombre_herramienta, argumentos, self.gestor))
         self._log_estado("ejecucion_finalizada", propuesta, exito=bool(resultado.get("exito")))
+        if operacion == "reserva" and not resultado.get("exito"):
+            alta = self._alta_telefonica_actual()
+            if alta is not None:
+                return alta
         if resultado.get("exito"):
-            self._reserva_observaciones_id = resultado.get("reserva_id") if operacion != "cancelacion" else None
+            self._reserva_observaciones_id = None
+            if operacion != "cancelacion" and Config.ALCHIFY_MODE == "complete":
+                self._reserva_observaciones_id = resultado.get("reserva_id")
             self._observaciones_borrador = UNSET
             if self._reserva_observaciones_id is not None:
                 actual = self._reservations().obtener_reserva_por_id(self._reserva_observaciones_id)
@@ -603,6 +645,15 @@ class LiveTurnOrchestrator:
         propuesta = self._obtener_propuesta_pendiente()
         if propuesta and propuesta["operacion"] == "cancelacion":
             return {"exito": False, "estado": "gestion_no_admite_observaciones"}
+        if self.twilio_booking and (not propuesta or propuesta["operacion"] == "reserva"):
+            alta = self._alta_telefonica_actual()
+            propuesta = self._obtener_propuesta_pendiente()
+            if alta is not None:
+                if not alta.get("exito") or alta["estado"] not in {"confirmada", "pendiente"}:
+                    return {"exito": False, "estado": "reserva_no_modificable"}
+                self._reserva_observaciones_id = alta["reserva_id"]
+                actual = self._reservations().obtener_reserva_por_id(self._reserva_observaciones_id)
+                self._reserva_observaciones_version = actual.get("actualizado_en") if actual else None
         if propuesta or self._reserva_observaciones_id is None:
             self._observaciones_borrador = value
             if propuesta:
@@ -672,7 +723,12 @@ class LiveTurnOrchestrator:
                 # El caller ID es privado y el modelo no conoce sus dígitos.
                 # Las consultas lo reutilizan en el servidor igual que las altas.
                 argumentos["telefono"] = self._telefono_contacto
-        if nombre in {LiveToolName.CHECK_AVAILABILITY, LiveToolName.PREPARE_RESERVATION} and not self._flujo_reserva_activo and self._reserva_observaciones_id is not None:
+        if (
+            not self.twilio_booking
+            and nombre in {LiveToolName.CHECK_AVAILABILITY, LiveToolName.PREPARE_RESERVATION}
+            and not self._flujo_reserva_activo
+            and self._reserva_observaciones_id is not None
+        ):
             self._reserva_observaciones_id = None
             self._reserva_observaciones_version = None
             self._observaciones_borrador = UNSET
@@ -708,6 +764,11 @@ class LiveTurnOrchestrator:
                     },
                 }
                 return self._preparar_modificacion(cambios)
+            alta = self._alta_telefonica_actual()
+            if alta is not None:
+                if alta.get("exito"):
+                    return {"exito": False, "estado": "limite_reservas_por_llamada"}
+                return alta
             return self._preparar_reserva(argumentos)
         if nombre == "comprobar_disponibilidad":
             modificacion_pendiente = self._obtener_modificacion_activa()
@@ -737,10 +798,16 @@ class LiveTurnOrchestrator:
                         if candidatos.get(campo) is not None
                     },
                 })
-        if nombre == "preparar_modificacion":
-            return self._preparar_modificacion(argumentos)
-        if nombre == "preparar_cancelacion":
+        if nombre in {"preparar_modificacion", "preparar_cancelacion"}:
+            if not argumentos.get("codigo") and not self._obtener_modificacion_activa():
+                alta = self._alta_telefonica_actual()
+                if alta and alta.get("codigo"):
+                    argumentos = {**argumentos, "codigo": alta["codigo"]}
+            if nombre == "preparar_modificacion":
+                return self._preparar_modificacion(argumentos)
             return self._preparar_cancelacion(argumentos)
+        if self.twilio_booking and nombre == LiveToolName.CREATE_RESERVATION:
+            return {"exito": False, "estado": "operacion_no_permitida"}
         if nombre in CONFIRMATION_OPERATIONS:
             return self._confirmar_propuesta(CONFIRMATION_OPERATIONS[nombre], argumentos)
         resultado = ejecutar_herramienta_live(nombre, argumentos, self.gestor)

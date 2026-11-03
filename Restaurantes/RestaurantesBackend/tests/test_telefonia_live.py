@@ -957,6 +957,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
                 "event": "start",
                 "start": {
                     "streamSid": "stream-1",
+                    "callSid": "CA" + "1" * 32,
                     "customParameters": {"telefono": "+34600000000"},
                 },
             }),
@@ -968,6 +969,8 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
             json.dumps({"event": "stop"}),
         ]
         controlador = object.__new__(ControladorTelefoniaLive)
+        controlador.orchestrator = MagicMock()
+        controlador.gestor = MagicMock()
         controlador.activo = True
         controlador.ejecutar = AsyncMock(return_value=None)
         controlador.recibir_mulaw = MagicMock()
@@ -992,6 +995,7 @@ class TestControladorTelefoniaLive(unittest.IsolatedAsyncioTestCase):
 
         controlador.recibir_mulaw.assert_called_once_with(b"\xff" * 160)
         controlador.detener.assert_called()
+        self.assertEqual(controlador.gestor.servicio.db.voice_call_sid, "CA" + "1" * 32)
 
     async def test_handler_gestiona_desconexiones_limpiamente(self):
         ws = AsyncMock()
